@@ -8,6 +8,10 @@ export interface MyStore {
   name: string;
   role: StoreRole;
   status: MemberStatus;
+  /** 승인 대기 인원. 승인된 MANAGER 이상에게만 값이 있다 */
+  pendingCount: number | null;
+  /** 근무 중 인원(본인 포함). pendingCount와 같은 조건 */
+  memberCount: number | null;
 }
 
 export interface StoreCreateRequest {

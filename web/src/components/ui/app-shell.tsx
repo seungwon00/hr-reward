@@ -8,11 +8,14 @@ import { ROLE_LABEL } from '@/lib/storeRole';
 
 // 로그인 이후 화면 공통 레이아웃과 작은 UI 조각. 로그인 화면과 같은 톤(rounded-2xl, violet 포인트)을 쓴다
 
-export function AppShell({ title, description, children }: {
+export function AppShell({ title, description, wide = false, children }: {
   title: React.ReactNode;
   description?: React.ReactNode;
+  /** 카드 그리드처럼 넓게 쓰는 화면 */
+  wide?: boolean;
   children: React.ReactNode;
 }) {
+  const width = wide ? 'max-w-6xl' : 'max-w-4xl';
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -25,7 +28,7 @@ export function AppShell({ title, description, children }: {
   return (
     <div className="min-h-[100dvh] font-geist">
       <header className="border-b border-border">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-6 py-4">
+        <div className={`mx-auto flex ${width} items-center justify-between px-6 py-4`}>
           <Link to="/stores" className="flex items-center gap-2 font-semibold">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-sky-400 text-white">
               <Store className="h-4 w-4" />
@@ -38,7 +41,7 @@ export function AppShell({ title, description, children }: {
           </button>
         </div>
       </header>
-      <main className="mx-auto flex max-w-4xl flex-col gap-8 px-6 py-10">
+      <main className={`mx-auto flex ${width} flex-col gap-8 px-6 py-10`}>
         <div className="flex flex-col gap-2">
           <h1 className="text-4xl font-light tracking-tighter">{title}</h1>
           {description && <p className="text-muted-foreground">{description}</p>}

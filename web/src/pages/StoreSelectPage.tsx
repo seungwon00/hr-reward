@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { KeyRound, Plus, Settings } from 'lucide-react';
+import { ChevronRight, KeyRound, Plus, Settings, Users } from 'lucide-react';
 import type { ErrorView } from '@/api/errorMessage';
 import { getMyStores, type MyStore } from '@/api/store';
 import { AppShell, PendingBadge, RoleBadge } from '@/components/ui/app-shell';
@@ -27,7 +27,7 @@ export default function StoreSelectPage() {
   }, [handleError]);
 
   return (
-    <AppShell title="매장 선택" description="근무할 매장을 선택하세요">
+    <AppShell title="매장 선택" description="근무할 매장을 선택하세요" wide>
       {alert && (
         <p role="alert" className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">{alert}</p>
       )}
@@ -42,7 +42,7 @@ export default function StoreSelectPage() {
 
       {stores && stores.length > 0 && (
         <>
-          <ul className="grid gap-4 sm:grid-cols-2">
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {stores.map((store) => <StoreCard key={store.storeId} store={store} />)}
           </ul>
           <div className="flex flex-wrap gap-3">
@@ -59,9 +59,14 @@ export default function StoreSelectPage() {
   );
 }
 
+const CARD = 'flex h-full flex-col gap-4 rounded-3xl border border-border p-6';
+
+// 관리할 수 있는 매장은 카드 전체가 매장 관리로 가는 링크. 그 외에는 아직 갈 화면이 없어 안내만 보여 준다
 function StoreCard({ store }: { store: MyStore }) {
-  return (
-    <li className="flex flex-col gap-4 rounded-3xl border border-border p-6">
+  const manageable = canManageStore(store.role, store.status);
+
+  const content = (
+    <>
       <div className="flex items-start justify-between gap-3">
         <p className="text-lg font-semibold">{store.name}</p>
         <div className="flex shrink-0 gap-1.5">
@@ -69,14 +74,40 @@ function StoreCard({ store }: { store: MyStore }) {
           <PendingBadge status={store.status} />
         </div>
       </div>
-      {store.status === 'PENDING' ? (
-        <p className="text-sm text-muted-foreground">관리자가 승인하면 이용할 수 있어요.</p>
-      ) : canManageStore(store.role, store.status) ? (
-        <Link to={`/stores/${store.storeId}/manage`} className={`${buttonStyles.primary} flex items-center justify-center gap-2 text-sm`}>
-          <Settings className="h-4 w-4" /> 매장 관리
+
+      {manageable ? (
+        <>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <Users className="h-4 w-4" /> 직원 {store.memberCount ?? 0}명
+            </span>
+            {(store.pendingCount ?? 0) > 0 && (
+              <span className="rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-600">
+                승인 대기 {store.pendingCount}명
+              </span>
+            )}
+          </div>
+          <span className="mt-auto flex items-center gap-1 text-sm font-medium text-violet-600">
+            <Settings className="h-4 w-4" /> 매장 관리 <ChevronRight className="h-4 w-4" />
+          </span>
+        </>
+      ) : (
+        <p className="mt-auto text-sm text-muted-foreground">
+          {store.status === 'PENDING' ? '관리자가 승인하면 이용할 수 있어요.' : '근무 기능은 준비 중이에요.'}
+        </p>
+      )}
+    </>
+  );
+
+  return (
+    <li>
+      {manageable ? (
+        <Link to={`/stores/${store.storeId}/manage`} aria-label={`${store.name} 매장 관리`}
+          className={`${CARD} hover:border-violet-400/70 hover:bg-violet-500/5 transition-colors focus-visible:outline-2 focus-visible:outline-violet-500`}>
+          {content}
         </Link>
       ) : (
-        <p className="text-sm text-muted-foreground">근무 기능은 준비 중이에요.</p>
+        <div className={CARD}>{content}</div>
       )}
     </li>
   );

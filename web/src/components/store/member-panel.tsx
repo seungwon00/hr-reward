@@ -17,32 +17,41 @@ const TABS: { status: MemberStatus; label: string }[] = [
 
 const formatDate = (value: string | null) => (value ? new Date(value).toLocaleDateString('ko-KR') : '-');
 
+type MemberLists = Record<'PENDING' | 'ACTIVE', StoreMember[]>;
+
+const loadLists = async (storeId: number): Promise<MemberLists> => {
+  const [pending, active] = await Promise.all([getMembers(storeId, 'PENDING'), getMembers(storeId, 'ACTIVE')]);
+  return { PENDING: pending, ACTIVE: active };
+};
+
 export function MemberPanel({ storeId, myRole }: { storeId: number; myRole: StoreRole }) {
   const handleError = useApiErrorHandler();
   const [tab, setTab] = useState<MemberStatus>('PENDING');
-  const [members, setMembers] = useState<StoreMember[] | null>(null);
+  // 탭에 인원수를 보여 주려고 두 목록을 함께 불러온다. 승인하면 두 목록이 모두 바뀌므로 동작 후에도 함께 다시 불러온다
+  const [lists, setLists] = useState<MemberLists | null>(null);
   const [error, setError] = useState<ErrorView | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
 
   useEffect(() => {
     let ignore = false;
-    getMembers(storeId, tab)
-      .then((result) => !ignore && setMembers(result))
+    loadLists(storeId)
+      .then((result) => !ignore && setLists(result))
       .catch((e: unknown) => {
         if (ignore) return;
         setError(handleError(e));
-        setMembers([]);
+        setLists({ PENDING: [], ACTIVE: [] });
       });
     return () => {
       ignore = true;
     };
-  }, [handleError, storeId, tab]);
+  }, [handleError, storeId]);
 
   const changeTab = (status: MemberStatus) => {
-    setMembers(null);
     setError(null);
     setTab(status);
   };
+
+  const members = lists ? lists[tab as keyof MemberLists] : null;
 
   const act = async (memberId: number, action: () => Promise<unknown>, confirmMessage?: string) => {
     if (confirmMessage && !window.confirm(confirmMessage)) return;
@@ -50,7 +59,7 @@ export function MemberPanel({ storeId, myRole }: { storeId: number; myRole: Stor
     setBusyId(memberId);
     try {
       await action();
-      setMembers(await getMembers(storeId, tab));
+      setLists(await loadLists(storeId));
     } catch (e) {
       setError(handleError(e));
     } finally {
@@ -67,6 +76,7 @@ export function MemberPanel({ storeId, myRole }: { storeId: number; myRole: Stor
             tab === status ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground'
           }`}>
           {label}
+          {lists && <span className="ml-1.5 tabular-nums text-violet-600">{lists[status as keyof MemberLists].length}</span>}
         </button>
       ))}
     </div>
@@ -94,7 +104,8 @@ export function MemberPanel({ storeId, myRole }: { storeId: number; myRole: Stor
                   <div className="flex flex-col gap-1">
                     <div className="flex items-center gap-2">
                       <span className="font-medium">{member.name}</span>
-                      <RoleBadge role={member.role} />
+                      {/* 신청자는 항상 직원으로 들어오므로 승인 대기 목록에서는 역할 배지를 생략 */}
+                      {member.status !== 'PENDING' && <RoleBadge role={member.role} />}
                     </div>
                     <span className="text-xs text-muted-foreground">
                       {member.status === 'PENDING' ? `신청 ${formatDate(member.createdAt)}` : `승인 ${formatDate(member.approvedAt)}`}
@@ -104,7 +115,7 @@ export function MemberPanel({ storeId, myRole }: { storeId: number; myRole: Stor
                   <div className="flex flex-wrap gap-2">
                     {member.status === 'PENDING' && (
                       <>
-                        <button type="button" disabled={busy} className={buttonStyles.secondary}
+                        <button type="button" disabled={busy} className={buttonStyles.primarySmall}
                           onClick={() => act(id, () => approveMember(storeId, id))}>승인</button>
                         <button type="button" disabled={busy} className={buttonStyles.danger}
                           onClick={() => act(id, () => rejectMember(storeId, id), `${member.name}님의 가입 신청을 거절할까요?`)}>거절</button>
