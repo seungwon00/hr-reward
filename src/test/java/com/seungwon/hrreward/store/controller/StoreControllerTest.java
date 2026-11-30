@@ -67,6 +67,41 @@ class StoreControllerTest extends StoreApiTestSupport {
     }
 
     @Test
+    void myStoresShowsMemberCountsToManagersOnly() throws Exception {
+        Long owner = createUser();
+        Long manager = createUser();
+        Long employee = createUser();
+        Long storeId = createStore(owner);
+        addActiveManager(storeId, owner, manager);
+        addActiveEmployee(storeId, owner, employee);
+        join(createUser(), issueCode(storeId, owner));
+        join(createUser(), issueCode(storeId, owner));
+        Long rejected = join(createUser(), issueCode(storeId, owner));
+        postAs(owner, membersUrl(storeId) + "/" + rejected + "/reject").andExpect(status().isOk());
+
+        // ACTIVE: owner, manager, employee = 3 / PENDING: 2 (거절은 제외)
+        getAs(owner, "/api/v1/me/stores")
+                .andExpect(jsonPath("$[0].pendingCount").value(2))
+                .andExpect(jsonPath("$[0].memberCount").value(3));
+        getAs(manager, "/api/v1/me/stores")
+                .andExpect(jsonPath("$[0].pendingCount").value(2))
+                .andExpect(jsonPath("$[0].memberCount").value(3));
+        getAs(employee, "/api/v1/me/stores")
+                .andExpect(jsonPath("$[0].pendingCount").doesNotExist())
+                .andExpect(jsonPath("$[0].memberCount").doesNotExist());
+    }
+
+    @Test
+    void storeWithoutApplicantsHasZeroPendingCount() throws Exception {
+        Long owner = createUser();
+        createStore(owner);
+
+        getAs(owner, "/api/v1/me/stores")
+                .andExpect(jsonPath("$[0].pendingCount").value(0))
+                .andExpect(jsonPath("$[0].memberCount").value(1));
+    }
+
+    @Test
     void closedStoreIsHiddenFromMyStores() throws Exception {
         Long owner = createUser();
         Long storeId = createStore(owner);

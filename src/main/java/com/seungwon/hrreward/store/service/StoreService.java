@@ -3,11 +3,13 @@ package com.seungwon.hrreward.store.service;
 import com.seungwon.hrreward.store.domain.Store;
 import com.seungwon.hrreward.store.domain.StoreMember;
 import com.seungwon.hrreward.store.domain.StoreMemberStatus;
+import com.seungwon.hrreward.store.domain.StoreRole;
 import com.seungwon.hrreward.store.domain.StoreStatus;
 import com.seungwon.hrreward.store.dto.request.StoreCreateRequest;
 import com.seungwon.hrreward.store.dto.response.MyStoreResponse;
 import com.seungwon.hrreward.store.dto.response.StoreCreateResponse;
 import com.seungwon.hrreward.store.repository.StoreMemberRepository;
+import com.seungwon.hrreward.store.repository.StoreMemberRepository.StatusCount;
 import com.seungwon.hrreward.store.repository.StoreRepository;
 import com.seungwon.hrreward.user.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -16,6 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional(readOnly = true)
@@ -40,8 +44,34 @@ public class StoreService {
     }
 
     public List<MyStoreResponse> getMyStores(Long userId) {
-        return storeMemberRepository.findByUserWithStore(userId, VISIBLE_STATUSES, StoreStatus.ACTIVE).stream()
-                .map(MyStoreResponse::from)
+        List<StoreMember> memberships =
+                storeMemberRepository.findByUserWithStore(userId, VISIBLE_STATUSES, StoreStatus.ACTIVE);
+
+        // 인원 수는 관리 권한이 있는 매장에만 내려준다 (storeAuth의 MANAGER 조건과 같음)
+        List<Long> managedStoreIds = memberships.stream()
+                .filter(StoreService::canManage)
+                .map(m -> m.getStore().getId())
                 .toList();
+        Map<Long, Map<StoreMemberStatus, Long>> counts = managedStoreIds.isEmpty()
+                ? Map.of()
+                : storeMemberRepository.countByStoreAndStatus(managedStoreIds, VISIBLE_STATUSES).stream()
+                .collect(Collectors.groupingBy(StatusCount::getStoreId,
+                        Collectors.toMap(StatusCount::getStatus, StatusCount::getCount)));
+
+        return memberships.stream()
+                .map(m -> {
+                    if (!canManage(m)) {
+                        return MyStoreResponse.of(m, null, null);
+                    }
+                    Map<StoreMemberStatus, Long> byStatus = counts.getOrDefault(m.getStore().getId(), Map.of());
+                    return MyStoreResponse.of(m,
+                            byStatus.getOrDefault(StoreMemberStatus.PENDING, 0L).intValue(),
+                            byStatus.getOrDefault(StoreMemberStatus.ACTIVE, 0L).intValue());
+                })
+                .toList();
+    }
+
+    private static boolean canManage(StoreMember member) {
+        return member.getStatus() == StoreMemberStatus.ACTIVE && member.getRole().isAtLeast(StoreRole.MANAGER);
     }
 }

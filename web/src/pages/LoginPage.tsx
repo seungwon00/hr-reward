@@ -25,8 +25,7 @@ export default function LoginPage() {
         },
         formData.get('rememberMe') === 'on',
       );
-      // TODO: 매장 선택 화면으로 변경
-      navigate('/home', { replace: true });
+      navigate('/stores', { replace: true });
     } catch (e) {
       setError(toErrorView(e));
       setSubmitting(false);

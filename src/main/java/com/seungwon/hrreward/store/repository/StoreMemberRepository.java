@@ -34,6 +34,23 @@ public interface StoreMemberRepository extends JpaRepository<StoreMember, Long> 
                                           @Param("statuses") Collection<StoreMemberStatus> statuses,
                                           @Param("storeStatus") StoreStatus storeStatus);
 
+    // 매장·상태별 인원 수 (매장 선택 화면의 승인 대기·직원 수 배지)
+    @Query("""
+            select m.store.id as storeId, m.status as status, count(m) as count from StoreMember m
+            where m.store.id in :storeIds and m.status in :statuses
+            group by m.store.id, m.status
+            """)
+    List<StatusCount> countByStoreAndStatus(@Param("storeIds") Collection<Long> storeIds,
+                                            @Param("statuses") Collection<StoreMemberStatus> statuses);
+
+    interface StatusCount {
+        Long getStoreId();
+
+        StoreMemberStatus getStatus();
+
+        Long getCount();
+    }
+
     @Query("""
             select m from StoreMember m join fetch m.user
             where m.store.id = :storeId and (:status is null or m.status = :status)

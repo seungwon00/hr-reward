@@ -93,6 +93,24 @@ const FeatureCard = ({ feature, delay }: { feature: Feature; delay: string }) =>
   );
 };
 
+// 왼쪽 폼 + 오른쪽 소개 영역. 매장 만들기·초대 코드 가입처럼 폼 하나인 화면에서 쓴다
+export const FormLayout = ({ title, description, children }: {
+  title: React.ReactNode;
+  description: React.ReactNode;
+  children: React.ReactNode;
+}) => (
+  <div className="min-h-[100dvh] md:h-[100dvh] flex flex-col md:flex-row font-geist w-full">
+    <section className="flex-1 flex items-center justify-center p-8 md:overflow-y-auto">
+      <div className="w-full max-w-md flex flex-col gap-6">
+        <h1 className="animate-element animate-delay-100 text-4xl md:text-5xl font-light tracking-tighter leading-tight">{title}</h1>
+        <p className="animate-element animate-delay-200 text-muted-foreground">{description}</p>
+        {children}
+      </div>
+    </section>
+    <AuthHero />
+  </div>
+);
+
 // 외부 이미지 대신 그라데이션 배경 사용
 export const AuthHero = () => (
   <section className="hidden md:block flex-1 relative p-4">
