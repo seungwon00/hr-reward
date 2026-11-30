@@ -92,11 +92,13 @@ public class StoreMemberService {
         return StoreMemberResponse.from(member);
     }
 
-    // 관리자가 직원을 퇴사 처리. OWNER는 도메인 규칙(resign)에서 거부한다
+    // 관리자가 직원을 퇴사 처리. 대상 역할 제한은 도메인 규칙(resignBy)에서 확인한다
     @Transactional
-    public StoreMemberResponse resign(Long storeId, Long memberId) {
+    public StoreMemberResponse resign(Long storeId, Long memberId, Long actorUserId) {
+        StoreRole actorRole = memberRepository.findRole(storeId, actorUserId, StoreMemberStatus.ACTIVE)
+                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN));
         StoreMember member = findMember(storeId, memberId);
-        member.resign();
+        member.resignBy(actorRole);
         return StoreMemberResponse.from(member);
     }
 

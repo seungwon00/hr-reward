@@ -86,6 +86,15 @@ public class StoreMember extends BaseTimeEntity {
         this.status = StoreMemberStatus.LEFT;
     }
 
+    // 관리자가 다른 직원을 퇴사 처리. 자기보다 낮은 역할만 대상이 된다 (OWNER → MANAGER·EMPLOYEE, MANAGER → EMPLOYEE).
+    // OWNER 대상은 역할 비교보다 "소유자는 퇴사 불가"(M002)가 더 정확한 사유라 resign()에 맡긴다
+    public void resignBy(StoreRole actorRole) {
+        if (role != StoreRole.OWNER && !actorRole.isHigherThan(role)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+        resign();
+    }
+
     // UNIQUE(store_id, user_id) 때문에 재가입은 기존 행을 재사용. 이전 역할은 이어받지 않는다
     public void reapply() {
         if (status != StoreMemberStatus.REJECTED && status != StoreMemberStatus.LEFT) {

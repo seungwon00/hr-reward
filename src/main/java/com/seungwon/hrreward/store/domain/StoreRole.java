@@ -13,4 +13,8 @@ public enum StoreRole {
     public boolean isAtLeast(StoreRole required) {
         return level >= required.level;
     }
+
+    public boolean isHigherThan(StoreRole other) {
+        return level > other.level;
+    }
 }
