@@ -3,6 +3,7 @@ package com.seungwon.hrreward.global.exception;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -63,6 +64,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ErrorResponse> handleNoResource(NoResourceFoundException e) {
         return toResponse(ErrorCode.RESOURCE_NOT_FOUND, List.of());
+    }
+
+    // @PreAuthorize 거부. 처리하지 않으면 아래 Exception 핸들러에 잡혀 500이 된다
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException e) {
+        return toResponse(ErrorCode.FORBIDDEN, List.of());
     }
 
     @ExceptionHandler(Exception.class)

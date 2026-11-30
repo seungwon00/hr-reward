@@ -28,8 +28,8 @@ public class Store extends BaseTimeEntity {
     @Column(name = "name", nullable = false, length = 100)
     private String name;
 
-    // 하이픈 없는 숫자 10자리
-    @Column(name = "business_number", unique = true, length = 10)
+    // 하이픈 없는 숫자 10자리. 진위 확인 전이라 유니크 아님 (V2)
+    @Column(name = "business_number", length = 10)
     private String businessNumber;
 
     @Column(name = "address", length = 255)

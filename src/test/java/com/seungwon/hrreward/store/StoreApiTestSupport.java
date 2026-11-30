@@ -1,0 +1,132 @@
+package com.seungwon.hrreward.store;
+
+import com.jayway.jsonpath.JsonPath;
+import com.seungwon.hrreward.TestcontainersConfiguration;
+import com.seungwon.hrreward.global.auth.JwtTokenProvider;
+import com.seungwon.hrreward.user.domain.User;
+import com.seungwon.hrreward.user.repository.UserRepository;
+import org.junit.jupiter.api.AfterEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+// 매장 API 통합 테스트 공통: 실제 JWT로 인증하고, 테스트마다 매장 관련 데이터를 지운다
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+public abstract class StoreApiTestSupport {
+
+    private static final AtomicInteger SEQ = new AtomicInteger();
+
+    @Autowired
+    protected MockMvc mockMvc;
+
+    @Autowired
+    protected JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private JwtTokenProvider jwtTokenProvider;
+
+    @AfterEach
+    void cleanUpStoreData() {
+        jdbcTemplate.update("DELETE FROM store_invitations");
+        jdbcTemplate.update("DELETE FROM store_members");
+        jdbcTemplate.update("DELETE FROM stores");
+        jdbcTemplate.update("DELETE FROM users");
+    }
+
+    protected Long createUser() {
+        int n = SEQ.incrementAndGet();
+        return userRepository.save(User.create("user" + n + "@test.com", "hash", "직원" + n, "01012345678")).getId();
+    }
+
+    protected ResultActions getAs(Long userId, String url) throws Exception {
+        return perform(get(url), userId);
+    }
+
+    protected ResultActions postAs(Long userId, String url) throws Exception {
+        return perform(post(url), userId);
+    }
+
+    protected ResultActions postAs(Long userId, String url, String json) throws Exception {
+        return perform(post(url).contentType(MediaType.APPLICATION_JSON).content(json), userId);
+    }
+
+    protected ResultActions patchAs(Long userId, String url, String json) throws Exception {
+        return perform(patch(url).contentType(MediaType.APPLICATION_JSON).content(json), userId);
+    }
+
+    protected ResultActions deleteAs(Long userId, String url) throws Exception {
+        return perform(delete(url), userId);
+    }
+
+    private ResultActions perform(MockHttpServletRequestBuilder builder, Long userId) throws Exception {
+        return mockMvc.perform(builder.header(HttpHeaders.AUTHORIZATION,
+                "Bearer " + jwtTokenProvider.createAccessToken(userId)));
+    }
+
+    protected Long createStore(Long ownerId) throws Exception {
+        String body = postAs(ownerId, "/api/v1/stores", "{\"name\":\"매장" + SEQ.incrementAndGet() + "\"}")
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(body, "$.storeId")).longValue();
+    }
+
+    protected String issueCode(Long storeId, Long managerId, String json) throws Exception {
+        String body = postAs(managerId, "/api/v1/stores/" + storeId + "/invitation", json)
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.code");
+    }
+
+    protected String issueCode(Long storeId, Long managerId) throws Exception {
+        return issueCode(storeId, managerId, "{}");
+    }
+
+    protected Long join(Long userId, String code) throws Exception {
+        String body = postAs(userId, "/api/v1/stores/join", "{\"code\":\"" + code + "\"}")
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(body, "$.memberId")).longValue();
+    }
+
+    // 초대 코드 발급 → 가입 신청 → 승인까지 마친 ACTIVE 직원
+    protected Long addActiveEmployee(Long storeId, Long ownerId, Long userId) throws Exception {
+        Long memberId = join(userId, issueCode(storeId, ownerId));
+        postAs(ownerId, membersUrl(storeId) + "/" + memberId + "/approve").andExpect(status().isOk());
+        return memberId;
+    }
+
+    protected Long addActiveManager(Long storeId, Long ownerId, Long userId) throws Exception {
+        Long memberId = addActiveEmployee(storeId, ownerId, userId);
+        patchAs(ownerId, membersUrl(storeId) + "/" + memberId + "/role", "{\"role\":\"MANAGER\"}")
+                .andExpect(status().isOk());
+        return memberId;
+    }
+
+    protected static String membersUrl(Long storeId) {
+        return "/api/v1/stores/" + storeId + "/members";
+    }
+
+    protected static String invitationUrl(Long storeId) {
+        return "/api/v1/stores/" + storeId + "/invitation";
+    }
+}
