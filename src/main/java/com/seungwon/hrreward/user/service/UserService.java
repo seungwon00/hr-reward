@@ -40,6 +40,11 @@ public class UserService {
         }
     }
 
+    // 다른 도메인에서 연관관계를 걸 때 사용. 인증된 userId(FK로 존재 보장)에만 사용한다
+    public User getReference(Long userId) {
+        return userRepository.getReferenceById(userId);
+    }
+
     // 이메일 없음, 비밀번호 불일치, 소셜 전용 계정, 탈퇴 회원 모두 같은 에러로 응답한다
     public Long authenticate(String email, String rawPassword) {
         User user = userRepository.findByEmail(email).orElse(null);

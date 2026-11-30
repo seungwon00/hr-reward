@@ -29,16 +29,21 @@ public enum ErrorCode {
 
     // Store
     STORE_ALREADY_CLOSED(HttpStatus.CONFLICT, "S001", "이미 폐업 처리된 매장입니다."),
+    STORE_CLOSED(HttpStatus.CONFLICT, "S003", "폐업한 매장입니다."),
 
     // Store member
     INVALID_MEMBER_STATUS(HttpStatus.CONFLICT, "M001", "현재 직원 상태에서는 처리할 수 없습니다."),
     OWNER_CANNOT_RESIGN(HttpStatus.CONFLICT, "M002", "매장 소유자는 퇴사 처리할 수 없습니다."),
     OWNER_ROLE_NOT_CHANGEABLE(HttpStatus.CONFLICT, "M003", "소유자 역할로 변경하거나 소유자의 역할을 변경할 수 없습니다."),
+    ALREADY_STORE_MEMBER(HttpStatus.CONFLICT, "M004", "이미 소속되어 있거나 가입 신청 중인 매장입니다."),
+    MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "M005", "직원을 찾을 수 없습니다."),
 
     // Store invitation
     INVITATION_REVOKED(HttpStatus.CONFLICT, "I001", "폐기된 초대 코드입니다."),
     INVITATION_EXPIRED(HttpStatus.CONFLICT, "I002", "만료된 초대 코드입니다."),
-    INVITATION_EXHAUSTED(HttpStatus.CONFLICT, "I003", "사용 횟수를 모두 소진한 초대 코드입니다.");
+    INVITATION_EXHAUSTED(HttpStatus.CONFLICT, "I003", "사용 횟수를 모두 소진한 초대 코드입니다."),
+    INVITATION_NOT_FOUND(HttpStatus.NOT_FOUND, "I004", "유효한 초대 코드가 없습니다."),
+    INVITATION_CONFLICT(HttpStatus.CONFLICT, "I005", "초대 코드가 동시에 변경되었습니다. 다시 시도해 주세요.");
 
     private final HttpStatus status;
     private final String code;
