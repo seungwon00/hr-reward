@@ -52,6 +52,18 @@ export const PasswordField = ({ label, id, className, ...inputProps }: FieldProp
   );
 };
 
+export const FormError = ({ message, details = [] }: { message?: string | null; details?: string[] }) =>
+  message ? (
+    <div role="alert" className="text-sm text-destructive">
+      <p>{message}</p>
+      {details.length > 0 && (
+        <ul className="mt-1 list-disc pl-5">
+          {details.map((detail) => <li key={detail}>{detail}</li>)}
+        </ul>
+      )}
+    </div>
+  ) : null;
+
 interface Feature {
   icon: LucideIcon;
   title: string;

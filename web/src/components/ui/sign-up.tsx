@@ -1,10 +1,12 @@
 import React from 'react';
-import { AuthHero, Field, PasswordField } from '@/components/ui/auth-shared';
+import { AuthHero, Field, FormError, PasswordField } from '@/components/ui/auth-shared';
 
 interface SignUpPageProps {
   title?: React.ReactNode;
   description?: React.ReactNode;
   errorMessage?: string | null;
+  errorDetails?: string[];
+  submitting?: boolean;
   onSignUp?: (event: React.FormEvent<HTMLFormElement>) => void;
   onSignIn?: () => void;
 }
@@ -13,6 +15,8 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
   title = <span className="font-light text-foreground tracking-tighter">회원가입</span>,
   description = '계정을 만들고 매장 관리를 시작하세요',
   errorMessage,
+  errorDetails,
+  submitting = false,
   onSignUp,
   onSignIn,
 }) => (
@@ -55,12 +59,10 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
               placeholder="비밀번호를 한 번 더 입력하세요" autoComplete="new-password" minLength={8} required
             />
 
-            {errorMessage && (
-              <p role="alert" className="text-sm text-destructive">{errorMessage}</p>
-            )}
+            <FormError message={errorMessage} details={errorDetails} />
 
-            <button type="submit" className="animate-element animate-delay-600 w-full rounded-2xl bg-primary py-4 font-medium text-primary-foreground hover:bg-primary/90 transition-colors">
-              회원가입
+            <button type="submit" disabled={submitting} className="animate-element animate-delay-600 w-full rounded-2xl bg-primary py-4 font-medium text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-60">
+              {submitting ? '가입 중...' : '회원가입'}
             </button>
           </form>
 

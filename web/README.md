@@ -1,5 +1,17 @@
 # React + TypeScript + Vite
 
+## 환경변수
+
+| 이름 | 설명 | 로컬 예시 |
+| --- | --- | --- |
+| `VITE_API_BASE_URL` | 백엔드 API 기본 주소 | `http://localhost:8080` |
+
+`web/.env.development.local` 파일(Git 제외)에 아래처럼 적고 `npm run dev`를 실행한다.
+
+```
+VITE_API_BASE_URL=http://localhost:8080
+```
+
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
 Currently, two official plugins are available:
