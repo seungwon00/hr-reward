@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { logout } from '@/api/auth';
+import { login, logout } from '@/api/auth';
 import { ApiError, apiRequest } from '@/api/client';
 import { tokenStore } from '@/api/tokenStore';
+import { stubWebStorage } from '@/test/memoryStorage';
+
+const REFRESH_KEY = 'hr-reward.refreshToken';
 
 const BASE = 'http://api.test';
 
@@ -28,12 +31,7 @@ const callsTo = (fetchMock: ReturnType<typeof mockFetch>, path: string) =>
   fetchMock.mock.calls.filter(([url]) => url === BASE + path);
 
 beforeEach(() => {
-  const store = new Map<string, string>();
-  vi.stubGlobal('localStorage', {
-    getItem: (k: string) => store.get(k) ?? null,
-    setItem: (k: string, v: string) => void store.set(k, v),
-    removeItem: (k: string) => void store.delete(k),
-  });
+  stubWebStorage();
   vi.stubEnv('VITE_API_BASE_URL', BASE);
   tokenStore.clear();
 });
@@ -89,6 +87,22 @@ describe('apiRequest', () => {
     expect(tokenStore.getRefreshToken()).toBe('refresh-2');
   });
 
+  it.each([true, false])('재발급한 Refresh Token은 기존 저장소에 저장한다 (로그인 유지: %s)', async (rememberMe) => {
+    tokenStore.save({ accessToken: 'expired', refreshToken: 'refresh-1' }, rememberMe);
+    mockFetch((path, init) => {
+      if (path === '/api/v1/auth/reissue') {
+        return json(200, { accessToken: 'access-2', refreshToken: 'refresh-2', tokenType: 'Bearer', accessTokenExpiresIn: 1800 });
+      }
+      return authHeader(init) === 'Bearer access-2' ? json(200, {}) : unauthorized();
+    });
+
+    await apiRequest('/api/v1/me');
+
+    const [kept, other] = rememberMe ? [localStorage, sessionStorage] : [sessionStorage, localStorage];
+    expect(kept.getItem(REFRESH_KEY)).toBe('refresh-2');
+    expect(other.getItem(REFRESH_KEY)).toBeNull();
+  });
+
   it('재시도도 401이면 더 재발급하지 않고 에러를 던진다', async () => {
     tokenStore.save({ accessToken: 'expired', refreshToken: 'refresh-1' });
     const fetchMock = mockFetch((path) => path === '/api/v1/auth/reissue'
@@ -142,6 +156,29 @@ describe('apiRequest', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
 
     await expect(apiRequest('/api/v1/me')).rejects.toMatchObject({ status: 0, code: 'NETWORK_ERROR' });
+  });
+});
+
+describe('login', () => {
+  const tokenBody = { accessToken: 'access-1', refreshToken: 'refresh-1', tokenType: 'Bearer', accessTokenExpiresIn: 1800 };
+
+  it('로그인 유지를 체크하면 localStorage에 저장하고, rememberMe는 서버로 보내지 않는다', async () => {
+    const fetchMock = mockFetch(() => json(200, tokenBody));
+
+    await login({ email: 'user@test.com', password: 'password123!' }, true);
+
+    expect(bodyOf(fetchMock.mock.calls[0][1])).toEqual({ email: 'user@test.com', password: 'password123!' });
+    expect(localStorage.getItem(REFRESH_KEY)).toBe('refresh-1');
+    expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull();
+  });
+
+  it('로그인 유지를 체크하지 않으면 sessionStorage에 저장한다', async () => {
+    mockFetch(() => json(200, tokenBody));
+
+    await login({ email: 'user@test.com', password: 'password123!' }, false);
+
+    expect(sessionStorage.getItem(REFRESH_KEY)).toBe('refresh-1');
+    expect(localStorage.getItem(REFRESH_KEY)).toBeNull();
   });
 });
 

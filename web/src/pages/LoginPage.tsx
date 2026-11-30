@@ -18,10 +18,13 @@ export default function LoginPage() {
     setSubmitting(true);
 
     try {
-      await login({
-        email: String(formData.get('email') ?? ''),
-        password: String(formData.get('password') ?? ''),
-      });
+      await login(
+        {
+          email: String(formData.get('email') ?? ''),
+          password: String(formData.get('password') ?? ''),
+        },
+        formData.get('rememberMe') === 'on',
+      );
       // TODO: 매장 선택 화면으로 변경
       navigate('/home', { replace: true });
     } catch (e) {

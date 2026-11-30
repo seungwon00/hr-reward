@@ -21,9 +21,10 @@ export function signUp(request: SignUpRequest): Promise<SignUpResponse> {
   return apiRequest<SignUpResponse>('/api/v1/auth/signup', { method: 'POST', body: request, auth: false });
 }
 
-export async function login(request: LoginRequest): Promise<void> {
+// rememberMe: "로그인 유지". 서버로 보내지 않고 Refresh Token 저장 위치만 정한다
+export async function login(request: LoginRequest, rememberMe: boolean): Promise<void> {
   const tokens = await apiRequest<TokenResponse>('/api/v1/auth/login', { method: 'POST', body: request, auth: false });
-  tokenStore.save(tokens);
+  tokenStore.save(tokens, rememberMe);
 }
 
 export function isLoggedIn(): boolean {
