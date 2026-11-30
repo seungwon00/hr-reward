@@ -1,9 +1,9 @@
-// 인증 API 호출 함수. 백엔드 API가 준비되면 console.log 대신 fetch로 교체한다.
+import { ApiError, apiRequest, reissue, type TokenResponse } from '@/api/client';
+import { tokenStore } from '@/api/tokenStore';
 
 export interface LoginRequest {
   email: string;
   password: string;
-  rememberMe: boolean;
 }
 
 export interface SignUpRequest {
@@ -13,17 +13,46 @@ export interface SignUpRequest {
   password: string;
 }
 
-export async function login(request: LoginRequest): Promise<void> {
-  // TODO: POST /api/v1/auth/login
-  // const res = await fetch('/api/v1/auth/login', {
-  //   method: 'POST',
-  //   headers: { 'Content-Type': 'application/json' },
-  //   body: JSON.stringify(request),
-  // });
-  console.log('[api] POST /api/v1/auth/login', { ...request, password: '***' });
+export interface SignUpResponse {
+  userId: number;
 }
 
-export async function signUp(request: SignUpRequest): Promise<void> {
-  // TODO: 회원가입 API 엔드포인트 확정 후 연결
-  console.log('[api] signUp', { ...request, password: '***' });
+export function signUp(request: SignUpRequest): Promise<SignUpResponse> {
+  return apiRequest<SignUpResponse>('/api/v1/auth/signup', { method: 'POST', body: request, auth: false });
+}
+
+// rememberMe: "로그인 유지". 서버로 보내지 않고 Refresh Token 저장 위치만 정한다
+export async function login(request: LoginRequest, rememberMe: boolean): Promise<void> {
+  const tokens = await apiRequest<TokenResponse>('/api/v1/auth/login', { method: 'POST', body: request, auth: false });
+  tokenStore.save(tokens, rememberMe);
+}
+
+export function isLoggedIn(): boolean {
+  return tokenStore.getRefreshToken() !== null;
+}
+
+// 서버에서 Refresh Token을 폐기한다. 서버 호출이 실패해도 이 브라우저의 토큰은 항상 지운다.
+export async function logout(): Promise<void> {
+  // 재발급하면 Refresh Token이 바뀌므로 요청 본문을 매번 새로 만든다 (apiRequest의 자동 재시도 대신 직접 처리)
+  const request = () =>
+    apiRequest<void>('/api/v1/auth/logout', {
+      method: 'POST',
+      body: { refreshToken: tokenStore.getRefreshToken() },
+      retryOnUnauthorized: false,
+    });
+
+  try {
+    if (!tokenStore.getRefreshToken()) return;
+    try {
+      await request();
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 401)) throw error;
+      await reissue();
+      await request();
+    }
+  } catch (error) {
+    console.warn('[auth] 서버 로그아웃 실패, 로컬 토큰만 삭제합니다.', error);
+  } finally {
+    tokenStore.clear();
+  }
 }
