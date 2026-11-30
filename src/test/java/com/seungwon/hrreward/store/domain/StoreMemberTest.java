@@ -6,6 +6,7 @@ import com.seungwon.hrreward.user.domain.User;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.time.LocalDateTime;
@@ -95,6 +96,34 @@ class StoreMemberTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"OWNER, MANAGER", "OWNER, EMPLOYEE", "MANAGER, EMPLOYEE"})
+    void resignByLowerRoleOnly(StoreRole actor, StoreRole target) {
+        StoreMember member = activeMember(target);
+
+        member.resignBy(actor);
+
+        assertThat(member.getStatus()).isEqualTo(StoreMemberStatus.LEFT);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"MANAGER, MANAGER", "EMPLOYEE, EMPLOYEE", "EMPLOYEE, MANAGER"})
+    void cannotResignSameOrHigherRole(StoreRole actor, StoreRole target) {
+        StoreMember member = activeMember(target);
+
+        assertError(() -> member.resignBy(actor), ErrorCode.FORBIDDEN);
+        assertThat(member.getStatus()).isEqualTo(StoreMemberStatus.ACTIVE);
+    }
+
+    @ParameterizedTest
+    @EnumSource(StoreRole.class)
+    void ownerCannotBeResignedByAnyone(StoreRole actor) {
+        StoreMember owner = owner();
+
+        assertError(() -> owner.resignBy(actor), ErrorCode.OWNER_CANNOT_RESIGN);
+        assertThat(owner.getStatus()).isEqualTo(StoreMemberStatus.ACTIVE);
+    }
+
+    @ParameterizedTest
     @EnumSource(value = StoreMemberStatus.class, names = {"REJECTED", "LEFT"})
     void rejectedOrLeftMemberCanReapply(StoreMemberStatus status) {
         StoreMember member = member(status);
@@ -164,6 +193,14 @@ class StoreMemberTest {
 
     private StoreMember owner() {
         return StoreMember.createOwner(store, user, NOW);
+    }
+
+    private StoreMember activeMember(StoreRole role) {
+        StoreMember member = member(StoreMemberStatus.ACTIVE);
+        if (role != StoreRole.EMPLOYEE) {
+            member.changeRole(role);
+        }
+        return member;
     }
 
     private StoreMember member(StoreMemberStatus status) {

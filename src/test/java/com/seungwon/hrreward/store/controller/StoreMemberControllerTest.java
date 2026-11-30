@@ -3,6 +3,7 @@ package com.seungwon.hrreward.store.controller;
 import com.seungwon.hrreward.store.StoreApiTestSupport;
 import org.junit.jupiter.api.Test;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -82,6 +83,36 @@ class StoreMemberControllerTest extends StoreApiTestSupport {
     }
 
     @Test
+    void ownerCanResignManager() throws Exception {
+        Long owner = createUser();
+        Long storeId = createStore(owner);
+        Long manager = addActiveManager(storeId, owner, createUser());
+
+        postAs(owner, membersUrl(storeId) + "/" + manager + "/resign")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("LEFT"));
+    }
+
+    @Test
+    void managerCannotResignAnotherManager() throws Exception {
+        Long owner = createUser();
+        Long manager = createUser();
+        Long storeId = createStore(owner);
+        Long managerMemberId = addActiveManager(storeId, owner, manager);
+        Long otherManager = addActiveManager(storeId, owner, createUser());
+
+        postAs(manager, membersUrl(storeId) + "/" + otherManager + "/resign")
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("C005"));
+        // 자기 자신도 같은 역할이므로 이 API로는 불가 (본인은 /leave 사용)
+        postAs(manager, membersUrl(storeId) + "/" + managerMemberId + "/resign")
+                .andExpect(status().isForbidden());
+
+        assertThat(memberStatus(otherManager)).isEqualTo("ACTIVE");
+        assertThat(memberStatus(managerMemberId)).isEqualTo("ACTIVE");
+    }
+
+    @Test
     void employeeCanLeaveButOwnerCannot() throws Exception {
         Long owner = createUser();
         Long employee = createUser();
@@ -109,5 +140,9 @@ class StoreMemberControllerTest extends StoreApiTestSupport {
         postAs(ownerA, membersUrl(storeA) + "/" + memberOfB + "/approve")
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("M005"));
+    }
+
+    private String memberStatus(Long memberId) {
+        return jdbcTemplate.queryForObject("SELECT status FROM store_members WHERE id = ?", String.class, memberId);
     }
 }

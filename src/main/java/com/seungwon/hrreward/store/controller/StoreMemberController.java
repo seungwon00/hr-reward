@@ -7,6 +7,7 @@ import com.seungwon.hrreward.store.service.StoreMemberService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -46,8 +47,9 @@ public class StoreMemberController {
 
     @PostMapping("/{memberId}/resign")
     @PreAuthorize("@storeAuth.hasRole(#storeId, 'MANAGER')")
-    public StoreMemberResponse resign(@PathVariable Long storeId, @PathVariable Long memberId) {
-        return memberService.resign(storeId, memberId);
+    public StoreMemberResponse resign(@PathVariable Long storeId, @PathVariable Long memberId,
+                                      @AuthenticationPrincipal Long userId) {
+        return memberService.resign(storeId, memberId, userId);
     }
 
     @PatchMapping("/{memberId}/role")

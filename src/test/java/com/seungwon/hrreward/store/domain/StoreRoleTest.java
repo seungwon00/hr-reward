@@ -16,4 +16,14 @@ class StoreRoleTest {
     void higherRoleIncludesLowerRole(StoreRole role, StoreRole required, boolean expected) {
         assertThat(role.isAtLeast(required)).isEqualTo(expected);
     }
+
+    @ParameterizedTest
+    @CsvSource({
+            "OWNER, OWNER, false", "OWNER, MANAGER, true", "OWNER, EMPLOYEE, true",
+            "MANAGER, OWNER, false", "MANAGER, MANAGER, false", "MANAGER, EMPLOYEE, true",
+            "EMPLOYEE, OWNER, false", "EMPLOYEE, MANAGER, false", "EMPLOYEE, EMPLOYEE, false",
+    })
+    void higherThanIsStrict(StoreRole role, StoreRole other, boolean expected) {
+        assertThat(role.isHigherThan(other)).isEqualTo(expected);
+    }
 }
