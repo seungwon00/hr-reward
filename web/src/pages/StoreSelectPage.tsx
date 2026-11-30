@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { KeyRound, Plus, Settings } from 'lucide-react';
-import { isSessionExpired, toErrorView, type ErrorView } from '@/api/errorMessage';
+import type { ErrorView } from '@/api/errorMessage';
 import { getMyStores, type MyStore } from '@/api/store';
 import { AppShell, PendingBadge, RoleBadge } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import { canManageStore } from '@/lib/storeRole';
+import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
 export default function StoreSelectPage() {
-  const navigate = useNavigate();
-  const notice = (useLocation().state as { notice?: string } | null)?.notice;
+  const handleError = useApiErrorHandler();
+  // notice: 가입 신청 완료 등 안내, alert: 다른 화면에서 403으로 돌아온 경우
+  const { notice, alert } = (useLocation().state as { notice?: string; alert?: string } | null) ?? {};
   const [stores, setStores] = useState<MyStore[] | null>(null);
   const [error, setError] = useState<ErrorView | null>(null);
 
@@ -18,17 +20,17 @@ export default function StoreSelectPage() {
     let ignore = false;
     getMyStores()
       .then((result) => !ignore && setStores(result))
-      .catch((e: unknown) => {
-        if (isSessionExpired(e)) navigate('/login', { replace: true });
-        else if (!ignore) setError(toErrorView(e));
-      });
+      .catch((e: unknown) => !ignore && setError(handleError(e)));
     return () => {
       ignore = true;
     };
-  }, [navigate]);
+  }, [handleError]);
 
   return (
     <AppShell title="매장 선택" description="근무할 매장을 선택하세요">
+      {alert && (
+        <p role="alert" className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">{alert}</p>
+      )}
       {notice && (
         <p role="status" className="rounded-2xl bg-violet-500/10 px-4 py-3 text-sm text-violet-600">{notice}</p>
       )}

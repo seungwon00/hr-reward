@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { ApiError } from '@/api/client';
-import { toErrorView, type ErrorView } from '@/api/errorMessage';
+import type { ErrorView } from '@/api/errorMessage';
 import { getInvitation, issueInvitation, revokeInvitation, type Invitation } from '@/api/store';
 import { Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError, GlassInputWrapper } from '@/components/ui/auth-shared';
+import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
 const formatDateTime = (value: string) =>
   new Date(value).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
 
 export function InvitationPanel({ storeId }: { storeId: number }) {
+  const handleError = useApiErrorHandler();
   // undefined: 불러오는 중, null: 활성 코드 없음
   const [invitation, setInvitation] = useState<Invitation | null | undefined>(undefined);
   const [error, setError] = useState<ErrorView | null>(null);
@@ -26,12 +28,12 @@ export function InvitationPanel({ storeId }: { storeId: number }) {
       .catch((e: unknown) => {
         if (ignore) return;
         if (e instanceof ApiError && e.code === 'I004') setInvitation(null);
-        else setError(toErrorView(e));
+        else setError(handleError(e));
       });
     return () => {
       ignore = true;
     };
-  }, [storeId]);
+  }, [handleError, storeId]);
 
   const run = async (action: () => Promise<void>) => {
     setError(null);
@@ -39,7 +41,7 @@ export function InvitationPanel({ storeId }: { storeId: number }) {
     try {
       await action();
     } catch (e) {
-      setError(toErrorView(e));
+      setError(handleError(e));
     } finally {
       setBusy(false);
     }

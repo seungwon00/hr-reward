@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
-import { isSessionExpired, toErrorView, type ErrorView } from '@/api/errorMessage';
+import { Link, Navigate, useParams } from 'react-router';
+import { FORBIDDEN_MESSAGE, type ErrorView } from '@/api/errorMessage';
 import { getMyStores, type MyStore } from '@/api/store';
 import { InvitationPanel } from '@/components/store/invitation-panel';
 import { MemberPanel } from '@/components/store/member-panel';
 import { AppShell, RoleBadge } from '@/components/ui/app-shell';
 import { FormError } from '@/components/ui/auth-shared';
 import { canManageStore } from '@/lib/storeRole';
+import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
-// 매장 관리 (MANAGER 이상). 내 역할은 /me/stores에서 확인한다. 서버도 storeAuth로 다시 검사한다
+// 매장 관리 (MANAGER 이상). 내 역할은 /me/stores에서 확인해 화면을 미리 막고,
+// 그 사이 권한이 바뀌어도 각 API의 403(storeAuth)을 받으면 매장 선택 화면으로 돌아간다
 export default function StoreManagePage() {
-  const navigate = useNavigate();
+  const handleError = useApiErrorHandler();
   const storeId = Number(useParams().storeId);
   // undefined: 불러오는 중, null: 소속 아님
   const [store, setStore] = useState<MyStore | null | undefined>(undefined);
@@ -20,14 +22,11 @@ export default function StoreManagePage() {
     let ignore = false;
     getMyStores()
       .then((stores) => !ignore && setStore(stores.find((s) => s.storeId === storeId) ?? null))
-      .catch((e: unknown) => {
-        if (isSessionExpired(e)) navigate('/login', { replace: true });
-        else if (!ignore) setError(toErrorView(e));
-      });
+      .catch((e: unknown) => !ignore && setError(handleError(e)));
     return () => {
       ignore = true;
     };
-  }, [navigate, storeId]);
+  }, [handleError, storeId]);
 
   if (error) {
     return <AppShell title="매장 관리"><FormError message={error.message} details={error.details} /></AppShell>;
@@ -36,12 +35,7 @@ export default function StoreManagePage() {
     return <AppShell title="매장 관리"><p className="text-muted-foreground">불러오는 중...</p></AppShell>;
   }
   if (store === null || !canManageStore(store.role, store.status)) {
-    return (
-      <AppShell title="매장 관리">
-        <p role="alert" className="text-muted-foreground">이 매장을 관리할 권한이 없어요.</p>
-        <Link to="/stores" className="text-sm text-violet-500 hover:underline">매장 선택으로 돌아가기</Link>
-      </AppShell>
-    );
+    return <Navigate to="/stores" replace state={{ alert: FORBIDDEN_MESSAGE }} />;
   }
 
   return (

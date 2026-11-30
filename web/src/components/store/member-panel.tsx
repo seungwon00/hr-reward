@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { toErrorView, type ErrorView } from '@/api/errorMessage';
+import type { ErrorView } from '@/api/errorMessage';
 import {
   approveMember, changeMemberRole, getMembers, rejectMember, resignMember,
   type MemberStatus, type StoreMember, type StoreRole,
@@ -8,6 +8,7 @@ import { Panel, RoleBadge } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import { canChangeRole, canResign } from '@/lib/storeRole';
+import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
 const TABS: { status: MemberStatus; label: string }[] = [
   { status: 'PENDING', label: '승인 대기' },
@@ -17,6 +18,7 @@ const TABS: { status: MemberStatus; label: string }[] = [
 const formatDate = (value: string | null) => (value ? new Date(value).toLocaleDateString('ko-KR') : '-');
 
 export function MemberPanel({ storeId, myRole }: { storeId: number; myRole: StoreRole }) {
+  const handleError = useApiErrorHandler();
   const [tab, setTab] = useState<MemberStatus>('PENDING');
   const [members, setMembers] = useState<StoreMember[] | null>(null);
   const [error, setError] = useState<ErrorView | null>(null);
@@ -28,13 +30,13 @@ export function MemberPanel({ storeId, myRole }: { storeId: number; myRole: Stor
       .then((result) => !ignore && setMembers(result))
       .catch((e: unknown) => {
         if (ignore) return;
-        setError(toErrorView(e));
+        setError(handleError(e));
         setMembers([]);
       });
     return () => {
       ignore = true;
     };
-  }, [storeId, tab]);
+  }, [handleError, storeId, tab]);
 
   const changeTab = (status: MemberStatus) => {
     setMembers(null);
@@ -50,7 +52,7 @@ export function MemberPanel({ storeId, myRole }: { storeId: number; myRole: Stor
       await action();
       setMembers(await getMembers(storeId, tab));
     } catch (e) {
-      setError(toErrorView(e));
+      setError(handleError(e));
     } finally {
       setBusyId(null);
     }

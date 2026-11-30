@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { isSessionExpired, toErrorView, type ErrorView } from '@/api/errorMessage';
+import type { ErrorView } from '@/api/errorMessage';
 import { joinStore } from '@/api/store';
 import { Field, FormError, FormLayout } from '@/components/ui/auth-shared';
+import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
 export default function StoreJoinPage() {
   const navigate = useNavigate();
+  const handleError = useApiErrorHandler();
   const [error, setError] = useState<ErrorView | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -21,8 +23,7 @@ export default function StoreJoinPage() {
         state: { notice: `${joined.storeName}에 가입 신청했어요. 관리자가 승인하면 이용할 수 있어요.` },
       });
     } catch (e) {
-      if (isSessionExpired(e)) return navigate('/login', { replace: true });
-      setError(toErrorView(e));
+      setError(handleError(e));
       setSubmitting(false);
     }
   };

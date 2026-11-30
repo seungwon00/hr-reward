@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { isSessionExpired, toErrorView, type ErrorView } from '@/api/errorMessage';
+import type { ErrorView } from '@/api/errorMessage';
 import { createStore } from '@/api/store';
 import { Field, FormError, FormLayout } from '@/components/ui/auth-shared';
+import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
 // 빈 값은 보내지 않고, 숫자 필드는 하이픈을 뺀다
 const optional = (value: FormDataEntryValue | null, digitsOnly = false) => {
@@ -13,6 +14,7 @@ const optional = (value: FormDataEntryValue | null, digitsOnly = false) => {
 
 export default function StoreCreatePage() {
   const navigate = useNavigate();
+  const handleError = useApiErrorHandler();
   const [error, setError] = useState<ErrorView | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -30,8 +32,7 @@ export default function StoreCreatePage() {
       });
       navigate(`/stores/${store.storeId}/manage`, { replace: true });
     } catch (e) {
-      if (isSessionExpired(e)) return navigate('/login', { replace: true });
-      setError(toErrorView(e));
+      setError(handleError(e));
       setSubmitting(false);
     }
   };
