@@ -10,7 +10,15 @@ const FIELD_LABELS: Record<string, string> = {
   password: '비밀번호',
   name: '이름',
   phone: '휴대폰 번호',
+  businessNumber: '사업자번호',
+  address: '주소',
+  code: '초대 코드',
+  maxUses: '최대 사용 횟수',
+  expiresInDays: '유효 기간',
 };
+
+// 재발급까지 실패해 토큰이 지워진 상태. 로그인 화면으로 보낸다
+export const isSessionExpired = (error: unknown) => error instanceof ApiError && error.status === 401;
 
 // API 에러를 화면에 보여 줄 문구로 바꾼다. 입력값 오류(C001)는 필드별 사유를 함께 보여 준다
 export function toErrorView(error: unknown): ErrorView {

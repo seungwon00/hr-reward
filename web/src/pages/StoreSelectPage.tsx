@@ -1,0 +1,101 @@
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { KeyRound, Plus, Settings } from 'lucide-react';
+import { isSessionExpired, toErrorView, type ErrorView } from '@/api/errorMessage';
+import { getMyStores, type MyStore } from '@/api/store';
+import { AppShell, PendingBadge, RoleBadge } from '@/components/ui/app-shell';
+import { buttonStyles } from '@/components/ui/button-styles';
+import { FormError } from '@/components/ui/auth-shared';
+import { canManageStore } from '@/lib/storeRole';
+
+export default function StoreSelectPage() {
+  const navigate = useNavigate();
+  const notice = (useLocation().state as { notice?: string } | null)?.notice;
+  const [stores, setStores] = useState<MyStore[] | null>(null);
+  const [error, setError] = useState<ErrorView | null>(null);
+
+  useEffect(() => {
+    let ignore = false;
+    getMyStores()
+      .then((result) => !ignore && setStores(result))
+      .catch((e: unknown) => {
+        if (isSessionExpired(e)) navigate('/login', { replace: true });
+        else if (!ignore) setError(toErrorView(e));
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [navigate]);
+
+  return (
+    <AppShell title="매장 선택" description="근무할 매장을 선택하세요">
+      {notice && (
+        <p role="status" className="rounded-2xl bg-violet-500/10 px-4 py-3 text-sm text-violet-600">{notice}</p>
+      )}
+      <FormError message={error?.message} details={error?.details} />
+
+      {stores === null && !error && <p className="text-muted-foreground">불러오는 중...</p>}
+
+      {stores?.length === 0 && <EmptyStores />}
+
+      {stores && stores.length > 0 && (
+        <>
+          <ul className="grid gap-4 sm:grid-cols-2">
+            {stores.map((store) => <StoreCard key={store.storeId} store={store} />)}
+          </ul>
+          <div className="flex flex-wrap gap-3">
+            <Link to="/stores/new" className={`${buttonStyles.secondary} flex items-center gap-2`}>
+              <Plus className="h-4 w-4" /> 매장 만들기
+            </Link>
+            <Link to="/stores/join" className={`${buttonStyles.secondary} flex items-center gap-2`}>
+              <KeyRound className="h-4 w-4" /> 초대 코드로 가입하기
+            </Link>
+          </div>
+        </>
+      )}
+    </AppShell>
+  );
+}
+
+function StoreCard({ store }: { store: MyStore }) {
+  return (
+    <li className="flex flex-col gap-4 rounded-3xl border border-border p-6">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-lg font-semibold">{store.name}</p>
+        <div className="flex shrink-0 gap-1.5">
+          <RoleBadge role={store.role} />
+          <PendingBadge status={store.status} />
+        </div>
+      </div>
+      {store.status === 'PENDING' ? (
+        <p className="text-sm text-muted-foreground">관리자가 승인하면 이용할 수 있어요.</p>
+      ) : canManageStore(store.role, store.status) ? (
+        <Link to={`/stores/${store.storeId}/manage`} className={`${buttonStyles.primary} flex items-center justify-center gap-2 text-sm`}>
+          <Settings className="h-4 w-4" /> 매장 관리
+        </Link>
+      ) : (
+        <p className="text-sm text-muted-foreground">근무 기능은 준비 중이에요.</p>
+      )}
+    </li>
+  );
+}
+
+function EmptyStores() {
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-muted-foreground">아직 소속된 매장이 없어요. 매장을 만들거나 받은 초대 코드로 가입하세요.</p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Link to="/stores/new" className="flex flex-col gap-2 rounded-3xl border border-border p-6 hover:border-violet-400/70 hover:bg-violet-500/5 transition-colors">
+          <Plus className="h-6 w-6 text-violet-500" />
+          <span className="text-lg font-semibold">매장 만들기</span>
+          <span className="text-sm text-muted-foreground">사장님이라면 매장을 등록하고 직원을 초대하세요.</span>
+        </Link>
+        <Link to="/stores/join" className="flex flex-col gap-2 rounded-3xl border border-border p-6 hover:border-violet-400/70 hover:bg-violet-500/5 transition-colors">
+          <KeyRound className="h-6 w-6 text-violet-500" />
+          <span className="text-lg font-semibold">초대 코드로 가입하기</span>
+          <span className="text-sm text-muted-foreground">사장님께 받은 초대 코드를 입력하세요.</span>
+        </Link>
+      </div>
+    </div>
+  );
+}

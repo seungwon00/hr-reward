@@ -1,0 +1,88 @@
+import { apiRequest } from '@/api/client';
+
+export type StoreRole = 'OWNER' | 'MANAGER' | 'EMPLOYEE';
+export type MemberStatus = 'PENDING' | 'ACTIVE' | 'REJECTED' | 'LEFT';
+
+export interface MyStore {
+  storeId: number;
+  name: string;
+  role: StoreRole;
+  status: MemberStatus;
+}
+
+export interface StoreCreateRequest {
+  name: string;
+  businessNumber?: string;
+  address?: string;
+  phone?: string;
+}
+
+export interface StoreCreateResponse {
+  storeId: number;
+  name: string;
+  role: StoreRole;
+}
+
+export interface Invitation {
+  code: string;
+  maxUses: number | null;
+  usedCount: number;
+  expiresAt: string;
+}
+
+export interface InvitationIssueRequest {
+  maxUses: number | null;
+  expiresInDays: number;
+}
+
+export interface StoreJoinResponse {
+  storeId: number;
+  storeName: string;
+  memberId: number;
+  role: StoreRole;
+  status: MemberStatus;
+}
+
+export interface StoreMember {
+  memberId: number;
+  userId: number;
+  name: string;
+  role: StoreRole;
+  status: MemberStatus;
+  createdAt: string;
+  approvedAt: string | null;
+}
+
+const storePath = (storeId: number) => `/api/v1/stores/${storeId}`;
+const memberPath = (storeId: number, memberId: number) => `${storePath(storeId)}/members/${memberId}`;
+
+export const getMyStores = () => apiRequest<MyStore[]>('/api/v1/me/stores');
+
+export const createStore = (request: StoreCreateRequest) =>
+  apiRequest<StoreCreateResponse>('/api/v1/stores', { method: 'POST', body: request });
+
+export const joinStore = (code: string) =>
+  apiRequest<StoreJoinResponse>('/api/v1/stores/join', { method: 'POST', body: { code } });
+
+export const getInvitation = (storeId: number) => apiRequest<Invitation>(`${storePath(storeId)}/invitation`);
+
+export const issueInvitation = (storeId: number, request: InvitationIssueRequest) =>
+  apiRequest<Invitation>(`${storePath(storeId)}/invitation`, { method: 'POST', body: request });
+
+export const revokeInvitation = (storeId: number) =>
+  apiRequest<void>(`${storePath(storeId)}/invitation`, { method: 'DELETE' });
+
+export const getMembers = (storeId: number, status: MemberStatus) =>
+  apiRequest<StoreMember[]>(`${storePath(storeId)}/members?status=${status}`);
+
+export const approveMember = (storeId: number, memberId: number) =>
+  apiRequest<StoreMember>(`${memberPath(storeId, memberId)}/approve`, { method: 'POST' });
+
+export const rejectMember = (storeId: number, memberId: number) =>
+  apiRequest<StoreMember>(`${memberPath(storeId, memberId)}/reject`, { method: 'POST' });
+
+export const resignMember = (storeId: number, memberId: number) =>
+  apiRequest<StoreMember>(`${memberPath(storeId, memberId)}/resign`, { method: 'POST' });
+
+export const changeMemberRole = (storeId: number, memberId: number, role: Exclude<StoreRole, 'OWNER'>) =>
+  apiRequest<StoreMember>(`${memberPath(storeId, memberId)}/role`, { method: 'PATCH', body: { role } });

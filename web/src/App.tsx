@@ -1,9 +1,12 @@
 import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { isLoggedIn } from '@/api/auth';
-import HomePage from '@/pages/HomePage';
 import LoginPage from '@/pages/LoginPage';
 import SignUpPage from '@/pages/SignUpPage';
+import StoreCreatePage from '@/pages/StoreCreatePage';
+import StoreJoinPage from '@/pages/StoreJoinPage';
+import StoreManagePage from '@/pages/StoreManagePage';
+import StoreSelectPage from '@/pages/StoreSelectPage';
 
 // Refresh Token이 있으면 로그인 상태로 본다. Access Token은 새로고침 시 사라지지만 첫 API 401에서 재발급된다
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -16,7 +19,12 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignUpPage />} />
-        <Route path="/home" element={<RequireAuth><HomePage /></RequireAuth>} />
+        <Route path="/stores" element={<RequireAuth><StoreSelectPage /></RequireAuth>} />
+        <Route path="/stores/new" element={<RequireAuth><StoreCreatePage /></RequireAuth>} />
+        <Route path="/stores/join" element={<RequireAuth><StoreJoinPage /></RequireAuth>} />
+        <Route path="/stores/:storeId/manage" element={<RequireAuth><StoreManagePage /></RequireAuth>} />
+        {/* 이전 임시 홈 주소 */}
+        <Route path="/home" element={<Navigate to="/stores" replace />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </BrowserRouter>
