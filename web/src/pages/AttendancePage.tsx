@@ -213,7 +213,7 @@ function RecordsPanel({ storeId, tabs }: { storeId: number; tabs: React.ReactNod
               className="rounded-2xl border border-border bg-foreground/5 px-3 py-2.5 text-sm text-foreground focus:border-violet-400/70 focus:outline-none" />
           </label>
           <button type="submit" disabled={loading} className={buttonStyles.primarySmall}>{loading ? '조회 중...' : '조회'}</button>
-          <span className="pb-2.5 text-xs text-muted-foreground">최대 31일</span>
+          <span className="pb-2.5 text-xs text-muted-foreground">최대 42일</span>
         </form>
 
         <FormError message={error?.message} details={error?.details} />
@@ -231,7 +231,7 @@ function RecordsPanel({ storeId, tabs }: { storeId: number; tabs: React.ReactNod
           ? <p className="text-sm text-muted-foreground">직원과 기간을 고른 뒤 조회하세요.</p>
           : <WorkRecordList items={items} showMember={memberId === ''} emptyText="해당 기간의 근무 기록이 없어요." />}
         <p className="text-xs text-muted-foreground">
-          조회 기간: {from} ~ {to}{addDays(from, 30) < to && ' (31일을 넘으면 조회할 수 없어요)'}
+          조회 기간: {from} ~ {to}{addDays(from, 41) < to && ' (42일을 넘으면 조회할 수 없어요)'}
         </p>
       </div>
     </Panel>

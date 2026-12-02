@@ -36,7 +36,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AttendanceService {
 
-    static final int MAX_PERIOD_DAYS = 31;
+    // 월간 달력(앞뒤 달 포함 6주 = 42일)을 한 번에 조회할 수 있게 42일
+    static final int MAX_PERIOD_DAYS = 42;
 
     private final AttendanceRecordRepository recordRepository;
     private final ScheduleService scheduleService;

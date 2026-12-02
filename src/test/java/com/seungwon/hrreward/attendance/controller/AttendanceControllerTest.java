@@ -221,7 +221,13 @@ class AttendanceControllerTest extends AttendanceApiTestSupport {
 
     @Test
     void periodIsValidated() throws Exception {
-        getAs(owner, attendancesUrl(storeId) + "?from=2030-01-01&to=2030-02-01")
+        // 최대 42일 (월간 달력 6주): 43일은 거절
+        getAs(owner, attendancesUrl(storeId) + "?from=2030-01-01&to=2030-02-12")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("C001"));
+        getAs(owner, attendancesUrl(storeId) + "?from=2030-01-01&to=2030-02-11").andExpect(status().isOk());
+        getAs(employee, attendancesUrl(storeId) + "/me?from=2030-01-01&to=2030-02-11").andExpect(status().isOk());
+        getAs(employee, attendancesUrl(storeId) + "/me?from=2030-01-01&to=2030-02-12")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("C001"));
         getAs(employee, attendancesUrl(storeId) + "/me?from=2030-01-07")
