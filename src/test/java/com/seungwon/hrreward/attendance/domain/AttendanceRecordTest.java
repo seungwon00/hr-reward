@@ -34,6 +34,18 @@ class AttendanceRecordTest {
     }
 
     @Test
+    void clockInSnapshotsStoreGrace() {
+        store.changeAttendanceGrace(10, 3);
+        AttendanceRecord record = AttendanceRecord.clockIn(member, schedule, MON_09);
+
+        store.changeAttendanceGrace(0, 0);
+
+        assertThat(record.getLateGraceMinutes()).isEqualTo(10);
+        assertThat(record.getEarlyLeaveGraceMinutes()).isEqualTo(3);
+        assertThat(record.toPunch().grace()).isEqualTo(new WorkStatusPolicy.Grace(10, 3));
+    }
+
+    @Test
     void clockOutOnlyOnce() {
         AttendanceRecord record = AttendanceRecord.clockIn(member, schedule, MON_09);
 

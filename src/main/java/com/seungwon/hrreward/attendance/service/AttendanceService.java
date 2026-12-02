@@ -9,10 +9,10 @@ import com.seungwon.hrreward.global.exception.ErrorCode;
 import com.seungwon.hrreward.schedule.domain.WorkSchedule;
 import com.seungwon.hrreward.schedule.service.ScheduleService;
 import com.seungwon.hrreward.store.domain.StoreMember;
-import com.seungwon.hrreward.store.dto.response.AttendanceSettingsResponse;
+import com.seungwon.hrreward.store.domain.StoreMemberLeftEvent;
 import com.seungwon.hrreward.store.service.StoreMemberService;
-import com.seungwon.hrreward.store.service.StoreService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,7 +41,6 @@ public class AttendanceService {
     private final AttendanceRecordRepository recordRepository;
     private final ScheduleService scheduleService;
     private final StoreMemberService storeMemberService;
-    private final StoreService storeService;
     private final Clock clock;
 
     /**
@@ -72,7 +71,7 @@ public class AttendanceService {
             // 직원 행 잠금으로 막히지만, 열린 기록·일정 연결 유니크 제약이 마지막 방어선
             throw new BusinessException(ErrorCode.ALREADY_CLOCKED_IN);
         }
-        return toItem(schedule, record, graceOf(storeId), now);
+        return toItem(schedule, record, now);
     }
 
     @Transactional
@@ -82,13 +81,13 @@ public class AttendanceService {
         AttendanceRecord record = recordRepository.findOpenByMemberId(member.getId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_CLOCKED_IN));
         record.clockOut(now);
-        return toItem(record.getSchedule(), record, graceOf(storeId), now);
+        return toItem(record.getSchedule(), record, now);
     }
 
     // 오늘 시작하는 내 근무 + 지금 열린 내 기록 (전날 시작한 야간 근무 포함)
     public List<WorkItemResponse> getMyToday(Long storeId, Long userId) {
         LocalDate today = LocalDate.now(clock);
-        return assemble(storeId,
+        return assemble(
                 scheduleService.findSchedulesOfUser(storeId, userId, today.atStartOfDay(), today.plusDays(1).atStartOfDay()),
                 recordRepository.findUnscheduledOfUser(storeId, userId, today.atStartOfDay(), today.plusDays(1).atStartOfDay()),
                 recordRepository.findOpenByStore(storeId, userId));
@@ -98,7 +97,7 @@ public class AttendanceService {
         validatePeriod(from, to);
         LocalDateTime start = from.atStartOfDay();
         LocalDateTime end = to.plusDays(1).atStartOfDay();
-        return assemble(storeId,
+        return assemble(
                 scheduleService.findSchedulesOfUser(storeId, userId, start, end),
                 recordRepository.findUnscheduledOfUser(storeId, userId, start, end),
                 List.of());
@@ -109,7 +108,7 @@ public class AttendanceService {
         LocalDate today = LocalDate.now(clock);
         LocalDateTime start = today.atStartOfDay();
         LocalDateTime end = today.plusDays(1).atStartOfDay();
-        return assemble(storeId,
+        return assemble(
                 scheduleService.findSchedules(storeId, null, start, end),
                 recordRepository.findUnscheduled(storeId, null, start, end),
                 recordRepository.findOpenByStore(storeId, null));
@@ -123,10 +122,24 @@ public class AttendanceService {
         }
         LocalDateTime start = from.atStartOfDay();
         LocalDateTime end = to.plusDays(1).atStartOfDay();
-        return assemble(storeId,
+        return assemble(
                 scheduleService.findSchedules(storeId, memberId, start, end),
                 recordRepository.findUnscheduled(storeId, memberId, start, end),
                 List.of());
+    }
+
+    /**
+     * 출근 중 퇴사(LEFT)하면 열린 기록을 퇴사 시각으로 미퇴근 처리한다. 퇴사 처리와 같은 트랜잭션에서 동기로 실행된다.
+     * 재가입하면 같은 직원 행을 재사용하므로, 열어 두면 다음 출근이 "이미 출근함"으로 막힌다
+     */
+    @EventListener
+    @Transactional
+    public void handleMemberLeft(StoreMemberLeftEvent event) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        // 동시에 들어온 출근·퇴근과 직렬화
+        storeMemberService.lockMembers(event.storeId(), List.of(event.memberId()));
+        recordRepository.findOpenByMemberId(event.memberId())
+                .ifPresent(record -> record.markMissedClockOut(now));
     }
 
     private WorkSchedule findLinkableSchedule(Long memberId, LocalDateTime now) {
@@ -143,10 +156,9 @@ public class AttendanceService {
      * 일정(+연결된 출근)과 일정 외 출근, 추가로 포함할 열린 기록을 근무 항목으로 합친다.
      * 같은 기록이 두 번 나오지 않게 기록 id로 거른다. 정렬: 예정 시작(없으면 출근) 시각, 직원 id 순
      */
-    private List<WorkItemResponse> assemble(Long storeId, List<WorkSchedule> schedules,
+    private List<WorkItemResponse> assemble(List<WorkSchedule> schedules,
                                             List<AttendanceRecord> unscheduled, List<AttendanceRecord> open) {
         LocalDateTime now = LocalDateTime.now(clock);
-        WorkStatusPolicy.Grace grace = graceOf(storeId);
         Map<Long, AttendanceRecord> bySchedule = schedules.isEmpty()
                 ? Map.of()
                 : recordRepository.findByScheduleIdIn(schedules.stream().map(WorkSchedule::getId).toList()).stream()
@@ -159,16 +171,16 @@ public class AttendanceService {
             if (record != null) {
                 included.add(record.getId());
             }
-            items.add(toItem(schedule, record, grace, now));
+            items.add(toItem(schedule, record, now));
         }
         for (AttendanceRecord record : unscheduled) {
             if (included.add(record.getId())) {
-                items.add(toItem(null, record, grace, now));
+                items.add(toItem(null, record, now));
             }
         }
         for (AttendanceRecord record : open) {
             if (included.add(record.getId())) {
-                items.add(toItem(record.getSchedule(), record, grace, now));
+                items.add(toItem(record.getSchedule(), record, now));
             }
         }
         items.sort(Comparator
@@ -177,18 +189,13 @@ public class AttendanceService {
         return items;
     }
 
-    private static WorkItemResponse toItem(WorkSchedule schedule, AttendanceRecord record,
-                                           WorkStatusPolicy.Grace grace, LocalDateTime now) {
+    // 지각·조퇴는 기록에 저장된(출근 시점) 허용 시간으로 판정한다
+    private static WorkItemResponse toItem(WorkSchedule schedule, AttendanceRecord record, LocalDateTime now) {
         WorkStatusPolicy.Shift shift = schedule == null ? null
                 : new WorkStatusPolicy.Shift(schedule.getStartAt(), schedule.getEndAt(), schedule.getBreakMinutes());
         WorkStatusPolicy.Result result = WorkStatusPolicy.evaluate(
-                shift, record == null ? null : record.toPunch(), grace, now);
+                shift, record == null ? null : record.toPunch(), now);
         return WorkItemResponse.of(schedule, record, result);
-    }
-
-    private WorkStatusPolicy.Grace graceOf(Long storeId) {
-        AttendanceSettingsResponse settings = storeService.getAttendanceSettings(storeId);
-        return new WorkStatusPolicy.Grace(settings.lateGraceMinutes(), settings.earlyLeaveGraceMinutes());
     }
 
     private static void validatePeriod(LocalDate from, LocalDate to) {

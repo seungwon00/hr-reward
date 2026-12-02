@@ -99,11 +99,25 @@ class V4MigrationTest {
                 .isInstanceOf(DataAccessException.class);
     }
 
+    @Test
+    void recordGraceSnapshotIsLimited() {
+        insertRecord(null, "2030-01-06 09:00:00", "2030-01-06 18:00:00", null);
+        Long recordId = lastId();
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "UPDATE attendance_records SET late_grace_minutes = 61 WHERE id = ?", recordId))
+                .isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "UPDATE attendance_records SET early_leave_grace_minutes = -1 WHERE id = ?", recordId))
+                .isInstanceOf(DataAccessException.class);
+    }
+
     private void insertRecord(Long scheduleId, String clockIn, String clockOut, String missed) {
         jdbcTemplate.update("""
                 INSERT INTO attendance_records
-                    (store_id, store_member_id, schedule_id, clock_in_at, clock_out_at, missed_clock_out_at, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, NOW(6), NOW(6))
+                    (store_id, store_member_id, schedule_id, clock_in_at, clock_out_at, missed_clock_out_at,
+                     late_grace_minutes, early_leave_grace_minutes, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, 5, 5, NOW(6), NOW(6))
                 """, storeId, memberId, scheduleId, clockIn, clockOut, missed);
     }
 

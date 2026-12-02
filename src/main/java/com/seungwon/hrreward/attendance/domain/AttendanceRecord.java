@@ -57,6 +57,13 @@ public class AttendanceRecord extends BaseTimeEntity {
     @Column(name = "missed_clock_out_at")
     private LocalDateTime missedClockOutAt;
 
+    // 출근 시점의 매장 허용 시간 스냅샷. 지각·조퇴 판정은 이 값으로 한다
+    @Column(name = "late_grace_minutes", nullable = false, updatable = false)
+    private int lateGraceMinutes;
+
+    @Column(name = "early_leave_grace_minutes", nullable = false, updatable = false)
+    private int earlyLeaveGraceMinutes;
+
     // 열린 기록이면 store_member_id (DB 생성 컬럼). UNIQUE로 직원당 열린 기록 1개를 보장한다
     @Column(name = "open_member_id", unique = true, insertable = false, updatable = false)
     private Long openMemberId;
@@ -66,6 +73,8 @@ public class AttendanceRecord extends BaseTimeEntity {
         this.member = member;
         this.schedule = schedule;
         this.clockInAt = clockInAt;
+        this.lateGraceMinutes = member.getStore().getLateGraceMinutes();
+        this.earlyLeaveGraceMinutes = member.getStore().getEarlyLeaveGraceMinutes();
     }
 
     // schedule이 null이면 일정 외 근무
@@ -83,7 +92,7 @@ public class AttendanceRecord extends BaseTimeEntity {
         this.clockOutAt = now;
     }
 
-    // 퇴근 누락으로 시스템이 닫는다. 원본 clockOutAt은 비워 둔 채 별도 시각만 남긴다
+    // 퇴근 누락(만료 후 다음 출근, 출근 중 퇴사)으로 시스템이 닫는다. 원본 clockOutAt은 비워 둔 채 별도 시각만 남긴다
     public void markMissedClockOut(LocalDateTime now) {
         if (!isOpen()) {
             throw new BusinessException(ErrorCode.NOT_CLOCKED_IN);
@@ -101,6 +110,7 @@ public class AttendanceRecord extends BaseTimeEntity {
     }
 
     public WorkStatusPolicy.Punch toPunch() {
-        return new WorkStatusPolicy.Punch(clockInAt, clockOutAt, missedClockOutAt);
+        return new WorkStatusPolicy.Punch(clockInAt, clockOutAt, missedClockOutAt,
+                new WorkStatusPolicy.Grace(lateGraceMinutes, earlyLeaveGraceMinutes));
     }
 }

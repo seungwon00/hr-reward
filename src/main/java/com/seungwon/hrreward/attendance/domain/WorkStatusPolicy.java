@@ -23,11 +23,11 @@ public final class WorkStatusPolicy {
         }
     }
 
-    /** 출퇴근 기록 (없으면 아직 출근 전) */
-    public record Punch(LocalDateTime clockInAt, LocalDateTime clockOutAt, LocalDateTime missedClockOutAt) {
+    /** 출퇴근 기록 (없으면 아직 출근 전). grace는 출근 시점에 기록에 저장한 허용 시간 */
+    public record Punch(LocalDateTime clockInAt, LocalDateTime clockOutAt, LocalDateTime missedClockOutAt, Grace grace) {
     }
 
-    /** 매장 설정: 지각·조퇴 허용 시간(분) */
+    /** 지각·조퇴 허용 시간(분) */
     public record Grace(int lateMinutes, int earlyLeaveMinutes) {
     }
 
@@ -35,7 +35,8 @@ public final class WorkStatusPolicy {
     public record Result(WorkStatus status, boolean late, boolean earlyLeave, boolean unscheduled, Long workMinutes) {
     }
 
-    public static Result evaluate(Shift shift, Punch punch, Grace grace, LocalDateTime now) {
+    // 지각·조퇴는 기록에 저장된 허용 시간으로 판정한다. 매장 설정을 나중에 바꿔도 지난 기록의 판정은 그대로다
+    public static Result evaluate(Shift shift, Punch punch, LocalDateTime now) {
         boolean unscheduled = shift == null;
         if (punch == null) {
             if (unscheduled) {
@@ -45,6 +46,7 @@ public final class WorkStatusPolicy {
             return new Result(status, false, false, false, null);
         }
 
+        Grace grace = punch.grace();
         LocalDateTime clockIn = minute(punch.clockInAt());
         boolean late = !unscheduled && clockIn.isAfter(shift.startAt().plusMinutes(grace.lateMinutes()));
 

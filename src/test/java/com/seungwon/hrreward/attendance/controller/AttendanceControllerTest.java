@@ -77,16 +77,40 @@ class AttendanceControllerTest extends AttendanceApiTestSupport {
     }
 
     @Test
-    void lateIsJudgedByStoreGrace() throws Exception {
+    void graceAtClockInIsKeptAfterSettingChanges() throws Exception {
+        // 월요일: 허용 5분일 때 09:05 출근, 17:55 퇴근 → 정상
         daySchedule();
         now("2030-01-07T09:05:59");
         clockIn(employee, storeId).andExpect(jsonPath("$.late").value(false));
+        now("2030-01-07T17:55:00");
+        clockOut(employee, storeId).andExpect(jsonPath("$.earlyLeave").value(false));
 
-        // 허용 시간을 0분으로 바꾸면 같은 기록이 지각이 된다 (조회 시점 판정)
+        // 허용 시간을 0분으로 변경
         patchAs(owner, "/api/v1/stores/" + storeId + "/attendance-settings",
-                "{\"lateGraceMinutes\":0,\"earlyLeaveGraceMinutes\":5}").andExpect(status().isOk());
-        getAs(employee, attendancesUrl(storeId) + "/me/today")
-                .andExpect(jsonPath("$[0].late").value(true));
+                "{\"lateGraceMinutes\":0,\"earlyLeaveGraceMinutes\":0}").andExpect(status().isOk());
+
+        // 화요일: 같은 시각이지만 변경 후 출근이라 지각·조퇴
+        createSchedule(owner, storeId, memberId, "2030-01-08T09:00:00", "2030-01-08T18:00:00", 60);
+        now("2030-01-08T09:05:59");
+        clockIn(employee, storeId).andExpect(jsonPath("$.late").value(true));
+        now("2030-01-08T17:55:00");
+        clockOut(employee, storeId).andExpect(jsonPath("$.earlyLeave").value(true));
+
+        // 각 기록은 출근 시점의 허용 시간으로 판정이 유지된다
+        getAs(owner, attendancesUrl(storeId) + "?from=2030-01-07&to=2030-01-08")
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].late").value(false))
+                .andExpect(jsonPath("$[0].earlyLeave").value(false))
+                .andExpect(jsonPath("$[1].late").value(true))
+                .andExpect(jsonPath("$[1].earlyLeave").value(true));
+
+        // 다시 늘려도 화요일 기록은 그대로 지각·조퇴
+        patchAs(owner, "/api/v1/stores/" + storeId + "/attendance-settings",
+                "{\"lateGraceMinutes\":30,\"earlyLeaveGraceMinutes\":30}").andExpect(status().isOk());
+        getAs(owner, attendancesUrl(storeId) + "?from=2030-01-07&to=2030-01-08")
+                .andExpect(jsonPath("$[0].late").value(false))
+                .andExpect(jsonPath("$[1].late").value(true))
+                .andExpect(jsonPath("$[1].earlyLeave").value(true));
     }
 
     @Test

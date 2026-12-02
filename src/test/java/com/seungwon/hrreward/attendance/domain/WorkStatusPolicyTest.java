@@ -24,15 +24,15 @@ class WorkStatusPolicyTest {
     }
 
     private static Result evaluate(Shift shift, Punch punch, String now) {
-        return WorkStatusPolicy.evaluate(shift, punch, GRACE, at(now));
+        return WorkStatusPolicy.evaluate(shift, punch, at(now));
     }
 
     private static Punch working(String clockIn) {
-        return new Punch(at(clockIn), null, null);
+        return new Punch(at(clockIn), null, null, GRACE);
     }
 
     private static Punch done(String clockIn, String clockOut) {
-        return new Punch(at(clockIn), at(clockOut), null);
+        return new Punch(at(clockIn), at(clockOut), null, GRACE);
     }
 
     @Nested
@@ -66,8 +66,8 @@ class WorkStatusPolicyTest {
         }
 
         @Test
-        void graceComesFromStoreSetting() {
-            Result result = WorkStatusPolicy.evaluate(DAY, working("09:03"), new Grace(0, 0), at("10:00"));
+        void graceComesFromRecordSnapshot() {
+            Result result = WorkStatusPolicy.evaluate(DAY, new Punch(at("09:03"), null, null, new Grace(0, 0)), at("10:00"));
 
             assertThat(result.late()).isTrue();
         }
@@ -105,7 +105,7 @@ class WorkStatusPolicyTest {
         void scheduledExpiresSixHoursAfterEnd() {
             assertThat(evaluate(DAY, working("09:00"), "23:59").status()).isEqualTo(WorkStatus.WORKING);
             assertThat(evaluate(DAY, working("09:00"), "23:59:59").status()).isEqualTo(WorkStatus.WORKING);
-            assertThat(WorkStatusPolicy.evaluate(DAY, working("09:00"), GRACE, at("23:59").plusMinutes(1).plusSeconds(1))
+            assertThat(WorkStatusPolicy.evaluate(DAY, working("09:00"), at("23:59").plusMinutes(1).plusSeconds(1))
                     .status()).isEqualTo(WorkStatus.MISSING_CLOCK_OUT);
         }
 
@@ -114,13 +114,13 @@ class WorkStatusPolicyTest {
             Punch punch = working("09:00");
 
             assertThat(evaluate(null, punch, "23:59").status()).isEqualTo(WorkStatus.WORKING);
-            assertThat(WorkStatusPolicy.evaluate(null, punch, GRACE, at("09:00").plusHours(16).plusSeconds(1))
+            assertThat(WorkStatusPolicy.evaluate(null, punch, at("09:00").plusHours(16).plusSeconds(1))
                     .status()).isEqualTo(WorkStatus.MISSING_CLOCK_OUT);
         }
 
         @Test
         void closedBySystemIsMissing() {
-            Punch punch = new Punch(at("09:00"), null, at("10:00"));
+            Punch punch = new Punch(at("09:00"), null, at("10:00"), GRACE);
 
             assertThat(evaluate(DAY, punch, "10:00").status()).isEqualTo(WorkStatus.MISSING_CLOCK_OUT);
         }
