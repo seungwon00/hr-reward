@@ -6,6 +6,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
@@ -49,6 +50,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
         return toResponse(ErrorCode.INVALID_TYPE, List.of(new ErrorResponse.FieldError(e.getName(), ErrorCode.INVALID_TYPE.getMessage())));
+    }
+
+    // 필수 @RequestParam 누락. 처리하지 않으면 500이 된다
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ErrorResponse> handleMissingParameter(MissingServletRequestParameterException e) {
+        return toResponse(ErrorCode.INVALID_INPUT,
+                List.of(new ErrorResponse.FieldError(e.getParameterName(), "필수 값입니다.")));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

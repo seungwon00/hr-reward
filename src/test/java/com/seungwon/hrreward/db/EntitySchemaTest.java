@@ -2,6 +2,7 @@ package com.seungwon.hrreward.db;
 
 import com.seungwon.hrreward.TestcontainersConfiguration;
 import com.seungwon.hrreward.global.common.BaseTimeEntity;
+import com.seungwon.hrreward.schedule.domain.WorkSchedule;
 import com.seungwon.hrreward.store.domain.Store;
 import com.seungwon.hrreward.store.domain.StoreInvitation;
 import com.seungwon.hrreward.store.domain.StoreMember;
@@ -18,6 +19,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -33,7 +35,7 @@ class EntitySchemaTest {
     private JdbcTemplate jdbcTemplate;
 
     @ParameterizedTest
-    @ValueSource(classes = {User.class, Store.class, StoreMember.class, StoreInvitation.class})
+    @ValueSource(classes = {User.class, Store.class, StoreMember.class, StoreInvitation.class, WorkSchedule.class})
     void entityColumnsMatchSchema(Class<?> entity) {
         assertThat(entityColumns(entity))
                 .containsExactlyInAnyOrderElementsOf(tableColumns(entity.getAnnotation(Table.class).name()));
@@ -46,7 +48,7 @@ class EntitySchemaTest {
     private List<ColumnSpec> entityColumns(Class<?> entity) {
         return Stream.of(entity.getDeclaredFields(), BaseTimeEntity.class.getDeclaredFields())
                 .flatMap(Stream::of)
-                .filter(field -> !field.isSynthetic())
+                .filter(field -> !field.isSynthetic() && !Modifier.isStatic(field.getModifiers()))
                 .map(this::toSpec)
                 .toList();
     }

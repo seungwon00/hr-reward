@@ -4,7 +4,9 @@ import com.seungwon.hrreward.store.domain.StoreMember;
 import com.seungwon.hrreward.store.domain.StoreMemberStatus;
 import com.seungwon.hrreward.store.domain.StoreRole;
 import com.seungwon.hrreward.store.domain.StoreStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -17,6 +19,17 @@ public interface StoreMemberRepository extends JpaRepository<StoreMember, Long> 
     Optional<StoreMember> findByStoreIdAndUserId(Long storeId, Long userId);
 
     Optional<StoreMember> findByIdAndStoreId(Long id, Long storeId);
+
+    // 근무 일정 등록 시 겹침 검사·퇴사 처리와 직렬화하기 위한 SELECT ... FOR UPDATE
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select m from StoreMember m where m.id = :id and m.store.id = :storeId")
+    Optional<StoreMember> findByIdAndStoreIdForUpdate(@Param("id") Long id, @Param("storeId") Long storeId);
+
+    // 여러 행을 잠글 때 순서를 고정해 교착을 피한다
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select m from StoreMember m where m.id in :ids and m.store.id = :storeId order by m.id")
+    List<StoreMember> findAllByIdInAndStoreIdForUpdate(@Param("ids") Collection<Long> ids,
+                                                       @Param("storeId") Long storeId);
 
     @Query("""
             select m.role from StoreMember m

@@ -5,6 +5,7 @@ import com.seungwon.hrreward.global.exception.ErrorCode;
 import com.seungwon.hrreward.store.domain.Store;
 import com.seungwon.hrreward.store.domain.StoreInvitation;
 import com.seungwon.hrreward.store.domain.StoreMember;
+import com.seungwon.hrreward.store.domain.StoreMemberLeftEvent;
 import com.seungwon.hrreward.store.domain.StoreMemberStatus;
 import com.seungwon.hrreward.store.domain.StoreRole;
 import com.seungwon.hrreward.store.domain.StoreStatus;
@@ -14,11 +15,13 @@ import com.seungwon.hrreward.store.repository.StoreInvitationRepository;
 import com.seungwon.hrreward.store.repository.StoreMemberRepository;
 import com.seungwon.hrreward.user.service.UserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -30,6 +33,7 @@ public class StoreMemberService {
     private final StoreMemberRepository memberRepository;
     private final StoreInvitationRepository invitationRepository;
     private final UserService userService;
+    private final ApplicationEventPublisher eventPublisher;
 
     /**
      * 초대 코드로 가입 신청. 항상 EMPLOYEE·PENDING.
@@ -99,15 +103,41 @@ public class StoreMemberService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN));
         StoreMember member = findMember(storeId, memberId);
         member.resignBy(actorRole);
+        eventPublisher.publishEvent(new StoreMemberLeftEvent(storeId, member.getId()));
         return StoreMemberResponse.from(member);
     }
 
     // 본인이 매장에서 나가기. ACTIVE 소속은 storeAuth가 이미 확인했다
     @Transactional
     public void leave(Long storeId, Long userId) {
-        memberRepository.findByStoreIdAndUserId(storeId, userId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND))
-                .resign();
+        StoreMember member = memberRepository.findByStoreIdAndUserId(storeId, userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        member.resign();
+        eventPublisher.publishEvent(new StoreMemberLeftEvent(storeId, member.getId()));
+    }
+
+    /**
+     * 다른 도메인(근무 일정 등)이 직원에게 데이터를 붙이기 전에 호출. 행을 잠그고 ACTIVE인지 확인한다.
+     * 잠금은 트랜잭션 끝까지 유지되어, 같은 직원에 대한 동시 등록(겹침 검사)과 퇴사 처리를 직렬화한다.
+     * 다른 매장의 memberId면 404, 같은 매장이지만 ACTIVE가 아니면 409 M001.
+     */
+    @Transactional
+    public StoreMember lockActiveMember(Long storeId, Long memberId) {
+        StoreMember member = memberRepository.findByIdAndStoreIdForUpdate(memberId, storeId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        if (member.getStatus() != StoreMemberStatus.ACTIVE) {
+            throw new BusinessException(ErrorCode.INVALID_MEMBER_STATUS);
+        }
+        return member;
+    }
+
+    // 여러 직원을 한 번에 잠글 때는 id 순서로 잠가 교착을 피한다. 반환 목록은 이 매장 소속만, id 오름차순
+    @Transactional
+    public List<StoreMember> lockMembers(Long storeId, Collection<Long> memberIds) {
+        if (memberIds.isEmpty()) {
+            return List.of();
+        }
+        return memberRepository.findAllByIdInAndStoreIdForUpdate(memberIds, storeId);
     }
 
     // 다른 매장의 memberId면 존재 여부를 드러내지 않도록 404

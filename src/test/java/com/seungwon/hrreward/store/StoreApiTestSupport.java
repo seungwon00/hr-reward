@@ -23,6 +23,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // 매장 API 통합 테스트 공통: 실제 JWT로 인증하고, 테스트마다 매장 관련 데이터를 지운다
@@ -47,6 +48,7 @@ public abstract class StoreApiTestSupport {
 
     @AfterEach
     void cleanUpStoreData() {
+        jdbcTemplate.update("DELETE FROM work_schedules");
         jdbcTemplate.update("DELETE FROM store_invitations");
         jdbcTemplate.update("DELETE FROM store_members");
         jdbcTemplate.update("DELETE FROM stores");
@@ -72,6 +74,10 @@ public abstract class StoreApiTestSupport {
 
     protected ResultActions patchAs(Long userId, String url, String json) throws Exception {
         return perform(patch(url).contentType(MediaType.APPLICATION_JSON).content(json), userId);
+    }
+
+    protected ResultActions putAs(Long userId, String url, String json) throws Exception {
+        return perform(put(url).contentType(MediaType.APPLICATION_JSON).content(json), userId);
     }
 
     protected ResultActions deleteAs(Long userId, String url) throws Exception {
@@ -120,6 +126,27 @@ public abstract class StoreApiTestSupport {
         patchAs(ownerId, membersUrl(storeId) + "/" + memberId + "/role", "{\"role\":\"MANAGER\"}")
                 .andExpect(status().isOk());
         return memberId;
+    }
+
+    protected Long createSchedule(Long managerId, Long storeId, Long memberId, String startAt, String endAt)
+            throws Exception {
+        String body = postAs(managerId, schedulesUrl(storeId), scheduleJson(memberId, startAt, endAt))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(body, "$.scheduleId")).longValue();
+    }
+
+    protected static String scheduleJson(Long memberId, String startAt, String endAt) {
+        return "{\"memberId\":" + memberId + ",\"startAt\":\"" + startAt + "\",\"endAt\":\"" + endAt + "\"}";
+    }
+
+    protected Long memberIdOf(Long storeId, Long userId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT id FROM store_members WHERE store_id = ? AND user_id = ?", Long.class, storeId, userId);
+    }
+
+    protected static String schedulesUrl(Long storeId) {
+        return "/api/v1/stores/" + storeId + "/schedules";
     }
 
     protected static String membersUrl(Long storeId) {
