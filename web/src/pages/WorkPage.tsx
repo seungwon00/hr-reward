@@ -5,6 +5,7 @@ import { getMyRecords, type WorkItem } from '@/api/attendance';
 import { FORBIDDEN_MESSAGE, type ErrorView } from '@/api/errorMessage';
 import { getMySchedules, type Schedule } from '@/api/schedule';
 import { TodayCard } from '@/components/attendance/today-card';
+import { WorkCalendar } from '@/components/attendance/work-calendar';
 import { WorkRecordList } from '@/components/attendance/work-record-list';
 import { StoreNav } from '@/components/store/store-nav';
 import { AppShell, Panel } from '@/components/ui/app-shell';
@@ -38,15 +39,50 @@ export default function WorkPage() {
   );
 }
 
-// 순서: 오늘 근무 → 내 근무 일정 → 내 근무 기록. 출근·퇴근하면 내 근무 기록을 다시 불러온다 (version을 키로 다시 마운트)
+// 순서: 오늘 근무 → 내 근무 일정 → 내 근무 기록. 출근·퇴근하면 달력과 내 근무 기록을 다시 불러온다
 function WorkContent({ storeId, canEditSchedules }: { storeId: number; canEditSchedules: boolean }) {
   const [version, setVersion] = useState(0);
   return (
     <>
       <TodayCard storeId={storeId} onChanged={() => setVersion((v) => v + 1)} />
-      <MySchedulePanel storeId={storeId} canEditSchedules={canEditSchedules} />
+      <MySchedulePanel storeId={storeId} canEditSchedules={canEditSchedules} refreshKey={version} />
       <MyRecordsPanel key={version} storeId={storeId} />
     </>
+  );
+}
+
+type ScheduleView = 'calendar' | 'list';
+
+const VIEWS: { key: ScheduleView; label: string }[] = [
+  { key: 'calendar', label: '달력' },
+  { key: 'list', label: '목록' },
+];
+
+// 내 근무 일정: 달력(기본) / 목록 전환
+function MySchedulePanel({ storeId, canEditSchedules, refreshKey }: {
+  storeId: number;
+  canEditSchedules: boolean;
+  refreshKey: number;
+}) {
+  const [view, setView] = useState<ScheduleView>('calendar');
+  const tabs = (
+    <div role="tablist" className="flex gap-1 rounded-2xl bg-foreground/5 p-1">
+      {VIEWS.map(({ key, label }) => (
+        <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => setView(key)}
+          className={`rounded-xl px-4 py-1.5 text-sm font-medium transition-colors ${
+            view === key ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground'
+          }`}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+  return (
+    <Panel title="내 근무 일정" action={tabs}>
+      {view === 'calendar'
+        ? <WorkCalendar storeId={storeId} refreshKey={refreshKey} />
+        : <MyScheduleList key={refreshKey} storeId={storeId} canEditSchedules={canEditSchedules} />}
+    </Panel>
   );
 }
 
@@ -85,7 +121,8 @@ function MyRecordsPanel({ storeId }: { storeId: number }) {
   );
 }
 
-function MySchedulePanel({ storeId, canEditSchedules }: { storeId: number; canEditSchedules: boolean }) {
+// 목록 보기: 이번 주·다음 주 일정과 주별 실근무 합계
+function MyScheduleList({ storeId, canEditSchedules }: { storeId: number; canEditSchedules: boolean }) {
   const handleError = useApiErrorHandler();
   const today = seoulToday();
   const thisWeek = weekStartOf(today);
@@ -112,8 +149,7 @@ function MySchedulePanel({ storeId, canEditSchedules }: { storeId: number; canEd
   ];
 
   return (
-    <Panel title="내 근무 일정">
-      <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6">
         <FormError message={error?.message} details={error?.details} />
         {schedules === null && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
         {schedules && weeks.map((week) => {
@@ -160,7 +196,6 @@ function MySchedulePanel({ storeId, canEditSchedules }: { storeId: number; canEd
             </section>
           );
         })}
-      </div>
-    </Panel>
+    </div>
   );
 }
