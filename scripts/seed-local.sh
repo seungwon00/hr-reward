@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 로컬 개발용 테스트 데이터 생성: 계정 5개, "테스트 카페", 이번 주 근무 일정.
+# 로컬 개발용 테스트 데이터 생성: 계정 5개, "테스트 카페", 오늘(실행 시각 기준)과 이번 주 남은 날의 근무 일정.
 # 실행 중인 로컬 API를 호출해서 만든다 (DB에 직접 넣지 않으므로 검증 규칙이 그대로 적용된다).
 #
 # 사용법:
@@ -130,39 +130,64 @@ for entry in "${ACCOUNTS[@]}"; do
 done
 echo "직원 4명 소속 완료 (매니저 1, 직원 3)"
 
-# ---------- 4. 이번 주 근무 일정 (Asia/Seoul) ----------
+# ---------- 4. 근무 일정 (Asia/Seoul) ----------
+# 지난 날짜는 만들지 않는다 (출근 기록이 없어 전부 결근으로 보이므로).
+# 오늘은 실행 시각 기준으로 만들어 바로 출근해 볼 수 있게 하고, 내일부터 이번 주 일요일까지는 고정 패턴.
 
-TODAY=$(TZ=Asia/Seoul date +%F)
-DOW=$(TZ=Asia/Seoul date +%u) # 1=월 ... 7=일
-MONDAY=$(date -d "$TODAY -$((DOW - 1)) day" +%F)
+# 서울 시간대는 POSIX 표기(KST-9)로 지정한다. Git Bash의 date는 Asia/Seoul 존 정보가 없어 UTC로 계산한다
+export TZ=KST-9
+TODAY=$(date +%F)
+DOW=$(date +%u) # 1=월 ... 7=일
+TODAY_OFFSET=$((DOW - 1))     # 0=월 ... 6=일
+MONDAY=$(date -d "$TODAY -$TODAY_OFFSET day" +%F)
 day() { date -d "$MONDAY +$1 day" +%F; }
+NOW_EPOCH=$(date +%s)
+NOW_MINUTE_EPOCH=$((NOW_EPOCH - NOW_EPOCH % 60)) # 일정은 분 단위여야 한다
+# 실행 시각 기준 ±분 → "YYYY-MM-DDTHH:mm:00" (서울 기준, 자정을 넘으면 다음 날)
+at() { date -d "@$((NOW_MINUTE_EPOCH + $1 * 60))" '+%FT%H:%M:00'; }
 
 created=0
 skipped=0
-# schedule 이메일 요일(0=월) 시작 종료 휴게(분). 종료가 시작과 같거나 이르면 다음 날 종료(야간 근무)
+# create_schedule 이메일 시작(YYYY-MM-DDTHH:mm:00) 종료 휴게(분)
+create_schedule() {
+  local email=$1 start=$2 end=$3 rest=$4
+  call POST "$STORE/schedules" "${TOKEN[$OWNER]}" \
+    "{\"memberId\":${MEMBER_ID[$email]},\"startAt\":\"$start\",\"endAt\":\"$end\",\"breakMinutes\":$rest}"
+  expect "201 409" "근무 일정 ${NAME[$email]} $start" # 409: 겹침(이미 있음)
+  if [[ $STATUS == 201 ]]; then created=$((created + 1)); else skipped=$((skipped + 1)); fi
+}
+
+# schedule 이메일 요일(0=월) 시작 종료 휴게(분): 내일 이후 요일만 만든다.
+# 종료가 시작과 같거나 이르면 다음 날 종료(야간 근무)
 schedule() {
   local email=$1 offset=$2 start=$3 end=$4 rest=$5
+  ((offset > TODAY_OFFSET)) || return 0
   local date end_date
   date=$(day "$offset")
   end_date=$date
   if [[ ! $end > $start ]]; then end_date=$(date -d "$date +1 day" +%F); fi
-  call POST "$STORE/schedules" "${TOKEN[$OWNER]}" \
-    "{\"memberId\":${MEMBER_ID[$email]},\"startAt\":\"${date}T${start}:00\",\"endAt\":\"${end_date}T${end}:00\",\"breakMinutes\":$rest}"
-  expect "201 409" "근무 일정 ${NAME[$email]} $date" # 409: 겹침(이미 있음)
-  if [[ $STATUS == 201 ]]; then created=$((created + 1)); else skipped=$((skipped + 1)); fi
+  create_schedule "$email" "${date}T${start}:00" "${end_date}T${end}:00" "$rest"
 }
 
+# 오늘: 실행 시각 기준으로 직원마다 조금씩 다르게 (시작 60분 전부터 출근하면 일정에 연결된다)
+create_schedule staff1@hr-reward.local "$(at -30)" "$(at +240)" 30 # 30분 전 시작 → 지금 출근하면 지각
+create_schedule manager@hr-reward.local "$(at -15)" "$(at +285)" 30 # 15분 전 시작
+create_schedule staff2@hr-reward.local "$(at +10)" "$(at +250)" 30 # 10분 뒤 시작 → 지금 출근하면 정상
+create_schedule staff3@hr-reward.local "$(at -60)" "$(at +180)" 0  # 1시간 전 시작, 4시간 근무
+today_created=$created
+
+# 내일 ~ 이번 주 일요일
 for d in 0 1 2 3 4; do
   schedule staff1@hr-reward.local "$d" 09:00 18:00 60
   schedule manager@hr-reward.local "$d" 10:00 19:00 60
 done
 for d in 0 1 2 3 4 5 6; do
-  schedule staff2@hr-reward.local "$d" 17:00 22:00 30 # 매일 저녁: 어느 요일에 실행해도 오늘 일정이 있다
+  schedule staff2@hr-reward.local "$d" 17:00 22:00 30
 done
 schedule staff3@hr-reward.local 1 22:00 06:00 30 # 화 야간 (수 06:00 종료)
 schedule staff3@hr-reward.local 3 22:00 06:00 30 # 목 야간
 schedule staff3@hr-reward.local 5 10:00 15:00 30 # 토
-echo "이번 주($MONDAY ~ $(day 6)) 근무 일정: 새로 $created건, 이미 있어 건너뜀 $skipped건"
+echo "근무 일정: 오늘 $today_created건, 내일~$(day 6) $((created - today_created))건 새로 만듦, 겹쳐서 건너뜀 $skipped건"
 
 # ---------- 완료 ----------
 
@@ -172,7 +197,7 @@ cat <<EOF
 공통 비밀번호: $PASSWORD
   사장님   owner@hr-reward.local
   매니저   manager@hr-reward.local
-  직원     staff1@hr-reward.local  (평일 09:00~18:00)
-  직원     staff2@hr-reward.local  (매일 17:00~22:00)
-  직원     staff3@hr-reward.local  (화·목 야간, 토 오전)
+  직원     staff1@hr-reward.local  (오늘: 30분 전 시작, 이후 평일 09:00~18:00)
+  직원     staff2@hr-reward.local  (오늘: 10분 뒤 시작, 이후 매일 17:00~22:00)
+  직원     staff3@hr-reward.local  (오늘: 1시간 전 시작, 이후 화·목 야간, 토 오전)
 EOF
