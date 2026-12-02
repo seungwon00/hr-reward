@@ -75,6 +75,20 @@ describe('휴게시간', () => {
     expect(isBreakBelowLegalMinimum(shift, rest)).toBe(warn);
   });
 
+  // 실근무 경계: 정확히 4시간·8시간이면 해당 단계가 적용된다(>=), 1분 모자라면 적용되지 않는다
+  it.each([
+    // [근무 길이, 휴게, 실근무, 경고]
+    [260, 20, 240, true],  // 실근무 정확히 4시간 → 30분 필요, 20분이라 경고
+    [259, 20, 239, false], // 실근무 3시간 59분 → 휴게 의무 없음
+    [511, 31, 480, true],  // 8시간 31분 근무 · 휴게 31분 → 실근무 정확히 8시간 → 1시간 필요, 경고
+    [510, 31, 479, false], // 실근무 7시간 59분 → 30분 단계만 적용, 31분이라 적법
+    [512, 32, 480, true],  // 실근무 정확히 8시간
+    [511, 32, 479, false], // 8시간 31분 근무 · 휴게 32분 → 실근무 7시간 59분
+  ])('근무 %s분 · 휴게 %s분 (실근무 %s분) → 경고 %s', (shift, rest, work, warn) => {
+    expect(shift - rest).toBe(work);
+    expect(isBreakBelowLegalMinimum(shift, rest)).toBe(warn);
+  });
+
   it('기본값으로 넣은 휴게시간은 경고 대상이 아니다', () => {
     for (let shift = 1; shift <= 24 * 60; shift++) {
       expect(isBreakBelowLegalMinimum(shift, legalMinimumBreakMinutes(shift))).toBe(false);
