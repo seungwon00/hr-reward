@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { isLoggedIn } from '@/api/auth';
+import AttendancePage from '@/pages/AttendancePage';
 import LoginPage from '@/pages/LoginPage';
 import SignUpPage from '@/pages/SignUpPage';
 import StoreCreatePage from '@/pages/StoreCreatePage';
@@ -27,6 +28,7 @@ export default function App() {
         <Route path="/stores/:storeId/manage" element={<RequireAuth><StoreManagePage /></RequireAuth>} />
         <Route path="/stores/:storeId/work" element={<RequireAuth><WorkPage /></RequireAuth>} />
         <Route path="/stores/:storeId/schedules" element={<RequireAuth><SchedulePage /></RequireAuth>} />
+        <Route path="/stores/:storeId/attendance" element={<RequireAuth><AttendancePage /></RequireAuth>} />
         {/* 이전 임시 홈 주소 */}
         <Route path="/home" element={<Navigate to="/stores" replace />} />
         <Route path="*" element={<Navigate to="/login" replace />} />

@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { CalendarDays } from 'lucide-react';
+import { getMyRecords, type WorkItem } from '@/api/attendance';
 import { FORBIDDEN_MESSAGE, type ErrorView } from '@/api/errorMessage';
 import { getMySchedules, type Schedule } from '@/api/schedule';
+import { TodayCard } from '@/components/attendance/today-card';
+import { WorkRecordList } from '@/components/attendance/work-record-list';
 import { StoreNav } from '@/components/store/store-nav';
 import { AppShell, Panel } from '@/components/ui/app-shell';
 import { FormError } from '@/components/ui/auth-shared';
@@ -13,7 +16,7 @@ import { canManageStore, canUseWork } from '@/lib/storeRole';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useMyStore } from '@/lib/useMyStore';
 
-// 근무 홈 (승인된 소속이면 역할 무관). 1차는 이번 주·다음 주 내 근무 일정. 출퇴근은 다음 PR에서 추가
+// 근무 홈 (승인된 소속이면 역할 무관): 오늘 출퇴근, 이번 주·다음 주 내 근무 일정, 내 근무 기록
 export default function WorkPage() {
   const storeId = Number(useParams().storeId);
   const { store, error: storeError } = useMyStore(storeId);
@@ -30,8 +33,55 @@ export default function WorkPage() {
 
   return (
     <AppShell title={store.name} description={<StoreNav store={store} current="work" />}>
-      <MySchedulePanel storeId={storeId} canEditSchedules={canManageStore(store.role, store.status)} />
+      <WorkContent storeId={storeId} canEditSchedules={canManageStore(store.role, store.status)} />
     </AppShell>
+  );
+}
+
+// 순서: 오늘 근무 → 내 근무 일정 → 내 근무 기록. 출근·퇴근하면 내 근무 기록을 다시 불러온다 (version을 키로 다시 마운트)
+function WorkContent({ storeId, canEditSchedules }: { storeId: number; canEditSchedules: boolean }) {
+  const [version, setVersion] = useState(0);
+  return (
+    <>
+      <TodayCard storeId={storeId} onChanged={() => setVersion((v) => v + 1)} />
+      <MySchedulePanel storeId={storeId} canEditSchedules={canEditSchedules} />
+      <MyRecordsPanel key={version} storeId={storeId} />
+    </>
+  );
+}
+
+const RECORD_DAYS = 14;
+
+// 최근 2주 내 근무 기록 (지각·조퇴·일정 외 배지, 실근무 시간)
+function MyRecordsPanel({ storeId }: { storeId: number }) {
+  const handleError = useApiErrorHandler();
+  const today = seoulToday();
+  const [items, setItems] = useState<WorkItem[] | null>(null);
+  const [error, setError] = useState<ErrorView | null>(null);
+
+  useEffect(() => {
+    let ignore = false;
+    getMyRecords(storeId, addDays(today, -(RECORD_DAYS - 1)), today)
+      .then((result) => !ignore && setItems(result))
+      .catch((e: unknown) => {
+        if (ignore) return;
+        setError(handleError(e));
+        setItems([]);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [handleError, storeId, today]);
+
+  return (
+    <Panel title="내 근무 기록" action={<span className="text-sm text-muted-foreground">최근 {RECORD_DAYS}일</span>}>
+      <div className="flex flex-col gap-4">
+        <FormError message={error?.message} details={error?.details} />
+        {items === null
+          ? <p className="text-sm text-muted-foreground">불러오는 중...</p>
+          : <WorkRecordList items={items} emptyText="최근 근무 기록이 없어요." />}
+      </div>
+    </Panel>
   );
 }
 

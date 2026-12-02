@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { FORBIDDEN_MESSAGE, type ErrorView } from '@/api/errorMessage';
 import { getMyStores, type MyStore } from '@/api/store';
+import { AttendanceSettingsPanel } from '@/components/store/attendance-settings-panel';
 import { InvitationPanel } from '@/components/store/invitation-panel';
 import { MemberPanel } from '@/components/store/member-panel';
 import { StoreNav } from '@/components/store/store-nav';
@@ -46,6 +47,7 @@ export default function StoreManagePage() {
     >
       <InvitationPanel storeId={storeId} />
       <MemberPanel storeId={storeId} myRole={store.role} />
+      {store.role === 'OWNER' && <AttendanceSettingsPanel storeId={storeId} />}
     </AppShell>
   );
 }

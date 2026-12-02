@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login, logout } from '@/api/auth';
 import { ApiError, apiRequest } from '@/api/client';
 import { tokenStore } from '@/api/tokenStore';
+import { currentUserStore } from '@/lib/currentUser';
 import { stubWebStorage } from '@/test/memoryStorage';
 
 const REFRESH_KEY = 'hr-reward.refreshToken';
@@ -209,5 +210,34 @@ describe('logout', () => {
     await logout();
 
     expect(tokenStore.getRefreshToken()).toBeNull();
+  });
+});
+
+describe('로그인한 사용자 정보', () => {
+  const me = { userId: 1, name: '김사장', email: 'owner@test.com' };
+  const tokenBody = { accessToken: 'access-1', refreshToken: 'refresh-1', tokenType: 'Bearer', accessTokenExpiresIn: 1800 };
+
+  async function loadMe() {
+    tokenStore.save({ accessToken: 'access-0', refreshToken: 'refresh-0' });
+    mockFetch((path) => (path === '/api/v1/users/me' ? json(200, me) : json(204)));
+    await currentUserStore.load();
+    expect(currentUserStore.get()).toEqual(me);
+  }
+
+  it('로그아웃하면 지운다', async () => {
+    await loadMe();
+
+    await logout();
+
+    expect(currentUserStore.get()).toBeNull();
+  });
+
+  it('다른 계정으로 로그인하면 이전 정보를 지운다', async () => {
+    await loadMe();
+    mockFetch(() => json(200, tokenBody));
+
+    await login({ email: 'manager@test.com', password: 'password123!' }, false);
+
+    expect(currentUserStore.get()).toBeNull();
   });
 });

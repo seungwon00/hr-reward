@@ -21,6 +21,9 @@ const FIELD_LABELS: Record<string, string> = {
   weekStart: '주 시작일',
   from: '시작일',
   to: '종료일',
+  breakMinutes: '휴게시간',
+  lateGraceMinutes: '지각 허용 시간',
+  earlyLeaveGraceMinutes: '조퇴 허용 시간',
 };
 
 export const FORBIDDEN_MESSAGE = '권한이 없습니다.';

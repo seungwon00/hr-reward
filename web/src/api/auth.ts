@@ -1,5 +1,6 @@
 import { ApiError, apiRequest, reissue, type TokenResponse } from '@/api/client';
 import { tokenStore } from '@/api/tokenStore';
+import { currentUserStore } from '@/lib/currentUser';
 
 export interface LoginRequest {
   email: string;
@@ -25,6 +26,8 @@ export function signUp(request: SignUpRequest): Promise<SignUpResponse> {
 export async function login(request: LoginRequest, rememberMe: boolean): Promise<void> {
   const tokens = await apiRequest<TokenResponse>('/api/v1/auth/login', { method: 'POST', body: request, auth: false });
   tokenStore.save(tokens, rememberMe);
+  // 이전 계정 정보를 지워 두면 헤더가 처음 그려질 때 새 계정으로 다시 불러온다
+  currentUserStore.clear();
 }
 
 export function isLoggedIn(): boolean {
@@ -54,5 +57,6 @@ export async function logout(): Promise<void> {
     console.warn('[auth] 서버 로그아웃 실패, 로컬 토큰만 삭제합니다.', error);
   } finally {
     tokenStore.clear();
+    currentUserStore.clear();
   }
 }

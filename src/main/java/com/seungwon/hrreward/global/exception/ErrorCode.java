@@ -21,6 +21,7 @@ public enum ErrorCode {
     // User
     USER_ALREADY_WITHDRAWN(HttpStatus.CONFLICT, "U001", "이미 탈퇴한 회원입니다."),
     EMAIL_DUPLICATED(HttpStatus.CONFLICT, "U002", "이미 사용 중인 이메일입니다."),
+    USER_NOT_FOUND(HttpStatus.NOT_FOUND, "U003", "회원을 찾을 수 없습니다."),
 
     // Auth
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "A001", "이메일 또는 비밀번호가 올바르지 않습니다."),

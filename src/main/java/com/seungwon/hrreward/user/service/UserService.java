@@ -4,6 +4,7 @@ import com.seungwon.hrreward.global.exception.BusinessException;
 import com.seungwon.hrreward.global.exception.ErrorCode;
 import com.seungwon.hrreward.user.domain.User;
 import com.seungwon.hrreward.user.domain.UserStatus;
+import com.seungwon.hrreward.user.dto.response.UserMeResponse;
 import com.seungwon.hrreward.user.repository.UserRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -38,6 +39,14 @@ public class UserService {
             // existsByEmail 확인 후 동시에 같은 이메일로 가입한 경우 (uk_users_email 위반)
             throw new BusinessException(ErrorCode.EMAIL_DUPLICATED);
         }
+    }
+
+    // 탈퇴한 회원은 토큰이 남아 있어도 없는 회원으로 본다
+    public UserMeResponse getMe(Long userId) {
+        return userRepository.findById(userId)
+                .filter(user -> user.getStatus() == UserStatus.ACTIVE)
+                .map(UserMeResponse::from)
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
     }
 
     // 다른 도메인에서 연관관계를 걸 때 사용. 인증된 userId(FK로 존재 보장)에만 사용한다
