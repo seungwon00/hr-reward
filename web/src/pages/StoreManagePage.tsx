@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router';
+import { Navigate, useParams } from 'react-router';
 import { FORBIDDEN_MESSAGE, type ErrorView } from '@/api/errorMessage';
 import { getMyStores, type MyStore } from '@/api/store';
 import { InvitationPanel } from '@/components/store/invitation-panel';
 import { MemberPanel } from '@/components/store/member-panel';
-import { AppShell, RoleBadge } from '@/components/ui/app-shell';
+import { StoreNav } from '@/components/store/store-nav';
+import { AppShell } from '@/components/ui/app-shell';
 import { FormError } from '@/components/ui/auth-shared';
 import { canManageStore } from '@/lib/storeRole';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
@@ -41,13 +42,7 @@ export default function StoreManagePage() {
   return (
     <AppShell
       title={store.name}
-      description={
-        <span className="flex items-center gap-2">
-          <Link to="/stores" className="text-violet-500 hover:underline">매장 선택</Link>
-          <span>·</span>
-          매장 관리 <RoleBadge role={store.role} />
-        </span>
-      }
+      description={<StoreNav store={store} current="manage" />}
     >
       <InvitationPanel storeId={storeId} />
       <MemberPanel storeId={storeId} myRole={store.role} />

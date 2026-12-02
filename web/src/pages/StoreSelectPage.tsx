@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { ChevronRight, KeyRound, Plus, Settings, Users } from 'lucide-react';
+import { Briefcase, CalendarDays, ChevronRight, KeyRound, Plus, Settings, Users } from 'lucide-react';
 import type { ErrorView } from '@/api/errorMessage';
 import { getMyStores, type MyStore } from '@/api/store';
 import { AppShell, PendingBadge, RoleBadge } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
-import { canManageStore } from '@/lib/storeRole';
+import { canManageStore, canUseWork } from '@/lib/storeRole';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
 export default function StoreSelectPage() {
@@ -61,12 +61,15 @@ export default function StoreSelectPage() {
 
 const CARD = 'flex h-full flex-col gap-4 rounded-3xl border border-border p-6';
 
-// 관리할 수 있는 매장은 카드 전체가 매장 관리로 가는 링크. 그 외에는 아직 갈 화면이 없어 안내만 보여 준다
+const CARD_LINK = 'flex items-center gap-1 rounded-xl px-2 py-1 text-sm font-medium text-violet-600 hover:bg-violet-500/10 focus-visible:outline-2 focus-visible:outline-violet-500';
+
+// 승인된 매장은 근무 화면 링크, MANAGER 이상은 근무표·매장 관리 링크도 보인다. 승인 전이면 안내만 보여 준다
 function StoreCard({ store }: { store: MyStore }) {
   const manageable = canManageStore(store.role, store.status);
+  const base = `/stores/${store.storeId}`;
 
-  const content = (
-    <>
+  return (
+    <li className={CARD}>
       <div className="flex items-start justify-between gap-3">
         <p className="text-lg font-semibold">{store.name}</p>
         <div className="flex shrink-0 gap-1.5">
@@ -75,39 +78,37 @@ function StoreCard({ store }: { store: MyStore }) {
         </div>
       </div>
 
-      {manageable ? (
-        <>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="flex items-center gap-1.5 text-muted-foreground">
-              <Users className="h-4 w-4" /> 직원 {store.memberCount ?? 0}명
-            </span>
-            {(store.pendingCount ?? 0) > 0 && (
-              <span className="rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-600">
-                승인 대기 {store.pendingCount}명
-              </span>
-            )}
-          </div>
-          <span className="mt-auto flex items-center gap-1 text-sm font-medium text-violet-600">
-            <Settings className="h-4 w-4" /> 매장 관리 <ChevronRight className="h-4 w-4" />
+      {manageable && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="flex items-center gap-1.5 text-muted-foreground">
+            <Users className="h-4 w-4" /> 직원 {store.memberCount ?? 0}명
           </span>
-        </>
-      ) : (
-        <p className="mt-auto text-sm text-muted-foreground">
-          {store.status === 'PENDING' ? '관리자가 승인하면 이용할 수 있어요.' : '근무 기능은 준비 중이에요.'}
-        </p>
+          {(store.pendingCount ?? 0) > 0 && (
+            <span className="rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-600">
+              승인 대기 {store.pendingCount}명
+            </span>
+          )}
+        </div>
       )}
-    </>
-  );
 
-  return (
-    <li>
-      {manageable ? (
-        <Link to={`/stores/${store.storeId}/manage`} aria-label={`${store.name} 매장 관리`}
-          className={`${CARD} hover:border-violet-400/70 hover:bg-violet-500/5 transition-colors focus-visible:outline-2 focus-visible:outline-violet-500`}>
-          {content}
-        </Link>
+      {canUseWork(store.status) ? (
+        <nav aria-label={`${store.name} 메뉴`} className="mt-auto flex flex-wrap gap-1 -mx-2">
+          <Link to={`${base}/work`} className={CARD_LINK}>
+            <Briefcase className="h-4 w-4" /> 근무 <ChevronRight className="h-4 w-4" />
+          </Link>
+          {manageable && (
+            <>
+              <Link to={`${base}/schedules`} className={CARD_LINK}>
+                <CalendarDays className="h-4 w-4" /> 근무표 <ChevronRight className="h-4 w-4" />
+              </Link>
+              <Link to={`${base}/manage`} className={CARD_LINK}>
+                <Settings className="h-4 w-4" /> 매장 관리 <ChevronRight className="h-4 w-4" />
+              </Link>
+            </>
+          )}
+        </nav>
       ) : (
-        <div className={CARD}>{content}</div>
+        <p className="mt-auto text-sm text-muted-foreground">관리자가 승인하면 이용할 수 있어요.</p>
       )}
     </li>
   );

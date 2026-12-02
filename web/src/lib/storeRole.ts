@@ -17,6 +17,9 @@ const isAtLeast = (role: StoreRole, required: StoreRole) => LEVEL[role] >= LEVEL
 export const canManageStore = (role: StoreRole, status: MemberStatus) =>
   status === 'ACTIVE' && isAtLeast(role, 'MANAGER');
 
+/** 근무 화면(내 근무 일정): 승인된 소속이면 역할과 무관 */
+export const canUseWork = (status: MemberStatus) => status === 'ACTIVE';
+
 /** 역할 변경(MANAGER 지정/해제): OWNER만, OWNER 대상은 불가 */
 export const canChangeRole = (myRole: StoreRole, target: StoreRole) =>
   myRole === 'OWNER' && target !== 'OWNER';
