@@ -55,6 +55,16 @@ export function todayCard(items: WorkItem[]): TodayCard {
   return { kind: 'before', next: null };
 }
 
+/**
+ * 근무 중이 아닐 때의 출근 버튼.
+ * - primary: 오늘 아직 출근하지 않은 일정이 남아 있음 (분할 근무의 다음 일정 포함) → 큰 "출근하기"
+ * - unscheduled: 퇴근을 마쳤거나 오늘 남은 일정이 없음 → 작은 보조 버튼 "일정 외 근무 시작"(확인 후)
+ */
+export function clockInButton(card: TodayCard): 'primary' | 'unscheduled' | null {
+  if (card.kind === 'working') return null;
+  return card.kind === 'before' && card.next !== null ? 'primary' : 'unscheduled';
+}
+
 /** 지금 출근하면 일정에 연결되는지 (아니면 "일정 외 근무" 확인을 받는다) */
 export const willLinkSchedule = (items: WorkItem[], now: string) =>
   items.some((i) => i.status === 'BEFORE_WORK' && i.scheduledStartAt !== null && i.scheduledEndAt !== null

@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { LogOut, Store } from 'lucide-react';
+import { ChevronDown, LogOut, Store, UserRound } from 'lucide-react';
+import { DropdownMenu } from 'radix-ui';
 import { logout } from '@/api/auth';
 import type { MemberStatus, StoreRole } from '@/api/store';
 import { buttonStyles } from '@/components/ui/button-styles';
+import { useCurrentUser } from '@/lib/currentUser';
 import { ROLE_LABEL } from '@/lib/storeRole';
 
 // 로그인 이후 화면 공통 레이아웃과 작은 UI 조각. 로그인 화면과 같은 톤(rounded-2xl, violet 포인트)을 쓴다
@@ -35,10 +37,13 @@ export function AppShell({ title, description, wide = false, children }: {
             </span>
             HR Reward
           </Link>
-          <button type="button" onClick={handleLogout} disabled={loggingOut} className={`${buttonStyles.secondary} flex items-center gap-2`}>
-            <LogOut className="h-4 w-4" />
-            {loggingOut ? '로그아웃 중...' : '로그아웃'}
-          </button>
+          <div className="flex items-center gap-2">
+            <UserMenu onLogout={handleLogout} loggingOut={loggingOut} />
+            <button type="button" onClick={handleLogout} disabled={loggingOut} className={`${buttonStyles.secondary} flex items-center gap-2`}>
+              <LogOut className="h-4 w-4" />
+              {loggingOut ? '로그아웃 중...' : '로그아웃'}
+            </button>
+          </div>
         </div>
       </header>
       <main className={`mx-auto flex ${width} flex-col gap-8 px-6 py-10`}>
@@ -52,7 +57,39 @@ export function AppShell({ title, description, wide = false, children }: {
   );
 }
 
-export const RoleBadge = ({ role }: { role: StoreRole }) => (
+// "이름 님" 버튼과 이름·이메일·로그아웃 메뉴. 사용자 정보를 불러오기 전에는 그리지 않는다
+function UserMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOut: boolean }) {
+  const me = useCurrentUser();
+  if (!me) return null;
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <button type="button" data-testid="user-menu"
+          className="flex items-center gap-1.5 rounded-2xl px-3 py-2 text-sm font-medium hover:bg-foreground/5 data-[state=open]:bg-foreground/5">
+          <UserRound className="h-4 w-4 text-violet-500" />
+          <span className="max-w-32 truncate">{me.name}</span> 님
+          <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+        </button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content align="end" sideOffset={6}
+          className="z-50 min-w-56 rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-xl">
+          <div className="px-3 py-2">
+            <p className="font-medium">{me.name}</p>
+            <p className="truncate text-sm text-muted-foreground">{me.email}</p>
+          </div>
+          <DropdownMenu.Separator className="my-1 h-px bg-border" />
+          <DropdownMenu.Item disabled={loggingOut} onSelect={onLogout}
+            className="flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm outline-none data-[highlighted]:bg-foreground/5 data-[disabled]:opacity-60">
+            <LogOut className="h-4 w-4" /> 로그아웃
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+export const RoleBadge =({ role }: { role: StoreRole }) => (
   <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
     role === 'EMPLOYEE' ? 'bg-foreground/5 text-muted-foreground' : 'bg-violet-500/10 text-violet-600'
   }`}>

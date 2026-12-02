@@ -7,7 +7,7 @@ import { Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import {
-  clockTime, itemDate, missedClockOuts, seoulNow, todayCard, todayListItems, willLinkSchedule,
+  clockInButton, clockTime, itemDate, missedClockOuts, seoulNow, todayCard, todayListItems, willLinkSchedule,
 } from '@/lib/attendance';
 import { dayLabel, hoursLabel, scheduleLabel } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
@@ -64,6 +64,11 @@ export function TodayCard({ storeId, onChanged }: { storeId: number; onChanged: 
 
   const onClockIn = () => {
     if (items && !willLinkSchedule(items, seoulNow()) && !window.confirm(UNSCHEDULED_CONFIRM)) return;
+    void run(() => clockIn(storeId));
+  };
+
+  const onStartUnscheduled = () => {
+    if (!window.confirm('오늘 남은 근무 일정이 없어요. 일정 외 근무로 출근할까요?')) return;
     void run(() => clockIn(storeId));
   };
 
@@ -126,15 +131,22 @@ export function TodayCard({ storeId, onChanged }: { storeId: number; onChanged: 
             )}
           </div>
 
-          {card.kind === 'working' ? (
+          {card.kind === 'working' && (
             <button type="button" disabled={busy} onClick={onClockOut}
               className={`${buttonStyles.primary} flex items-center gap-2`}>
               <LogOut className="h-4 w-4" /> {busy ? '처리 중...' : '퇴근하기'}
             </button>
-          ) : (
+          )}
+          {clockInButton(card) === 'primary' && (
             <button type="button" disabled={busy} onClick={onClockIn}
               className={`${buttonStyles.primary} flex items-center gap-2`}>
               <LogIn className="h-4 w-4" /> {busy ? '처리 중...' : '출근하기'}
+            </button>
+          )}
+          {clockInButton(card) === 'unscheduled' && (
+            <button type="button" disabled={busy} onClick={onStartUnscheduled}
+              className={`${buttonStyles.secondary} flex items-center gap-2`}>
+              <LogIn className="h-4 w-4" /> {busy ? '처리 중...' : '일정 외 근무 시작'}
             </button>
           )}
         </div>

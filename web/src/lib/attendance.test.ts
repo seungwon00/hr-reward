@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkItem, WorkStatus } from '@/api/attendance';
 import {
-  clockTime, groupByStatus, isPastStart, itemDate, missedClockOuts, seoulNow, todayCard, todayListItems,
+  clockInButton, clockTime, groupByStatus, isPastStart, itemDate, missedClockOuts, seoulNow, todayCard, todayListItems,
   willLinkSchedule,
 } from '@/lib/attendance';
 
@@ -58,6 +58,16 @@ describe('오늘 카드', () => {
   it('일정도 기록도 없거나 결근만 있으면 일정 없는 before', () => {
     expect(todayCard([])).toEqual({ kind: 'before', next: null });
     expect(todayCard([item('ABSENT')])).toEqual({ kind: 'before', next: null });
+  });
+
+  it('출근 버튼: 남은 일정이 있으면 출근하기, 없거나 퇴근을 마쳤으면 일정 외 근무 시작', () => {
+    expect(clockInButton(todayCard([item('WORKING')]))).toBeNull();
+    expect(clockInButton(todayCard([item('BEFORE_WORK')]))).toBe('primary');
+    // 분할 근무: 오전 퇴근 후 오후 일정이 남아 있으면 그대로 출근하기
+    expect(clockInButton(todayCard([item('COMPLETED'), item('BEFORE_WORK')]))).toBe('primary');
+    expect(clockInButton(todayCard([item('COMPLETED')]))).toBe('unscheduled');
+    expect(clockInButton(todayCard([]))).toBe('unscheduled');
+    expect(clockInButton(todayCard([item('ABSENT')]))).toBe('unscheduled');
   });
 
   it('미퇴근 기록을 골라낸다', () => {
