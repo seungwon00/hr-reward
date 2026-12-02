@@ -206,7 +206,7 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
                         return (
                           <td key={date} className="p-1.5">
                             {/* 칸 안의 모든 요소는 높이 h-8로 맞춰, 근무 1건인 행과 빈 행의 높이가 같다 */}
-                            <div className="flex flex-col gap-1">
+                            <div className="group/cell relative flex flex-col gap-1">
                               {daySchedules.length === 0 && row.active && editorFor({ mode: 'create', row, date }, (
                                 <button type="button" aria-label={addLabel}
                                   className="group/add flex h-8 w-full items-center justify-center gap-1 rounded-xl border border-dashed border-transparent text-xs font-medium text-muted-foreground/40 transition-colors hover:border-violet-400/70 hover:bg-violet-500/5 hover:text-violet-600 focus-visible:border-violet-400/70 focus-visible:text-violet-600 data-[state=open]:border-violet-400/70 data-[state=open]:text-violet-600">
@@ -215,35 +215,37 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
                                 </button>
                               ))}
                               {daySchedules.length === 0 && !row.active && <div className="h-8" />}
-                              {daySchedules.map((s, i) => {
+                              {daySchedules.map((s) => {
                                 const { start, end } = shiftTimes(s.startAt, s.endAt);
                                 const overnight = businessDate(s.endAt) !== date;
-                                const last = i === daySchedules.length - 1;
                                 const rest = breakLabel(s.breakMinutes);
                                 return (
-                                  <div key={s.scheduleId} className="flex items-center gap-0.5">
+                                  <div key={s.scheduleId}>
                                     {editorFor({ mode: 'edit', row, schedule: s }, (
+                                      // 칩이 칸 너비를 다 쓰고, 칩 자체를 컨테이너로 삼아 좁을수록 시간 글자를 줄인다.
+                                      // 시작~종료는 줄바꿈·말줄임 없이 항상 다 보인다
                                       <button type="button" title={scheduleLabel(s)}
                                         aria-label={`${row.name} ${dayLabel(date)} ${scheduleLabel(s)} 수정`}
-                                        className="flex h-8 min-w-0 flex-1 flex-col justify-center rounded-xl bg-violet-500/10 px-1.5 text-left text-xs font-medium leading-tight tabular-nums text-violet-700 hover:bg-violet-500/20 data-[state=open]:ring-2 data-[state=open]:ring-violet-400 dark:text-violet-300">
-                                        <span className="truncate">
+                                        className="@container flex h-8 w-full flex-col justify-center rounded-xl bg-violet-500/10 px-1.5 text-left font-medium leading-tight tabular-nums text-violet-700 hover:bg-violet-500/20 data-[state=open]:ring-2 data-[state=open]:ring-violet-400 dark:text-violet-300">
+                                        <span className="whitespace-nowrap text-xs @max-[5.5rem]:text-[0.65rem] @max-[4.5rem]:text-[0.55rem]">
                                           {start}–{end}
-                                          {overnight && <sup className="ml-0.5 text-[0.65rem] text-violet-500">+1</sup>}
+                                          {overnight && <sup className="ml-0.5 text-[0.6rem] text-violet-500">+1</sup>}
                                         </span>
                                         {/* 휴게시간은 칩 안 둘째 줄. 칩 높이(h-8)는 그대로라 행 높이가 변하지 않는다 */}
-                                        {rest && <span className="truncate text-[0.65rem] font-normal text-violet-500">{rest}</span>}
-                                      </button>
-                                    ))}
-                                    {/* 같은 날 근무를 더 넣는 버튼은 마지막 근무 옆에 한 개만 */}
-                                    {last && row.active && editorFor({ mode: 'create', row, date }, (
-                                      <button type="button" aria-label={addLabel}
-                                        className="flex h-8 w-5 shrink-0 items-center justify-center rounded-lg text-muted-foreground/50 hover:bg-violet-500/10 hover:text-violet-600 focus-visible:text-violet-600 data-[state=open]:text-violet-600">
-                                        <Plus className="h-3.5 w-3.5" />
+                                        {rest && <span className="truncate text-[0.6rem] font-normal text-violet-500">{rest}</span>}
                                       </button>
                                     ))}
                                   </div>
                                 );
                               })}
+                              {/* 분할 근무 추가: 칸에 마우스를 올리면 첫 칩 오른쪽 위 모서리에 겹쳐 보인다.
+                                  마우스가 없는 기기에서는 숨기고 상단 "근무 추가" 버튼을 쓴다 */}
+                              {daySchedules.length > 0 && row.active && editorFor({ mode: 'create', row, date }, (
+                                <button type="button" aria-label={addLabel}
+                                  className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border border-violet-300 bg-background text-violet-600 opacity-0 shadow-sm transition-opacity hover:bg-violet-50 group-hover/cell:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 dark:border-violet-700 dark:hover:bg-violet-950 [@media(hover:none)]:hidden">
+                                  <Plus className="h-3 w-3" />
+                                </button>
+                              ))}
                             </div>
                           </td>
                         );
