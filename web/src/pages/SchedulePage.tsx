@@ -12,8 +12,8 @@ import { AppShell, Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import {
-  addDays, breakLabel, businessDate, dayLabel, hoursLabel, isWeeklyHolidayAllowanceEligible, legalMinimumBreakMinutes,
-  scheduleLabel, seoulToday, shiftMinutes, shiftTimes, toShiftRange, totalWorkMinutes, weekDates, weekStartOf,
+  addDays, breakLabel, businessDate, dayLabel, hoursLabel, isBreakBelowLegalMinimum, isWeeklyHolidayAllowanceEligible,
+  legalMinimumBreakMinutes, requiredBreakForWork, scheduleLabel, seoulToday, shiftMinutes, shiftTimes, toShiftRange, totalWorkMinutes, weekDates, weekStartOf,
 } from '@/lib/schedule';
 import { canManageStore } from '@/lib/storeRole';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
@@ -330,7 +330,8 @@ function ScheduleEditor({ storeId, editing, rows, dates, defaultDate, onClose, o
   const length = shiftMinutes(range.startAt, range.endAt);
   const legalMinimum = legalMinimumBreakMinutes(length);
   const breakMinutes = manualBreak ?? legalMinimum;
-  const belowLegal = breakMinutes < legalMinimum;
+  // 실근무(근무 길이 - 휴게) 기준으로 판정. 예: 09:00~17:00에 휴게 30분이면 실근무 7.5시간이라 적법
+  const belowLegal = isBreakBelowLegalMinimum(length, breakMinutes);
 
   const run = async (action: () => Promise<unknown>) => {
     setError(null);
@@ -391,8 +392,8 @@ function ScheduleEditor({ storeId, editing, rows, dates, defaultDate, onClose, o
         </div>
         {belowLegal && (
           <p role="alert" className="rounded-2xl bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400">
-            법정 최소 휴게시간({hoursLabel(legalMinimum)})보다 짧아요. 근로기준법 제54조: 4시간 이상 30분, 8시간 이상 1시간.
-            저장은 할 수 있어요.
+            실근무 {hoursLabel(length - breakMinutes)}에는 휴게 {hoursLabel(requiredBreakForWork(length - breakMinutes))} 이상이 필요해요
+            (근로기준법 제54조: 실근무 4시간 이상 30분, 8시간 이상 1시간). 저장은 할 수 있어요.
             <button type="button" className="ml-1 font-medium underline" onClick={() => setManualBreak(legalMinimum)}>
               {hoursLabel(legalMinimum)}로 맞추기
             </button>

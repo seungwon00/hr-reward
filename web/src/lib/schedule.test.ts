@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addDays, breakLabel, businessDate, dayLabel, hoursLabel, isWeeklyHolidayAllowanceEligible,
-  legalMinimumBreakMinutes, scheduleLabel, seoulToday, shiftLabel, shiftMinutes, toShiftRange, totalWorkMinutes,
+  addDays, breakLabel, businessDate, dayLabel, hoursLabel, isBreakBelowLegalMinimum, isWeeklyHolidayAllowanceEligible,
+  legalMinimumBreakMinutes, requiredBreakForWork, scheduleLabel, seoulToday, shiftLabel, shiftMinutes, toShiftRange, totalWorkMinutes,
   weekDates, weekStartOf,
 } from '@/lib/schedule';
 
@@ -43,12 +43,42 @@ describe('휴게시간', () => {
   it.each([
     [0, 0],
     [239, 0],
-    [240, 30], // 4시간 이상 30분
-    [479, 30],
-    [480, 60], // 8시간 이상 1시간
+    [240, 30], // 4시간
+    [480, 30], // 8시간: 30분 빼면 실근무 7시간 30분
+    [509, 30], // 8시간 29분: 실근무 7시간 59분
+    [510, 60], // 8시간 30분: 30분만 빼면 실근무 8시간 → 1시간 필요
     [720, 60],
-  ])('근무 %s분 → 법정 최소 휴게 %s분', (shift, minimum) => {
+  ])('근무 길이 %s분 → 기본 휴게 %s분', (shift, minimum) => {
     expect(legalMinimumBreakMinutes(shift)).toBe(minimum);
+  });
+
+  it.each([
+    [239, 0],
+    [240, 30],
+    [479, 30],
+    [480, 60],
+  ])('실근무 %s분 → 필요한 휴게 %s분', (work, required) => {
+    expect(requiredBreakForWork(work)).toBe(required);
+  });
+
+  it.each([
+    // [근무 길이, 휴게, 경고]
+    [480, 30, false], // 09:00~17:00, 휴게 30분 → 실근무 7.5시간, 적법
+    [480, 0, true],   // 8시간 무휴게
+    [240, 0, true],   // 4시간 무휴게
+    [240, 30, false],
+    [239, 0, false],  // 4시간 미만
+    [509, 30, false], // 실근무 7시간 59분
+    [510, 30, true],  // 실근무 8시간인데 30분
+    [510, 60, false],
+  ])('근무 %s분 · 휴게 %s분 → 경고 %s', (shift, rest, warn) => {
+    expect(isBreakBelowLegalMinimum(shift, rest)).toBe(warn);
+  });
+
+  it('기본값으로 넣은 휴게시간은 경고 대상이 아니다', () => {
+    for (let shift = 1; shift <= 24 * 60; shift++) {
+      expect(isBreakBelowLegalMinimum(shift, legalMinimumBreakMinutes(shift))).toBe(false);
+    }
   });
 
   it('휴게시간을 함께 표시한다', () => {

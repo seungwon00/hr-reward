@@ -63,15 +63,28 @@ export const shiftMinutes = (startAt: string, endAt: string) => toMinutes(endAt)
 export const totalWorkMinutes = (schedules: { workMinutes: number }[]) =>
   schedules.reduce((sum, s) => sum + s.workMinutes, 0);
 
+/** 근로기준법 제54조: 실근무(근로시간) 4시간 이상이면 30분, 8시간 이상이면 1시간 이상 휴게 */
+export function requiredBreakForWork(workMinutes: number): number {
+  if (workMinutes >= 8 * 60) return 60;
+  if (workMinutes >= 4 * 60) return 30;
+  return 0;
+}
+
 /**
- * 근로기준법 제54조 법정 최소 휴게시간: 4시간 이상 30분, 8시간 이상 1시간.
- * 근무 길이(시작~종료) 기준으로 기본값을 정한다
+ * 근무 길이(시작~종료)로 환산한 법정 최소 휴게시간. 폼의 기본값으로 쓴다.
+ * - 4시간 미만: 0분 (실근무도 4시간 미만)
+ * - 4시간 ~ 8시간 30분 미만: 30분 (30분을 빼면 실근무 8시간 미만)
+ * - 8시간 30분 이상: 60분 (30분만 빼면 실근무가 8시간 이상이 된다)
  */
 export function legalMinimumBreakMinutes(shiftLength: number): number {
-  if (shiftLength >= 8 * 60) return 60;
+  if (shiftLength >= 8 * 60 + 30) return 60;
   if (shiftLength >= 4 * 60) return 30;
   return 0;
 }
+
+/** 입력한 휴게시간이 실근무(근무 길이 - 휴게) 기준 법정 최소보다 짧은지 */
+export const isBreakBelowLegalMinimum = (shiftLength: number, breakMinutes: number) =>
+  breakMinutes < requiredBreakForWork(shiftLength - breakMinutes);
 
 /** "휴게 1시간", 휴게가 없으면 null */
 export const breakLabel = (breakMinutes: number) => (breakMinutes > 0 ? `휴게 ${hoursLabel(breakMinutes)}` : null);
