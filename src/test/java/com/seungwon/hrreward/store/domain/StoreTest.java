@@ -31,4 +31,24 @@ class StoreTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.STORE_ALREADY_CLOSED);
     }
+
+    @Test
+    void attendanceGraceDefaultsToFiveMinutes() {
+        assertThat(store.getLateGraceMinutes()).isEqualTo(5);
+        assertThat(store.getEarlyLeaveGraceMinutes()).isEqualTo(5);
+    }
+
+    @Test
+    void attendanceGraceIsBetweenZeroAndSixty() {
+        store.changeAttendanceGrace(0, 60);
+
+        assertThat(store.getLateGraceMinutes()).isZero();
+        assertThat(store.getEarlyLeaveGraceMinutes()).isEqualTo(60);
+        assertThatThrownBy(() -> store.changeAttendanceGrace(61, 5))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_INPUT);
+        assertThatThrownBy(() -> store.changeAttendanceGrace(5, -1))
+                .isInstanceOf(BusinessException.class);
+        assertThat(store.getLateGraceMinutes()).isZero();
+    }
 }

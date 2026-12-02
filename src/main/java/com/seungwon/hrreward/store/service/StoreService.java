@@ -1,11 +1,15 @@
 package com.seungwon.hrreward.store.service;
 
+import com.seungwon.hrreward.global.exception.BusinessException;
+import com.seungwon.hrreward.global.exception.ErrorCode;
 import com.seungwon.hrreward.store.domain.Store;
 import com.seungwon.hrreward.store.domain.StoreMember;
 import com.seungwon.hrreward.store.domain.StoreMemberStatus;
 import com.seungwon.hrreward.store.domain.StoreRole;
 import com.seungwon.hrreward.store.domain.StoreStatus;
+import com.seungwon.hrreward.store.dto.request.AttendanceSettingsRequest;
 import com.seungwon.hrreward.store.dto.request.StoreCreateRequest;
+import com.seungwon.hrreward.store.dto.response.AttendanceSettingsResponse;
 import com.seungwon.hrreward.store.dto.response.MyStoreResponse;
 import com.seungwon.hrreward.store.dto.response.StoreCreateResponse;
 import com.seungwon.hrreward.store.repository.StoreMemberRepository;
@@ -69,6 +73,23 @@ public class StoreService {
                             byStatus.getOrDefault(StoreMemberStatus.ACTIVE, 0L).intValue());
                 })
                 .toList();
+    }
+
+    // 근태 판정(지각·조퇴)에 쓰는 매장 설정. storeAuth를 통과한 요청에서만 불린다
+    public AttendanceSettingsResponse getAttendanceSettings(Long storeId) {
+        return AttendanceSettingsResponse.from(getStore(storeId));
+    }
+
+    @Transactional
+    public AttendanceSettingsResponse changeAttendanceSettings(Long storeId, AttendanceSettingsRequest request) {
+        Store store = getStore(storeId);
+        store.changeAttendanceGrace(request.lateGraceMinutes(), request.earlyLeaveGraceMinutes());
+        return AttendanceSettingsResponse.from(store);
+    }
+
+    private Store getStore(Long storeId) {
+        return storeRepository.findById(storeId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
     }
 
     private static boolean canManage(StoreMember member) {

@@ -1,6 +1,7 @@
 package com.seungwon.hrreward.db;
 
 import com.seungwon.hrreward.TestcontainersConfiguration;
+import com.seungwon.hrreward.attendance.domain.AttendanceRecord;
 import com.seungwon.hrreward.global.common.BaseTimeEntity;
 import com.seungwon.hrreward.schedule.domain.WorkSchedule;
 import com.seungwon.hrreward.store.domain.Store;
@@ -35,7 +36,8 @@ class EntitySchemaTest {
     private JdbcTemplate jdbcTemplate;
 
     @ParameterizedTest
-    @ValueSource(classes = {User.class, Store.class, StoreMember.class, StoreInvitation.class, WorkSchedule.class})
+    @ValueSource(classes = {User.class, Store.class, StoreMember.class, StoreInvitation.class, WorkSchedule.class,
+            AttendanceRecord.class})
     void entityColumnsMatchSchema(Class<?> entity) {
         assertThat(entityColumns(entity))
                 .containsExactlyInAnyOrderElementsOf(tableColumns(entity.getAnnotation(Table.class).name()));

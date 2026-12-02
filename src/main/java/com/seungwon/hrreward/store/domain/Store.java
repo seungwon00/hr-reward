@@ -42,6 +42,17 @@ public class Store extends BaseTimeEntity {
     @Column(name = "status", nullable = false, length = 20)
     private StoreStatus status;
 
+    // 출근이 일정 시작 + 이 값(분)보다 늦으면 지각
+    @Column(name = "late_grace_minutes", nullable = false)
+    private int lateGraceMinutes = DEFAULT_GRACE_MINUTES;
+
+    // 퇴근이 일정 종료 - 이 값(분)보다 이르면 조퇴
+    @Column(name = "early_leave_grace_minutes", nullable = false)
+    private int earlyLeaveGraceMinutes = DEFAULT_GRACE_MINUTES;
+
+    public static final int DEFAULT_GRACE_MINUTES = 5;
+    public static final int MAX_GRACE_MINUTES = 60;
+
     private Store(String name, String businessNumber, String address, String phone) {
         this.name = name;
         this.businessNumber = businessNumber;
@@ -52,6 +63,18 @@ public class Store extends BaseTimeEntity {
 
     public static Store create(String name, String businessNumber, String address, String phone) {
         return new Store(name, businessNumber, address, phone);
+    }
+
+    public void changeAttendanceGrace(int lateGraceMinutes, int earlyLeaveGraceMinutes) {
+        if (!isValidGrace(lateGraceMinutes) || !isValidGrace(earlyLeaveGraceMinutes)) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "허용 시간은 0~" + MAX_GRACE_MINUTES + "분이어야 합니다.");
+        }
+        this.lateGraceMinutes = lateGraceMinutes;
+        this.earlyLeaveGraceMinutes = earlyLeaveGraceMinutes;
+    }
+
+    private static boolean isValidGrace(int minutes) {
+        return minutes >= 0 && minutes <= MAX_GRACE_MINUTES;
     }
 
     public void close() {

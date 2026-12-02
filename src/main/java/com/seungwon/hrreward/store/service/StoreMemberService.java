@@ -131,6 +131,22 @@ public class StoreMemberService {
         return member;
     }
 
+    // 본인(userId)의 직원 행을 잠그고 ACTIVE인지 확인한다 (출퇴근)
+    @Transactional
+    public StoreMember lockActiveMemberOfUser(Long storeId, Long userId) {
+        StoreMember member = memberRepository.findByStoreIdAndUserIdForUpdate(storeId, userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        if (member.getStatus() != StoreMemberStatus.ACTIVE) {
+            throw new BusinessException(ErrorCode.INVALID_MEMBER_STATUS);
+        }
+        return member;
+    }
+
+    // 이 매장 소속 직원(상태 무관). 다른 매장의 memberId면 404
+    public StoreMember getMember(Long storeId, Long memberId) {
+        return findMember(storeId, memberId);
+    }
+
     // 여러 직원을 한 번에 잠글 때는 id 순서로 잠가 교착을 피한다. 반환 목록은 이 매장 소속만, id 오름차순
     @Transactional
     public List<StoreMember> lockMembers(Long storeId, Collection<Long> memberIds) {

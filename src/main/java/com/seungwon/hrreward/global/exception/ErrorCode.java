@@ -49,7 +49,13 @@ public enum ErrorCode {
     SCHEDULE_NOT_FOUND(HttpStatus.NOT_FOUND, "W001", "근무 일정을 찾을 수 없습니다."),
     SCHEDULE_INVALID_RANGE(HttpStatus.BAD_REQUEST, "W002", "근무 시간이 올바르지 않습니다. 종료는 시작 이후, 최대 24시간, 분 단위로 입력해 주세요."),
     SCHEDULE_OVERLAP(HttpStatus.CONFLICT, "W003", "같은 직원의 다른 근무와 시간이 겹칩니다."),
-    SCHEDULE_INVALID_BREAK(HttpStatus.BAD_REQUEST, "W004", "휴게시간은 0분 이상, 근무 시간보다 짧아야 합니다.");
+    SCHEDULE_INVALID_BREAK(HttpStatus.BAD_REQUEST, "W004", "휴게시간은 0분 이상, 근무 시간보다 짧아야 합니다."),
+    SCHEDULE_HAS_ATTENDANCE(HttpStatus.CONFLICT, "W005", "출근 기록이 있는 근무는 수정하거나 삭제할 수 없습니다."),
+
+    // Attendance
+    ALREADY_CLOCKED_IN(HttpStatus.CONFLICT, "T001", "이미 출근한 상태입니다. 먼저 퇴근해 주세요."),
+    NOT_CLOCKED_IN(HttpStatus.CONFLICT, "T002", "출근 기록이 없습니다."),
+    CLOCK_OUT_EXPIRED(HttpStatus.CONFLICT, "T003", "퇴근할 수 있는 시간이 지났습니다. 관리자에게 기록 수정을 요청해 주세요.");
 
     private final HttpStatus status;
     private final String code;
