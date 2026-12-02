@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { MemberStatus, StoreRole } from '@/api/store';
-import { canChangeRole, canManageStore, canResign } from '@/lib/storeRole';
+import { canChangeRole, canManageStore, canResign, canUseWork } from '@/lib/storeRole';
+
+describe('canUseWork (승인된 소속이면 역할 무관)', () => {
+  it.each<[MemberStatus, boolean]>([
+    ['ACTIVE', true],
+    ['PENDING', false],
+    ['REJECTED', false],
+    ['LEFT', false],
+  ])('%s → %s', (status, expected) => {
+    expect(canUseWork(status)).toBe(expected);
+  });
+});
 
 describe('canManageStore', () => {
   it.each<[StoreRole, MemberStatus, boolean]>([

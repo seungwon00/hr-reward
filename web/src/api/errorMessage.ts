@@ -15,6 +15,12 @@ const FIELD_LABELS: Record<string, string> = {
   code: '초대 코드',
   maxUses: '최대 사용 횟수',
   expiresInDays: '유효 기간',
+  memberId: '직원',
+  startAt: '시작 시각',
+  endAt: '종료 시각',
+  weekStart: '주 시작일',
+  from: '시작일',
+  to: '종료일',
 };
 
 export const FORBIDDEN_MESSAGE = '권한이 없습니다.';

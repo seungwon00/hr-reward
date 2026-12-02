@@ -1,0 +1,101 @@
+import { useEffect, useState } from 'react';
+import { Navigate, useParams } from 'react-router';
+import { CalendarDays } from 'lucide-react';
+import { FORBIDDEN_MESSAGE, type ErrorView } from '@/api/errorMessage';
+import { getMySchedules, type Schedule } from '@/api/schedule';
+import { StoreNav } from '@/components/store/store-nav';
+import { AppShell, Panel } from '@/components/ui/app-shell';
+import { FormError } from '@/components/ui/auth-shared';
+import { addDays, businessDate, dayLabel, seoulToday, shiftLabel, weekStartOf } from '@/lib/schedule';
+import { canUseWork } from '@/lib/storeRole';
+import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { useMyStore } from '@/lib/useMyStore';
+
+// 근무 홈 (승인된 소속이면 역할 무관). 1차는 이번 주·다음 주 내 근무 일정. 출퇴근은 다음 PR에서 추가
+export default function WorkPage() {
+  const storeId = Number(useParams().storeId);
+  const { store, error: storeError } = useMyStore(storeId);
+
+  if (storeError) {
+    return <AppShell title="근무"><FormError message={storeError.message} details={storeError.details} /></AppShell>;
+  }
+  if (store === undefined) {
+    return <AppShell title="근무"><p className="text-muted-foreground">불러오는 중...</p></AppShell>;
+  }
+  if (store === null || !canUseWork(store.status)) {
+    return <Navigate to="/stores" replace state={{ alert: FORBIDDEN_MESSAGE }} />;
+  }
+
+  return (
+    <AppShell title={store.name} description={<StoreNav store={store} current="work" />}>
+      <MySchedulePanel storeId={storeId} />
+    </AppShell>
+  );
+}
+
+function MySchedulePanel({ storeId }: { storeId: number }) {
+  const handleError = useApiErrorHandler();
+  const today = seoulToday();
+  const thisWeek = weekStartOf(today);
+  const [schedules, setSchedules] = useState<Schedule[] | null>(null);
+  const [error, setError] = useState<ErrorView | null>(null);
+
+  useEffect(() => {
+    let ignore = false;
+    getMySchedules(storeId, thisWeek, addDays(thisWeek, 13))
+      .then((result) => !ignore && setSchedules(result))
+      .catch((e: unknown) => {
+        if (ignore) return;
+        setError(handleError(e));
+        setSchedules([]);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [handleError, storeId, thisWeek]);
+
+  const weeks = [
+    { label: '이번 주', from: thisWeek },
+    { label: '다음 주', from: addDays(thisWeek, 7) },
+  ];
+
+  return (
+    <Panel title="내 근무 일정">
+      <div className="flex flex-col gap-6">
+        <FormError message={error?.message} details={error?.details} />
+        {schedules === null && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
+        {schedules && weeks.map((week) => {
+          const items = schedules.filter((s) => {
+            const date = businessDate(s.startAt);
+            return date >= week.from && date <= addDays(week.from, 6);
+          });
+          return (
+            <section key={week.from} className="flex flex-col gap-2">
+              <h3 className="text-sm font-medium text-muted-foreground">
+                {week.label} · {dayLabel(week.from)} ~ {dayLabel(addDays(week.from, 6))}
+              </h3>
+              {items.length === 0 ? (
+                <p className="text-sm text-muted-foreground">근무 일정이 없어요.</p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {items.map((s) => {
+                    const date = businessDate(s.startAt);
+                    return (
+                      <li key={s.scheduleId} data-testid="my-schedule" className="flex items-center gap-3 py-3">
+                        <CalendarDays className="h-4 w-4 text-violet-500" />
+                        <span className={`w-24 text-sm ${date === today ? 'font-semibold text-violet-600' : ''}`}>
+                          {dayLabel(date)}{date === today && ' 오늘'}
+                        </span>
+                        <span className="tabular-nums">{shiftLabel(s.startAt, s.endAt)}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          );
+        })}
+      </div>
+    </Panel>
+  );
+}
