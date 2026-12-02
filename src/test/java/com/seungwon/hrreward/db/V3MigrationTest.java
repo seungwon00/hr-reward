@@ -63,10 +63,25 @@ class V3MigrationTest {
                 .isInstanceOf(DataAccessException.class);
     }
 
+    @Test
+    void breakMustBeShorterThanShift() {
+        // 야간 근무 8시간(480분): 휴게 479분까지 허용
+        insertSchedule("2030-01-07 22:00:00", "2030-01-08 06:00:00", 479);
+
+        assertThatThrownBy(() -> insertSchedule("2030-01-08 22:00:00", "2030-01-09 06:00:00", 480))
+                .isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> insertSchedule("2030-01-10 09:00:00", "2030-01-10 18:00:00", -1))
+                .isInstanceOf(DataAccessException.class);
+    }
+
     private void insertSchedule(String startAt, String endAt) {
+        insertSchedule(startAt, endAt, 0);
+    }
+
+    private void insertSchedule(String startAt, String endAt, int breakMinutes) {
         jdbcTemplate.update("""
-                INSERT INTO work_schedules (store_id, store_member_id, start_at, end_at, created_at, updated_at)
-                VALUES (?, ?, ?, ?, NOW(6), NOW(6))
-                """, storeId, memberId, startAt, endAt);
+                INSERT INTO work_schedules (store_id, store_member_id, start_at, end_at, break_minutes, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, NOW(6), NOW(6))
+                """, storeId, memberId, startAt, endAt, breakMinutes);
     }
 }

@@ -48,7 +48,8 @@ public enum ErrorCode {
     // Work schedule
     SCHEDULE_NOT_FOUND(HttpStatus.NOT_FOUND, "W001", "근무 일정을 찾을 수 없습니다."),
     SCHEDULE_INVALID_RANGE(HttpStatus.BAD_REQUEST, "W002", "근무 시간이 올바르지 않습니다. 종료는 시작 이후, 최대 24시간, 분 단위로 입력해 주세요."),
-    SCHEDULE_OVERLAP(HttpStatus.CONFLICT, "W003", "같은 직원의 다른 근무와 시간이 겹칩니다.");
+    SCHEDULE_OVERLAP(HttpStatus.CONFLICT, "W003", "같은 직원의 다른 근무와 시간이 겹칩니다."),
+    SCHEDULE_INVALID_BREAK(HttpStatus.BAD_REQUEST, "W004", "휴게시간은 0분 이상, 근무 시간보다 짧아야 합니다.");
 
     private final HttpStatus status;
     private final String code;

@@ -51,27 +51,46 @@ public class WorkSchedule extends BaseTimeEntity {
     @Column(name = "end_at", nullable = false)
     private LocalDateTime endAt;
 
-    private WorkSchedule(StoreMember member, LocalDateTime startAt, LocalDateTime endAt) {
-        validateRange(startAt, endAt);
+    // 근무 중 휴게시간(분). 법정 최소(근로기준법 제54조) 미만이어도 저장은 허용하고 경고는 화면에서 한다
+    @Column(name = "break_minutes", nullable = false)
+    private int breakMinutes;
+
+    private WorkSchedule(StoreMember member, LocalDateTime startAt, LocalDateTime endAt, int breakMinutes) {
+        validate(startAt, endAt, breakMinutes);
         this.store = member.getStore();
         this.member = member;
         this.startAt = startAt;
         this.endAt = endAt;
+        this.breakMinutes = breakMinutes;
     }
 
-    public static WorkSchedule create(StoreMember member, LocalDateTime startAt, LocalDateTime endAt) {
-        return new WorkSchedule(member, startAt, endAt);
+    public static WorkSchedule create(StoreMember member, LocalDateTime startAt, LocalDateTime endAt, int breakMinutes) {
+        return new WorkSchedule(member, startAt, endAt, breakMinutes);
     }
 
-    public void reschedule(LocalDateTime startAt, LocalDateTime endAt) {
-        validateRange(startAt, endAt);
+    public void reschedule(LocalDateTime startAt, LocalDateTime endAt, int breakMinutes) {
+        validate(startAt, endAt, breakMinutes);
         this.startAt = startAt;
         this.endAt = endAt;
+        this.breakMinutes = breakMinutes;
     }
 
-    // "지난주 복사": 같은 직원, 같은 시각으로 days일 뒤
+    // "지난주 복사": 같은 직원, 같은 시각·휴게시간으로 days일 뒤
     public WorkSchedule copyAfterDays(int days) {
-        return new WorkSchedule(member, startAt.plusDays(days), endAt.plusDays(days));
+        return new WorkSchedule(member, startAt.plusDays(days), endAt.plusDays(days), breakMinutes);
+    }
+
+    // 실근무 시간(분) = 근무 길이 - 휴게시간
+    public long workMinutes() {
+        return Duration.between(startAt, endAt).toMinutes() - breakMinutes;
+    }
+
+    private static void validate(LocalDateTime startAt, LocalDateTime endAt, int breakMinutes) {
+        validateRange(startAt, endAt);
+        // 휴게시간은 0 이상, 근무 길이보다 짧아야 한다
+        if (breakMinutes < 0 || breakMinutes >= Duration.between(startAt, endAt).toMinutes()) {
+            throw new BusinessException(ErrorCode.SCHEDULE_INVALID_BREAK);
+        }
     }
 
     // 종료는 시작 이후, 최대 24시간, 분 단위(초·나노초 0)

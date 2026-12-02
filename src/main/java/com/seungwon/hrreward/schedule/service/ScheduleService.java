@@ -59,7 +59,7 @@ public class ScheduleService {
     @Transactional
     public ScheduleResponse create(Long storeId, ScheduleCreateRequest request) {
         StoreMember member = storeMemberService.lockActiveMember(storeId, request.memberId());
-        WorkSchedule schedule = WorkSchedule.create(member, request.startAt(), request.endAt());
+        WorkSchedule schedule = WorkSchedule.create(member, request.startAt(), request.endAt(), request.breakMinutes());
         requireNoOverlap(member.getId(), null, schedule.getStartAt(), schedule.getEndAt());
         return ScheduleResponse.from(scheduleRepository.save(schedule));
     }
@@ -68,7 +68,7 @@ public class ScheduleService {
     public ScheduleResponse update(Long storeId, Long scheduleId, ScheduleUpdateRequest request) {
         WorkSchedule schedule = findSchedule(storeId, scheduleId);
         storeMemberService.lockActiveMember(storeId, schedule.getMember().getId());
-        schedule.reschedule(request.startAt(), request.endAt());
+        schedule.reschedule(request.startAt(), request.endAt(), request.breakMinutes());
         requireNoOverlap(schedule.getMember().getId(), schedule.getId(), schedule.getStartAt(), schedule.getEndAt());
         return ScheduleResponse.from(schedule);
     }

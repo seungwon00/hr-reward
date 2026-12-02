@@ -7,7 +7,7 @@ import { StoreNav } from '@/components/store/store-nav';
 import { AppShell, Panel } from '@/components/ui/app-shell';
 import { FormError } from '@/components/ui/auth-shared';
 import {
-  addDays, businessDate, dayLabel, hoursLabel, seoulToday, shiftLabel, totalMinutes, weekStartOf,
+  addDays, businessDate, dayLabel, hoursLabel, scheduleLabel, seoulToday, totalWorkMinutes, weekStartOf,
 } from '@/lib/schedule';
 import { canManageStore, canUseWork } from '@/lib/storeRole';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
@@ -78,7 +78,8 @@ function MySchedulePanel({ storeId, canEditSchedules }: { storeId: number; canEd
                   {week.label} · {dayLabel(week.from)} ~ {dayLabel(addDays(week.from, 6))}
                 </h3>
                 <span data-testid="week-total" className="text-sm tabular-nums">
-                  총 <span className="font-semibold">{hoursLabel(totalMinutes(items))}</span>
+                  {/* 휴게시간을 뺀 실근무 시간 */}
+                  총 <span className="font-semibold">{hoursLabel(totalWorkMinutes(items))}</span>
                 </span>
               </div>
               {items.length === 0 ? (
@@ -100,7 +101,7 @@ function MySchedulePanel({ storeId, canEditSchedules }: { storeId: number; canEd
                         <span className={`w-24 text-sm ${date === today ? 'font-semibold text-violet-600' : ''}`}>
                           {dayLabel(date)}{date === today && ' 오늘'}
                         </span>
-                        <span className="tabular-nums">{shiftLabel(s.startAt, s.endAt)}</span>
+                        <span className="tabular-nums">{scheduleLabel(s)}</span>
                       </li>
                     );
                   })}

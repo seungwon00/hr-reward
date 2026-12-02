@@ -14,7 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ScheduleAuthorizationTest extends StoreApiTestSupport {
 
     private static final String WEEK = "?from=2030-01-07&to=2030-01-13";
-    private static final String UPDATE_JSON = "{\"startAt\":\"2030-01-07T10:00:00\",\"endAt\":\"2030-01-07T19:00:00\"}";
+    private static final String UPDATE_JSON = "{\"startAt\":\"2030-01-07T10:00:00\",\"endAt\":\"2030-01-07T19:00:00\",\"breakMinutes\":60}";
 
     private Long owner;
     private Long storeId;

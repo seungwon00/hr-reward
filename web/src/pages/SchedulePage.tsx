@@ -12,8 +12,8 @@ import { AppShell, Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import {
-  addDays, businessDate, dayLabel, hoursLabel, isWeeklyHolidayAllowanceEligible, seoulToday, shiftLabel, shiftTimes,
-  toShiftRange, totalMinutes, weekDates, weekStartOf,
+  addDays, breakLabel, businessDate, dayLabel, hoursLabel, isWeeklyHolidayAllowanceEligible, legalMinimumBreakMinutes,
+  scheduleLabel, seoulToday, shiftMinutes, shiftTimes, toShiftRange, totalWorkMinutes, weekDates, weekStartOf,
 } from '@/lib/schedule';
 import { canManageStore } from '@/lib/storeRole';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
@@ -183,7 +183,7 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
                     </th>
                   ))}
                   <th className="w-36 p-2 text-left font-medium text-muted-foreground"
-                    title="휴게시간을 포함한 예정 근무 기준. 주 15시간 이상이면 주휴수당 대상">
+                    title="휴게시간을 뺀 실근무 시간. 주 15시간 이상이면 주휴수당 대상">
                     주간 합계
                   </th>
                 </tr>
@@ -191,7 +191,7 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
               <tbody>
                 {board.rows.map((row) => {
                   const rowSchedules = board.schedules.filter((s) => s.memberId === row.memberId);
-                  const weekly = totalMinutes(rowSchedules);
+                  const weekly = totalWorkMinutes(rowSchedules);
                   return (
                     <tr key={row.memberId} data-testid="schedule-row" className="border-t border-border align-top">
                       <td className="p-2 align-middle font-medium">
@@ -219,14 +219,19 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
                                 const { start, end } = shiftTimes(s.startAt, s.endAt);
                                 const overnight = businessDate(s.endAt) !== date;
                                 const last = i === daySchedules.length - 1;
+                                const rest = breakLabel(s.breakMinutes);
                                 return (
                                   <div key={s.scheduleId} className="flex items-center gap-0.5">
                                     {editorFor({ mode: 'edit', row, schedule: s }, (
-                                      <button type="button" title={shiftLabel(s.startAt, s.endAt)}
-                                        aria-label={`${row.name} ${dayLabel(date)} ${shiftLabel(s.startAt, s.endAt)} 수정`}
-                                        className="h-8 min-w-0 flex-1 truncate rounded-xl bg-violet-500/10 px-1.5 text-left text-xs font-medium tabular-nums text-violet-700 hover:bg-violet-500/20 data-[state=open]:ring-2 data-[state=open]:ring-violet-400 dark:text-violet-300">
-                                        {start}–{end}
-                                        {overnight && <sup className="ml-0.5 text-[0.65rem] text-violet-500">+1</sup>}
+                                      <button type="button" title={scheduleLabel(s)}
+                                        aria-label={`${row.name} ${dayLabel(date)} ${scheduleLabel(s)} 수정`}
+                                        className="flex h-8 min-w-0 flex-1 flex-col justify-center rounded-xl bg-violet-500/10 px-1.5 text-left text-xs font-medium leading-tight tabular-nums text-violet-700 hover:bg-violet-500/20 data-[state=open]:ring-2 data-[state=open]:ring-violet-400 dark:text-violet-300">
+                                        <span className="truncate">
+                                          {start}–{end}
+                                          {overnight && <sup className="ml-0.5 text-[0.65rem] text-violet-500">+1</sup>}
+                                        </span>
+                                        {/* 휴게시간은 칩 안 둘째 줄. 칩 높이(h-8)는 그대로라 행 높이가 변하지 않는다 */}
+                                        {rest && <span className="truncate text-[0.65rem] font-normal text-violet-500">{rest}</span>}
                                       </button>
                                     ))}
                                     {/* 같은 날 근무를 더 넣는 버튼은 마지막 근무 옆에 한 개만 */}
@@ -314,9 +319,18 @@ function ScheduleEditor({ storeId, editing, rows, dates, defaultDate, onClose, o
   });
   const [start, setStart] = useState(initial.start);
   const [end, setEnd] = useState(initial.end);
+  // null이면 근무 길이에 따른 법정 최소 휴게시간을 따라간다. 직접 입력하거나 기존 근무를 수정할 때는 그 값을 유지
+  const [manualBreak, setManualBreak] = useState<number | null>(
+    editing.mode === 'edit' ? editing.schedule.breakMinutes : null,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorView | null>(null);
   const overnight = end <= start;
+  const range = toShiftRange(date, start, end);
+  const length = shiftMinutes(range.startAt, range.endAt);
+  const legalMinimum = legalMinimumBreakMinutes(length);
+  const breakMinutes = manualBreak ?? legalMinimum;
+  const belowLegal = breakMinutes < legalMinimum;
 
   const run = async (action: () => Promise<unknown>) => {
     setError(null);
@@ -331,10 +345,10 @@ function ScheduleEditor({ storeId, editing, rows, dates, defaultDate, onClose, o
   };
 
   const save = () => {
-    const { startAt, endAt } = toShiftRange(date, start, end);
+    const input = { ...range, breakMinutes };
     return run(() => editing.mode === 'edit'
-      ? updateSchedule(storeId, editing.schedule.scheduleId, startAt, endAt)
-      : createSchedule(storeId, memberId, startAt, endAt));
+      ? updateSchedule(storeId, editing.schedule.scheduleId, input)
+      : createSchedule(storeId, memberId, input));
   };
 
   const remove = () => {
@@ -364,6 +378,26 @@ function ScheduleEditor({ storeId, editing, rows, dates, defaultDate, onClose, o
           <TimeField id="shift-end" label={overnight ? '종료 (익일)' : '종료'} value={end} onChange={setEnd} />
         </div>
         {overnight && <p className="text-sm text-muted-foreground">종료 시각이 시작보다 이르면 다음 날 종료되는 야간 근무로 저장돼요.</p>}
+        <div className="flex flex-col gap-1">
+          <label htmlFor="shift-break" className="text-sm font-medium text-muted-foreground">휴게시간 (분)</label>
+          <div className="flex items-center gap-3">
+            <input id="shift-break" type="number" min={0} step={5} required value={breakMinutes}
+              onChange={(e) => setManualBreak(e.target.value === '' ? 0 : Math.max(0, Math.floor(Number(e.target.value))))}
+              className="w-24 rounded-2xl border border-border bg-foreground/5 px-3 py-2.5 text-sm tabular-nums focus:border-violet-400/70 focus:outline-none" />
+            <span data-testid="work-time" className="text-sm text-muted-foreground">
+              실근무 <span className="font-medium text-foreground">{hoursLabel(Math.max(0, length - breakMinutes))}</span>
+            </span>
+          </div>
+        </div>
+        {belowLegal && (
+          <p role="alert" className="rounded-2xl bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400">
+            법정 최소 휴게시간({hoursLabel(legalMinimum)})보다 짧아요. 근로기준법 제54조: 4시간 이상 30분, 8시간 이상 1시간.
+            저장은 할 수 있어요.
+            <button type="button" className="ml-1 font-medium underline" onClick={() => setManualBreak(legalMinimum)}>
+              {hoursLabel(legalMinimum)}로 맞추기
+            </button>
+          </p>
+        )}
         <FormError message={error?.message} details={error?.details} />
         <div className="flex flex-wrap gap-2">
           <button type="submit" disabled={busy} className={buttonStyles.primarySmall}>{busy ? '저장 중...' : '저장'}</button>

@@ -7,6 +7,16 @@ export interface Schedule {
   memberName: string;
   startAt: string;
   endAt: string;
+  /** 휴게시간(분) */
+  breakMinutes: number;
+  /** 실근무 시간(분) = 근무 길이 - 휴게시간 */
+  workMinutes: number;
+}
+
+export interface ScheduleInput {
+  startAt: string;
+  endAt: string;
+  breakMinutes: number;
 }
 
 export interface ScheduleCopyResult {
@@ -24,11 +34,11 @@ export const getSchedules = (storeId: number, from: string, to: string) =>
 export const getMySchedules = (storeId: number, from: string, to: string) =>
   apiRequest<Schedule[]>(`${schedulesPath(storeId)}/me${period(from, to)}`);
 
-export const createSchedule = (storeId: number, memberId: number, startAt: string, endAt: string) =>
-  apiRequest<Schedule>(schedulesPath(storeId), { method: 'POST', body: { memberId, startAt, endAt } });
+export const createSchedule = (storeId: number, memberId: number, input: ScheduleInput) =>
+  apiRequest<Schedule>(schedulesPath(storeId), { method: 'POST', body: { memberId, ...input } });
 
-export const updateSchedule = (storeId: number, scheduleId: number, startAt: string, endAt: string) =>
-  apiRequest<Schedule>(`${schedulesPath(storeId)}/${scheduleId}`, { method: 'PUT', body: { startAt, endAt } });
+export const updateSchedule = (storeId: number, scheduleId: number, input: ScheduleInput) =>
+  apiRequest<Schedule>(`${schedulesPath(storeId)}/${scheduleId}`, { method: 'PUT', body: input });
 
 export const deleteSchedule = (storeId: number, scheduleId: number) =>
   apiRequest<void>(`${schedulesPath(storeId)}/${scheduleId}`, { method: 'DELETE' });

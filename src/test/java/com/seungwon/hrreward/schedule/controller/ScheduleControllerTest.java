@@ -97,6 +97,53 @@ class ScheduleControllerTest extends StoreApiTestSupport {
     }
 
     @Test
+    void breakIsSavedAndExcludedFromWorkMinutes() throws Exception {
+        postAs(owner, schedulesUrl(storeId),
+                scheduleJson(employeeMemberId, "2030-01-07T10:00:00", "2030-01-07T18:00:00", 60))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.breakMinutes").value(60))
+                .andExpect(jsonPath("$.workMinutes").value(420));
+
+        getAs(employee, schedulesUrl(storeId) + "/me" + WEEK)
+                .andExpect(jsonPath("$[0].breakMinutes").value(60))
+                .andExpect(jsonPath("$[0].workMinutes").value(420));
+    }
+
+    @Test
+    void breakBelowLegalMinimumIsAllowed() throws Exception {
+        // 8시간 근무에 휴게 0분. 법정 최소 미만 경고는 화면 몫이고 저장은 허용한다
+        postAs(owner, schedulesUrl(storeId),
+                scheduleJson(employeeMemberId, "2030-01-07T10:00:00", "2030-01-07T18:00:00", 0))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.workMinutes").value(480));
+    }
+
+    @Test
+    void invalidBreakIsRejected() throws Exception {
+        postAs(owner, schedulesUrl(storeId),
+                scheduleJson(employeeMemberId, "2030-01-07T10:00:00", "2030-01-07T14:00:00", 240))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("W004"));
+        postAs(owner, schedulesUrl(storeId),
+                scheduleJson(employeeMemberId, "2030-01-07T10:00:00", "2030-01-07T14:00:00", -10))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("W004"));
+        postAs(owner, schedulesUrl(storeId), "{\"memberId\":" + employeeMemberId
+                + ",\"startAt\":\"2030-01-07T10:00:00\",\"endAt\":\"2030-01-07T14:00:00\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("C001"))
+                .andExpect(jsonPath("$.errors[0].field").value("breakMinutes"));
+
+        Long scheduleId = createSchedule(owner, storeId, employeeMemberId, "2030-01-07T10:00:00", "2030-01-07T18:00:00", 60);
+        // 근무를 줄이면서 휴게가 근무 길이 이상이 되면 거절하고 기존 값 유지
+        putAs(owner, schedulesUrl(storeId) + "/" + scheduleId, scheduleUpdateJson("2030-01-07T10:00:00", "2030-01-07T11:00:00", 60))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("W004"));
+        assertThat(jdbcTemplate.queryForObject("SELECT break_minutes FROM work_schedules WHERE id = ?",
+                Integer.class, scheduleId)).isEqualTo(60);
+    }
+
+    @Test
     void scheduleOnlyForActiveMember() throws Exception {
         Long pendingMemberId = join(createUser(), issueCode(storeId, owner));
 
@@ -112,12 +159,13 @@ class ScheduleControllerTest extends StoreApiTestSupport {
 
         // 자기 자신과는 겹침으로 보지 않는다
         putAs(owner, schedulesUrl(storeId) + "/" + scheduleId,
-                "{\"startAt\":\"2030-01-07T10:00:00\",\"endAt\":\"2030-01-07T14:00:00\"}")
+                scheduleUpdateJson("2030-01-07T10:00:00", "2030-01-07T14:00:00", 30))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.startAt").value("2030-01-07T10:00:00"))
-                .andExpect(jsonPath("$.endAt").value("2030-01-07T14:00:00"));
+                .andExpect(jsonPath("$.endAt").value("2030-01-07T14:00:00"))
+                .andExpect(jsonPath("$.breakMinutes").value(30));
         putAs(owner, schedulesUrl(storeId) + "/" + scheduleId,
-                "{\"startAt\":\"2030-01-07T10:00:00\",\"endAt\":\"2030-01-07T19:00:00\"}")
+                scheduleUpdateJson("2030-01-07T10:00:00", "2030-01-07T19:00:00", 0))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("W003"));
 
@@ -156,14 +204,14 @@ class ScheduleControllerTest extends StoreApiTestSupport {
         Long leaverMemberId = addActiveEmployee(storeId, owner, leaver);
         // 지난주(2029-12-31 주) 일정 3건
         createSchedule(owner, storeId, employeeMemberId, "2029-12-31T09:00:00", "2029-12-31T18:00:00");
-        createSchedule(owner, storeId, employeeMemberId, "2030-01-06T22:00:00", "2030-01-07T06:00:00");
+        createSchedule(owner, storeId, employeeMemberId, "2030-01-06T22:00:00", "2030-01-07T06:00:00", 30);
         // 대상 주에 이미 있는 근무와 겹치는 것
         createSchedule(owner, storeId, employeeMemberId, "2030-01-07T12:00:00", "2030-01-07T15:00:00");
         // 퇴사한 직원의 지난 일정 (시작한 일정은 퇴사해도 남는다. 테스트 날짜가 미래라 퇴사 후 직접 넣는다)
         postAs(owner, membersUrl(storeId) + "/" + leaverMemberId + "/resign").andExpect(status().isOk());
         jdbcTemplate.update("""
-                INSERT INTO work_schedules (store_id, store_member_id, start_at, end_at, created_at, updated_at)
-                VALUES (?, ?, '2030-01-01 09:00:00', '2030-01-01 18:00:00', NOW(6), NOW(6))
+                INSERT INTO work_schedules (store_id, store_member_id, start_at, end_at, break_minutes, created_at, updated_at)
+                VALUES (?, ?, '2030-01-01 09:00:00', '2030-01-01 18:00:00', 60, NOW(6), NOW(6))
                 """, storeId, leaverMemberId);
 
         postAs(owner, schedulesUrl(storeId) + "/copy-previous-week", "{\"weekStart\":\"2030-01-07\"}")
@@ -175,7 +223,10 @@ class ScheduleControllerTest extends StoreApiTestSupport {
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].startAt").value("2030-01-07T12:00:00"))
                 .andExpect(jsonPath("$[1].startAt").value("2030-01-13T22:00:00"))
-                .andExpect(jsonPath("$[1].endAt").value("2030-01-14T06:00:00"));
+                .andExpect(jsonPath("$[1].endAt").value("2030-01-14T06:00:00"))
+                // 휴게시간도 함께 복사된다
+                .andExpect(jsonPath("$[1].breakMinutes").value(30))
+                .andExpect(jsonPath("$[1].workMinutes").value(450));
 
         // 다시 복사하면 모두 겹쳐서 건너뛴다
         postAs(owner, schedulesUrl(storeId) + "/copy-previous-week", "{\"weekStart\":\"2030-01-07\"}")

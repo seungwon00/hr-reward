@@ -130,14 +130,28 @@ public abstract class StoreApiTestSupport {
 
     protected Long createSchedule(Long managerId, Long storeId, Long memberId, String startAt, String endAt)
             throws Exception {
-        String body = postAs(managerId, schedulesUrl(storeId), scheduleJson(memberId, startAt, endAt))
+        return createSchedule(managerId, storeId, memberId, startAt, endAt, 0);
+    }
+
+    protected Long createSchedule(Long managerId, Long storeId, Long memberId, String startAt, String endAt,
+                                  int breakMinutes) throws Exception {
+        String body = postAs(managerId, schedulesUrl(storeId), scheduleJson(memberId, startAt, endAt, breakMinutes))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return ((Number) JsonPath.read(body, "$.scheduleId")).longValue();
     }
 
     protected static String scheduleJson(Long memberId, String startAt, String endAt) {
-        return "{\"memberId\":" + memberId + ",\"startAt\":\"" + startAt + "\",\"endAt\":\"" + endAt + "\"}";
+        return scheduleJson(memberId, startAt, endAt, 0);
+    }
+
+    protected static String scheduleJson(Long memberId, String startAt, String endAt, int breakMinutes) {
+        return "{\"memberId\":" + memberId + ",\"startAt\":\"" + startAt + "\",\"endAt\":\"" + endAt
+                + "\",\"breakMinutes\":" + breakMinutes + "}";
+    }
+
+    protected static String scheduleUpdateJson(String startAt, String endAt, int breakMinutes) {
+        return "{\"startAt\":\"" + startAt + "\",\"endAt\":\"" + endAt + "\",\"breakMinutes\":" + breakMinutes + "}";
     }
 
     protected Long memberIdOf(Long storeId, Long userId) {

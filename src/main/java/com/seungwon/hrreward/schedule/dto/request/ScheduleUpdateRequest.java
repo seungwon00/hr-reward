@@ -9,6 +9,9 @@ public record ScheduleUpdateRequest(
         @NotNull
         LocalDateTime startAt,
         @NotNull
-        LocalDateTime endAt
+        LocalDateTime endAt,
+        // 휴게시간(분)
+        @NotNull
+        Integer breakMinutes
 ) {
 }

@@ -1,22 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addDays, businessDate, dayLabel, hoursLabel, isWeeklyHolidayAllowanceEligible, seoulToday, shiftLabel,
-  shiftMinutes, toShiftRange, totalMinutes, weekDates, weekStartOf,
+  addDays, breakLabel, businessDate, dayLabel, hoursLabel, isWeeklyHolidayAllowanceEligible,
+  legalMinimumBreakMinutes, scheduleLabel, seoulToday, shiftLabel, shiftMinutes, toShiftRange, totalWorkMinutes,
+  weekDates, weekStartOf,
 } from '@/lib/schedule';
 
 describe('근무시간 합계', () => {
-  it('야간 근무도 날짜를 넘어 계산한다', () => {
+  it('근무 길이는 야간 근무도 날짜를 넘어 계산한다', () => {
     expect(shiftMinutes('2030-01-07T09:00:00', '2030-01-07T18:00:00')).toBe(540);
     expect(shiftMinutes('2030-01-07T22:00:00', '2030-01-08T06:00:00')).toBe(480);
     expect(shiftMinutes('2030-01-07T09:30:00', '2030-01-07T10:00:00')).toBe(30);
   });
 
-  it('여러 근무를 더한다', () => {
-    expect(totalMinutes([])).toBe(0);
-    expect(totalMinutes([
-      { startAt: '2030-01-07T09:00:00', endAt: '2030-01-07T13:30:00' },
-      { startAt: '2030-01-13T22:00:00', endAt: '2030-01-14T06:00:00' },
-    ])).toBe(750);
+  it('합계는 휴게시간을 뺀 실근무 시간을 더한다', () => {
+    expect(totalWorkMinutes([])).toBe(0);
+    expect(totalWorkMinutes([{ workMinutes: 420 }, { workMinutes: 450 }])).toBe(870);
+  });
+
+  it('휴게시간을 빼면 주휴 대상에서 빠질 수 있다', () => {
+    // 4시간 30분 근무 × 4일 = 18시간이지만, 휴게 30분씩 빼면 16시간 → 여전히 대상
+    // 4시간 근무 × 4일 = 16시간이지만, 휴게 30분씩 빼면 14시간 → 대상 아님
+    expect(isWeeklyHolidayAllowanceEligible(totalWorkMinutes(Array(4).fill({ workMinutes: 240 })))).toBe(true);
+    expect(isWeeklyHolidayAllowanceEligible(totalWorkMinutes(Array(4).fill({ workMinutes: 210 })))).toBe(false);
   });
 
   it.each([
@@ -31,6 +36,29 @@ describe('근무시간 합계', () => {
   it('주 15시간 이상이면 주휴 대상', () => {
     expect(isWeeklyHolidayAllowanceEligible(14 * 60 + 59)).toBe(false);
     expect(isWeeklyHolidayAllowanceEligible(15 * 60)).toBe(true);
+  });
+});
+
+describe('휴게시간', () => {
+  it.each([
+    [0, 0],
+    [239, 0],
+    [240, 30], // 4시간 이상 30분
+    [479, 30],
+    [480, 60], // 8시간 이상 1시간
+    [720, 60],
+  ])('근무 %s분 → 법정 최소 휴게 %s분', (shift, minimum) => {
+    expect(legalMinimumBreakMinutes(shift)).toBe(minimum);
+  });
+
+  it('휴게시간을 함께 표시한다', () => {
+    expect(breakLabel(0)).toBeNull();
+    expect(breakLabel(60)).toBe('휴게 1시간');
+    expect(breakLabel(30)).toBe('휴게 30분');
+    expect(scheduleLabel({ startAt: '2030-01-07T10:00:00', endAt: '2030-01-07T18:00:00', breakMinutes: 60 }))
+      .toBe('10:00 ~ 18:00 · 휴게 1시간');
+    expect(scheduleLabel({ startAt: '2030-01-07T22:00:00', endAt: '2030-01-08T02:00:00', breakMinutes: 0 }))
+      .toBe('22:00 ~ 익일 02:00');
   });
 });
 

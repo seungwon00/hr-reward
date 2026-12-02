@@ -56,13 +56,33 @@ export function shiftLabel(startAt: string, endAt: string): string {
 // 로컬 시각 문자열끼리의 차이만 필요하므로 둘 다 UTC로 읽어 타임존 영향 없이 뺀다
 const toMinutes = (dateTime: string) => new Date(`${dateTime}Z`).getTime() / 60000;
 
-/** 근무 길이(분). 휴게시간은 아직 따로 관리하지 않아 시작~종료 전체 */
+/** 근무 길이(분): 시작~종료, 휴게시간 포함 */
 export const shiftMinutes = (startAt: string, endAt: string) => toMinutes(endAt) - toMinutes(startAt);
 
-export const totalMinutes = (schedules: { startAt: string; endAt: string }[]) =>
-  schedules.reduce((sum, s) => sum + shiftMinutes(s.startAt, s.endAt), 0);
+/** 실근무 시간 합계(분). 서버가 계산한 workMinutes(근무 길이 - 휴게시간)를 더한다 */
+export const totalWorkMinutes = (schedules: { workMinutes: number }[]) =>
+  schedules.reduce((sum, s) => sum + s.workMinutes, 0);
 
-/** 주휴수당 발생 기준: 1주 소정근로시간 15시간 이상 */
+/**
+ * 근로기준법 제54조 법정 최소 휴게시간: 4시간 이상 30분, 8시간 이상 1시간.
+ * 근무 길이(시작~종료) 기준으로 기본값을 정한다
+ */
+export function legalMinimumBreakMinutes(shiftLength: number): number {
+  if (shiftLength >= 8 * 60) return 60;
+  if (shiftLength >= 4 * 60) return 30;
+  return 0;
+}
+
+/** "휴게 1시간", 휴게가 없으면 null */
+export const breakLabel = (breakMinutes: number) => (breakMinutes > 0 ? `휴게 ${hoursLabel(breakMinutes)}` : null);
+
+/** "10:00 ~ 18:00 · 휴게 1시간" */
+export function scheduleLabel(s: { startAt: string; endAt: string; breakMinutes: number }): string {
+  const rest = breakLabel(s.breakMinutes);
+  return rest ? `${shiftLabel(s.startAt, s.endAt)} · ${rest}` : shiftLabel(s.startAt, s.endAt);
+}
+
+/** 주휴수당 발생 기준: 1주 소정근로시간(휴게시간 제외) 15시간 이상 */
 export const WEEKLY_HOLIDAY_ALLOWANCE_MINUTES = 15 * 60;
 
 export const isWeeklyHolidayAllowanceEligible = (weeklyMinutes: number) =>
@@ -76,4 +96,4 @@ export function hoursLabel(minutes: number): string {
   return h === 0 ? `${m}분` : `${h}시간 ${m}분`;
 }
 
-export const shiftTimes =(startAt: string, endAt: string) => ({ start: timeOf(startAt), end: timeOf(endAt) });
+export const shiftTimes = (startAt: string, endAt: string) => ({ start: timeOf(startAt), end: timeOf(endAt) });
