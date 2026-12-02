@@ -63,6 +63,15 @@ export const willLinkSchedule = (items: WorkItem[], now: string) =>
 /** 퇴근을 누르지 않아 미퇴근으로 남은 기록 */
 export const missedClockOuts = (items: WorkItem[]) => items.filter((i) => i.status === 'MISSING_CLOCK_OUT');
 
+/**
+ * 오늘 카드 아래 목록에 보일 근무. 미퇴근은 안내 문구로 따로 보여 주므로 빼고,
+ * 남은 근무가 둘 이상(분할 근무 등)일 때만 목록을 보인다 (하나면 카드 내용과 같아서 숨김)
+ */
+export function todayListItems(items: WorkItem[]): WorkItem[] {
+  const listed = items.filter((i) => i.status !== 'MISSING_CLOCK_OUT');
+  return listed.length > 1 ? listed : [];
+}
+
 export type TodayGroupKey = 'WORKING' | 'BEFORE_WORK' | 'MISSING_CLOCK_OUT' | 'ABSENT' | 'COMPLETED';
 
 export const TODAY_GROUPS: { key: TodayGroupKey; label: string }[] = [

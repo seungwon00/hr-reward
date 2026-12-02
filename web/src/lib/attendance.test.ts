@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkItem, WorkStatus } from '@/api/attendance';
 import {
-  clockTime, groupByStatus, isPastStart, itemDate, missedClockOuts, seoulNow, todayCard, willLinkSchedule,
+  clockTime, groupByStatus, isPastStart, itemDate, missedClockOuts, seoulNow, todayCard, todayListItems,
+  willLinkSchedule,
 } from '@/lib/attendance';
 
 let seq = 0;
@@ -62,6 +63,17 @@ describe('오늘 카드', () => {
   it('미퇴근 기록을 골라낸다', () => {
     const missing = item('MISSING_CLOCK_OUT');
     expect(missedClockOuts([item('BEFORE_WORK'), missing])).toEqual([missing]);
+  });
+
+  it('아래 목록은 오늘 근무가 둘 이상일 때만 (미퇴근 제외)', () => {
+    const morning = item('COMPLETED');
+    const afternoon = item('BEFORE_WORK');
+    expect(todayListItems([])).toEqual([]);
+    expect(todayListItems([morning])).toEqual([]);
+    // 미퇴근 안내 + 오늘 근무 1건 → 목록 숨김
+    expect(todayListItems([item('MISSING_CLOCK_OUT'), afternoon])).toEqual([]);
+    expect(todayListItems([morning, afternoon])).toEqual([morning, afternoon]);
+    expect(todayListItems([item('MISSING_CLOCK_OUT'), morning, afternoon])).toEqual([morning, afternoon]);
   });
 });
 

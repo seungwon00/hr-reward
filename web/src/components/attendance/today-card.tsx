@@ -6,7 +6,9 @@ import { FlagBadges, StatusBadge } from '@/components/attendance/work-badges';
 import { Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
-import { clockTime, itemDate, missedClockOuts, seoulNow, todayCard, willLinkSchedule } from '@/lib/attendance';
+import {
+  clockTime, itemDate, missedClockOuts, seoulNow, todayCard, todayListItems, willLinkSchedule,
+} from '@/lib/attendance';
 import { dayLabel, hoursLabel, scheduleLabel } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
@@ -76,6 +78,7 @@ export function TodayCard({ storeId, onChanged }: { storeId: number; onChanged: 
 
   const card = todayCard(items);
   const missed = missedClockOuts(items);
+  const listed = todayListItems(items);
 
   return (
     <Panel title="오늘 근무">
@@ -136,10 +139,9 @@ export function TodayCard({ storeId, onChanged }: { storeId: number; onChanged: 
           )}
         </div>
 
-        {/* 오늘 근무가 여러 건(분할 근무 등)이면 모두 보여 준다 */}
-        {items.length > 1 && (
-          <ul className="divide-y divide-border border-t border-border text-sm">
-            {items.map((i) => (
+        {listed.length > 0 && (
+          <ul data-testid="today-items" className="divide-y divide-border border-t border-border text-sm">
+            {listed.map((i) => (
               <li key={`${i.scheduleId ?? 'u'}-${i.attendanceId ?? 'n'}`} className="flex flex-wrap items-center gap-2 py-2.5">
                 <StatusBadge status={i.status} />
                 <span className="tabular-nums">{scheduleOf(i) ?? '일정 외 근무'}</span>

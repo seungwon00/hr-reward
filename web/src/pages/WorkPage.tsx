@@ -16,7 +16,7 @@ import { canManageStore, canUseWork } from '@/lib/storeRole';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useMyStore } from '@/lib/useMyStore';
 
-// 근무 홈 (승인된 소속이면 역할 무관): 오늘 출퇴근, 내 근무 기록, 이번 주·다음 주 내 근무 일정
+// 근무 홈 (승인된 소속이면 역할 무관): 오늘 출퇴근, 이번 주·다음 주 내 근무 일정, 내 근무 기록
 export default function WorkPage() {
   const storeId = Number(useParams().storeId);
   const { store, error: storeError } = useMyStore(storeId);
@@ -38,14 +38,14 @@ export default function WorkPage() {
   );
 }
 
-// 출근·퇴근하면 내 근무 기록을 다시 불러온다 (version을 키로 다시 마운트)
+// 순서: 오늘 근무 → 내 근무 일정 → 내 근무 기록. 출근·퇴근하면 내 근무 기록을 다시 불러온다 (version을 키로 다시 마운트)
 function WorkContent({ storeId, canEditSchedules }: { storeId: number; canEditSchedules: boolean }) {
   const [version, setVersion] = useState(0);
   return (
     <>
       <TodayCard storeId={storeId} onChanged={() => setVersion((v) => v + 1)} />
-      <MyRecordsPanel key={version} storeId={storeId} />
       <MySchedulePanel storeId={storeId} canEditSchedules={canEditSchedules} />
+      <MyRecordsPanel key={version} storeId={storeId} />
     </>
   );
 }
