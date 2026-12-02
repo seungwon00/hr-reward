@@ -19,10 +19,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @Transactional(readOnly = true)
@@ -30,9 +32,11 @@ import java.util.List;
 public class ScheduleService {
 
     static final int MAX_PERIOD_DAYS = 31;
+    static final Duration CLOCK_IN_EARLY_WINDOW = Duration.ofMinutes(60);
 
     private final WorkScheduleRepository scheduleRepository;
     private final StoreMemberService storeMemberService;
+    private final ScheduleAttendanceChecker attendanceChecker;
     private final Clock clock;
 
     // from ~ to(포함) 날짜에 시작하는 매장 근무
@@ -64,18 +68,39 @@ public class ScheduleService {
         return ScheduleResponse.from(scheduleRepository.save(schedule));
     }
 
+    // 출근이 연결된 일정은 판정 기준(시작·종료·휴게)이 바뀌지 않도록 수정·삭제를 막는다.
+    // 출근도 같은 직원 행을 잠그므로, 확인과 출근 연결이 동시에 일어나지 않는다
     @Transactional
     public ScheduleResponse update(Long storeId, Long scheduleId, ScheduleUpdateRequest request) {
         WorkSchedule schedule = findSchedule(storeId, scheduleId);
         storeMemberService.lockActiveMember(storeId, schedule.getMember().getId());
+        requireNoAttendance(schedule);
         schedule.reschedule(request.startAt(), request.endAt(), request.breakMinutes());
         requireNoOverlap(schedule.getMember().getId(), schedule.getId(), schedule.getStartAt(), schedule.getEndAt());
         return ScheduleResponse.from(schedule);
     }
 
+    // 퇴사한 직원의 지난 일정도 지울 수 있어 ACTIVE 확인 없이 잠그기만 한다
     @Transactional
     public void delete(Long storeId, Long scheduleId) {
-        scheduleRepository.delete(findSchedule(storeId, scheduleId));
+        WorkSchedule schedule = findSchedule(storeId, scheduleId);
+        storeMemberService.lockMembers(storeId, List.of(schedule.getMember().getId()));
+        requireNoAttendance(schedule);
+        scheduleRepository.delete(schedule);
+    }
+
+    // 출근 시 연결할 후보: 시작 60분 전부터 종료 전까지, 시작이 이른 순. 이미 연결된 일정은 attendance가 거른다
+    public List<WorkSchedule> findClockInCandidates(Long memberId, LocalDateTime now) {
+        return scheduleRepository.findClockInCandidates(memberId, now.plus(CLOCK_IN_EARLY_WINDOW), now);
+    }
+
+    // 근무 기록 조회용: [from, to)에 시작하는 일정 (memberId가 null이면 매장 전체)
+    public List<WorkSchedule> findSchedules(Long storeId, Long memberId, LocalDateTime from, LocalDateTime to) {
+        return scheduleRepository.findByStoreAndMember(storeId, memberId, from, to);
+    }
+
+    public List<WorkSchedule> findSchedulesOfUser(Long storeId, Long userId, LocalDateTime from, LocalDateTime to) {
+        return scheduleRepository.findByStoreAndUser(storeId, userId, from, to);
     }
 
     /**
@@ -107,11 +132,30 @@ public class ScheduleService {
         return new ScheduleCopyResponse(created, skipped);
     }
 
-    // 퇴사(LEFT) 시 아직 시작하지 않은 일정을 지운다. 퇴사 처리와 같은 트랜잭션에서 동기로 실행된다
+    /**
+     * 퇴사(LEFT) 시 아직 시작하지 않은 일정을 지운다. 퇴사 처리와 같은 트랜잭션에서 동기로 실행된다.
+     * 시작 60분 전부터 출근을 연결할 수 있어, 시작 전 일정이라도 출근이 연결됐으면 기록이라 남긴다.
+     * 직원 행을 잠가 출근 연결과 동시에 일어나지 않게 한다.
+     */
     @EventListener
     @Transactional
     public void handleMemberLeft(StoreMemberLeftEvent event) {
-        scheduleRepository.deleteNotStarted(event.memberId(), LocalDateTime.now(clock));
+        storeMemberService.lockMembers(event.storeId(), List.of(event.memberId()));
+        List<Long> notStarted = scheduleRepository.findNotStartedIds(event.memberId(), LocalDateTime.now(clock));
+        if (notStarted.isEmpty()) {
+            return;
+        }
+        Set<Long> linked = attendanceChecker.scheduleIdsWithAttendance(notStarted);
+        List<Long> deletable = notStarted.stream().filter(id -> !linked.contains(id)).toList();
+        if (!deletable.isEmpty()) {
+            scheduleRepository.deleteAllByIdIn(deletable);
+        }
+    }
+
+    private void requireNoAttendance(WorkSchedule schedule) {
+        if (attendanceChecker.hasAttendance(schedule.getId())) {
+            throw new BusinessException(ErrorCode.SCHEDULE_HAS_ATTENDANCE);
+        }
     }
 
     // 다른 매장의 scheduleId면 존재 여부를 드러내지 않도록 404

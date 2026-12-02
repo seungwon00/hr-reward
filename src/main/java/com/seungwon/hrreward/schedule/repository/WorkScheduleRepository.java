@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -48,9 +49,31 @@ public interface WorkScheduleRepository extends JpaRepository<WorkSchedule, Long
     boolean existsOverlap(@Param("memberId") Long memberId, @Param("excludeId") Long excludeId,
                           @Param("startAt") LocalDateTime startAt, @Param("endAt") LocalDateTime endAt);
 
-    // 아직 시작하지 않은 일정 삭제 (퇴사 시). 시작했거나 지난 일정은 기록이라 남긴다.
+    @Query("""
+            select s from WorkSchedule s join fetch s.member m join fetch m.user
+            where s.store.id = :storeId and (:memberId is null or m.id = :memberId)
+              and s.startAt >= :from and s.startAt < :to
+            order by s.startAt, m.id
+            """)
+    List<WorkSchedule> findByStoreAndMember(@Param("storeId") Long storeId, @Param("memberId") Long memberId,
+                                            @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    // 출근 연결 후보: startAt - 60분 <= now < endAt  ⇔  startAt <= now + 60분 and endAt > now
+    @Query("""
+            select s from WorkSchedule s
+            where s.member.id = :memberId and s.startAt <= :latestStart and s.endAt > :now
+            order by s.startAt
+            """)
+    List<WorkSchedule> findClockInCandidates(@Param("memberId") Long memberId,
+                                             @Param("latestStart") LocalDateTime latestStart,
+                                             @Param("now") LocalDateTime now);
+
+    // 아직 시작하지 않은 일정 (퇴사 시 삭제 대상 후보)
+    @Query("select s.id from WorkSchedule s where s.member.id = :memberId and s.startAt > :now")
+    List<Long> findNotStartedIds(@Param("memberId") Long memberId, @Param("now") LocalDateTime now);
+
     // clearAutomatically는 쓰지 않는다: 퇴사 처리 트랜잭션의 StoreMember까지 분리되어 응답 변환 중 지연 로딩이 실패한다
     @Modifying(flushAutomatically = true)
-    @Query("delete from WorkSchedule s where s.member.id = :memberId and s.startAt > :now")
-    int deleteNotStarted(@Param("memberId") Long memberId, @Param("now") LocalDateTime now);
+    @Query("delete from WorkSchedule s where s.id in :ids")
+    int deleteAllByIdIn(@Param("ids") Collection<Long> ids);
 }

@@ -25,6 +25,11 @@ public interface StoreMemberRepository extends JpaRepository<StoreMember, Long> 
     @Query("select m from StoreMember m where m.id = :id and m.store.id = :storeId")
     Optional<StoreMember> findByIdAndStoreIdForUpdate(@Param("id") Long id, @Param("storeId") Long storeId);
 
+    // 출퇴근 시 본인 직원 행을 잠가 같은 직원의 출근·퇴근·일정 변경을 직렬화한다
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select m from StoreMember m where m.store.id = :storeId and m.user.id = :userId")
+    Optional<StoreMember> findByStoreIdAndUserIdForUpdate(@Param("storeId") Long storeId, @Param("userId") Long userId);
+
     // 여러 행을 잠글 때 순서를 고정해 교착을 피한다
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select m from StoreMember m where m.id in :ids and m.store.id = :storeId order by m.id")
