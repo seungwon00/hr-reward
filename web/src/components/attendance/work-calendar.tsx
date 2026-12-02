@@ -7,7 +7,8 @@ import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import { clockTime } from '@/lib/attendance';
 import {
-  addMonths, dayResult, itemsByDate, monthGrid, monthLabel, monthOf, monthSummary, RESULT_LABEL, type DayResult,
+  addMonths, dayResult, itemsByDate, monthGrid, monthLabel, monthOf, monthSummary, RESULT_LABEL, scheduledItems,
+  type DayResult,
 } from '@/lib/calendar';
 import { dayLabel, hoursLabel, scheduleLabel, seoulToday, shiftTimes } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
@@ -27,9 +28,9 @@ const scheduleText = (i: WorkItem) =>
     : '일정 외 근무';
 
 /**
- * 내 근무 월간 달력. 내 근무 기록 API 하나로 앞뒤 달을 포함한 6주(42일)를 불러온다.
- * - 오늘 이후: 근무 시간 칩 (야간은 +1)
- * - 지난 날: 근태 결과 색
+ * 내 근무 월간 달력. 내 근무 기록 API 하나로 격자에 보이는 날(최대 6주, 42일)을 불러온다.
+ * - 출퇴근 기록이 있거나 결근이면: 근태 결과 색 (날짜와 무관, 오늘 퇴근한 근무도)
+ * - 출근 전이고 일정 종료 전이면: 근무 시간 칩 (야간은 +1)
  * - 모바일(sm 미만): 칸에는 색 점만, 내용은 아래 상세에서
  * refreshKey가 바뀌면(출근·퇴근 후) 다시 불러온다
  */
@@ -88,6 +89,7 @@ export function WorkCalendar({ storeId, refreshKey }: { storeId: number; refresh
           <p data-testid="calendar-summary" className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
             <span>실근무 <span className="font-semibold tabular-nums">{hoursLabel(summary.workMinutes)}</span></span>
             <span>지각 <span className="font-semibold tabular-nums">{summary.late}</span></span>
+            <span>조퇴 <span className="font-semibold tabular-nums">{summary.earlyLeave}</span></span>
             <span>결근 <span className="font-semibold tabular-nums">{summary.absent}</span></span>
           </p>
         )}
@@ -105,15 +107,19 @@ export function WorkCalendar({ storeId, refreshKey }: { storeId: number; refresh
           {grid.map((date) => {
             const dayItems = byDate.get(date) ?? [];
             const inMonth = monthOf(date) === month;
-            const past = date < today;
-            const result = past ? dayResult(dayItems) : null;
+            // 출퇴근 기록이 있거나 결근이면 결과 색, 출근 전·종료 전인 일정은 예정 칩 (날짜와 무관)
+            const result = dayResult(dayItems);
+            const upcoming = scheduledItems(dayItems);
             const isToday = date === today;
             const isSelected = date === selected;
             return (
               <button key={date} type="button" aria-pressed={isSelected}
-                aria-label={`${dayLabel(date)}${isToday ? ' 오늘' : ''}${result ? ` ${RESULT_LABEL[result]}` : ''}${dayItems.length > 0 && !past ? ` 근무 ${dayItems.length}건` : ''}`}
+                aria-label={`${dayLabel(date)}${isToday ? ' 오늘' : ''}${result ? ` ${RESULT_LABEL[result]}` : ''}${upcoming.length > 0 ? ` 예정 근무 ${upcoming.length}건` : ''}`}
                 onClick={() => setSelected(date)}
-                className={`flex min-h-12 flex-col items-stretch gap-1 rounded-xl p-1 text-left transition-colors sm:min-h-20 sm:p-1.5 ${
+                className={`flex min-h-11 flex-col items-stretch gap-1 rounded-xl p-1 text-left transition-colors sm:p-1.5 ${
+                  // 근무가 있는 칸만 높게: 일정 없는 줄은 낮아져 한 화면에 더 들어온다
+                  dayItems.length > 0 ? 'sm:min-h-20' : 'sm:min-h-14'
+                } ${
                   result ? RESULT_STYLE[result].cell : 'hover:bg-foreground/5'
                 } ${inMonth ? '' : 'opacity-40'} ${isSelected ? 'ring-2 ring-violet-500' : ''}`}>
                 <span className={`flex h-6 w-6 items-center justify-center self-center rounded-full text-xs tabular-nums sm:self-start ${
@@ -129,9 +135,9 @@ export function WorkCalendar({ storeId, refreshKey }: { storeId: number; refresh
                   </span>
                 )}
 
-                {/* 데스크톱: 앞으로의 날은 근무 시간 칩, 지난 날은 결과 문구 */}
+                {/* 데스크톱: 예정 근무는 시간 칩, 결과가 있으면 결과 문구 */}
                 <span className="hidden flex-col gap-0.5 sm:flex">
-                  {!past && dayItems.map((i) => {
+                  {upcoming.map((i) => {
                     if (!i.scheduledStartAt || !i.scheduledEndAt) return null;
                     const { start, end } = shiftTimes(i.scheduledStartAt, i.scheduledEndAt);
                     const overnight = i.scheduledEndAt.slice(0, 10) !== date;

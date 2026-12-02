@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkItem, WorkStatus } from '@/api/attendance';
-import { addMonths, dayResult, itemsByDate, monthGrid, monthLabel, monthSummary } from '@/lib/calendar';
+import {
+  addMonths, dayResult, itemResult, itemsByDate, monthGrid, monthLabel, monthSummary, scheduledItems,
+} from '@/lib/calendar';
 
 let seq = 0;
 const item = (status: WorkStatus, overrides: Partial<WorkItem> = {}): WorkItem => ({
@@ -36,42 +38,79 @@ describe('월 이동', () => {
   });
 });
 
-describe('월간 격자', () => {
-  it('1일이 속한 주의 월요일부터 6주(42일)', () => {
-    // 2030-01-01은 화요일 → 2029-12-31(월)부터
+describe('월간 격자: 그 달에 필요한 주 수만큼', () => {
+  it('5주: 2030-01 (1일 화요일, 31일)', () => {
     const grid = monthGrid('2030-01');
-    expect(grid).toHaveLength(42);
+    expect(grid).toHaveLength(35);
     expect(grid[0]).toBe('2029-12-31');
-    expect(grid[41]).toBe('2030-02-10');
+    expect(grid[34]).toBe('2030-02-03');
   });
 
-  it('1일이 월요일이면 그날부터, 1일이 일요일이면 앞 주 월요일부터', () => {
-    expect(monthGrid('2029-10')[0]).toBe('2029-10-01'); // 월요일
-    expect(monthGrid('2029-09')[0]).toBe('2029-08-27'); // 9/1 토요일
-    expect(monthGrid('2030-09')[0]).toBe('2030-08-26'); // 9/1 일요일
+  it('4주: 2027-02 (1일 월요일, 28일)', () => {
+    const grid = monthGrid('2027-02');
+    expect(grid).toHaveLength(28);
+    expect(grid[0]).toBe('2027-02-01');
+    expect(grid[27]).toBe('2027-02-28');
+  });
+
+  it('6주: 2030-09 (1일 일요일, 30일)', () => {
+    const grid = monthGrid('2030-09');
+    expect(grid).toHaveLength(42);
+    expect(grid[0]).toBe('2030-08-26');
+    expect(grid[41]).toBe('2030-10-06');
+  });
+
+  it('마지막 날이 일요일이면 다음 달 줄을 만들지 않는다: 2029-09 (1일 토요일, 30일은 일요일)', () => {
+    const grid = monthGrid('2029-09');
+    expect(grid).toHaveLength(35);
+    expect(grid[34]).toBe('2029-09-30');
+  });
+
+  it('윤년 2월', () => {
+    expect(monthGrid('2028-02').at(-1)! >= '2028-02-29').toBe(true);
   });
 });
 
-describe('지난 날 근태 결과', () => {
+describe('근무 항목 표시 (출퇴근 기록이 있으면 날짜와 무관하게 결과 색)', () => {
+  it.each<[string, WorkItem, ReturnType<typeof itemResult>]>([
+    // 오늘 퇴근 완료 + 지각·조퇴 (예: 12/2 기록이 보라색 칩으로 나오던 버그)
+    ['오늘 퇴근 완료 + 지각·조퇴', item('COMPLETED', { late: true, earlyLeave: true }), 'warning'],
+    ['오늘 퇴근 완료 정상', item('COMPLETED'), 'normal'],
+    // 근무 중: 지금까지의 결과
+    ['오늘 근무 중 (정시 출근)', item('WORKING'), 'normal'],
+    ['오늘 근무 중 (지각)', item('WORKING', { late: true }), 'warning'],
+    ['일정 외 근무 중', item('WORKING', { unscheduled: true, scheduleId: null }), 'unscheduled'],
+    // 기록 없음: 종료 전이면 예정, 종료 후면 결근 (서버 상태)
+    ['오늘 일정 종료 전 미출근', item('BEFORE_WORK', { attendanceId: null }), 'scheduled'],
+    ['오늘 일정 종료 후 미출근', item('ABSENT', { attendanceId: null }), 'absent'],
+    ['미퇴근', item('MISSING_CLOCK_OUT'), 'warning'],
+  ])('%s', (_, workItem, expected) => {
+    expect(itemResult(workItem)).toBe(expected);
+  });
+});
+
+describe('날짜 칸 색', () => {
   it.each<[string, WorkItem[], ReturnType<typeof dayResult>]>([
     ['근무 없음', [], null],
+    ['예정만 있으면 색 없음 (칩)', [item('BEFORE_WORK')], null],
     ['정상', [item('COMPLETED')], 'normal'],
-    ['지각', [item('COMPLETED', { late: true })], 'warning'],
-    ['조퇴', [item('COMPLETED', { earlyLeave: true })], 'warning'],
-    ['미퇴근', [item('MISSING_CLOCK_OUT')], 'warning'],
-    ['결근', [item('ABSENT')], 'absent'],
-    ['일정 외 근무', [item('COMPLETED', { unscheduled: true, scheduleId: null })], 'unscheduled'],
     ['결근이 있으면 결근', [item('COMPLETED'), item('ABSENT')], 'absent'],
     ['지각이 일정 외보다 우선', [item('COMPLETED', { late: true }), item('COMPLETED', { unscheduled: true })], 'warning'],
-    ['아직 근무 중', [item('WORKING')], null],
+    // 분할 근무: 오전 퇴근 완료 + 오후 예정 → 칸은 정상 색, 오후는 칩
+    ['오전 완료 + 오후 예정', [item('COMPLETED'), item('BEFORE_WORK')], 'normal'],
   ])('%s', (_, items, expected) => {
     expect(dayResult(items)).toBe(expected);
+  });
+
+  it('칩은 예정 근무만', () => {
+    const afternoon = item('BEFORE_WORK');
+    expect(scheduledItems([item('COMPLETED'), afternoon, item('ABSENT')])).toEqual([afternoon]);
   });
 });
 
 describe('날짜별 묶기와 이번 달 요약', () => {
   const items = [
-    item('COMPLETED', { late: true, workMinutes: 450 }),
+    item('COMPLETED', { late: true, earlyLeave: true, workMinutes: 450 }),
     item('ABSENT', { scheduledStartAt: '2030-01-08T09:00:00', scheduledEndAt: '2030-01-08T18:00:00' }),
     // 야간 근무: 시작한 날(1/31)에 속한다
     item('COMPLETED', { scheduledStartAt: '2030-01-31T22:00:00', scheduledEndAt: '2030-02-01T06:00:00', workMinutes: 450 }),
@@ -93,7 +132,7 @@ describe('날짜별 묶기와 이번 달 요약', () => {
   });
 
   it('이번 달 날짜만 요약한다', () => {
-    expect(monthSummary(items, '2030-01')).toEqual({ workMinutes: 960, late: 1, absent: 1 });
-    expect(monthSummary(items, '2030-02')).toEqual({ workMinutes: 480, late: 1, absent: 0 });
+    expect(monthSummary(items, '2030-01')).toEqual({ workMinutes: 960, late: 1, earlyLeave: 1, absent: 1 });
+    expect(monthSummary(items, '2030-02')).toEqual({ workMinutes: 480, late: 1, earlyLeave: 0, absent: 0 });
   });
 });
