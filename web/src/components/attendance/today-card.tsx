@@ -1,0 +1,161 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { LogIn, LogOut } from 'lucide-react';
+import { clockIn, clockOut, getMyToday, type WorkItem } from '@/api/attendance';
+import type { ErrorView } from '@/api/errorMessage';
+import { FlagBadges, StatusBadge } from '@/components/attendance/work-badges';
+import { Panel } from '@/components/ui/app-shell';
+import { buttonStyles } from '@/components/ui/button-styles';
+import { FormError } from '@/components/ui/auth-shared';
+import { clockTime, itemDate, missedClockOuts, seoulNow, todayCard, willLinkSchedule } from '@/lib/attendance';
+import { dayLabel, hoursLabel, scheduleLabel } from '@/lib/schedule';
+import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+
+const UNSCHEDULED_CONFIRM = '지금 시간에 해당하는 근무 일정이 없어요. 일정 외 근무로 기록됩니다. 출근할까요?';
+
+const scheduleOf = (item: WorkItem) =>
+  item.scheduledStartAt && item.scheduledEndAt
+    ? scheduleLabel({ startAt: item.scheduledStartAt, endAt: item.scheduledEndAt, breakMinutes: item.breakMinutes ?? 0 })
+    : null;
+
+// 근무 화면의 오늘 출퇴근 카드. 출근·퇴근 후 onChanged로 내 근무 기록을 다시 불러오게 한다
+export function TodayCard({ storeId, onChanged }: { storeId: number; onChanged: () => void }) {
+  const handleError = useApiErrorHandler();
+  const [items, setItems] = useState<WorkItem[] | null>(null);
+  const [error, setError] = useState<ErrorView | null>(null);
+  const [busy, setBusy] = useState(false);
+  // 버튼이 비활성화되기 전(다시 그리기 전)에 연달아 눌린 클릭도 막는다
+  const busyRef = useRef(false);
+
+  const load = useCallback(async () => setItems(await getMyToday(storeId)), [storeId]);
+
+  useEffect(() => {
+    let ignore = false;
+    getMyToday(storeId)
+      .then((result) => !ignore && setItems(result))
+      .catch((e: unknown) => {
+        if (ignore) return;
+        setError(handleError(e));
+        setItems([]);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [handleError, storeId]);
+
+  const run = async (action: () => Promise<unknown>) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      onChanged();
+    } catch (e) {
+      setError(handleError(e));
+    } finally {
+      // 실패해도 최신 상태(다른 기기에서 이미 출근 등)를 다시 보여 준다
+      await load().catch(() => undefined);
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const onClockIn = () => {
+    if (items && !willLinkSchedule(items, seoulNow()) && !window.confirm(UNSCHEDULED_CONFIRM)) return;
+    void run(() => clockIn(storeId));
+  };
+
+  const onClockOut = () => {
+    if (!window.confirm('퇴근할까요?')) return;
+    void run(() => clockOut(storeId));
+  };
+
+  if (items === null) {
+    return <Panel title="오늘 근무"><p className="text-sm text-muted-foreground">불러오는 중...</p></Panel>;
+  }
+
+  const card = todayCard(items);
+  const missed = missedClockOuts(items);
+
+  return (
+    <Panel title="오늘 근무">
+      <div className="flex flex-col gap-5">
+        {missed.map((m) => (
+          <p key={m.attendanceId} role="alert" data-testid="missed-clock-out"
+            className="rounded-2xl bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-400">
+            {dayLabel(itemDate(m))} {m.clockInAt && clockTime(m.clockInAt)} 출근 기록에 퇴근 기록이 없어요.
+            관리자에게 기록 수정을 요청해 주세요.
+          </p>
+        ))}
+
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div data-testid="today-status" className="flex flex-col gap-1.5">
+            {card.kind === 'working' && (
+              <>
+                <p className="text-2xl font-light tracking-tight">
+                  근무 중 <span className="tabular-nums text-violet-600">{clockTime(card.item.clockInAt!)}</span>부터
+                </p>
+                <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+                  {scheduleOf(card.item) ? `일정 ${scheduleOf(card.item)}` : '일정 외 근무'}
+                  <FlagBadges item={card.item} />
+                </div>
+              </>
+            )}
+            {card.kind === 'before' && (
+              <>
+                <p className="text-2xl font-light tracking-tight">출근 전</p>
+                <p className="text-sm text-muted-foreground">
+                  {card.next ? `오늘 일정 ${scheduleOf(card.next)}` : '오늘 남은 근무 일정이 없어요.'}
+                </p>
+              </>
+            )}
+            {card.kind === 'done' && (
+              <>
+                <p className="text-2xl font-light tracking-tight">퇴근 완료</p>
+                <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+                  <span className="tabular-nums">
+                    {clockTime(card.last.clockInAt!)} ~ {clockTime(card.last.clockOutAt!)}
+                    {card.last.workMinutes !== null && ` · 실근무 ${hoursLabel(card.last.workMinutes)}`}
+                  </span>
+                  <FlagBadges item={card.last} />
+                </div>
+              </>
+            )}
+          </div>
+
+          {card.kind === 'working' ? (
+            <button type="button" disabled={busy} onClick={onClockOut}
+              className={`${buttonStyles.primary} flex items-center gap-2`}>
+              <LogOut className="h-4 w-4" /> {busy ? '처리 중...' : '퇴근하기'}
+            </button>
+          ) : (
+            <button type="button" disabled={busy} onClick={onClockIn}
+              className={`${buttonStyles.primary} flex items-center gap-2`}>
+              <LogIn className="h-4 w-4" /> {busy ? '처리 중...' : '출근하기'}
+            </button>
+          )}
+        </div>
+
+        {/* 오늘 근무가 여러 건(분할 근무 등)이면 모두 보여 준다 */}
+        {items.length > 1 && (
+          <ul className="divide-y divide-border border-t border-border text-sm">
+            {items.map((i) => (
+              <li key={`${i.scheduleId ?? 'u'}-${i.attendanceId ?? 'n'}`} className="flex flex-wrap items-center gap-2 py-2.5">
+                <StatusBadge status={i.status} />
+                <span className="tabular-nums">{scheduleOf(i) ?? '일정 외 근무'}</span>
+                {i.clockInAt && (
+                  <span className="tabular-nums text-muted-foreground">
+                    출근 {clockTime(i.clockInAt)}{i.clockOutAt && ` · 퇴근 ${clockTime(i.clockOutAt)}`}
+                  </span>
+                )}
+                <FlagBadges item={i} />
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <FormError message={error?.message} details={error?.details} />
+      </div>
+    </Panel>
+  );
+}

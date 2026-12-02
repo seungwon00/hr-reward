@@ -3,11 +3,12 @@ import type { MyStore } from '@/api/store';
 import { RoleBadge } from '@/components/ui/app-shell';
 import { canManageStore } from '@/lib/storeRole';
 
-type Section = 'work' | 'schedules' | 'manage';
+type Section = 'work' | 'schedules' | 'attendance' | 'manage';
 
 const SECTIONS: { key: Section; label: string; path: string; managerOnly: boolean }[] = [
   { key: 'work', label: '근무', path: 'work', managerOnly: false },
   { key: 'schedules', label: '근무표', path: 'schedules', managerOnly: true },
+  { key: 'attendance', label: '출퇴근 현황', path: 'attendance', managerOnly: true },
   { key: 'manage', label: '매장 관리', path: 'manage', managerOnly: true },
 ];
 
