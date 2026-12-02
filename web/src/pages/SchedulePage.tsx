@@ -48,7 +48,9 @@ interface Row {
   active: boolean;
 }
 
+// new: 상단 "근무 추가" 버튼. 직원과 날짜를 폼에서 고른다
 type Editing =
+  | { mode: 'new' }
   | { mode: 'create'; row: Row; date: string }
   | { mode: 'edit'; row: Row; schedule: Schedule };
 
@@ -122,6 +124,23 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
   };
 
   const dates = weekDates(weekStart);
+  const activeRows = board?.rows.filter((r) => r.active) ?? [];
+
+  // 칸마다 팝오버를 두고, 열린 것은 editing 하나뿐이다
+  const editorFor = (target: Editing, trigger: React.ReactElement) => (
+    <EditorPopover open={editing !== null && editingKey(editing) === editingKey(target)}
+      onOpenChange={(open) => {
+        setError(null);
+        setEditing(open ? target : null);
+      }}
+      trigger={trigger}>
+      <ScheduleEditor storeId={storeId} editing={target} rows={activeRows} dates={dates}
+        defaultDate={dates.includes(today) ? today : weekStart}
+        onClose={() => setEditing(null)}
+        onSaved={async () => { setEditing(null); await reload(); }} />
+    </EditorPopover>
+  );
+
   const toolbar = (
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" aria-label="이전 주" className={buttonStyles.secondary} onClick={() => moveWeek(addDays(weekStart, -7))}>
@@ -137,21 +156,12 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
       <button type="button" disabled={copying || board === null} className={`${buttonStyles.secondary} flex items-center gap-1.5`} onClick={copy}>
         <Copy className="h-4 w-4" /> {copying ? '복사 중...' : '지난주 복사'}
       </button>
+      {activeRows.length > 0 && editorFor({ mode: 'new' }, (
+        <button type="button" className={`${buttonStyles.primarySmall} flex items-center gap-1.5`}>
+          <Plus className="h-4 w-4" /> 근무 추가
+        </button>
+      ))}
     </div>
-  );
-
-  // 칸마다 팝오버를 두고, 열린 것은 editing 하나뿐이다
-  const editorFor = (target: Editing, trigger: React.ReactElement) => (
-    <EditorPopover open={editing !== null && editingKey(editing) === editingKey(target)}
-      onOpenChange={(open) => {
-        setError(null);
-        setEditing(open ? target : null);
-      }}
-      trigger={trigger}>
-      <ScheduleEditor storeId={storeId} editing={target}
-        onClose={() => setEditing(null)}
-        onSaved={async () => { setEditing(null); await reload(); }} />
-    </EditorPopover>
   );
 
   return (
@@ -163,16 +173,16 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
         {board?.rows.length === 0 && <p className="text-sm text-muted-foreground">근무 중인 직원이 없어요.</p>}
         {board && board.rows.length > 0 && (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[60rem] table-fixed border-collapse text-sm">
+            <table className="w-full min-w-[64rem] table-fixed border-collapse text-sm">
               <thead>
                 <tr>
-                  <th className="w-28 p-2 text-left font-medium text-muted-foreground">직원</th>
+                  <th className="w-24 p-2 text-left font-medium text-muted-foreground">직원</th>
                   {dates.map((date) => (
                     <th key={date} className={`p-2 text-left font-medium ${date === today ? 'text-violet-600' : 'text-muted-foreground'}`}>
                       {dayLabel(date)}
                     </th>
                   ))}
-                  <th className="w-28 p-2 text-left font-medium text-muted-foreground"
+                  <th className="w-36 p-2 text-left font-medium text-muted-foreground"
                     title="휴게시간을 포함한 예정 근무 기준. 주 15시간 이상이면 주휴수당 대상">
                     주간 합계
                   </th>
@@ -184,38 +194,57 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
                   const weekly = totalMinutes(rowSchedules);
                   return (
                     <tr key={row.memberId} data-testid="schedule-row" className="border-t border-border align-top">
-                      <td className="p-2 font-medium">
-                        {row.name}
-                        {!row.active && <span className="block text-xs font-normal text-muted-foreground">퇴사</span>}
+                      <td className="p-2 align-middle font-medium">
+                        <span className="flex items-center gap-1.5 truncate">
+                          <span className="truncate">{row.name}</span>
+                          {!row.active && <span className="shrink-0 text-xs font-normal text-muted-foreground">퇴사</span>}
+                        </span>
                       </td>
-                      {dates.map((date) => (
-                        <td key={date} className="group p-1.5">
-                          <div className="flex flex-col gap-1">
-                            {rowSchedules
-                              .filter((s) => businessDate(s.startAt) === date)
-                              .map((s) => (
-                                <div key={s.scheduleId}>
-                                  {editorFor({ mode: 'edit', row, schedule: s }, (
-                                    <button type="button"
-                                      className="w-full rounded-xl bg-violet-500/10 px-2 py-1.5 text-left text-xs font-medium tabular-nums text-violet-700 hover:bg-violet-500/20 data-[state=open]:ring-2 data-[state=open]:ring-violet-400 dark:text-violet-300">
-                                      {shiftLabel(s.startAt, s.endAt)}
-                                    </button>
-                                  ))}
-                                </div>
+                      {dates.map((date) => {
+                        const daySchedules = rowSchedules.filter((s) => businessDate(s.startAt) === date);
+                        const addLabel = `${row.name} ${dayLabel(date)} 근무 추가`;
+                        return (
+                          <td key={date} className="p-1.5">
+                            {/* 칸 안의 모든 요소는 높이 h-8로 맞춰, 근무 1건인 행과 빈 행의 높이가 같다 */}
+                            <div className="flex flex-col gap-1">
+                              {daySchedules.length === 0 && row.active && editorFor({ mode: 'create', row, date }, (
+                                <button type="button" aria-label={addLabel}
+                                  className="group/add flex h-8 w-full items-center justify-center gap-1 rounded-xl border border-dashed border-transparent text-xs font-medium text-muted-foreground/40 transition-colors hover:border-violet-400/70 hover:bg-violet-500/5 hover:text-violet-600 focus-visible:border-violet-400/70 focus-visible:text-violet-600 data-[state=open]:border-violet-400/70 data-[state=open]:text-violet-600">
+                                  <Plus className="h-3.5 w-3.5" />
+                                  <span className="hidden group-hover/add:inline group-focus-visible/add:inline group-data-[state=open]/add:inline">추가</span>
+                                </button>
                               ))}
-                            {/* 자리는 항상 차지하고 보이기만 바꿔서 마우스를 올려도 행 높이가 변하지 않는다.
-                                마우스가 없는 기기(hover: none)에서는 항상 보인다 */}
-                            {row.active && editorFor({ mode: 'create', row, date }, (
-                              <button type="button" aria-label={`${row.name} ${dayLabel(date)} 근무 추가`}
-                                className="flex h-7 items-center justify-center rounded-xl border border-dashed border-border text-muted-foreground opacity-0 transition-opacity hover:border-violet-400/70 hover:text-violet-600 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100">
-                                <Plus className="h-3.5 w-3.5" />
-                              </button>
-                            ))}
-                          </div>
-                        </td>
-                      ))}
-                      <td className="p-2">
-                        <div className="flex flex-col items-start gap-1">
+                              {daySchedules.length === 0 && !row.active && <div className="h-8" />}
+                              {daySchedules.map((s, i) => {
+                                const { start, end } = shiftTimes(s.startAt, s.endAt);
+                                const overnight = businessDate(s.endAt) !== date;
+                                const last = i === daySchedules.length - 1;
+                                return (
+                                  <div key={s.scheduleId} className="flex items-center gap-0.5">
+                                    {editorFor({ mode: 'edit', row, schedule: s }, (
+                                      <button type="button" title={shiftLabel(s.startAt, s.endAt)}
+                                        aria-label={`${row.name} ${dayLabel(date)} ${shiftLabel(s.startAt, s.endAt)} 수정`}
+                                        className="h-8 min-w-0 flex-1 truncate rounded-xl bg-violet-500/10 px-1.5 text-left text-xs font-medium tabular-nums text-violet-700 hover:bg-violet-500/20 data-[state=open]:ring-2 data-[state=open]:ring-violet-400 dark:text-violet-300">
+                                        {start}–{end}
+                                        {overnight && <sup className="ml-0.5 text-[0.65rem] text-violet-500">+1</sup>}
+                                      </button>
+                                    ))}
+                                    {/* 같은 날 근무를 더 넣는 버튼은 마지막 근무 옆에 한 개만 */}
+                                    {last && row.active && editorFor({ mode: 'create', row, date }, (
+                                      <button type="button" aria-label={addLabel}
+                                        className="flex h-8 w-5 shrink-0 items-center justify-center rounded-lg text-muted-foreground/50 hover:bg-violet-500/10 hover:text-violet-600 focus-visible:text-violet-600 data-[state=open]:text-violet-600">
+                                        <Plus className="h-3.5 w-3.5" />
+                                      </button>
+                                    ))}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </td>
+                        );
+                      })}
+                      <td className="p-2 align-middle">
+                        <div className="flex items-center gap-1.5 whitespace-nowrap">
                           <span data-testid="weekly-total" className="font-medium tabular-nums">{hoursLabel(weekly)}</span>
                           {isWeeklyHolidayAllowanceEligible(weekly) && (
                             <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-600">
@@ -236,8 +265,10 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
   );
 }
 
-const editingKey = (editing: Editing) =>
-  editing.mode === 'edit' ? `e${editing.schedule.scheduleId}` : `c${editing.row.memberId}-${editing.date}`;
+const editingKey = (editing: Editing) => {
+  if (editing.mode === 'new') return 'new';
+  return editing.mode === 'edit' ? `e${editing.schedule.scheduleId}` : `c${editing.row.memberId}-${editing.date}`;
+};
 
 // 누른 칸 바로 아래(공간이 없으면 반대쪽)에 뜨는 편집 팝오버. 바깥을 누르거나 Esc로 닫힌다
 function EditorPopover({ open, onOpenChange, trigger, children }: {
@@ -259,9 +290,13 @@ function EditorPopover({ open, onOpenChange, trigger, children }: {
   );
 }
 
-function ScheduleEditor({ storeId, editing, onClose, onSaved }: {
+function ScheduleEditor({ storeId, editing, rows, dates, defaultDate, onClose, onSaved }: {
   storeId: number;
   editing: Editing;
+  /** 상단 "근무 추가"에서 고를 수 있는 직원(ACTIVE)과 이번 주 날짜 */
+  rows: Row[];
+  dates: string[];
+  defaultDate: string;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
@@ -269,7 +304,14 @@ function ScheduleEditor({ storeId, editing, onClose, onSaved }: {
   const initial = editing.mode === 'edit'
     ? shiftTimes(editing.schedule.startAt, editing.schedule.endAt)
     : { start: '09:00', end: '18:00' };
-  const date = editing.mode === 'edit' ? businessDate(editing.schedule.startAt) : editing.date;
+  const [memberId, setMemberId] = useState(() => {
+    if (editing.mode === 'new') return rows[0]?.memberId ?? 0;
+    return editing.row.memberId;
+  });
+  const [date, setDate] = useState(() => {
+    if (editing.mode === 'new') return defaultDate;
+    return editing.mode === 'edit' ? businessDate(editing.schedule.startAt) : editing.date;
+  });
   const [start, setStart] = useState(initial.start);
   const [end, setEnd] = useState(initial.end);
   const [busy, setBusy] = useState(false);
@@ -292,7 +334,7 @@ function ScheduleEditor({ storeId, editing, onClose, onSaved }: {
     const { startAt, endAt } = toShiftRange(date, start, end);
     return run(() => editing.mode === 'edit'
       ? updateSchedule(storeId, editing.schedule.scheduleId, startAt, endAt)
-      : createSchedule(storeId, editing.row.memberId, startAt, endAt));
+      : createSchedule(storeId, memberId, startAt, endAt));
   };
 
   const remove = () => {
@@ -303,8 +345,18 @@ function ScheduleEditor({ storeId, editing, onClose, onSaved }: {
   return (
     <div className="flex flex-col gap-4">
       <h3 className="font-semibold">
-        {editing.row.name} · {dayLabel(date)} {editing.mode === 'edit' ? '근무 수정' : '근무 추가'}
+        {editing.mode === 'new'
+          ? '근무 추가'
+          : `${editing.row.name} · ${dayLabel(date)} ${editing.mode === 'edit' ? '근무 수정' : '근무 추가'}`}
       </h3>
+      {editing.mode === 'new' && (
+        <div className="grid grid-cols-2 gap-3">
+          <SelectField id="shift-member" label="직원" value={String(memberId)} onChange={(v) => setMemberId(Number(v))}
+            options={rows.map((r) => ({ value: String(r.memberId), label: r.name }))} />
+          <SelectField id="shift-date" label="날짜" value={date} onChange={setDate}
+            options={dates.map((d) => ({ value: d, label: dayLabel(d) }))} />
+        </div>
+      )}
       <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <div className="flex flex-wrap items-end gap-3">
           <TimeField id="shift-start" label="시작" value={start} onChange={setStart} />
@@ -324,6 +376,22 @@ function ScheduleEditor({ storeId, editing, onClose, onSaved }: {
     </div>
   );
 }
+
+const SelectField = ({ id, label, value, onChange, options }: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+}) => (
+  <div className="flex min-w-0 flex-col gap-1">
+    <label htmlFor={id} className="text-sm font-medium text-muted-foreground">{label}</label>
+    <select id={id} value={value} onChange={(e) => onChange(e.target.value)}
+      className="rounded-2xl border border-border bg-foreground/5 px-3 py-2.5 text-sm focus:border-violet-400/70 focus:outline-none">
+      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+    </select>
+  </div>
+);
 
 const TimeField = ({ id, label, value, onChange }: {
   id: string;
