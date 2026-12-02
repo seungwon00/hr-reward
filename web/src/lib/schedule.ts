@@ -53,4 +53,27 @@ export function shiftLabel(startAt: string, endAt: string): string {
   return `${timeOf(startAt)} ~ ${nextDay ? '익일 ' : ''}${timeOf(endAt)}`;
 }
 
-export const shiftTimes = (startAt: string, endAt: string) => ({ start: timeOf(startAt), end: timeOf(endAt) });
+// 로컬 시각 문자열끼리의 차이만 필요하므로 둘 다 UTC로 읽어 타임존 영향 없이 뺀다
+const toMinutes = (dateTime: string) => new Date(`${dateTime}Z`).getTime() / 60000;
+
+/** 근무 길이(분). 휴게시간은 아직 따로 관리하지 않아 시작~종료 전체 */
+export const shiftMinutes = (startAt: string, endAt: string) => toMinutes(endAt) - toMinutes(startAt);
+
+export const totalMinutes = (schedules: { startAt: string; endAt: string }[]) =>
+  schedules.reduce((sum, s) => sum + shiftMinutes(s.startAt, s.endAt), 0);
+
+/** 주휴수당 발생 기준: 1주 소정근로시간 15시간 이상 */
+export const WEEKLY_HOLIDAY_ALLOWANCE_MINUTES = 15 * 60;
+
+export const isWeeklyHolidayAllowanceEligible = (weeklyMinutes: number) =>
+  weeklyMinutes >= WEEKLY_HOLIDAY_ALLOWANCE_MINUTES;
+
+/** "15시간", "7시간 30분", "30분", "0시간" */
+export function hoursLabel(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (m === 0) return `${h}시간`;
+  return h === 0 ? `${m}분` : `${h}시간 ${m}분`;
+}
+
+export const shiftTimes =(startAt: string, endAt: string) => ({ start: timeOf(startAt), end: timeOf(endAt) });

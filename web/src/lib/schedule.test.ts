@@ -1,7 +1,38 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addDays, businessDate, dayLabel, seoulToday, shiftLabel, toShiftRange, weekDates, weekStartOf,
+  addDays, businessDate, dayLabel, hoursLabel, isWeeklyHolidayAllowanceEligible, seoulToday, shiftLabel,
+  shiftMinutes, toShiftRange, totalMinutes, weekDates, weekStartOf,
 } from '@/lib/schedule';
+
+describe('근무시간 합계', () => {
+  it('야간 근무도 날짜를 넘어 계산한다', () => {
+    expect(shiftMinutes('2030-01-07T09:00:00', '2030-01-07T18:00:00')).toBe(540);
+    expect(shiftMinutes('2030-01-07T22:00:00', '2030-01-08T06:00:00')).toBe(480);
+    expect(shiftMinutes('2030-01-07T09:30:00', '2030-01-07T10:00:00')).toBe(30);
+  });
+
+  it('여러 근무를 더한다', () => {
+    expect(totalMinutes([])).toBe(0);
+    expect(totalMinutes([
+      { startAt: '2030-01-07T09:00:00', endAt: '2030-01-07T13:30:00' },
+      { startAt: '2030-01-13T22:00:00', endAt: '2030-01-14T06:00:00' },
+    ])).toBe(750);
+  });
+
+  it.each([
+    [0, '0시간'],
+    [30, '30분'],
+    [900, '15시간'],
+    [450, '7시간 30분'],
+  ])('%s분 → %s', (minutes, label) => {
+    expect(hoursLabel(minutes)).toBe(label);
+  });
+
+  it('주 15시간 이상이면 주휴 대상', () => {
+    expect(isWeeklyHolidayAllowanceEligible(14 * 60 + 59)).toBe(false);
+    expect(isWeeklyHolidayAllowanceEligible(15 * 60)).toBe(true);
+  });
+});
 
 describe('날짜 계산', () => {
   it('월·연 경계를 넘어 더하고 뺀다', () => {

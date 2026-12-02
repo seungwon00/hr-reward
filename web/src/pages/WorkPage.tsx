@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Navigate, useParams } from 'react-router';
+import { Link, Navigate, useParams } from 'react-router';
 import { CalendarDays } from 'lucide-react';
 import { FORBIDDEN_MESSAGE, type ErrorView } from '@/api/errorMessage';
 import { getMySchedules, type Schedule } from '@/api/schedule';
 import { StoreNav } from '@/components/store/store-nav';
 import { AppShell, Panel } from '@/components/ui/app-shell';
 import { FormError } from '@/components/ui/auth-shared';
-import { addDays, businessDate, dayLabel, seoulToday, shiftLabel, weekStartOf } from '@/lib/schedule';
-import { canUseWork } from '@/lib/storeRole';
+import {
+  addDays, businessDate, dayLabel, hoursLabel, seoulToday, shiftLabel, totalMinutes, weekStartOf,
+} from '@/lib/schedule';
+import { canManageStore, canUseWork } from '@/lib/storeRole';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useMyStore } from '@/lib/useMyStore';
 
@@ -28,12 +30,12 @@ export default function WorkPage() {
 
   return (
     <AppShell title={store.name} description={<StoreNav store={store} current="work" />}>
-      <MySchedulePanel storeId={storeId} />
+      <MySchedulePanel storeId={storeId} canEditSchedules={canManageStore(store.role, store.status)} />
     </AppShell>
   );
 }
 
-function MySchedulePanel({ storeId }: { storeId: number }) {
+function MySchedulePanel({ storeId, canEditSchedules }: { storeId: number; canEditSchedules: boolean }) {
   const handleError = useApiErrorHandler();
   const today = seoulToday();
   const thisWeek = weekStartOf(today);
@@ -71,11 +73,23 @@ function MySchedulePanel({ storeId }: { storeId: number }) {
           });
           return (
             <section key={week.from} className="flex flex-col gap-2">
-              <h3 className="text-sm font-medium text-muted-foreground">
-                {week.label} · {dayLabel(week.from)} ~ {dayLabel(addDays(week.from, 6))}
-              </h3>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="text-sm font-medium text-muted-foreground">
+                  {week.label} · {dayLabel(week.from)} ~ {dayLabel(addDays(week.from, 6))}
+                </h3>
+                <span data-testid="week-total" className="text-sm tabular-nums">
+                  총 <span className="font-semibold">{hoursLabel(totalMinutes(items))}</span>
+                </span>
+              </div>
               {items.length === 0 ? (
-                <p className="text-sm text-muted-foreground">근무 일정이 없어요.</p>
+                <p className="text-sm text-muted-foreground">
+                  근무 일정이 없어요.
+                  {canEditSchedules && (
+                    <Link to={`/stores/${storeId}/schedules`} className="ml-2 font-medium text-violet-600 hover:underline">
+                      근무표에서 일정 등록하기
+                    </Link>
+                  )}
+                </p>
               ) : (
                 <ul className="divide-y divide-border">
                   {items.map((s) => {
