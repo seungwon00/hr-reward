@@ -94,6 +94,21 @@ public class CouponService {
         return couponRepository.saveAll(coupons).stream().map(c -> CouponResponse.of(c, now)).toList();
     }
 
+    /**
+     * 보상 규칙 승인으로 지급 (source = RULE). 호출하는 쪽(보상 승인)이 매장 행과 받는 직원 행을 이미 잠갔고
+     * 받는 사람이 ACTIVE인지 확인했다. 1인당 quantity장, 이름·설명·유효 일수는 후보 스냅샷
+     */
+    @Transactional
+    public List<Coupon> issueForReward(CouponTemplate template, StoreMember member, int quantity, String reason,
+                                       Long approvedByUserId, Coupon.Snapshot snapshot, Coupon.RuleSource source) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        User approvedBy = userService.getReference(approvedByUserId);
+        Set<String> codes = new HashSet<>();
+        return couponRepository.saveAll(IntStream.range(0, quantity)
+                .mapToObj(i -> Coupon.issueRule(template, member, uniqueCode(codes), reason, approvedBy, now, snapshot, source))
+                .toList());
+    }
+
     /** 지급 내역 (최신순). status가 null이면 전체 */
     public CouponPageResponse search(Long storeId, CouponView status, Long memberId, int page, int size) {
         if (memberId != null) {

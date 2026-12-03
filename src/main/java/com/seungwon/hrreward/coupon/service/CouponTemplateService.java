@@ -58,8 +58,8 @@ public class CouponTemplateService {
         return CouponTemplateResponse.from(template);
     }
 
-    // 다른 매장의 templateId면 존재 여부를 드러내지 않도록 404
-    CouponTemplate getTemplate(Long storeId, Long templateId) {
+    // 다른 매장의 templateId면 존재 여부를 드러내지 않도록 404. 보상 규칙도 이 메서드로 쿠폰 종류를 확인한다
+    public CouponTemplate getTemplate(Long storeId, Long templateId) {
         return templateRepository.findByIdAndStoreId(templateId, storeId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.COUPON_TEMPLATE_NOT_FOUND));
     }

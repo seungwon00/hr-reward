@@ -100,20 +100,45 @@ public class Coupon extends BaseTimeEntity {
     @Column(name = "cancel_reason", length = 100)
     private String cancelReason;
 
+    // 규칙 지급(RULE)의 출처: 판정한 마감·규칙·승인된 후보. 수동 지급이면 모두 null.
+    // reward 도메인이 coupon에 의존하므로 엔티티 연관 대신 id로 둔다 (DB에는 FK)
+    @Column(name = "closing_id", updatable = false)
+    private Long closingId;
+
+    @Column(name = "reward_rule_id", updatable = false)
+    private Long rewardRuleId;
+
+    @Column(name = "reward_candidate_id", updatable = false)
+    private Long rewardCandidateId;
+
     private Coupon(CouponTemplate template, StoreMember member, String code, CouponSource source, String reason,
                    User issuedBy, LocalDateTime now) {
+        this(template, member, code, source, reason, issuedBy, now,
+                new Snapshot(template.getName(), template.getDescription(), template.getValidDays()));
+    }
+
+    private Coupon(CouponTemplate template, StoreMember member, String code, CouponSource source, String reason,
+                   User issuedBy, LocalDateTime now, Snapshot snapshot) {
         this.store = template.getStore();
         this.template = template;
         this.member = member;
         this.code = code;
-        this.name = template.getName();
-        this.description = template.getDescription();
+        this.name = snapshot.name();
+        this.description = snapshot.description();
         this.source = source;
         this.reason = reason;
         this.status = CouponStatus.ISSUED;
         this.issuedBy = issuedBy;
         this.issuedAt = now;
-        this.expiresAt = expiresAt(now, template.getValidDays());
+        this.expiresAt = expiresAt(now, snapshot.validDays());
+    }
+
+    /** 쿠폰 이름·설명·유효 일수. 수동 지급은 템플릿 현재 값, 규칙 지급은 보상 후보 계산 시점 값 */
+    public record Snapshot(String name, String description, int validDays) {
+    }
+
+    /** 규칙 지급의 출처 */
+    public record RuleSource(Long closingId, Long rewardRuleId, Long rewardCandidateId) {
     }
 
     /** 관리자 수동 지급(칭찬). 사유는 선택(비어 있으면 null). 중지된 템플릿은 지급할 수 없다 */
@@ -121,6 +146,19 @@ public class Coupon extends BaseTimeEntity {
                                      User issuedBy, LocalDateTime now) {
         template.requireActive();
         return new Coupon(template, member, code, CouponSource.MANUAL, blankToNull(reason), issuedBy, now);
+    }
+
+    /**
+     * 보상 규칙 지급. 이름·설명·유효 일수는 후보 계산 시점 스냅샷을 쓴다 — 계산 뒤 템플릿이 수정·중지돼도
+     * 사장님이 검토한 그대로 지급한다. 지급자는 승인한 사장님
+     */
+    public static Coupon issueRule(CouponTemplate template, StoreMember member, String code, String reason,
+                                   User approvedBy, LocalDateTime now, Snapshot snapshot, RuleSource ruleSource) {
+        Coupon coupon = new Coupon(template, member, code, CouponSource.RULE, reason, approvedBy, now, snapshot);
+        coupon.closingId = ruleSource.closingId();
+        coupon.rewardRuleId = ruleSource.rewardRuleId();
+        coupon.rewardCandidateId = ruleSource.rewardCandidateId();
+        return coupon;
     }
 
     /**
