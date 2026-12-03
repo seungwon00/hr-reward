@@ -31,6 +31,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 /**
  * 매장 쿠폰 지급·사용 처리·취소와 쿠폰함. 쿠폰은 매장 혜택(음료, 식사 등)만 다룬다 — 현금성 보상은 급여로 지급한다.
@@ -43,6 +44,11 @@ public class CouponService {
 
     static final String MEMBER_LEFT_REASON = "퇴사";
     static final int MAX_PAGE_SIZE = 100;
+    /**
+     * 한 번에 발급하는 총 장수 상한 (인원 × 1인당 장수). 50명 × 10장 = 500장 같은 입력 실수를 막고
+     * 한 트랜잭션을 작게 유지한다. 소규모 매장에서 전원 2장(50명) 또는 10명 10장까지는 한 번에 된다
+     */
+    static final int MAX_TOTAL_PER_ISSUE = 100;
     private static final int MAX_CODE_ATTEMPTS = 5;
 
     private final CouponRepository couponRepository;
@@ -53,7 +59,7 @@ public class CouponService {
 
     /**
      * 수동 지급(칭찬). 받는 직원 행을 id 순으로 잠가 퇴사 처리(자동 취소)와 직렬화한다 — LEFT 직원에게 새 쿠폰이 붙지 않는다.
-     * 받을 수 있는 사람: 이 매장의 ACTIVE 직원·매니저 중 본인 제외 (사장님 제외)
+     * 받을 수 있는 사람: 이 매장의 ACTIVE 직원·매니저 중 본인 제외 (사장님 제외). 1인당 quantity장, 총 100장까지
      */
     @Transactional
     public List<CouponResponse> issue(Long storeId, Long userId, CouponIssueRequest request) {
@@ -61,6 +67,11 @@ public class CouponService {
         // 중지된 템플릿이면 직원을 잠그기 전에 거절한다
         template.requireActive();
         Set<Long> memberIds = new HashSet<>(request.memberIds());
+        int quantity = request.quantityOrDefault();
+        if (memberIds.size() * quantity > MAX_TOTAL_PER_ISSUE) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT,
+                    "한 번에 최대 " + MAX_TOTAL_PER_ISSUE + "장까지 지급할 수 있습니다. (인원 × 1인당 장수)");
+        }
         List<StoreMember> members = storeMemberService.lockMembers(storeId, memberIds);
         if (members.size() != memberIds.size()) {
             throw new BusinessException(ErrorCode.MEMBER_NOT_FOUND);
@@ -75,8 +86,10 @@ public class CouponService {
         LocalDateTime now = LocalDateTime.now(clock);
         User issuedBy = userService.getReference(userId);
         Set<String> codes = new HashSet<>();
+        // 1장 = 1회 사용: 수량만큼 코드가 다른 쿠폰을 따로 발급한다
         List<Coupon> coupons = members.stream()
-                .map(m -> Coupon.issueManual(template, m, uniqueCode(codes), request.reason(), issuedBy, now))
+                .flatMap(m -> IntStream.range(0, quantity)
+                        .mapToObj(i -> Coupon.issueManual(template, m, uniqueCode(codes), request.reason(), issuedBy, now)))
                 .toList();
         return couponRepository.saveAll(coupons).stream().map(c -> CouponResponse.of(c, now)).toList();
     }

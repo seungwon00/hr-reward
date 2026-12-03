@@ -42,3 +42,40 @@ export function endedLabel(coupon: Coupon): string {
 
 /** 취소자 표시: 시스템 취소(퇴사)면 "자동 취소" */
 export const cancelledByLabel = (coupon: Coupon) => coupon.cancelledByName ?? '자동 취소';
+
+/** 1인당 최대 장수, 한 번에 지급하는 총 장수(인원 × 1인당 장수) 상한. 서버와 같은 값 */
+export const MAX_QUANTITY = 10;
+export const MAX_TOTAL_PER_ISSUE = 100;
+
+/** "2명에게 3장씩 지급 (총 6장)" */
+export const issueButtonLabel = (people: number, quantity: number) =>
+  `${people}명에게 ${quantity}장씩 지급 (총 ${people * quantity}장)`;
+
+/** 지급 버튼을 누를 수 없는 이유 (없으면 빈 배열). 버튼 옆에 안내한다 */
+export function issueBlockers({ people, quantity, reason }: { people: number; quantity: number; reason: string }): string[] {
+  const blockers: string[] = [];
+  if (people === 0) blockers.push('받을 직원을 한 명 이상 골라 주세요.');
+  if (reason.trim() === '') blockers.push('지급 사유를 입력해 주세요.');
+  if (people * quantity > MAX_TOTAL_PER_ISSUE) {
+    blockers.push(`한 번에 최대 ${MAX_TOTAL_PER_ISSUE}장까지 지급할 수 있어요. 인원이나 1인당 장수를 줄여 주세요.`);
+  }
+  return blockers;
+}
+
+export interface CouponGroup {
+  key: string;
+  coupons: Coupon[];
+}
+
+/**
+ * 쿠폰함 묶음: 같은 쿠폰 종류 + 같은 마지막 사용일 + 같은 사유 + 같은 상태면 "음료 1잔 무료 × 3"으로 묶는다.
+ * 1장 = 1회 사용이라 사용하면 사용 가능 탭의 묶음 장수가 줄어든다. 순서는 각 묶음의 첫 쿠폰 위치를 따른다
+ */
+export function groupCoupons(coupons: Coupon[]): CouponGroup[] {
+  const groups = new Map<string, Coupon[]>();
+  for (const c of coupons) {
+    const key = [c.templateId, c.lastValidDate, c.reason ?? '', c.status].join('|');
+    groups.set(key, [...(groups.get(key) ?? []), c]);
+  }
+  return [...groups].map(([key, list]) => ({ key, coupons: list }));
+}

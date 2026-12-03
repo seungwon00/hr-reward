@@ -18,6 +18,8 @@ public record CouponResponse(
         Long couponId,
         Long memberId,
         String memberName,
+        // 쿠폰함에서 같은 종류·같은 만료일·같은 사유를 묶어 보여 줄 때 쓴다
+        Long templateId,
         String code,
         String name,
         String description,
@@ -45,6 +47,7 @@ public record CouponResponse(
                 coupon.getId(),
                 coupon.getMember().getId(),
                 coupon.getMember().getUser().getName(),
+                coupon.getTemplate().getId(),
                 coupon.getCode(),
                 coupon.getName(),
                 coupon.getDescription(),

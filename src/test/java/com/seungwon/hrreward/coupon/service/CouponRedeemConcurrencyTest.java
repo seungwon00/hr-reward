@@ -46,7 +46,7 @@ class CouponRedeemConcurrencyTest extends AttendanceApiTestSupport {
         Long templateId = templateService.create(storeId, owner, new CouponTemplateRequest("음료 1잔 무료", null, 7))
                 .templateId();
         String code = couponService.issue(storeId, owner,
-                new CouponIssueRequest(templateId, List.of(employeeMemberId), "칭찬")).getFirst().code();
+                new CouponIssueRequest(templateId, List.of(employeeMemberId), "칭찬", null)).getFirst().code();
 
         AtomicInteger success = new AtomicInteger();
         Map<ErrorCode, AtomicInteger> failures = new ConcurrentHashMap<>();

@@ -27,6 +27,7 @@ export interface Coupon {
   couponId: number;
   memberId: number;
   memberName: string;
+  templateId: number;
   /** 10자. 화면에는 5자씩 끊어 보여 준다 */
   code: string;
   name: string;
@@ -75,8 +76,9 @@ export const setCouponTemplateActive = (storeId: number, templateId: number, act
     method: 'POST',
   });
 
-export const issueCoupons = (storeId: number, templateId: number, memberIds: number[], reason: string) =>
-  apiRequest<Coupon[]>(couponsPath(storeId), { method: 'POST', body: { templateId, memberIds, reason } });
+/** quantity: 1인당 장수 (1장 = 1회 사용, 수량만큼 따로 발급) */
+export const issueCoupons = (storeId: number, templateId: number, memberIds: number[], reason: string, quantity: number) =>
+  apiRequest<Coupon[]>(couponsPath(storeId), { method: 'POST', body: { templateId, memberIds, reason, quantity } });
 
 export const searchCoupons = (storeId: number, params: { status?: CouponStatus; memberId?: number; page?: number; size?: number }) => {
   const query = new URLSearchParams();

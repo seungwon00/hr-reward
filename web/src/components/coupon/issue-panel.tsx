@@ -8,12 +8,13 @@ import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import { useCurrentUser } from '@/lib/currentUser';
 import { ROLE_LABEL } from '@/lib/storeRole';
+import { issueBlockers, issueButtonLabel, MAX_QUANTITY } from '@/lib/coupon';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
 const MAX_RECIPIENTS = 50;
 
 /**
- * 수동 지급(칭찬): 쿠폰 종류 → 받을 직원(여러 명) → 사유.
+ * 수동 지급(칭찬): 쿠폰 종류 → 받을 직원(여러 명) → 1인당 장수 → 사유. 1장 = 1회 사용이라 장수만큼 따로 발급된다.
  * 받을 수 있는 사람은 근무 중인 직원·매니저 중 본인을 뺀 사람 (사장님 제외, 서버도 같은 규칙으로 확인)
  */
 export function IssuePanel({ storeId, tabs, onIssued }: { storeId: number; tabs: React.ReactNode; onIssued: () => void }) {
@@ -24,6 +25,7 @@ export function IssuePanel({ storeId, tabs, onIssued }: { storeId: number; tabs:
   const [templateId, setTemplateId] = useState<number | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [reason, setReason] = useState('');
+  const [quantity, setQuantity] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorView | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -54,18 +56,21 @@ export function IssuePanel({ storeId, tabs, onIssued }: { storeId: number; tabs:
       return next;
     });
 
+  const blockers = issueBlockers({ people: selected.size, quantity, reason });
+
   const submit = async () => {
     const template = templates?.find((t) => t.templateId === templateId);
-    if (!template || selected.size === 0) return;
-    if (!window.confirm(`"${template.name}" 쿠폰을 ${selected.size}명에게 지급할까요?`)) return;
+    if (!template || blockers.length > 0) return;
+    if (!window.confirm(`"${template.name}" 쿠폰을 ${issueButtonLabel(selected.size, quantity)}할까요?`)) return;
     setError(null);
     setNotice(null);
     setBusy(true);
     try {
-      const issued = await issueCoupons(storeId, template.templateId, [...selected], reason);
-      setNotice(`${issued.length}명에게 "${template.name}" 쿠폰을 지급했어요.`);
+      const issued = await issueCoupons(storeId, template.templateId, [...selected], reason, quantity);
+      setNotice(`${selected.size}명에게 "${template.name}" 쿠폰을 ${quantity}장씩, 총 ${issued.length}장 지급했어요.`);
       setSelected(new Set());
       setReason('');
+      setQuantity(1);
       onIssued();
     } catch (e) {
       setError(handleError(e));
@@ -124,15 +129,33 @@ export function IssuePanel({ storeId, tabs, onIssued }: { storeId: number; tabs:
             </fieldset>
 
             <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+              1인당 장수
+              <span className="flex items-center gap-2">
+                <select value={quantity} onChange={(e) => setQuantity(Number(e.target.value))}
+                  className={`${INPUT} w-24 tabular-nums text-foreground`}>
+                  {Array.from({ length: MAX_QUANTITY }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}장</option>)}
+                </select>
+                <span className="text-xs font-normal">1장에 1번 쓸 수 있어요. 장수만큼 따로 지급돼요.</span>
+              </span>
+            </label>
+
+            <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
               지급 사유
               <input required maxLength={100} value={reason} onChange={(e) => setReason(e.target.value)}
                 placeholder="예: 대타 고마워요" className={`${INPUT} text-foreground`} />
             </label>
 
-            <div>
-              <button type="submit" disabled={busy || selected.size === 0 || reason.trim() === ''} className={buttonStyles.primarySmall}>
-                {busy ? '지급 중...' : `${selected.size}명에게 지급`}
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="submit" disabled={busy || blockers.length > 0} aria-describedby="issue-blockers"
+                className={buttonStyles.primarySmall}>
+                {busy ? '지급 중...' : issueButtonLabel(selected.size, quantity)}
               </button>
+              {/* 버튼을 누를 수 없을 때 이유를 바로 옆에 */}
+              {blockers.length > 0 && (
+                <ul id="issue-blockers" data-testid="issue-blockers" className="flex flex-col text-sm text-amber-700 dark:text-amber-400">
+                  {blockers.map((b) => <li key={b}>{b}</li>)}
+                </ul>
+              )}
             </div>
           </>
         )}

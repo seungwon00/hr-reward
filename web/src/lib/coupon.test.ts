@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Coupon } from '@/api/coupon';
-import { endedLabel, formatCouponCode, isExpiringSoon, remainingLabel } from '@/lib/coupon';
+import {
+  endedLabel, formatCouponCode, groupCoupons, isExpiringSoon, issueBlockers, issueButtonLabel, remainingLabel,
+} from '@/lib/coupon';
 
 const coupon = (overrides: Partial<Coupon>): Coupon => ({
-  couponId: 1, memberId: 1, memberName: '직원', code: 'ABCDE23456', name: '음료 1잔 무료', description: null,
+  couponId: 1, memberId: 1, memberName: '직원', templateId: 7, code: 'ABCDE23456', name: '음료 1잔 무료', description: null,
   source: 'MANUAL', reason: '대타 고마워요', status: 'AVAILABLE', issuedAt: '2030-12-03T15:00:00',
   expiresAt: '2030-12-10T00:00:00', lastValidDate: '2030-12-09', daysLeft: 6, issuedByName: '사장',
   usedAt: null, usedByName: null, cancelledAt: null, cancelledByName: null, cancelReason: null,
@@ -40,5 +42,42 @@ describe('endedLabel', () => {
     expect(endedLabel(coupon({ status: 'USED', usedAt: '2030-12-05T12:00:00' }))).toBe('12/5 (목) 사용');
     expect(endedLabel(coupon({ status: 'EXPIRED' }))).toBe('12/9 (월)까지였어요');
     expect(endedLabel(coupon({ status: 'CANCELLED', cancelReason: '퇴사' }))).toBe('지급 취소 · 퇴사');
+  });
+});
+
+describe('issueButtonLabel', () => {
+  it('인원, 1인당 장수, 총 장수', () => {
+    expect(issueButtonLabel(2, 3)).toBe('2명에게 3장씩 지급 (총 6장)');
+    expect(issueButtonLabel(1, 1)).toBe('1명에게 1장씩 지급 (총 1장)');
+  });
+});
+
+describe('issueBlockers', () => {
+  it('누를 수 있으면 빈 배열', () => {
+    expect(issueBlockers({ people: 2, quantity: 3, reason: '대타 고마워요' })).toEqual([]);
+    expect(issueBlockers({ people: 10, quantity: 10, reason: '칭찬' })).toEqual([]); // 정확히 100장
+  });
+
+  it('직원 미선택, 사유 없음, 총 100장 초과를 각각 알려 준다', () => {
+    expect(issueBlockers({ people: 0, quantity: 1, reason: ' ' })).toEqual([
+      '받을 직원을 한 명 이상 골라 주세요.',
+      '지급 사유를 입력해 주세요.',
+    ]);
+    expect(issueBlockers({ people: 11, quantity: 10, reason: '칭찬' })).toHaveLength(1);
+  });
+});
+
+describe('groupCoupons', () => {
+  it('같은 종류·마지막 사용일·사유·상태면 묶는다', () => {
+    const groups = groupCoupons([
+      coupon({ couponId: 1 }),
+      coupon({ couponId: 2, reason: '오픈 준비' }),
+      coupon({ couponId: 3 }),
+      coupon({ couponId: 4, lastValidDate: '2030-12-31' }),
+      coupon({ couponId: 5, templateId: 8 }),
+      coupon({ couponId: 6, status: 'USED' }),
+    ]);
+
+    expect(groups.map((g) => g.coupons.map((c) => c.couponId))).toEqual([[1, 3], [2], [4], [5], [6]]);
   });
 });

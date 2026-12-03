@@ -77,6 +77,50 @@ class CouponControllerTest extends AttendanceApiTestSupport {
     }
 
     @Test
+    void issuesQuantityPerMemberAsSeparateCoupons() throws Exception {
+        Long other = createUser();
+        Long otherMemberId = addActiveEmployee(storeId, owner, other);
+
+        String body = postAs(manager, couponsUrl(), issueJson(templateId, "오픈 준비 고마워요", 3, employeeMemberId, otherMemberId))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.length()").value(6))
+                .andExpect(jsonPath("$[0].templateId").value(templateId))
+                .andReturn().getResponse().getContentAsString();
+        List<String> codes = JsonPath.read(body, "$[*].code");
+        List<Integer> memberIds = JsonPath.read(body, "$[*].memberId");
+        assertThat(codes).doesNotHaveDuplicates();
+        assertThat(memberIds).filteredOn(id -> id.longValue() == employeeMemberId).hasSize(3);
+
+        // 1장 = 1회 사용: 한 장을 써도 나머지 두 장은 그대로
+        getAs(employee, couponsUrl() + "/me").andExpect(jsonPath("$.length()").value(3));
+        Long oneOfThree = jdbcTemplate.queryForObject(
+                "SELECT MIN(id) FROM coupons WHERE store_member_id = ?", Long.class, employeeMemberId);
+        postAs(owner, couponsUrl() + "/" + oneOfThree + "/use").andExpect(status().isOk());
+        getAs(employee, couponsUrl() + "/me").andExpect(jsonPath("$.length()").value(2));
+        getAs(employee, "/api/v1/me/stores").andExpect(jsonPath("$[0].availableCouponCount").value(2));
+    }
+
+    @Test
+    void quantityAndTotalAreLimited() throws Exception {
+        postAs(manager, couponsUrl(), issueJson(templateId, "칭찬", 0, employeeMemberId)).andExpect(status().isBadRequest());
+        postAs(manager, couponsUrl(), issueJson(templateId, "칭찬", 11, employeeMemberId)).andExpect(status().isBadRequest());
+
+        // 총 장수(인원 × 1인당 장수)는 100장까지: 10명 × 10장은 되고 11명 × 10장은 거절
+        Long[] members = new Long[11];
+        for (int i = 0; i < members.length; i++) {
+            members[i] = addActiveEmployee(storeId, owner, createUser());
+        }
+        postAs(manager, couponsUrl(), issueJson(templateId, "칭찬", 10, members))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("C001"));
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM coupons", Integer.class)).isZero();
+
+        postAs(manager, couponsUrl(), issueJson(templateId, "칭찬", 10, Arrays.copyOf(members, 10)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.length()").value(100));
+    }
+
+    @Test
     void recipientsMustBeActiveNonOwnerOthers() throws Exception {
         Long ownerMemberId = memberIdOf(storeId, owner);
         issue(manager, templateId, "칭찬", ownerMemberId).andExpect(jsonPath("$.code").value("P007"));
@@ -278,6 +322,12 @@ class CouponControllerTest extends AttendanceApiTestSupport {
         String ids = Arrays.stream(memberIds).map(String::valueOf).collect(Collectors.joining(","));
         return postAs(userId, couponsUrl(),
                 "{\"templateId\":" + template + ",\"memberIds\":[" + ids + "],\"reason\":\"" + reason + "\"}");
+    }
+
+    private static String issueJson(Long template, String reason, int quantity, Long... memberIds) {
+        String ids = Arrays.stream(memberIds).map(String::valueOf).collect(Collectors.joining(","));
+        return "{\"templateId\":" + template + ",\"memberIds\":[" + ids + "],\"reason\":\"" + reason
+                + "\",\"quantity\":" + quantity + "}";
     }
 
     // 직원에게 1장 지급하고 id 반환 (지급자: 사장님)

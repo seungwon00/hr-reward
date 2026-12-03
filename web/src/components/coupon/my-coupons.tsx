@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Gift, X } from 'lucide-react';
+import { ChevronDown, Gift, X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { getMyCoupons, type Coupon, type MyCouponTab } from '@/api/coupon';
 import type { ErrorView } from '@/api/errorMessage';
 import { CouponStatusBadge } from '@/components/coupon/coupon-shared';
 import { Panel } from '@/components/ui/app-shell';
 import { FormError } from '@/components/ui/auth-shared';
-import { endedLabel, formatCouponCode, isExpiringSoon, remainingLabel } from '@/lib/coupon';
+import {
+  endedLabel, formatCouponCode, groupCoupons, isExpiringSoon, remainingLabel, type CouponGroup,
+} from '@/lib/coupon';
 import { dayLabel } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
@@ -18,7 +20,8 @@ const TABS: { key: MyCouponTab; label: string }[] = [
 
 /**
  * 내 쿠폰함: 사용 가능(만료 가까운 순) / 사용 완료 / 만료(지급 취소 포함, 사유 표시).
- * 카드를 누르면 매장에서 보여 줄 코드를 크게 띄운다 (나중에 같은 코드로 QR)
+ * 같은 종류·만료일·사유는 "음료 1잔 무료 × 3"으로 묶고, 누르면 펼쳐 장마다 코드를 본다.
+ * 한 장을 누르면 매장에서 보여 줄 코드를 크게 띄운다 (나중에 같은 코드로 QR)
  */
 export function MyCoupons({ storeId, extraTabs }: { storeId: number; extraTabs?: React.ReactNode }) {
   const handleError = useApiErrorHandler();
@@ -69,28 +72,10 @@ export function MyCoupons({ storeId, extraTabs }: { storeId: number; extraTabs?:
           </p>
         )}
         {coupons && coupons.length > 0 && (
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {coupons.map((c) => (
-              <li key={c.couponId}>
-                <button type="button" data-testid="my-coupon" onClick={() => setOpened(c)}
-                  className={`flex w-full flex-col gap-2 rounded-2xl border p-4 text-left transition-colors hover:bg-foreground/5 ${
-                    c.status === 'AVAILABLE' ? 'border-violet-300 dark:border-violet-800' : 'border-border opacity-70'
-                  }`}>
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="flex items-center gap-2 font-semibold"><Gift className="h-4 w-4 text-violet-500" /> {c.name}</span>
-                    {c.status === 'AVAILABLE' && c.daysLeft !== null ? (
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
-                        isExpiringSoon(c) ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400' : 'bg-violet-500/10 text-violet-700 dark:text-violet-300'
-                      }`}>
-                        {remainingLabel(c.daysLeft)}
-                      </span>
-                    ) : <CouponStatusBadge status={c.status} />}
-                  </div>
-                  {c.reason && <p className="text-sm">“{c.reason}”</p>}
-                  <p className="text-xs text-muted-foreground">
-                    {dayLabel(c.issuedAt.slice(0, 10))} · {c.issuedByName} 지급 · {c.status === 'AVAILABLE' ? `${dayLabel(c.lastValidDate)}까지` : endedLabel(c)}
-                  </p>
-                </button>
+          <ul className="grid items-start gap-3 sm:grid-cols-2">
+            {groupCoupons(coupons).map((g) => (
+              <li key={g.key}>
+                <CouponGroupCard group={g} onOpen={setOpened} />
               </li>
             ))}
           </ul>
@@ -98,6 +83,64 @@ export function MyCoupons({ storeId, extraTabs }: { storeId: number; extraTabs?:
       </div>
       <CouponDetail coupon={opened} onClose={() => setOpened(null)} />
     </Panel>
+  );
+}
+
+/**
+ * 쿠폰 카드. 1장이면 누르면 바로 코드 크게 보기, 여러 장이면 펼쳐서 장마다 코드를 보여 준다.
+ * 1장 = 1회 사용이라 사용하면 사용 가능 묶음의 장수가 줄어든다
+ */
+function CouponGroupCard({ group, onOpen }: { group: CouponGroup; onOpen: (coupon: Coupon) => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const first = group.coupons[0];
+  const count = group.coupons.length;
+  const available = first.status === 'AVAILABLE';
+
+  return (
+    <div className={`flex flex-col rounded-2xl border ${available ? 'border-violet-300 dark:border-violet-800' : 'border-border opacity-70'}`}>
+      <button type="button" data-testid="my-coupon" aria-expanded={count > 1 ? expanded : undefined}
+        onClick={() => (count > 1 ? setExpanded(!expanded) : onOpen(first))}
+        className="flex w-full flex-col gap-2 rounded-2xl p-4 text-left transition-colors hover:bg-foreground/5">
+        <div className="flex items-start justify-between gap-2">
+          <span className="flex items-center gap-2 font-semibold">
+            <Gift className="h-4 w-4 text-violet-500" /> {first.name}
+            {count > 1 && <span data-testid="coupon-count-in-group" className="tabular-nums text-violet-600">× {count}</span>}
+          </span>
+          {available && first.daysLeft !== null ? (
+            <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
+              isExpiringSoon(first) ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400' : 'bg-violet-500/10 text-violet-700 dark:text-violet-300'
+            }`}>
+              {remainingLabel(first.daysLeft)}
+            </span>
+          ) : <CouponStatusBadge status={first.status} />}
+        </div>
+        {first.reason && <p className="text-sm">“{first.reason}”</p>}
+        <p className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span>
+            {dayLabel(first.issuedAt.slice(0, 10))} · {first.issuedByName} 지급 · {available ? `${dayLabel(first.lastValidDate)}까지` : endedLabel(first)}
+          </span>
+          {count > 1 && (
+            <span className="flex shrink-0 items-center gap-0.5 font-medium text-violet-600">
+              {available ? `남은 ${count}장` : `${count}장`}
+              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+            </span>
+          )}
+        </p>
+      </button>
+      {count > 1 && expanded && (
+        <ul className="flex flex-col divide-y divide-border border-t border-border px-4">
+          {group.coupons.map((c, i) => (
+            <li key={c.couponId} className="flex items-center justify-between gap-3 py-2 text-sm">
+              <span className="text-muted-foreground">{i + 1}장째</span>
+              <span className="font-mono tracking-wider">{formatCouponCode(c.code)}</span>
+              <button type="button" onClick={() => onOpen(c)} className="text-xs font-medium text-violet-600 hover:underline">
+                {available ? '코드 크게 보기' : '자세히'}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
