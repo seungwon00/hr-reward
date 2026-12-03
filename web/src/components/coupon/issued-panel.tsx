@@ -1,0 +1,199 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ChevronLeft, ChevronRight, Ticket } from 'lucide-react';
+import {
+  cancelCoupon, markCouponUsed, redeemCoupon, searchCoupons, type Coupon, type CouponPage, type CouponStatus,
+} from '@/api/coupon';
+import type { ErrorView } from '@/api/errorMessage';
+import { getMembers, type StoreMember } from '@/api/store';
+import { CouponStatusBadge, INPUT } from '@/components/coupon/coupon-shared';
+import { Panel } from '@/components/ui/app-shell';
+import { buttonStyles } from '@/components/ui/button-styles';
+import { FormError } from '@/components/ui/auth-shared';
+import { cancelledByLabel, COUPON_STATUS_LABEL, formatCouponCode } from '@/lib/coupon';
+import { dateTimeLabel } from '@/lib/closing';
+import { dayLabel } from '@/lib/schedule';
+import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+
+const PAGE_SIZE = 20;
+const STATUS_FILTERS: (CouponStatus | '')[] = ['', 'AVAILABLE', 'USED', 'EXPIRED', 'CANCELLED'];
+
+/**
+ * 지급 내역 (MANAGER 이상): 코드로 사용 처리, 상태·직원 필터, 줄마다 사용 처리·지급 취소.
+ * 본인이 받은 쿠폰은 다른 관리자만 사용 처리할 수 있다 (서버가 거절, 버튼은 숨긴다)
+ */
+export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
+  storeId: number;
+  myUserId: number | null;
+  tabs: React.ReactNode;
+  refreshKey: number;
+}) {
+  const handleError = useApiErrorHandler();
+  const [status, setStatus] = useState<CouponStatus | ''>('');
+  const [memberId, setMemberId] = useState<number | ''>('');
+  const [page, setPage] = useState(0);
+  const [result, setResult] = useState<CouponPage | null>(null);
+  const [members, setMembers] = useState<StoreMember[]>([]);
+  const [code, setCode] = useState('');
+  const [busyId, setBusyId] = useState<number | 'redeem' | null>(null);
+  const [error, setError] = useState<ErrorView | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const query = useCallback(() => searchCoupons(storeId, {
+    status: status || undefined, memberId: memberId || undefined, page, size: PAGE_SIZE,
+  }), [storeId, status, memberId, page]);
+
+  useEffect(() => {
+    let ignore = false;
+    query()
+      .then((r) => !ignore && setResult(r))
+      .catch((e: unknown) => !ignore && setError(handleError(e)));
+    return () => {
+      ignore = true;
+    };
+  }, [handleError, query, refreshKey]);
+
+  useEffect(() => {
+    let ignore = false;
+    // 퇴사자의 지난 쿠폰도 찾을 수 있게 필터에 함께 둔다. 실패해도 목록·사용 처리는 동작한다
+    Promise.all([getMembers(storeId, 'ACTIVE'), getMembers(storeId, 'LEFT')])
+      .then(([active, left]) => !ignore && setMembers([...active, ...left]))
+      .catch(() => undefined);
+    return () => {
+      ignore = true;
+    };
+  }, [storeId]);
+
+  const run = async (key: number | 'redeem', action: () => Promise<Coupon>, done: (c: Coupon) => string) => {
+    setError(null);
+    setNotice(null);
+    setBusyId(key);
+    try {
+      const coupon = await action();
+      setNotice(done(coupon));
+      setResult(await query());
+      return true;
+    } catch (e) {
+      setError(handleError(e));
+      return false;
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const redeem = async () => {
+    const ok = await run('redeem', () => redeemCoupon(storeId, code),
+      (c) => `${c.memberName}님의 "${c.name}" 쿠폰을 사용 처리했어요.`);
+    if (ok) setCode('');
+  };
+
+  const use = (c: Coupon) => {
+    if (!window.confirm(`${c.memberName}님의 "${c.name}" 쿠폰을 사용 처리할까요?`)) return;
+    void run(c.couponId, () => markCouponUsed(storeId, c.couponId), () => '사용 처리했어요.');
+  };
+
+  const cancel = (c: Coupon) => {
+    const reason = window.prompt(`${c.memberName}님의 "${c.name}" 쿠폰 지급을 취소할까요? 취소 사유를 입력하세요.`);
+    if (reason === null) return;
+    if (reason.trim() === '') {
+      setError({ message: '취소 사유를 입력해 주세요.', details: [] });
+      return;
+    }
+    void run(c.couponId, () => cancelCoupon(storeId, c.couponId, reason), () => '지급을 취소했어요.');
+  };
+
+  const filter = (setter: () => void) => {
+    setter();
+    setPage(0);
+  };
+
+  return (
+    <Panel title="지급 내역" action={tabs}>
+      <div className="flex flex-col gap-5">
+        <form className="flex flex-wrap items-end gap-2 rounded-2xl bg-violet-500/5 p-4"
+          onSubmit={(e) => { e.preventDefault(); void redeem(); }}>
+          <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+            직원이 보여 준 쿠폰 코드
+            <input required value={code} onChange={(e) => setCode(e.target.value)} maxLength={20}
+              placeholder="ABCDE-23456" autoComplete="off"
+              className={`${INPUT} w-48 font-mono uppercase tracking-wider text-foreground`} />
+          </label>
+          <button type="submit" disabled={busyId !== null || code.trim() === ''} className={`${buttonStyles.primarySmall} flex items-center gap-1.5`}>
+            <Ticket className="h-4 w-4" /> {busyId === 'redeem' ? '처리 중...' : '사용 처리'}
+          </button>
+        </form>
+
+        {notice && <p role="status" className="rounded-2xl bg-violet-500/10 px-4 py-3 text-sm text-violet-600">{notice}</p>}
+        <FormError message={error?.message} details={error?.details} />
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="group" aria-label="상태" className="flex flex-wrap gap-1 rounded-2xl bg-foreground/5 p-1">
+            {STATUS_FILTERS.map((s) => (
+              <button key={s || 'all'} type="button" aria-pressed={status === s} onClick={() => filter(() => setStatus(s))}
+                className={`rounded-xl px-3 py-1 text-sm font-medium ${status === s ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
+                {s ? COUPON_STATUS_LABEL[s] : '전체'}
+              </button>
+            ))}
+          </div>
+          <select aria-label="직원" value={memberId} onChange={(e) => filter(() => setMemberId(e.target.value === '' ? '' : Number(e.target.value)))}
+            className={`${INPUT} py-2`}>
+            <option value="">모든 직원</option>
+            {members.map((m) => <option key={m.memberId} value={m.memberId}>{m.name}{m.status === 'LEFT' ? ' (퇴사)' : ''}</option>)}
+          </select>
+        </div>
+
+        {result === null && !error && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
+        {result?.items.length === 0 && <p className="text-sm text-muted-foreground">지급 내역이 없어요.</p>}
+        {result && result.items.length > 0 && (
+          <ul className="flex flex-col divide-y divide-border">
+            {result.items.map((c) => (
+              <li key={c.couponId} data-testid="issued-coupon" className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="flex min-w-0 flex-col gap-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-medium">{c.memberName}</span>
+                    <span>{c.name}</span>
+                    <CouponStatusBadge status={c.status} />
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {dayLabel(c.issuedAt.slice(0, 10))} 지급 · {c.issuedByName}{c.reason && ` · ${c.reason}`}
+                    {' · '}{dayLabel(c.lastValidDate)}까지
+                    <span className="ml-1 font-mono">{formatCouponCode(c.code)}</span>
+                  </p>
+                  {c.status === 'USED' && c.usedAt && (
+                    <p className="text-xs text-muted-foreground">사용 {dateTimeLabel(c.usedAt)} · {c.usedByName}</p>
+                  )}
+                  {c.status === 'CANCELLED' && c.cancelledAt && (
+                    <p className="text-xs text-destructive">취소 {dateTimeLabel(c.cancelledAt)} · {cancelledByLabel(c)} · {c.cancelReason}</p>
+                  )}
+                </div>
+                {c.status === 'AVAILABLE' && (
+                  <div className="flex gap-2">
+                    {/* 본인이 받은 쿠폰은 다른 관리자가 사용 처리한다 */}
+                    {members.find((m) => m.memberId === c.memberId)?.userId !== myUserId && (
+                      <button type="button" disabled={busyId !== null} className={buttonStyles.primarySmall} onClick={() => use(c)}>
+                        사용 처리
+                      </button>
+                    )}
+                    <button type="button" disabled={busyId !== null} className={buttonStyles.danger} onClick={() => cancel(c)}>
+                      지급 취소
+                    </button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {result && result.totalPages > 1 && (
+          <div className="flex items-center justify-center gap-2">
+            <button type="button" aria-label="이전 페이지" disabled={page === 0} className={buttonStyles.secondary} onClick={() => setPage(page - 1)}>
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <span className="text-sm tabular-nums">{page + 1} / {result.totalPages}</span>
+            <button type="button" aria-label="다음 페이지" disabled={page + 1 >= result.totalPages} className={buttonStyles.secondary} onClick={() => setPage(page + 1)}>
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+      </div>
+    </Panel>
+  );
+}

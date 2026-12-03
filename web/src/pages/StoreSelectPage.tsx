@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { Briefcase, CalendarDays, ChevronRight, KeyRound, Plus, Settings, Users } from 'lucide-react';
+import { Briefcase, CalendarDays, ChevronRight, Gift, KeyRound, Plus, Settings, Users } from 'lucide-react';
 import type { ErrorView } from '@/api/errorMessage';
 import { getMyStores, type MyStore } from '@/api/store';
 import { AppShell, PendingBadge, RoleBadge } from '@/components/ui/app-shell';
@@ -63,7 +63,7 @@ const CARD = 'flex h-full flex-col gap-4 rounded-3xl border border-border p-6';
 
 const CARD_LINK = 'flex items-center gap-1 rounded-xl px-2 py-1 text-sm font-medium text-violet-600 hover:bg-violet-500/10 focus-visible:outline-2 focus-visible:outline-violet-500';
 
-// 승인된 매장은 근무 화면 링크, MANAGER 이상은 근무표·매장 관리 링크도 보인다. 승인 전이면 안내만 보여 준다
+// 승인된 매장은 근무·쿠폰 링크와 사용 가능 쿠폰 수, MANAGER 이상은 근무표·매장 관리 링크도 보인다. 승인 전이면 안내만 보여 준다
 function StoreCard({ store }: { store: MyStore }) {
   const manageable = canManageStore(store.role, store.status);
   const base = `/stores/${store.storeId}`;
@@ -91,10 +91,20 @@ function StoreCard({ store }: { store: MyStore }) {
         </div>
       )}
 
+      {(store.availableCouponCount ?? 0) > 0 && (
+        <Link to={`${base}/coupons`} data-testid="coupon-count"
+          className="flex w-fit items-center gap-1.5 rounded-full bg-violet-500/10 px-3 py-1 text-sm font-medium text-violet-700 hover:bg-violet-500/20 dark:text-violet-300">
+          <Gift className="h-4 w-4" /> 사용 가능 쿠폰 {store.availableCouponCount}장
+        </Link>
+      )}
+
       {canUseWork(store.status) ? (
         <nav aria-label={`${store.name} 메뉴`} className="mt-auto flex flex-wrap gap-1 -mx-2">
           <Link to={`${base}/work`} className={CARD_LINK}>
             <Briefcase className="h-4 w-4" /> 근무 <ChevronRight className="h-4 w-4" />
+          </Link>
+          <Link to={`${base}/coupons`} className={CARD_LINK}>
+            <Gift className="h-4 w-4" /> {manageable ? '쿠폰 관리' : '내 쿠폰'} <ChevronRight className="h-4 w-4" />
           </Link>
           {manageable && (
             <>

@@ -1,0 +1,103 @@
+import { apiRequest } from '@/api/client';
+
+/** 매장 쿠폰은 매장 혜택(음료, 식사 등)만 다룬다. 현금성 보상은 급여로 지급한다 */
+export interface CouponTemplate {
+  templateId: number;
+  name: string;
+  description: string | null;
+  /** 발급일 포함 N일 */
+  validDays: number;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface CouponTemplateInput {
+  name: string;
+  description: string;
+  validDays: number;
+}
+
+/** 조회 시점 기준 상태 (만료 판정 포함) */
+export type CouponStatus = 'AVAILABLE' | 'USED' | 'EXPIRED' | 'CANCELLED';
+
+/** 내 쿠폰함 탭. EXPIRED 탭에는 지급 취소된 쿠폰도 함께 나온다 */
+export type MyCouponTab = 'AVAILABLE' | 'USED' | 'EXPIRED';
+
+export interface Coupon {
+  couponId: number;
+  memberId: number;
+  memberName: string;
+  /** 10자. 화면에는 5자씩 끊어 보여 준다 */
+  code: string;
+  name: string;
+  description: string | null;
+  source: 'MANUAL' | 'RULE';
+  reason: string | null;
+  status: CouponStatus;
+  issuedAt: string;
+  /** 이 시각부터 만료 (마지막 날 다음 날 00:00) */
+  expiresAt: string;
+  /** 마지막으로 쓸 수 있는 날 */
+  lastValidDate: string;
+  /** 사용 가능일 때만. 오늘이 마지막 날이면 0 */
+  daysLeft: number | null;
+  issuedByName: string;
+  usedAt: string | null;
+  usedByName: string | null;
+  cancelledAt: string | null;
+  /** 취소됐는데 null이면 시스템 취소(퇴사) */
+  cancelledByName: string | null;
+  cancelReason: string | null;
+}
+
+export interface CouponPage {
+  items: Coupon[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+const templatesPath = (storeId: number) => `/api/v1/stores/${storeId}/coupon-templates`;
+const couponsPath = (storeId: number) => `/api/v1/stores/${storeId}/coupons`;
+
+export const getCouponTemplates = (storeId: number, includeInactive = false) =>
+  apiRequest<CouponTemplate[]>(`${templatesPath(storeId)}?includeInactive=${includeInactive}`);
+
+export const createCouponTemplate = (storeId: number, input: CouponTemplateInput) =>
+  apiRequest<CouponTemplate>(templatesPath(storeId), { method: 'POST', body: input });
+
+export const updateCouponTemplate = (storeId: number, templateId: number, input: CouponTemplateInput) =>
+  apiRequest<CouponTemplate>(`${templatesPath(storeId)}/${templateId}`, { method: 'PUT', body: input });
+
+export const setCouponTemplateActive = (storeId: number, templateId: number, active: boolean) =>
+  apiRequest<CouponTemplate>(`${templatesPath(storeId)}/${templateId}/${active ? 'activate' : 'deactivate'}`, {
+    method: 'POST',
+  });
+
+export const issueCoupons = (storeId: number, templateId: number, memberIds: number[], reason: string) =>
+  apiRequest<Coupon[]>(couponsPath(storeId), { method: 'POST', body: { templateId, memberIds, reason } });
+
+export const searchCoupons = (storeId: number, params: { status?: CouponStatus; memberId?: number; page?: number; size?: number }) => {
+  const query = new URLSearchParams();
+  if (params.status) query.set('status', params.status);
+  if (params.memberId) query.set('memberId', String(params.memberId));
+  query.set('page', String(params.page ?? 0));
+  query.set('size', String(params.size ?? 20));
+  return apiRequest<CouponPage>(`${couponsPath(storeId)}?${query}`);
+};
+
+export const redeemCoupon = (storeId: number, code: string) =>
+  apiRequest<Coupon>(`${couponsPath(storeId)}/redeem`, { method: 'POST', body: { code } });
+
+export const markCouponUsed = (storeId: number, couponId: number) =>
+  apiRequest<Coupon>(`${couponsPath(storeId)}/${couponId}/use`, { method: 'POST' });
+
+export const cancelCoupon = (storeId: number, couponId: number, reason: string) =>
+  apiRequest<Coupon>(`${couponsPath(storeId)}/${couponId}/cancel`, { method: 'POST', body: { reason } });
+
+export const getMyCoupons = (storeId: number, tab: MyCouponTab) =>
+  apiRequest<Coupon[]>(`${couponsPath(storeId)}/me?status=${tab}`);
+
+export const getMyCoupon = (storeId: number, couponId: number) =>
+  apiRequest<Coupon>(`${couponsPath(storeId)}/me/${couponId}`);
