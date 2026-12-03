@@ -10,7 +10,7 @@ import java.util.List;
  * 근태 마감 화면의 한 달.
  * - summaries: CLOSED면 마감 스냅샷, 아니면 지금 기준 미리보기
  * - blockers: 마감을 막는 근무 (출근 전인데 일정이 안 끝났거나 근무 중). CLOSED면 비어 있다
- * - history: 이 달의 마감·취소 이력, 오래된 순
+ * - history: 이 달의 마감·취소 이력, 최신순
  */
 public record ClosingMonthResponse(
         YearMonth yearMonth,
