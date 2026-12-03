@@ -63,7 +63,17 @@ public enum ErrorCode {
     CLOSING_PERIOD_NOT_ENDED(HttpStatus.CONFLICT, "K002", "아직 끝나지 않은 기간은 마감할 수 없습니다."),
     ALREADY_CLOSED(HttpStatus.CONFLICT, "K003", "이미 마감된 기간입니다."),
     CLOSING_HAS_WORK_IN_PROGRESS(HttpStatus.CONFLICT, "K004", "출근 전이거나 근무 중인 일정이 있어 마감할 수 없습니다."),
-    CLOSING_NOT_FOUND(HttpStatus.NOT_FOUND, "K005", "마감 기록을 찾을 수 없습니다.");
+    CLOSING_NOT_FOUND(HttpStatus.NOT_FOUND, "K005", "마감 기록을 찾을 수 없습니다."),
+
+    // Coupon
+    COUPON_TEMPLATE_NOT_FOUND(HttpStatus.NOT_FOUND, "P001", "쿠폰 종류를 찾을 수 없습니다."),
+    COUPON_TEMPLATE_INACTIVE(HttpStatus.CONFLICT, "P002", "사용 중지된 쿠폰 종류는 지급할 수 없습니다."),
+    COUPON_NOT_FOUND(HttpStatus.NOT_FOUND, "P003", "쿠폰을 찾을 수 없습니다."),
+    COUPON_ALREADY_USED(HttpStatus.CONFLICT, "P004", "이미 사용한 쿠폰입니다."),
+    COUPON_EXPIRED(HttpStatus.CONFLICT, "P005", "유효 기간이 지난 쿠폰입니다."),
+    COUPON_CANCELLED(HttpStatus.CONFLICT, "P006", "지급이 취소된 쿠폰입니다."),
+    COUPON_INVALID_RECIPIENT(HttpStatus.CONFLICT, "P007", "쿠폰을 받을 수 없는 직원입니다. 근무 중인 직원·매니저에게만, 본인 외의 사람에게 지급할 수 있습니다."),
+    COUPON_OWN_REDEMPTION(HttpStatus.CONFLICT, "P008", "본인이 받은 쿠폰은 직접 사용 처리할 수 없습니다. 다른 관리자에게 요청해 주세요.");
 
     private final HttpStatus status;
     private final String code;
