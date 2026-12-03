@@ -34,11 +34,11 @@ public interface AttendanceClosingRepository extends JpaRepository<AttendanceClo
     boolean existsActiveOverlapping(@Param("storeId") Long storeId,
                                     @Param("from") LocalDate from, @Param("to") LocalDate to);
 
-    // 같은 기간의 마감·취소 이력 (취소된 것 포함), 오래된 순
+    // 같은 기간의 마감·취소 이력 (취소된 것 포함), 최신순
     @Query("""
             select c from AttendanceClosing c join fetch c.closedBy left join fetch c.cancelledBy
             where c.store.id = :storeId and c.periodStart = :periodStart
-            order by c.id
+            order by c.id desc
             """)
     List<AttendanceClosing> findHistory(@Param("storeId") Long storeId, @Param("periodStart") LocalDate periodStart);
 }

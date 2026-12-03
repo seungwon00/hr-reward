@@ -190,6 +190,9 @@ class AttendanceClosingControllerTest extends AttendanceApiTestSupport {
         close("2029-12")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.history.length()").value(2))
+                // 이력은 최신순: 새 마감이 먼저, 취소된 이전 마감이 다음
+                .andExpect(jsonPath("$.history[0].cancelledAt").value(nullValue()))
+                .andExpect(jsonPath("$.history[1].cancelledAt").value("2030-02-02T09:00:00"))
                 .andExpect(jsonPath("$.summaries.length()").value(1))
                 .andExpect(jsonPath("$.summaries[0].absentCount").value(1));
         assertThat(jdbcTemplate.queryForObject(

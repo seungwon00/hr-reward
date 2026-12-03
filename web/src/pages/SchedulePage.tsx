@@ -69,11 +69,29 @@ interface Board {
  * 보기 크기별 칸 높이와 글자 크기. 모바일(sm 미만)은 크기와 무관하게 "작게"(기존 크기)로 보인다.
  * cell: 칸 안의 모든 요소(칩, 추가 버튼, 빈 칸) 높이. 같게 맞춰야 근무 1건인 행과 빈 행의 높이가 같다
  */
+// time: 칩 시간 글자. 칩 자체를 컨테이너로 삼아 좁을수록 줄인다(@max-*는 반응형 sm:보다 뒤에 생성되어 우선한다).
+// 크기가 클수록 더 넓은 폭에서부터 줄여야 칸을 넘치지 않는다
 const BOARD_SIZE: Record<ViewSize, { cell: string; time: string; sub: string }> = {
-  small: { cell: 'h-8', time: 'text-xs', sub: 'text-[0.6rem]' },
-  medium: { cell: 'h-8 sm:h-10', time: 'text-xs sm:text-sm', sub: 'text-[0.6rem] sm:text-[0.7rem]' },
-  large: { cell: 'h-8 sm:h-12', time: 'text-xs sm:text-base', sub: 'text-[0.6rem] sm:text-xs' },
+  small: {
+    cell: 'h-8',
+    time: 'text-xs @max-[5.5rem]:text-[0.65rem] @max-[4.5rem]:text-[0.55rem]',
+    sub: 'text-[0.6rem]',
+  },
+  medium: {
+    cell: 'h-8 sm:h-10',
+    time: 'text-xs sm:text-sm @max-[6.5rem]:text-xs @max-[5.5rem]:text-[0.65rem] @max-[4.5rem]:text-[0.55rem]',
+    sub: 'text-[0.6rem] sm:text-[0.7rem]',
+  },
+  large: {
+    cell: 'h-8 sm:h-12',
+    time: 'text-xs sm:text-base @max-[7.5rem]:text-sm @max-[6.5rem]:text-xs @max-[5.5rem]:text-[0.65rem] @max-[4.5rem]:text-[0.55rem]',
+    sub: 'text-[0.6rem] sm:text-xs',
+  },
 };
+
+// 가로 스크롤이 생겨도 직원 이름(왼쪽)과 주간 합계(오른쪽) 열은 고정
+const STICKY_LEFT = 'sticky left-0 z-10 border-r border-border bg-background';
+const STICKY_RIGHT = 'sticky right-0 z-10 border-l border-border bg-background';
 
 const loadBoard = async (storeId: number, weekStart: string): Promise<Board> => {
   const weekEnd = addDays(weekStart, 6);
@@ -200,10 +218,12 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
         {board?.rows.length === 0 && <p className="text-sm text-muted-foreground">근무 중인 직원이 없어요.</p>}
         {board && board.rows.length > 0 && (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[64rem] table-fixed border-collapse text-sm">
+            {/* 모바일은 기존처럼 넓게 두고 가로 스크롤, 데스크톱은 1440px 화면(패널 약 1050px)에 스크롤 없이 들어가는 폭.
+                그보다 좁은 창에서만 스크롤이 생기고, 이름·합계 열은 고정된다 */}
+            <table className="w-full min-w-[64rem] table-fixed border-collapse text-sm sm:min-w-[50rem]">
               <thead>
                 <tr>
-                  <th className="w-24 p-2 text-left font-medium text-muted-foreground">직원</th>
+                  <th className={`w-24 p-2 text-left font-medium text-muted-foreground ${STICKY_LEFT}`}>직원</th>
                   {dates.map((date) => (
                     <th key={date} className={`p-2 text-left font-medium ${date === today ? 'text-violet-600' : 'text-muted-foreground'}`}>
                       <span className="flex items-center gap-1">
@@ -212,7 +232,7 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
                       </span>
                     </th>
                   ))}
-                  <th className="w-36 p-2 text-left font-medium text-muted-foreground"
+                  <th className={`w-24 p-2 text-left font-medium text-muted-foreground ${STICKY_RIGHT}`}
                     title="휴게시간을 뺀 실근무 시간. 주 15시간 이상이면 주휴수당 대상">
                     주간 합계
                   </th>
@@ -224,7 +244,7 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
                   const weekly = totalWorkMinutes(rowSchedules);
                   return (
                     <tr key={row.memberId} data-testid="schedule-row" className="border-t border-border align-top">
-                      <td className="p-2 align-middle font-medium">
+                      <td className={`p-2 align-middle font-medium ${STICKY_LEFT}`}>
                         <span className="flex items-center gap-1.5 truncate">
                           <span className="truncate">{row.name}</span>
                           {!row.active && <span className="shrink-0 text-xs font-normal text-muted-foreground">퇴사</span>}
@@ -256,7 +276,7 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
                                   return (
                                     <button key={s.scheduleId} type="button" disabled title={`${scheduleLabel(s)} · 근태 마감됨`}
                                       aria-label={`${row.name} ${dayLabel(date)} ${scheduleLabel(s)} 근태 마감됨`}
-                                      className={`flex ${size.cell} w-full items-center gap-1 rounded-xl bg-foreground/5 px-1.5 text-left ${size.time} font-medium tabular-nums text-muted-foreground`}>
+                                      className={`flex ${size.cell} w-full items-center gap-1 overflow-hidden rounded-xl bg-foreground/5 px-1.5 text-left ${size.time} font-medium tabular-nums text-muted-foreground`}>
                                       <Lock className="h-3 w-3 shrink-0" />
                                       <span className="truncate">
                                         {start}–{end}{overnight && <sup className={`ml-0.5 ${size.sub}`}>+1</sup>}
@@ -271,9 +291,9 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
                                       // 시작~종료는 줄바꿈·말줄임 없이 항상 다 보인다
                                       <button type="button" title={scheduleLabel(s)}
                                         aria-label={`${row.name} ${dayLabel(date)} ${scheduleLabel(s)} 수정`}
-                                        className={`@container flex ${size.cell} w-full flex-col justify-center rounded-xl bg-violet-500/10 px-1.5 text-left font-medium leading-tight tabular-nums text-violet-700 hover:bg-violet-500/20 data-[state=open]:ring-2 data-[state=open]:ring-violet-400 dark:text-violet-300`}>
-                                        {/* 좁은 칩 축소(@max-*)는 보기 크기보다 우선한다 (컨테이너 쿼리가 반응형보다 뒤에 생성됨) */}
-                                        <span className={`whitespace-nowrap ${size.time} @max-[5.5rem]:text-[0.65rem] @max-[4.5rem]:text-[0.55rem]`}>
+                                        className={`@container flex ${size.cell} w-full flex-col justify-center overflow-hidden rounded-xl bg-violet-500/10 px-1.5 text-left font-medium leading-tight tabular-nums text-violet-700 hover:bg-violet-500/20 data-[state=open]:ring-2 data-[state=open]:ring-violet-400 dark:text-violet-300`}>
+                                        {/* overflow-hidden: 글자가 칸을 넘쳐 표 전체에 가로 스크롤이 생기지 않게 한다 */}
+                                        <span className={`whitespace-nowrap ${size.time}`}>
                                           {start}–{end}
                                           {overnight && <sup className={`ml-0.5 ${size.sub} text-violet-500`}>+1</sup>}
                                         </span>
@@ -296,8 +316,9 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
                           </td>
                         );
                       })}
-                      <td className="p-2 align-middle">
-                        <div className="flex items-center gap-1.5 whitespace-nowrap">
+                      <td className={`p-2 align-middle ${STICKY_RIGHT}`}>
+                        {/* 주휴 배지는 합계 시간 아래 줄 */}
+                        <div className="flex flex-col items-start gap-1 whitespace-nowrap">
                           <span data-testid="weekly-total" className="font-medium tabular-nums">{hoursLabel(weekly)}</span>
                           {isWeeklyHolidayAllowanceEligible(weekly) && (
                             <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-600">

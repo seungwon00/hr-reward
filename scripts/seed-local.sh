@@ -148,45 +148,58 @@ at() { date -d "@$((NOW_MINUTE_EPOCH + $1 * 60))" '+%FT%H:%M:00'; }
 
 created=0
 skipped=0
-# create_schedule 이메일 시작(YYYY-MM-DDTHH:mm:00) 종료 휴게(분)
+# 근무 길이(분) 기준 법정 최소 휴게시간 (백엔드 LegalBreak, 웹 legalMinimumBreakMinutes와 같은 표)
+# 4시간 미만 0분, 4시간 ~ 8시간 30분 미만 30분, 8시간 30분 이상 60분
+legal_break() {
+  local minutes=$1
+  if ((minutes >= 8 * 60 + 30)); then echo 60
+  elif ((minutes >= 4 * 60)); then echo 30
+  else echo 0
+  fi
+}
+
+# create_schedule 이메일 시작(YYYY-MM-DDTHH:mm:00) 종료. 휴게시간은 근무 길이로 정한다
 create_schedule() {
-  local email=$1 start=$2 end=$3 rest=$4
+  local email=$1 start=$2 end=$3
+  local minutes=$((($(date -d "${end/T/ }" +%s) - $(date -d "${start/T/ }" +%s)) / 60))
+  local rest
+  rest=$(legal_break "$minutes")
   call POST "$STORE/schedules" "${TOKEN[$OWNER]}" \
     "{\"memberId\":${MEMBER_ID[$email]},\"startAt\":\"$start\",\"endAt\":\"$end\",\"breakMinutes\":$rest}"
   expect "201 409" "근무 일정 ${NAME[$email]} $start" # 409: 겹침(이미 있음)
   if [[ $STATUS == 201 ]]; then created=$((created + 1)); else skipped=$((skipped + 1)); fi
 }
 
-# schedule 이메일 요일(0=월) 시작 종료 휴게(분): 내일 이후 요일만 만든다.
+# schedule 이메일 요일(0=월) 시작 종료: 내일 이후 요일만 만든다.
 # 종료가 시작과 같거나 이르면 다음 날 종료(야간 근무)
 schedule() {
-  local email=$1 offset=$2 start=$3 end=$4 rest=$5
+  local email=$1 offset=$2 start=$3 end=$4
   ((offset > TODAY_OFFSET)) || return 0
   local date end_date
   date=$(day "$offset")
   end_date=$date
   if [[ ! $end > $start ]]; then end_date=$(date -d "$date +1 day" +%F); fi
-  create_schedule "$email" "${date}T${start}:00" "${end_date}T${end}:00" "$rest"
+  create_schedule "$email" "${date}T${start}:00" "${end_date}T${end}:00"
 }
 
 # 오늘: 실행 시각 기준으로 직원마다 조금씩 다르게 (시작 60분 전부터 출근하면 일정에 연결된다)
-create_schedule staff1@hr-reward.local "$(at -30)" "$(at +240)" 30 # 30분 전 시작 → 지금 출근하면 지각
-create_schedule manager@hr-reward.local "$(at -15)" "$(at +285)" 30 # 15분 전 시작
-create_schedule staff2@hr-reward.local "$(at +10)" "$(at +250)" 30 # 10분 뒤 시작 → 지금 출근하면 정상
-create_schedule staff3@hr-reward.local "$(at -60)" "$(at +180)" 0  # 1시간 전 시작, 4시간 근무
+create_schedule staff1@hr-reward.local "$(at -30)" "$(at +240)" # 30분 전 시작, 4.5시간 → 지금 출근하면 지각
+create_schedule manager@hr-reward.local "$(at -15)" "$(at +285)" # 15분 전 시작, 5시간
+create_schedule staff2@hr-reward.local "$(at +10)" "$(at +250)" # 10분 뒤 시작, 4시간 → 지금 출근하면 정상
+create_schedule staff3@hr-reward.local "$(at -60)" "$(at +180)" # 1시간 전 시작, 4시간
 today_created=$created
 
 # 내일 ~ 이번 주 일요일
 for d in 0 1 2 3 4; do
-  schedule staff1@hr-reward.local "$d" 09:00 18:00 60
-  schedule manager@hr-reward.local "$d" 10:00 19:00 60
+  schedule staff1@hr-reward.local "$d" 09:00 18:00 # 9시간 → 휴게 60분
+  schedule manager@hr-reward.local "$d" 10:00 19:00
 done
 for d in 0 1 2 3 4 5 6; do
-  schedule staff2@hr-reward.local "$d" 17:00 22:00 30
+  schedule staff2@hr-reward.local "$d" 17:00 22:00 # 5시간 → 휴게 30분
 done
-schedule staff3@hr-reward.local 1 22:00 06:00 30 # 화 야간 (수 06:00 종료)
-schedule staff3@hr-reward.local 3 22:00 06:00 30 # 목 야간
-schedule staff3@hr-reward.local 5 10:00 15:00 30 # 토
+schedule staff3@hr-reward.local 1 22:00 06:00 # 화 야간 (수 06:00 종료), 8시간 → 휴게 30분
+schedule staff3@hr-reward.local 3 22:00 06:00 # 목 야간
+schedule staff3@hr-reward.local 5 10:00 15:00 # 토
 echo "근무 일정: 오늘 $today_created건, 내일~$(day 6) $((created - today_created))건 새로 만듦, 겹쳐서 건너뜀 $skipped건"
 
 # ---------- 완료 ----------
