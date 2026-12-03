@@ -12,6 +12,7 @@ import { StoreNav } from '@/components/store/store-nav';
 import { AppShell, Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
+import { ViewSizeToggle } from '@/components/ui/view-size-toggle';
 import {
   addDays, breakLabel, businessDate, dayLabel, hoursLabel, isBreakBelowLegalMinimum, isWeeklyHolidayAllowanceEligible,
   legalMinimumBreakMinutes, requiredBreakForWork, scheduleLabel, seoulToday, shiftMinutes, shiftTimes, toShiftRange, totalWorkMinutes, weekDates, weekStartOf,
@@ -20,6 +21,7 @@ import { isClosedDate } from '@/lib/closing';
 import { canManageStore } from '@/lib/storeRole';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useMyStore } from '@/lib/useMyStore';
+import { useViewSize, VIEW_SIZE_KEYS, type ViewSize } from '@/lib/viewSize';
 
 // 주간 근무표 (MANAGER 이상)
 export default function SchedulePage() {
@@ -63,6 +65,16 @@ interface Board {
   closed: ClosedPeriod[];
 }
 
+/**
+ * 보기 크기별 칸 높이와 글자 크기. 모바일(sm 미만)은 크기와 무관하게 "작게"(기존 크기)로 보인다.
+ * cell: 칸 안의 모든 요소(칩, 추가 버튼, 빈 칸) 높이. 같게 맞춰야 근무 1건인 행과 빈 행의 높이가 같다
+ */
+const BOARD_SIZE: Record<ViewSize, { cell: string; time: string; sub: string }> = {
+  small: { cell: 'h-8', time: 'text-xs', sub: 'text-[0.6rem]' },
+  medium: { cell: 'h-8 sm:h-10', time: 'text-xs sm:text-sm', sub: 'text-[0.6rem] sm:text-[0.7rem]' },
+  large: { cell: 'h-8 sm:h-12', time: 'text-xs sm:text-base', sub: 'text-[0.6rem] sm:text-xs' },
+};
+
 const loadBoard = async (storeId: number, weekStart: string): Promise<Board> => {
   const weekEnd = addDays(weekStart, 6);
   const [members, schedules, closed] = await Promise.all([
@@ -88,6 +100,7 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [copying, setCopying] = useState(false);
+  const [viewSize, setViewSize] = useViewSize(VIEW_SIZE_KEYS.scheduleBoard);
 
   useEffect(() => {
     let ignore = false;
@@ -173,8 +186,10 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
           <Plus className="h-4 w-4" /> 근무 추가
         </button>
       ))}
+      <ViewSizeToggle label="근무표 보기 크기" value={viewSize} onChange={setViewSize} />
     </div>
   );
+  const size = BOARD_SIZE[viewSize];
 
   return (
     <Panel title="주간 근무표" action={toolbar}>
@@ -222,16 +237,16 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
                         const canAdd = row.active && !locked;
                         return (
                           <td key={date} className={`p-1.5 ${locked ? 'bg-foreground/[0.03]' : ''}`}>
-                            {/* 칸 안의 모든 요소는 높이 h-8로 맞춰, 근무 1건인 행과 빈 행의 높이가 같다 */}
+                            {/* 칸 안의 모든 요소는 같은 높이(size.cell)로 맞춰, 근무 1건인 행과 빈 행의 높이가 같다 */}
                             <div className="group/cell relative flex flex-col gap-1">
                               {daySchedules.length === 0 && canAdd && editorFor({ mode: 'create', row, date }, (
                                 <button type="button" aria-label={addLabel}
-                                  className="group/add flex h-8 w-full items-center justify-center gap-1 rounded-xl border border-dashed border-transparent text-xs font-medium text-muted-foreground/40 transition-colors hover:border-violet-400/70 hover:bg-violet-500/5 hover:text-violet-600 focus-visible:border-violet-400/70 focus-visible:text-violet-600 data-[state=open]:border-violet-400/70 data-[state=open]:text-violet-600">
+                                  className={`group/add flex ${size.cell} w-full items-center justify-center gap-1 rounded-xl border border-dashed border-transparent ${size.time} font-medium text-muted-foreground/40 transition-colors hover:border-violet-400/70 hover:bg-violet-500/5 hover:text-violet-600 focus-visible:border-violet-400/70 focus-visible:text-violet-600 data-[state=open]:border-violet-400/70 data-[state=open]:text-violet-600`}>
                                   <Plus className="h-3.5 w-3.5" />
                                   <span className="hidden group-hover/add:inline group-focus-visible/add:inline group-data-[state=open]/add:inline">추가</span>
                                 </button>
                               ))}
-                              {daySchedules.length === 0 && !canAdd && <div className="h-8" />}
+                              {daySchedules.length === 0 && !canAdd && <div className={size.cell} />}
                               {daySchedules.map((s) => {
                                 const { start, end } = shiftTimes(s.startAt, s.endAt);
                                 const overnight = businessDate(s.endAt) !== date;
@@ -241,10 +256,10 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
                                   return (
                                     <button key={s.scheduleId} type="button" disabled title={`${scheduleLabel(s)} · 근태 마감됨`}
                                       aria-label={`${row.name} ${dayLabel(date)} ${scheduleLabel(s)} 근태 마감됨`}
-                                      className="flex h-8 w-full items-center gap-1 rounded-xl bg-foreground/5 px-1.5 text-left text-xs font-medium tabular-nums text-muted-foreground">
+                                      className={`flex ${size.cell} w-full items-center gap-1 rounded-xl bg-foreground/5 px-1.5 text-left ${size.time} font-medium tabular-nums text-muted-foreground`}>
                                       <Lock className="h-3 w-3 shrink-0" />
                                       <span className="truncate">
-                                        {start}–{end}{overnight && <sup className="ml-0.5 text-[0.6rem]">+1</sup>}
+                                        {start}–{end}{overnight && <sup className={`ml-0.5 ${size.sub}`}>+1</sup>}
                                       </span>
                                     </button>
                                   );
@@ -256,13 +271,14 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
                                       // 시작~종료는 줄바꿈·말줄임 없이 항상 다 보인다
                                       <button type="button" title={scheduleLabel(s)}
                                         aria-label={`${row.name} ${dayLabel(date)} ${scheduleLabel(s)} 수정`}
-                                        className="@container flex h-8 w-full flex-col justify-center rounded-xl bg-violet-500/10 px-1.5 text-left font-medium leading-tight tabular-nums text-violet-700 hover:bg-violet-500/20 data-[state=open]:ring-2 data-[state=open]:ring-violet-400 dark:text-violet-300">
-                                        <span className="whitespace-nowrap text-xs @max-[5.5rem]:text-[0.65rem] @max-[4.5rem]:text-[0.55rem]">
+                                        className={`@container flex ${size.cell} w-full flex-col justify-center rounded-xl bg-violet-500/10 px-1.5 text-left font-medium leading-tight tabular-nums text-violet-700 hover:bg-violet-500/20 data-[state=open]:ring-2 data-[state=open]:ring-violet-400 dark:text-violet-300`}>
+                                        {/* 좁은 칩 축소(@max-*)는 보기 크기보다 우선한다 (컨테이너 쿼리가 반응형보다 뒤에 생성됨) */}
+                                        <span className={`whitespace-nowrap ${size.time} @max-[5.5rem]:text-[0.65rem] @max-[4.5rem]:text-[0.55rem]`}>
                                           {start}–{end}
-                                          {overnight && <sup className="ml-0.5 text-[0.6rem] text-violet-500">+1</sup>}
+                                          {overnight && <sup className={`ml-0.5 ${size.sub} text-violet-500`}>+1</sup>}
                                         </span>
-                                        {/* 휴게시간은 칩 안 둘째 줄. 칩 높이(h-8)는 그대로라 행 높이가 변하지 않는다 */}
-                                        {rest && <span className="truncate text-[0.6rem] font-normal text-violet-500">{rest}</span>}
+                                        {/* 휴게시간은 칩 안 둘째 줄. 칩 높이(size.cell)는 그대로라 행 높이가 변하지 않는다 */}
+                                        {rest && <span className={`truncate ${size.sub} font-normal text-violet-500`}>{rest}</span>}
                                       </button>
                                     ))}
                                   </div>

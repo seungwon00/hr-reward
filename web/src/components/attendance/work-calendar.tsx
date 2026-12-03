@@ -6,6 +6,7 @@ import type { ErrorView } from '@/api/errorMessage';
 import { FlagBadges, StatusBadge } from '@/components/attendance/work-badges';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
+import { ViewSizeToggle } from '@/components/ui/view-size-toggle';
 import { clockTime } from '@/lib/attendance';
 import {
   addMonths, dayResult, itemsByDate, monthGrid, monthLabel, monthOf, monthSummary, RESULT_LABEL, scheduledItems,
@@ -14,6 +15,7 @@ import {
 import { isClosedDate } from '@/lib/closing';
 import { dayLabel, hoursLabel, scheduleLabel, seoulToday, shiftTimes } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { useViewSize, VIEW_SIZE_KEYS, type ViewSize } from '@/lib/viewSize';
 
 const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'];
 
@@ -22,6 +24,16 @@ const RESULT_STYLE: Record<DayResult, { cell: string; dot: string }> = {
   warning: { cell: 'bg-amber-500/10 text-amber-700 dark:text-amber-400', dot: 'bg-amber-500' },
   absent: { cell: 'bg-destructive/10 text-destructive', dot: 'bg-destructive' },
   unscheduled: { cell: 'bg-sky-500/10 text-sky-700 dark:text-sky-400', dot: 'bg-sky-500' },
+};
+
+/**
+ * 보기 크기별 칸 높이·글자 크기. 모바일(sm 미만)은 크기와 무관하게 기존 모양(색 점)으로 보인다.
+ * busy: 근무가 있는 칸, idle: 빈 칸 (근무 없는 줄은 낮아져 한 화면에 더 들어온다)
+ */
+const CALENDAR_SIZE: Record<ViewSize, { busy: string; idle: string; day: string; chip: string }> = {
+  small: { busy: 'sm:min-h-20', idle: 'sm:min-h-14', day: 'h-6 w-6 text-xs', chip: 'text-[0.65rem]' },
+  medium: { busy: 'sm:min-h-24', idle: 'sm:min-h-16', day: 'h-6 w-6 text-xs sm:h-7 sm:w-7 sm:text-sm', chip: 'text-xs' },
+  large: { busy: 'sm:min-h-28', idle: 'sm:min-h-20', day: 'h-6 w-6 text-xs sm:h-8 sm:w-8 sm:text-base', chip: 'text-sm' },
 };
 
 const scheduleText = (i: WorkItem) =>
@@ -44,6 +56,8 @@ export function WorkCalendar({ storeId, refreshKey }: { storeId: number; refresh
   const [items, setItems] = useState<WorkItem[] | null>(null);
   const [closed, setClosed] = useState<ClosedPeriod[]>([]);
   const [error, setError] = useState<ErrorView | null>(null);
+  const [viewSize, setViewSize] = useViewSize(VIEW_SIZE_KEYS.workCalendar);
+  const size = CALENDAR_SIZE[viewSize];
   const grid = monthGrid(month);
 
   useEffect(() => {
@@ -93,14 +107,17 @@ export function WorkCalendar({ storeId, refreshKey }: { storeId: number; refresh
             <button type="button" className={buttonStyles.secondary} onClick={() => moveTo(monthOf(today))}>이번 달</button>
           )}
         </div>
-        {items && (
-          <p data-testid="calendar-summary" className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
-            <span>실근무 <span className="font-semibold tabular-nums">{hoursLabel(summary.workMinutes)}</span></span>
-            <span>지각 <span className="font-semibold tabular-nums">{summary.late}</span></span>
-            <span>조퇴 <span className="font-semibold tabular-nums">{summary.earlyLeave}</span></span>
-            <span>결근 <span className="font-semibold tabular-nums">{summary.absent}</span></span>
-          </p>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {items && (
+            <p data-testid="calendar-summary" className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+              <span>실근무 <span className="font-semibold tabular-nums">{hoursLabel(summary.workMinutes)}</span></span>
+              <span>지각 <span className="font-semibold tabular-nums">{summary.late}</span></span>
+              <span>조퇴 <span className="font-semibold tabular-nums">{summary.earlyLeave}</span></span>
+              <span>결근 <span className="font-semibold tabular-nums">{summary.absent}</span></span>
+            </p>
+          )}
+          <ViewSizeToggle label="달력 보기 크기" value={viewSize} onChange={setViewSize} />
+        </div>
       </div>
 
       <FormError message={error?.message} details={error?.details} />
@@ -127,12 +144,12 @@ export function WorkCalendar({ storeId, refreshKey }: { storeId: number; refresh
                 onClick={() => setSelected(date)}
                 className={`flex min-h-11 flex-col items-stretch gap-1 rounded-xl p-1 text-left transition-colors sm:p-1.5 ${
                   // 근무가 있는 칸만 높게: 일정 없는 줄은 낮아져 한 화면에 더 들어온다
-                  dayItems.length > 0 ? 'sm:min-h-20' : 'sm:min-h-14'
+                  dayItems.length > 0 ? size.busy : size.idle
                 } ${
                   result ? RESULT_STYLE[result].cell : 'hover:bg-foreground/5'
                 } ${inMonth ? '' : 'opacity-40'} ${isSelected ? 'ring-2 ring-violet-500' : ''}`}>
                 <span className="flex items-center justify-center gap-0.5 sm:justify-start">
-                  <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs tabular-nums ${
+                  <span className={`flex ${size.day} items-center justify-center rounded-full tabular-nums ${
                     isToday ? 'bg-violet-600 font-semibold text-white' : ''
                   }`}>
                     {Number(date.slice(8))}
@@ -155,12 +172,12 @@ export function WorkCalendar({ storeId, refreshKey }: { storeId: number; refresh
                     const overnight = i.scheduledEndAt.slice(0, 10) !== date;
                     return (
                       <span key={`${i.scheduleId}-${i.attendanceId}`}
-                        className="truncate rounded-md bg-violet-500/10 px-1 text-[0.65rem] font-medium tabular-nums text-violet-700 dark:text-violet-300">
+                        className={`truncate rounded-md bg-violet-500/10 px-1 ${size.chip} font-medium tabular-nums text-violet-700 dark:text-violet-300`}>
                         {start}–{end}{overnight && <sup className="ml-0.5 text-violet-500">+1</sup>}
                       </span>
                     );
                   })}
-                  {result && <span className="truncate text-[0.65rem] font-medium">{RESULT_LABEL[result]}</span>}
+                  {result && <span className={`truncate ${size.chip} font-medium`}>{RESULT_LABEL[result]}</span>}
                 </span>
               </button>
             );
