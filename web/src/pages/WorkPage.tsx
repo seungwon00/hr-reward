@@ -4,6 +4,7 @@ import { CalendarDays } from 'lucide-react';
 import { getMyRecords, type WorkItem } from '@/api/attendance';
 import { FORBIDDEN_MESSAGE, type ErrorView } from '@/api/errorMessage';
 import { getMySchedules, type Schedule } from '@/api/schedule';
+import { RewardProgressCard } from '@/components/attendance/reward-progress-card';
 import { TodayCard } from '@/components/attendance/today-card';
 import { WorkCalendar } from '@/components/attendance/work-calendar';
 import { WorkRecordList } from '@/components/attendance/work-record-list';
@@ -34,17 +35,24 @@ export default function WorkPage() {
 
   return (
     <AppShell title={store.name} description={<StoreNav store={store} current="work" />}>
-      <WorkContent storeId={storeId} canEditSchedules={canManageStore(store.role, store.status)} />
+      <WorkContent storeId={storeId} canEditSchedules={canManageStore(store.role, store.status)}
+        showRewards={store.role !== 'OWNER'} />
     </AppShell>
   );
 }
 
-// 순서: 오늘 근무 → 내 근무 일정 → 내 근무 기록. 출근·퇴근하면 달력과 내 근무 기록을 다시 불러온다
-function WorkContent({ storeId, canEditSchedules }: { storeId: number; canEditSchedules: boolean }) {
+// 순서: 오늘 근무 → 보상 진행 상황 → 내 근무 일정 → 내 근무 기록. 출근·퇴근하면 진행 상황·달력·기록을 다시 불러온다.
+// 사장님은 보상 대상이 아니라 진행 상황 카드가 없다
+function WorkContent({ storeId, canEditSchedules, showRewards }: {
+  storeId: number;
+  canEditSchedules: boolean;
+  showRewards: boolean;
+}) {
   const [version, setVersion] = useState(0);
   return (
     <>
       <TodayCard storeId={storeId} onChanged={() => setVersion((v) => v + 1)} />
+      {showRewards && <RewardProgressCard storeId={storeId} refreshKey={version} />}
       <MySchedulePanel storeId={storeId} canEditSchedules={canEditSchedules} refreshKey={version} />
       <MyRecordsPanel key={version} storeId={storeId} />
     </>

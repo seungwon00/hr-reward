@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, ChevronLeft, ChevronRight, Lock } from 'lucide-react';
 import { cancelClosing, closeMonth, getClosingMonth, type ClosingMonth } from '@/api/closing';
 import type { ErrorView } from '@/api/errorMessage';
+import { RewardReview } from '@/components/attendance/reward-review';
 import { StatusBadge } from '@/components/attendance/work-badges';
 import { Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
@@ -89,6 +90,11 @@ export function ClosingPanel({ storeId, isOwner, tabs }: { storeId: number; isOw
           <>
             <StatusLine data={data} isOwner={isOwner} busy={busy} onClose={close} onCancel={cancel} />
 
+            {data.status === 'CLOSED' && (
+              <RewardReview key={data.closing?.closingId} storeId={storeId} month={month} isOwner={isOwner}
+                onChanged={() => getClosingMonth(storeId, month).then(setData).catch(() => undefined)} />
+            )}
+
             {data.blockers.length > 0 && (
               <div role="alert" className="flex flex-col gap-2 rounded-2xl bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
                 <p className="flex items-center gap-1.5 font-medium">
@@ -145,6 +151,9 @@ function StatusLine({ data, isOwner, busy, onClose, onCancel }: {
           <button type="button" disabled={busy} className={buttonStyles.danger} onClick={onCancel}>
             {busy ? '처리 중...' : '마감 취소'}
           </button>
+        )}
+        {isOwner && !data.cancelable && (data.rewards?.approved ?? 0) > 0 && (
+          <span className="text-xs text-muted-foreground">보상이 지급된 마감은 취소할 수 없어요.</span>
         )}
       </div>
     );
