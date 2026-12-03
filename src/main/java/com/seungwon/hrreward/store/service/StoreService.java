@@ -37,6 +37,7 @@ public class StoreService {
     private final StoreRepository storeRepository;
     private final StoreMemberRepository storeMemberRepository;
     private final UserService userService;
+    private final AvailableCouponCounter couponCounter;
 
     @Transactional
     public StoreCreateResponse create(Long userId, StoreCreateRequest request) {
@@ -62,15 +63,26 @@ public class StoreService {
                 .collect(Collectors.groupingBy(StatusCount::getStoreId,
                         Collectors.toMap(StatusCount::getStatus, StatusCount::getCount)));
 
+        // 사용 가능 쿠폰 수: 승인된 소속 전체를 한 번의 GROUP BY로 센다
+        List<Long> activeMemberIds = memberships.stream()
+                .filter(m -> m.getStatus() == StoreMemberStatus.ACTIVE)
+                .map(StoreMember::getId)
+                .toList();
+        Map<Long, Integer> coupons = couponCounter.countAvailable(activeMemberIds);
+
         return memberships.stream()
                 .map(m -> {
+                    Integer couponCount = m.getStatus() == StoreMemberStatus.ACTIVE
+                            ? coupons.getOrDefault(m.getId(), 0)
+                            : null;
                     if (!canManage(m)) {
-                        return MyStoreResponse.of(m, null, null);
+                        return MyStoreResponse.of(m, null, null, couponCount);
                     }
                     Map<StoreMemberStatus, Long> byStatus = counts.getOrDefault(m.getStore().getId(), Map.of());
                     return MyStoreResponse.of(m,
                             byStatus.getOrDefault(StoreMemberStatus.PENDING, 0L).intValue(),
-                            byStatus.getOrDefault(StoreMemberStatus.ACTIVE, 0L).intValue());
+                            byStatus.getOrDefault(StoreMemberStatus.ACTIVE, 0L).intValue(),
+                            couponCount);
                 })
                 .toList();
     }
@@ -102,6 +114,11 @@ public class StoreService {
     public Store lockForShare(Long storeId) {
         return storeRepository.findByIdForShare(storeId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    // 다른 도메인에서 연관관계를 걸 때 사용. storeAuth를 통과한 storeId(존재 보장)에만 사용한다
+    public Store getReference(Long storeId) {
+        return storeRepository.getReferenceById(storeId);
     }
 
     private Store getStore(Long storeId) {

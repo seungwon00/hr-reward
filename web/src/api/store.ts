@@ -12,6 +12,8 @@ export interface MyStore {
   pendingCount: number | null;
   /** 근무 중 인원(본인 포함). pendingCount와 같은 조건 */
   memberCount: number | null;
+  /** 내가 받은 사용 가능 쿠폰 수. 승인된 소속에만 값이 있다 */
+  availableCouponCount: number | null;
 }
 
 export interface StoreCreateRequest {

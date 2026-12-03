@@ -3,13 +3,15 @@ import type { MyStore } from '@/api/store';
 import { RoleBadge } from '@/components/ui/app-shell';
 import { canManageStore } from '@/lib/storeRole';
 
-type Section = 'work' | 'schedules' | 'attendance' | 'manage';
+type Section = 'work' | 'schedules' | 'attendance' | 'coupons' | 'manage';
 
-const SECTIONS: { key: Section; label: string; path: string; managerOnly: boolean }[] = [
-  { key: 'work', label: '근무', path: 'work', managerOnly: false },
-  { key: 'schedules', label: '근무표', path: 'schedules', managerOnly: true },
-  { key: 'attendance', label: '출퇴근 현황', path: 'attendance', managerOnly: true },
-  { key: 'manage', label: '매장 관리', path: 'manage', managerOnly: true },
+// label: [관리자, 직원]. 쿠폰은 관리자에게 "쿠폰 관리", 직원에게 "내 쿠폰" (같은 화면, 역할별 탭)
+const SECTIONS: { key: Section; label: [string, string]; path: string; managerOnly: boolean }[] = [
+  { key: 'work', label: ['근무', '근무'], path: 'work', managerOnly: false },
+  { key: 'schedules', label: ['근무표', '근무표'], path: 'schedules', managerOnly: true },
+  { key: 'attendance', label: ['출퇴근 현황', '출퇴근 현황'], path: 'attendance', managerOnly: true },
+  { key: 'coupons', label: ['쿠폰 관리', '내 쿠폰'], path: 'coupons', managerOnly: false },
+  { key: 'manage', label: ['매장 관리', '매장 관리'], path: 'manage', managerOnly: true },
 ];
 
 // 매장 하위 화면 상단 이동 링크. 관리자 전용 메뉴는 MANAGER 이상에게만 보인다
@@ -22,9 +24,11 @@ export function StoreNav({ store, current }: { store: MyStore; current: Section 
         <span key={s.key} className="flex items-center gap-2">
           <span>·</span>
           {s.key === current ? (
-            <span aria-current="page" className="font-medium text-foreground">{s.label}</span>
+            <span aria-current="page" className="font-medium text-foreground">{s.label[manageable ? 0 : 1]}</span>
           ) : (
-            <Link to={`/stores/${store.storeId}/${s.path}`} className="text-violet-500 hover:underline">{s.label}</Link>
+            <Link to={`/stores/${store.storeId}/${s.path}`} className="text-violet-500 hover:underline">
+              {s.label[manageable ? 0 : 1]}
+            </Link>
           )}
         </span>
       ))}

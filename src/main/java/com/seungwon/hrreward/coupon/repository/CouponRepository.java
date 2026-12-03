@@ -1,0 +1,94 @@
+package com.seungwon.hrreward.coupon.repository;
+
+import com.seungwon.hrreward.coupon.domain.Coupon;
+import com.seungwon.hrreward.coupon.domain.CouponStatus;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+
+public interface CouponRepository extends JpaRepository<Coupon, Long> {
+
+    boolean existsByCode(String code);
+
+    // 사용 처리·취소: 쿠폰 행을 잠가 같은 쿠폰에 대한 동시 처리를 직렬화한다 (한 번만 성공)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Coupon c where c.id = :id and c.store.id = :storeId")
+    Optional<Coupon> findByIdAndStoreIdForUpdate(@Param("id") Long id, @Param("storeId") Long storeId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Coupon c where c.code = :code and c.store.id = :storeId")
+    Optional<Coupon> findByCodeAndStoreIdForUpdate(@Param("code") String code, @Param("storeId") Long storeId);
+
+    /**
+     * 지급 내역. status가 null이면 전체.
+     * aliveAt: expires_at > aliveAt (만료 전), deadAt: expires_at <= deadAt (만료) — 둘 다 null이면 만료 조건 없음
+     */
+    @Query(value = """
+            select c from Coupon c join fetch c.member m join fetch m.user join fetch c.issuedBy
+              left join fetch c.usedBy left join fetch c.cancelledBy
+            where c.store.id = :storeId and (:memberId is null or m.id = :memberId)
+              and (:status is null or c.status = :status)
+              and (:aliveAt is null or c.expiresAt > :aliveAt)
+              and (:deadAt is null or c.expiresAt <= :deadAt)
+            order by c.issuedAt desc, c.id desc
+            """,
+            countQuery = """
+            select count(c) from Coupon c
+            where c.store.id = :storeId and (:memberId is null or c.member.id = :memberId)
+              and (:status is null or c.status = :status)
+              and (:aliveAt is null or c.expiresAt > :aliveAt)
+              and (:deadAt is null or c.expiresAt <= :deadAt)
+            """)
+    Page<Coupon> search(@Param("storeId") Long storeId, @Param("memberId") Long memberId,
+                        @Param("status") CouponStatus status, @Param("aliveAt") LocalDateTime aliveAt,
+                        @Param("deadAt") LocalDateTime deadAt, Pageable pageable);
+
+    // 내 쿠폰함 (이 매장에서 받은 것 전체). 탭 분류는 서비스에서 조회 시점 기준으로 한다
+    @Query("""
+            select c from Coupon c join fetch c.member m join fetch m.user join fetch c.issuedBy
+              left join fetch c.usedBy left join fetch c.cancelledBy
+            where c.store.id = :storeId and m.user.id = :userId
+            order by c.issuedAt desc, c.id desc
+            """)
+    List<Coupon> findMine(@Param("storeId") Long storeId, @Param("userId") Long userId);
+
+    @Query("""
+            select c from Coupon c join fetch c.member m join fetch m.user join fetch c.issuedBy
+              left join fetch c.usedBy left join fetch c.cancelledBy
+            where c.id = :id and c.store.id = :storeId and m.user.id = :userId
+            """)
+    Optional<Coupon> findMineById(@Param("id") Long id, @Param("storeId") Long storeId, @Param("userId") Long userId);
+
+    // 퇴사 시 자동 취소할 사용 가능 쿠폰. 잠가서 동시에 들어온 사용 처리와 직렬화한다
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select c from Coupon c
+            where c.member.id = :memberId and c.status = com.seungwon.hrreward.coupon.domain.CouponStatus.ISSUED and c.expiresAt > :now
+            order by c.id
+            """)
+    List<Coupon> findAvailableOfMemberForUpdate(@Param("memberId") Long memberId, @Param("now") LocalDateTime now);
+
+    // 매장 선택 화면 배지: 직원별 사용 가능 쿠폰 수 (한 번의 GROUP BY)
+    @Query("""
+            select c.member.id as memberId, count(c) as count from Coupon c
+            where c.member.id in :memberIds and c.status = com.seungwon.hrreward.coupon.domain.CouponStatus.ISSUED and c.expiresAt > :now
+            group by c.member.id
+            """)
+    List<MemberCount> countAvailableByMember(@Param("memberIds") Collection<Long> memberIds,
+                                             @Param("now") LocalDateTime now);
+
+    interface MemberCount {
+        Long getMemberId();
+
+        Long getCount();
+    }
+}
