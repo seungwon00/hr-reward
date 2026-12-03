@@ -147,6 +147,14 @@ public class StoreMemberService {
         return findMember(storeId, memberId);
     }
 
+    // 이 매장 소속 직원들(상태 무관). 다른 매장의 id는 결과에서 빠진다
+    public List<StoreMember> findMembers(Long storeId, Collection<Long> memberIds) {
+        if (memberIds.isEmpty()) {
+            return List.of();
+        }
+        return memberRepository.findAllByIdInAndStoreId(memberIds, storeId);
+    }
+
     // 여러 직원을 한 번에 잠글 때는 id 순서로 잠가 교착을 피한다. 반환 목록은 이 매장 소속만, id 오름차순
     @Transactional
     public List<StoreMember> lockMembers(Long storeId, Collection<Long> memberIds) {

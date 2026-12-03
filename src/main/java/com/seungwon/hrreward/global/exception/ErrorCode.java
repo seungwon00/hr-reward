@@ -56,7 +56,14 @@ public enum ErrorCode {
     // Attendance
     ALREADY_CLOCKED_IN(HttpStatus.CONFLICT, "T001", "이미 출근한 상태입니다. 먼저 퇴근해 주세요."),
     NOT_CLOCKED_IN(HttpStatus.CONFLICT, "T002", "출근 기록이 없습니다."),
-    CLOCK_OUT_EXPIRED(HttpStatus.CONFLICT, "T003", "퇴근할 수 있는 시간이 지났습니다. 관리자에게 기록 수정을 요청해 주세요.");
+    CLOCK_OUT_EXPIRED(HttpStatus.CONFLICT, "T003", "퇴근할 수 있는 시간이 지났습니다. 관리자에게 기록 수정을 요청해 주세요."),
+
+    // Attendance closing
+    ATTENDANCE_PERIOD_CLOSED(HttpStatus.CONFLICT, "K001", "근태가 마감된 기간의 근무는 변경할 수 없습니다."),
+    CLOSING_PERIOD_NOT_ENDED(HttpStatus.CONFLICT, "K002", "아직 끝나지 않은 기간은 마감할 수 없습니다."),
+    ALREADY_CLOSED(HttpStatus.CONFLICT, "K003", "이미 마감된 기간입니다."),
+    CLOSING_HAS_WORK_IN_PROGRESS(HttpStatus.CONFLICT, "K004", "출근 전이거나 근무 중인 일정이 있어 마감할 수 없습니다."),
+    CLOSING_NOT_FOUND(HttpStatus.NOT_FOUND, "K005", "마감 기록을 찾을 수 없습니다.");
 
     private final HttpStatus status;
     private final String code;

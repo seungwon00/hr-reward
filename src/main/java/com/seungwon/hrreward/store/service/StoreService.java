@@ -87,6 +87,23 @@ public class StoreService {
         return AttendanceSettingsResponse.from(store);
     }
 
+    /**
+     * 근태 마감과 근무 데이터 쓰기를 직렬화하는 매장 행 락. 락 순서는 항상 매장 → 직원 행이다.
+     * 마감·취소는 배타(X) 락, 일정 변경·출근은 공유(S) 락을 트랜잭션의 첫 조회로 잡는다.
+     * 첫 조회여야 이후 일반 조회(REPEATABLE READ 스냅샷)가 락을 기다리는 동안 커밋된 마감·일정을 본다.
+     */
+    @Transactional
+    public Store lockForUpdate(Long storeId) {
+        return storeRepository.findByIdForUpdate(storeId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    @Transactional
+    public Store lockForShare(Long storeId) {
+        return storeRepository.findByIdForShare(storeId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+    }
+
     private Store getStore(Long storeId) {
         return storeRepository.findById(storeId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Lock } from 'lucide-react';
 import { getMyRecords, type WorkItem } from '@/api/attendance';
+import { getClosedPeriodsBetween, type ClosedPeriod } from '@/api/closing';
 import type { ErrorView } from '@/api/errorMessage';
 import { FlagBadges, StatusBadge } from '@/components/attendance/work-badges';
 import { buttonStyles } from '@/components/ui/button-styles';
@@ -10,6 +11,7 @@ import {
   addMonths, dayResult, itemsByDate, monthGrid, monthLabel, monthOf, monthSummary, RESULT_LABEL, scheduledItems,
   type DayResult,
 } from '@/lib/calendar';
+import { isClosedDate } from '@/lib/closing';
 import { dayLabel, hoursLabel, scheduleLabel, seoulToday, shiftTimes } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
@@ -40,14 +42,20 @@ export function WorkCalendar({ storeId, refreshKey }: { storeId: number; refresh
   const [month, setMonth] = useState(() => monthOf(today));
   const [selected, setSelected] = useState(today);
   const [items, setItems] = useState<WorkItem[] | null>(null);
+  const [closed, setClosed] = useState<ClosedPeriod[]>([]);
   const [error, setError] = useState<ErrorView | null>(null);
   const grid = monthGrid(month);
 
   useEffect(() => {
     let ignore = false;
     const days = monthGrid(month);
-    getMyRecords(storeId, days[0], days[days.length - 1])
-      .then((result) => !ignore && setItems(result))
+    const [from, to] = [days[0], days[days.length - 1]];
+    Promise.all([getMyRecords(storeId, from, to), getClosedPeriodsBetween(storeId, from, to)])
+      .then(([records, periods]) => {
+        if (ignore) return;
+        setItems(records);
+        setClosed(periods);
+      })
       .catch((e: unknown) => {
         if (ignore) return;
         setError(handleError(e));
@@ -112,9 +120,10 @@ export function WorkCalendar({ storeId, refreshKey }: { storeId: number; refresh
             const upcoming = scheduledItems(dayItems);
             const isToday = date === today;
             const isSelected = date === selected;
+            const locked = isClosedDate(date, closed);
             return (
               <button key={date} type="button" aria-pressed={isSelected}
-                aria-label={`${dayLabel(date)}${isToday ? ' 오늘' : ''}${result ? ` ${RESULT_LABEL[result]}` : ''}${upcoming.length > 0 ? ` 예정 근무 ${upcoming.length}건` : ''}`}
+                aria-label={`${dayLabel(date)}${isToday ? ' 오늘' : ''}${locked ? ' 근태 마감됨' : ''}${result ? ` ${RESULT_LABEL[result]}` : ''}${upcoming.length > 0 ? ` 예정 근무 ${upcoming.length}건` : ''}`}
                 onClick={() => setSelected(date)}
                 className={`flex min-h-11 flex-col items-stretch gap-1 rounded-xl p-1 text-left transition-colors sm:p-1.5 ${
                   // 근무가 있는 칸만 높게: 일정 없는 줄은 낮아져 한 화면에 더 들어온다
@@ -122,10 +131,13 @@ export function WorkCalendar({ storeId, refreshKey }: { storeId: number; refresh
                 } ${
                   result ? RESULT_STYLE[result].cell : 'hover:bg-foreground/5'
                 } ${inMonth ? '' : 'opacity-40'} ${isSelected ? 'ring-2 ring-violet-500' : ''}`}>
-                <span className={`flex h-6 w-6 items-center justify-center self-center rounded-full text-xs tabular-nums sm:self-start ${
-                  isToday ? 'bg-violet-600 font-semibold text-white' : ''
-                }`}>
-                  {Number(date.slice(8))}
+                <span className="flex items-center justify-center gap-0.5 sm:justify-start">
+                  <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs tabular-nums ${
+                    isToday ? 'bg-violet-600 font-semibold text-white' : ''
+                  }`}>
+                    {Number(date.slice(8))}
+                  </span>
+                  {locked && <Lock data-testid="calendar-locked" aria-hidden className="hidden h-3 w-3 opacity-60 sm:block" />}
                 </span>
 
                 {/* 모바일: 색 점만 */}
@@ -159,7 +171,14 @@ export function WorkCalendar({ storeId, refreshKey }: { storeId: number; refresh
       <Legend />
 
       <section data-testid="calendar-detail" className="flex flex-col gap-2 rounded-2xl border border-border p-4">
-        <h3 className="text-sm font-semibold">{dayLabel(selected)}{selected === today && ' · 오늘'}</h3>
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold">
+          {dayLabel(selected)}{selected === today && ' · 오늘'}
+          {isClosedDate(selected, closed) && (
+            <span className="flex items-center gap-1 rounded-full bg-foreground/5 px-2 py-0.5 text-xs font-medium text-muted-foreground">
+              <Lock className="h-3 w-3" /> 근태 마감
+            </span>
+          )}
+        </h3>
         {selectedItems.length === 0 ? (
           <p className="text-sm text-muted-foreground">근무 일정이 없어요.</p>
         ) : (

@@ -48,6 +48,8 @@ public abstract class StoreApiTestSupport {
 
     @AfterEach
     void cleanUpStoreData() {
+        jdbcTemplate.update("DELETE FROM attendance_closing_summaries");
+        jdbcTemplate.update("DELETE FROM attendance_closings");
         jdbcTemplate.update("DELETE FROM attendance_records");
         jdbcTemplate.update("DELETE FROM work_schedules");
         jdbcTemplate.update("DELETE FROM store_invitations");
