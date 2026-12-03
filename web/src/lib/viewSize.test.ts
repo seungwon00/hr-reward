@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_VIEW_SIZE, readViewSize, VIEW_SIZE_KEYS, writeViewSize } from '@/lib/viewSize';
 import { stubWebStorage } from '@/test/memoryStorage';
 
-const KEY = VIEW_SIZE_KEYS.scheduleBoard;
+const KEY = VIEW_SIZE_KEYS.workCalendar;
 
 beforeEach(() => {
   stubWebStorage();
@@ -23,11 +23,11 @@ describe('view size storage', () => {
     expect(readViewSize(KEY)).toBe('large');
   });
 
-  it('근무표와 달력은 따로 기억한다', () => {
-    writeViewSize(VIEW_SIZE_KEYS.scheduleBoard, 'small');
-    writeViewSize(VIEW_SIZE_KEYS.workCalendar, 'large');
-    expect(readViewSize(VIEW_SIZE_KEYS.scheduleBoard)).toBe('small');
-    expect(readViewSize(VIEW_SIZE_KEYS.workCalendar)).toBe('large');
+  it('키마다 따로 기억한다', () => {
+    writeViewSize('test.a', 'small');
+    writeViewSize('test.b', 'large');
+    expect(readViewSize('test.a')).toBe('small');
+    expect(readViewSize('test.b')).toBe('large');
   });
 
   it('알 수 없는 값이면 기본값', () => {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-// 근무표·달력의 보기 크기. 화면마다 따로 localStorage에 기억한다
+// 직원 달력의 보기 크기. localStorage에 기억한다 (키를 받으므로 다른 화면에도 쓸 수 있다)
 
 export type ViewSize = 'small' | 'medium' | 'large';
 
@@ -13,7 +13,6 @@ export const VIEW_SIZES: { key: ViewSize; label: string }[] = [
 export const DEFAULT_VIEW_SIZE: ViewSize = 'medium';
 
 export const VIEW_SIZE_KEYS = {
-  scheduleBoard: 'hr-reward.viewSize.scheduleBoard',
   workCalendar: 'hr-reward.viewSize.workCalendar',
 } as const;
 
