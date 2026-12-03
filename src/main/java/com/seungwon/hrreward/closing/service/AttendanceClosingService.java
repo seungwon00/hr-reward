@@ -1,0 +1,165 @@
+package com.seungwon.hrreward.closing.service;
+
+import com.seungwon.hrreward.attendance.domain.WorkStatus;
+import com.seungwon.hrreward.attendance.dto.response.WorkItemResponse;
+import com.seungwon.hrreward.attendance.service.AttendanceService;
+import com.seungwon.hrreward.closing.domain.AttendanceClosing;
+import com.seungwon.hrreward.closing.domain.AttendanceClosingSummary;
+import com.seungwon.hrreward.closing.domain.AttendanceTally;
+import com.seungwon.hrreward.closing.dto.response.ClosedPeriodResponse;
+import com.seungwon.hrreward.closing.dto.response.ClosingMonthResponse;
+import com.seungwon.hrreward.closing.dto.response.ClosingResponse;
+import com.seungwon.hrreward.closing.dto.response.MemberSummaryResponse;
+import com.seungwon.hrreward.closing.repository.AttendanceClosingRepository;
+import com.seungwon.hrreward.closing.repository.AttendanceClosingSummaryRepository;
+import com.seungwon.hrreward.global.exception.BusinessException;
+import com.seungwon.hrreward.global.exception.ErrorCode;
+import com.seungwon.hrreward.store.domain.Store;
+import com.seungwon.hrreward.store.domain.StoreMember;
+import com.seungwon.hrreward.store.service.StoreMemberService;
+import com.seungwon.hrreward.store.service.StoreService;
+import com.seungwon.hrreward.user.service.UserService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * 월 단위 근태 마감. 마감 시점의 직원별 요약을 스냅샷으로 저장하고, 마감된 기간의 일정 변경을 막는다.
+ * 근무 귀속일은 근무 조회와 같다: 일정은 시작일, 일정 외 근무는 출근일.
+ */
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
+public class AttendanceClosingService {
+
+    private final AttendanceClosingRepository closingRepository;
+    private final AttendanceClosingSummaryRepository summaryRepository;
+    private final AttendanceService attendanceService;
+    private final StoreService storeService;
+    private final StoreMemberService storeMemberService;
+    private final UserService userService;
+    private final Clock clock;
+
+    // 달력 자물쇠 표시용: 그 해와 겹치는 활성 마감
+    public List<ClosedPeriodResponse> getClosedPeriods(Long storeId, int year) {
+        return closingRepository.findActiveOverlapping(storeId, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31))
+                .stream()
+                .map(ClosedPeriodResponse::from)
+                .toList();
+    }
+
+    public ClosingMonthResponse getMonth(Long storeId, YearMonth month) {
+        List<AttendanceClosing> history = closingRepository.findHistory(storeId, month.atDay(1));
+        List<ClosingResponse> historyResponses = history.stream().map(ClosingResponse::from).toList();
+        Optional<AttendanceClosing> active = history.stream().filter(c -> !c.isCancelled()).findFirst();
+
+        if (active.isPresent()) {
+            List<MemberSummaryResponse> summaries = summaryRepository.findByClosingIdWithMember(active.get().getId())
+                    .stream()
+                    .map(MemberSummaryResponse::from)
+                    .toList();
+            // 보상 지급 이력이 있으면 취소 불가 조건은 보상 기능(PR2)에서 추가한다
+            return response(month, ClosingMonthResponse.Status.CLOSED, ClosingResponse.from(active.get()),
+                    summaries, List.of(), historyResponses, false, true);
+        }
+
+        boolean ended = month.isBefore(YearMonth.now(clock));
+        Preview preview = preview(storeId, month);
+        List<WorkItemResponse> blockers = ended ? preview.blockers() : List.of();
+        return response(month, ended ? ClosingMonthResponse.Status.OPEN : ClosingMonthResponse.Status.NOT_ENDED, null,
+                preview.summaries(), blockers, historyResponses, ended && blockers.isEmpty(), false);
+    }
+
+    /**
+     * 매장 행을 배타 락으로 잡은 뒤 확인·집계·저장한다. 일정 변경과 출근은 같은 행의 공유 락을 먼저 잡으므로,
+     * 마감 중에는 그 쓰기들이 기다리고, 마감은 먼저 시작한 쓰기가 커밋된 뒤의 데이터로 집계한다.
+     */
+    @Transactional
+    public ClosingMonthResponse close(Long storeId, Long userId, YearMonth month) {
+        Store store = storeService.lockForUpdate(storeId);
+        AttendanceClosing closing = AttendanceClosing.closeMonth(
+                store, month, userService.getReference(userId), LocalDateTime.now(clock));
+        if (closingRepository.findActive(storeId, closing.getPeriodStart()).isPresent()) {
+            throw new BusinessException(ErrorCode.ALREADY_CLOSED);
+        }
+        Preview preview = preview(storeId, month);
+        if (!preview.blockers().isEmpty()) {
+            throw new BusinessException(ErrorCode.CLOSING_HAS_WORK_IN_PROGRESS);
+        }
+
+        try {
+            closingRepository.saveAndFlush(closing);
+        } catch (DataIntegrityViolationException e) {
+            // 매장 행 락으로 막히지만, 활성 마감 유니크 제약이 마지막 방어선
+            throw new BusinessException(ErrorCode.ALREADY_CLOSED);
+        }
+        summaryRepository.saveAll(preview.rows().stream()
+                .map(row -> AttendanceClosingSummary.snapshot(closing, row.member(), row.tally()))
+                .toList());
+        return getMonth(storeId, month);
+    }
+
+    // 스냅샷은 지우지 않고 마감 행에 취소 기록만 남긴다. 다시 마감하면 새 마감과 새 스냅샷이 생긴다
+    @Transactional
+    public ClosingMonthResponse cancel(Long storeId, Long userId, YearMonth month) {
+        storeService.lockForUpdate(storeId);
+        AttendanceClosing closing = closingRepository.findActive(storeId, month.atDay(1))
+                .orElseThrow(() -> new BusinessException(ErrorCode.CLOSING_NOT_FOUND));
+        // TODO(PR2): 이 마감으로 보상이 지급됐으면 취소할 수 없다
+        closing.cancel(userService.getReference(userId), LocalDateTime.now(clock));
+        return getMonth(storeId, month);
+    }
+
+    private record Row(StoreMember member, AttendanceTally tally) {
+    }
+
+    private record Preview(List<Row> rows, List<WorkItemResponse> blockers) {
+        List<MemberSummaryResponse> summaries() {
+            return rows.stream().map(r -> MemberSummaryResponse.preview(r.member(), r.tally())).toList();
+        }
+    }
+
+    // 그 달에 귀속된 근무 항목을 지금 기준으로 판정해 직원별로 집계한다. 항목이 없는 직원은 빠진다
+    private Preview preview(Long storeId, YearMonth month) {
+        List<WorkItemResponse> items = attendanceService.getRecords(storeId, null, month.atDay(1), month.atEndOfMonth());
+        Map<Long, List<AttendanceTally.Item>> byMember = items.stream()
+                .collect(Collectors.groupingBy(WorkItemResponse::memberId, TreeMap::new,
+                        Collectors.mapping(AttendanceClosingService::toTallyItem, Collectors.toList())));
+        Map<Long, StoreMember> members = storeMemberService.findMembers(storeId, byMember.keySet()).stream()
+                .collect(Collectors.toMap(StoreMember::getId, Function.identity()));
+
+        List<Row> rows = byMember.entrySet().stream()
+                .map(e -> new Row(members.get(e.getKey()), AttendanceTally.of(e.getValue())))
+                .toList();
+        List<WorkItemResponse> blockers = items.stream()
+                .filter(i -> i.status() == WorkStatus.BEFORE_WORK || i.status() == WorkStatus.WORKING)
+                .toList();
+        return new Preview(rows, blockers);
+    }
+
+    private static AttendanceTally.Item toTallyItem(WorkItemResponse item) {
+        LocalDateTime attributed = item.scheduledStartAt() != null ? item.scheduledStartAt() : item.clockInAt();
+        return new AttendanceTally.Item(attributed.toLocalDate(), item.scheduleId() != null,
+                item.attendanceId() != null, item.status(), item.late(), item.earlyLeave(), item.workMinutes());
+    }
+
+    private static ClosingMonthResponse response(YearMonth month, ClosingMonthResponse.Status status,
+                                                 ClosingResponse closing, List<MemberSummaryResponse> summaries,
+                                                 List<WorkItemResponse> blockers, List<ClosingResponse> history,
+                                                 boolean closable, boolean cancelable) {
+        return new ClosingMonthResponse(month, month.atDay(1), month.atEndOfMonth(), status, closing, summaries,
+                blockers, history, closable, cancelable);
+    }
+}

@@ -11,6 +11,7 @@ import com.seungwon.hrreward.schedule.service.ScheduleService;
 import com.seungwon.hrreward.store.domain.StoreMember;
 import com.seungwon.hrreward.store.domain.StoreMemberLeftEvent;
 import com.seungwon.hrreward.store.service.StoreMemberService;
+import com.seungwon.hrreward.store.service.StoreService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -42,15 +43,19 @@ public class AttendanceService {
     private final AttendanceRecordRepository recordRepository;
     private final ScheduleService scheduleService;
     private final StoreMemberService storeMemberService;
+    private final StoreService storeService;
     private final Clock clock;
 
     /**
      * 출근. 본인 직원 행을 잠가 같은 직원의 출근·퇴근·일정 수정과 직렬화한다.
      * 열린 기록이 있으면: 퇴근 가능 시간이 지났으면 미퇴근으로 닫고 진행, 아니면 409.
      * 시작 60분 전 ~ 종료 전인 일정 중 아직 연결되지 않은 가장 이른 일정에 연결하고, 없으면 일정 외 근무.
+     * 매장 행 공유 락을 먼저 잡아 근태 마감과 직렬화한다. 마감은 끝난 달만, 진행 중 근무가 없을 때만 되므로
+     * 출근이 마감된 기간에 귀속될 수 있는 경우는 자정 직전 출근이 마감과 겹칠 때뿐이고, 이 락이 그것을 막는다.
      */
     @Transactional
     public WorkItemResponse clockIn(Long storeId, Long userId) {
+        storeService.lockForShare(storeId);
         LocalDateTime now = LocalDateTime.now(clock);
         StoreMember member = storeMemberService.lockActiveMemberOfUser(storeId, userId);
 

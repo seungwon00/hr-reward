@@ -20,6 +20,8 @@ public interface StoreMemberRepository extends JpaRepository<StoreMember, Long> 
 
     Optional<StoreMember> findByIdAndStoreId(Long id, Long storeId);
 
+    List<StoreMember> findAllByIdInAndStoreId(Collection<Long> ids, Long storeId);
+
     // 근무 일정 등록 시 겹침 검사·퇴사 처리와 직렬화하기 위한 SELECT ... FOR UPDATE
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select m from StoreMember m where m.id = :id and m.store.id = :storeId")
