@@ -343,11 +343,12 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
                 <h3 className="text-sm font-semibold">
                   {monthLabel(month)} 합계 <span className="font-normal text-muted-foreground">· 휴게 제외 실근무, {monthLabel(month)} 1일 ~ 말일</span>
                 </h3>
-                <ul className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-3 lg:grid-cols-4">
+                {/* 이름 바로 옆에 시간: "박직원 120시간 · 최직원 80시간 30분" 처럼 짧게 이어지는 목록 */}
+                <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
                   {board.rows.map((row) => (
-                    <li key={row.memberId} data-testid="month-total" className="flex justify-between gap-2">
-                      <span className="truncate">{row.name}{!row.active && <span className="ml-1 text-xs text-muted-foreground">퇴사</span>}</span>
-                      <span className="font-medium tabular-nums">{hoursLabel(monthWorkMinutes(board.schedules, row.memberId, month))}</span>
+                    <li key={row.memberId} data-testid="month-total" className="flex items-baseline gap-1.5 whitespace-nowrap">
+                      <span>{row.name}{!row.active && <span className="ml-1 text-xs text-muted-foreground">퇴사</span>}</span>
+                      <span className="font-semibold tabular-nums">{hoursLabel(monthWorkMinutes(board.schedules, row.memberId, month))}</span>
                     </li>
                   ))}
                 </ul>
