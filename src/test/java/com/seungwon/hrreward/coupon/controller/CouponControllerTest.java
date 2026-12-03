@@ -193,8 +193,6 @@ class CouponControllerTest extends AttendanceApiTestSupport {
     void cancelledCouponShowsInExpiredTabWithReason() throws Exception {
         Long couponId = issuedId(employeeMemberId);
 
-        postAs(manager, couponsUrl() + "/" + couponId + "/cancel", "{\"reason\":\" \"}")
-                .andExpect(status().isBadRequest());
         postAs(manager, couponsUrl() + "/" + couponId + "/cancel", "{\"reason\":\"다른 직원에게 잘못 지급\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CANCELLED"))
@@ -206,6 +204,34 @@ class CouponControllerTest extends AttendanceApiTestSupport {
                 .andExpect(jsonPath("$[0].status").value("CANCELLED"))
                 .andExpect(jsonPath("$[0].cancelReason").value("다른 직원에게 잘못 지급"));
         postAs(manager, couponsUrl() + "/" + couponId + "/use").andExpect(jsonPath("$.code").value("P006"));
+    }
+
+    @Test
+    void reasonsAreOptional() throws Exception {
+        // 지급 사유: 생략·빈 값 모두 지급되고 null로 저장
+        postAs(manager, couponsUrl(), "{\"templateId\":" + templateId + ",\"memberIds\":[" + employeeMemberId + "]}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$[0].reason").value(nullValue()));
+        String body = postAs(manager, couponsUrl(), issueJson(templateId, " ", 1, employeeMemberId))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$[0].reason").value(nullValue()))
+                .andReturn().getResponse().getContentAsString();
+        Long couponId = ((Number) JsonPath.read(body, "$[0].couponId")).longValue();
+
+        // 취소 사유: 본문 없이도, 빈 사유로도 취소된다. 취소자는 남는다
+        postAs(manager, couponsUrl() + "/" + couponId + "/cancel")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.cancelReason").value(nullValue()))
+                .andExpect(jsonPath("$.cancelledByName").isString());
+        Long other = issuedId(employeeMemberId);
+        postAs(manager, couponsUrl() + "/" + other + "/cancel", "{\"reason\":\"\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancelReason").value(nullValue()));
+        getAs(employee, couponsUrl() + "/me?status=EXPIRED")
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].cancelReason").value(nullValue()))
+                .andExpect(jsonPath("$[0].cancelledByName").isString());
     }
 
     @Test
@@ -307,7 +333,7 @@ class CouponControllerTest extends AttendanceApiTestSupport {
         postAs(manager, templatesUrl(), "{\"name\":\"음료 1잔 무료\",\"validDays\":366}").andExpect(status().isBadRequest());
         postAs(manager, couponsUrl(), "{\"templateId\":" + templateId + ",\"memberIds\":[],\"reason\":\"칭찬\"}")
                 .andExpect(status().isBadRequest());
-        postAs(manager, couponsUrl(), "{\"templateId\":" + templateId + ",\"memberIds\":[" + employeeMemberId + "],\"reason\":\"\"}")
+        postAs(manager, couponsUrl(), issueJson(templateId, "x".repeat(101), 1, employeeMemberId))
                 .andExpect(status().isBadRequest());
     }
 

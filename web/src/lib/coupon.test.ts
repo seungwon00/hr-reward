@@ -42,6 +42,9 @@ describe('endedLabel', () => {
     expect(endedLabel(coupon({ status: 'USED', usedAt: '2030-12-05T12:00:00' }))).toBe('12/5 (목) 사용');
     expect(endedLabel(coupon({ status: 'EXPIRED' }))).toBe('12/9 (월)까지였어요');
     expect(endedLabel(coupon({ status: 'CANCELLED', cancelReason: '퇴사' }))).toBe('지급 취소 · 퇴사');
+    // 취소 사유가 없으면 누가 취소했는지
+    expect(endedLabel(coupon({ status: 'CANCELLED', cancelReason: null, cancelledByName: '김사장' })))
+      .toBe('김사장님이 지급을 취소했어요');
   });
 });
 
@@ -54,16 +57,13 @@ describe('issueButtonLabel', () => {
 
 describe('issueBlockers', () => {
   it('누를 수 있으면 빈 배열', () => {
-    expect(issueBlockers({ people: 2, quantity: 3, reason: '대타 고마워요' })).toEqual([]);
-    expect(issueBlockers({ people: 10, quantity: 10, reason: '칭찬' })).toEqual([]); // 정확히 100장
+    expect(issueBlockers({ people: 2, quantity: 3 })).toEqual([]);
+    expect(issueBlockers({ people: 10, quantity: 10 })).toEqual([]); // 정확히 100장
   });
 
-  it('직원 미선택, 사유 없음, 총 100장 초과를 각각 알려 준다', () => {
-    expect(issueBlockers({ people: 0, quantity: 1, reason: ' ' })).toEqual([
-      '받을 직원을 한 명 이상 골라 주세요.',
-      '지급 사유를 입력해 주세요.',
-    ]);
-    expect(issueBlockers({ people: 11, quantity: 10, reason: '칭찬' })).toHaveLength(1);
+  it('직원 미선택, 총 100장 초과를 알려 준다 (지급 사유는 선택이라 조건 아님)', () => {
+    expect(issueBlockers({ people: 0, quantity: 1 })).toEqual(['받을 직원을 한 명 이상 골라 주세요.']);
+    expect(issueBlockers({ people: 11, quantity: 10 })).toHaveLength(1);
   });
 });
 
@@ -79,5 +79,15 @@ describe('groupCoupons', () => {
     ]);
 
     expect(groups.map((g) => g.coupons.map((c) => c.couponId))).toEqual([[1, 3], [2], [4], [5], [6]]);
+  });
+
+  it('사유가 없는 것끼리도 묶고, 사유가 있는 것과는 나눈다', () => {
+    const groups = groupCoupons([
+      coupon({ couponId: 1, reason: null }),
+      coupon({ couponId: 2 }),
+      coupon({ couponId: 3, reason: null }),
+    ]);
+
+    expect(groups.map((g) => g.coupons.map((c) => c.couponId))).toEqual([[1, 3], [2]]);
   });
 });

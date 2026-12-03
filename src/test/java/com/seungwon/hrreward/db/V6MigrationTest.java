@@ -64,12 +64,6 @@ class V6MigrationTest {
     }
 
     @Test
-    void manualCouponNeedsReason() {
-        assertThatThrownBy(() -> insertCoupon("ABCDE23456", "MANUAL", null)).isInstanceOf(DataAccessException.class);
-        assertThatCode(() -> insertCoupon("ABCDE23457", "RULE", null)).doesNotThrowAnyException();
-    }
-
-    @Test
     void usageAndCancellationColumnsFollowStatus() {
         insertCoupon("ABCDE23456", "MANUAL", "칭찬");
         Long couponId = lastId();
@@ -80,9 +74,9 @@ class V6MigrationTest {
         assertThatThrownBy(() -> jdbcTemplate.update(
                 "UPDATE coupons SET used_at = NOW(6), used_by = ? WHERE id = ?", userId, couponId))
                 .isInstanceOf(DataAccessException.class);
-        // 취소 사유 없는 취소
+        // 취소 시각 없는 취소 (사유 규칙은 V7MigrationTest)
         assertThatThrownBy(() -> jdbcTemplate.update(
-                "UPDATE coupons SET status = 'CANCELLED', cancelled_at = NOW(6) WHERE id = ?", couponId))
+                "UPDATE coupons SET status = 'CANCELLED', cancel_reason = '퇴사' WHERE id = ?", couponId))
                 .isInstanceOf(DataAccessException.class);
         // 시스템 취소(취소자 없음)는 허용
         assertThatCode(() -> jdbcTemplate.update(

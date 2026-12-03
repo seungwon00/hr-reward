@@ -116,11 +116,11 @@ public class Coupon extends BaseTimeEntity {
         this.expiresAt = expiresAt(now, template.getValidDays());
     }
 
-    /** 관리자 수동 지급(칭찬). 사유 필수. 중지된 템플릿은 지급할 수 없다 */
+    /** 관리자 수동 지급(칭찬). 사유는 선택(비어 있으면 null). 중지된 템플릿은 지급할 수 없다 */
     public static Coupon issueManual(CouponTemplate template, StoreMember member, String code, String reason,
                                      User issuedBy, LocalDateTime now) {
         template.requireActive();
-        return new Coupon(template, member, code, CouponSource.MANUAL, reason.strip(), issuedBy, now);
+        return new Coupon(template, member, code, CouponSource.MANUAL, blankToNull(reason), issuedBy, now);
     }
 
     /**
@@ -159,13 +159,17 @@ public class Coupon extends BaseTimeEntity {
         this.usedAt = now;
     }
 
-    /** 사용 전(만료 전) 쿠폰만 취소. cancelledBy가 null이면 시스템 취소(퇴사) */
+    /** 사용 전(만료 전) 쿠폰만 취소. 사유는 선택. cancelledBy가 null이면 시스템 취소(퇴사, 사유 "퇴사") */
     public void cancel(User cancelledBy, String reason, LocalDateTime now) {
         requireAvailable(now);
         this.status = CouponStatus.CANCELLED;
         this.cancelledBy = cancelledBy;
         this.cancelledAt = now;
-        this.cancelReason = reason.strip();
+        this.cancelReason = blankToNull(reason);
+    }
+
+    private static String blankToNull(String text) {
+        return text == null || text.isBlank() ? null : text.strip();
     }
 
     private void requireAvailable(LocalDateTime now) {

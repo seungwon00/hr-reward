@@ -79,6 +79,18 @@ class CouponTest {
     }
 
     @Test
+    void reasonsAreOptional() {
+        Coupon noReason = Coupon.issueManual(template, member, "ABCDE23457", "  ", manager, ISSUED_AT);
+        assertThat(noReason.getReason()).isNull();
+        assertThat(Coupon.issueManual(template, member, "ABCDE23458", null, manager, ISSUED_AT).getReason()).isNull();
+
+        noReason.cancel(manager, "", ISSUED_AT.plusHours(1));
+        assertThat(noReason.view(ISSUED_AT.plusHours(1))).isEqualTo(CouponView.CANCELLED);
+        assertThat(noReason.getCancelReason()).isNull();
+        assertThat(noReason.getCancelledBy()).isSameAs(manager);
+    }
+
+    @Test
     void inactiveTemplateCannotBeIssued() {
         template.deactivate();
 

@@ -56,7 +56,7 @@ export function IssuePanel({ storeId, tabs, onIssued }: { storeId: number; tabs:
       return next;
     });
 
-  const blockers = issueBlockers({ people: selected.size, quantity, reason });
+  const blockers = issueBlockers({ people: selected.size, quantity });
 
   const submit = async () => {
     const template = templates?.find((t) => t.templateId === templateId);
@@ -140,8 +140,8 @@ export function IssuePanel({ storeId, tabs, onIssued }: { storeId: number; tabs:
             </label>
 
             <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-              지급 사유
-              <input required maxLength={100} value={reason} onChange={(e) => setReason(e.target.value)}
+              지급 사유 (선택)
+              <input maxLength={100} value={reason} onChange={(e) => setReason(e.target.value)}
                 placeholder="예: 대타 고마워요" className={`${INPUT} text-foreground`} />
             </label>
 

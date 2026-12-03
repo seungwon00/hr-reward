@@ -66,8 +66,8 @@ public class CouponController {
     @PreAuthorize("@storeAuth.hasRole(#storeId, 'MANAGER')")
     public CouponResponse cancel(@PathVariable Long storeId, @PathVariable Long couponId,
                                  @AuthenticationPrincipal Long userId,
-                                 @Valid @RequestBody CouponCancelRequest request) {
-        return couponService.cancel(storeId, userId, couponId, request.reason());
+                                 @Valid @RequestBody(required = false) CouponCancelRequest request) {
+        return couponService.cancel(storeId, userId, couponId, request != null ? request.reason() : null);
     }
 
     // 내 쿠폰함 탭: AVAILABLE(기본) / USED / EXPIRED (만료 + 지급 취소)

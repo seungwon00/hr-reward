@@ -15,6 +15,13 @@ import { dayLabel } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
 const PAGE_SIZE = 20;
+
+/** "박직원 님의 아메리카노 1잔, 사용 처리했어요" — 이름을 크게 */
+const usedNotice = (c: Coupon) => (
+  <p data-testid="used-notice">
+    <strong className="text-lg font-bold text-foreground">{c.memberName} 님</strong>의 {c.name}, 사용 처리했어요
+  </p>
+);
 const STATUS_FILTERS: (CouponStatus | '')[] = ['', 'AVAILABLE', 'USED', 'EXPIRED', 'CANCELLED'];
 
 /**
@@ -36,7 +43,8 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
   const [code, setCode] = useState('');
   const [busyId, setBusyId] = useState<number | 'redeem' | null>(null);
   const [error, setError] = useState<ErrorView | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // 사용 처리 결과는 받은 사람 이름을 크게 보여 준다 (다른 사람 코드를 쓰는지 매장에서 바로 확인)
+  const [notice, setNotice] = useState<React.ReactNode>(null);
 
   const query = useCallback(() => searchCoupons(storeId, {
     status: status || undefined, memberId: memberId || undefined, page, size: PAGE_SIZE,
@@ -63,7 +71,7 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
     };
   }, [storeId]);
 
-  const run = async (key: number | 'redeem', action: () => Promise<Coupon>, done: (c: Coupon) => string) => {
+  const run = async (key: number | 'redeem', action: () => Promise<Coupon>, done: (c: Coupon) => React.ReactNode) => {
     setError(null);
     setNotice(null);
     setBusyId(key);
@@ -81,23 +89,22 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
   };
 
   const redeem = async () => {
-    const ok = await run('redeem', () => redeemCoupon(storeId, code),
-      (c) => `${c.memberName}님의 "${c.name}" 쿠폰을 사용 처리했어요.`);
+    const ok = await run('redeem', () => redeemCoupon(storeId, code), usedNotice);
     if (ok) setCode('');
   };
 
   const use = (c: Coupon) => {
     if (!window.confirm(`${c.memberName}님의 "${c.name}" 쿠폰을 사용 처리할까요?`)) return;
-    void run(c.couponId, () => markCouponUsed(storeId, c.couponId), () => '사용 처리했어요.');
+    void run(c.couponId, () => markCouponUsed(storeId, c.couponId), usedNotice);
   };
 
   const cancel = (c: Coupon) => {
-    const reason = window.prompt(`${c.memberName}님의 "${c.name}" 쿠폰 지급을 취소할까요? 취소 사유를 입력하세요.`);
+    // 되돌릴 수 없으니 확인 창은 유지한다. 사유는 선택: 비우고 확인해도 취소, 창의 취소를 누르면 그대로 둔다
+    const reason = window.prompt(
+      `${c.memberName}님의 "${c.name}" 쿠폰 지급을 취소할까요? 되돌릴 수 없어요.
+취소 사유(선택)를 입력하세요.`,
+    );
     if (reason === null) return;
-    if (reason.trim() === '') {
-      setError({ message: '취소 사유를 입력해 주세요.', details: [] });
-      return;
-    }
     void run(c.couponId, () => cancelCoupon(storeId, c.couponId, reason), () => '지급을 취소했어요.');
   };
 
@@ -122,7 +129,7 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
           </button>
         </form>
 
-        {notice && <p role="status" className="rounded-2xl bg-violet-500/10 px-4 py-3 text-sm text-violet-600">{notice}</p>}
+        {notice && <div role="status" className="rounded-2xl bg-violet-500/10 px-4 py-3 text-sm text-violet-700 dark:text-violet-300">{notice}</div>}
         <FormError message={error?.message} details={error?.details} />
 
         <div className="flex flex-wrap items-center gap-2">
@@ -162,7 +169,9 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
                     <p className="text-xs text-muted-foreground">사용 {dateTimeLabel(c.usedAt)} · {c.usedByName}</p>
                   )}
                   {c.status === 'CANCELLED' && c.cancelledAt && (
-                    <p className="text-xs text-destructive">취소 {dateTimeLabel(c.cancelledAt)} · {cancelledByLabel(c)} · {c.cancelReason}</p>
+                    <p className="text-xs text-destructive">
+                      취소 {dateTimeLabel(c.cancelledAt)} · {cancelledByLabel(c)}{c.cancelReason && ` · ${c.cancelReason}`}
+                    </p>
                   )}
                 </div>
                 {c.status === 'AVAILABLE' && (

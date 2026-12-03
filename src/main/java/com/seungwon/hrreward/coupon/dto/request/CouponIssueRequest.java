@@ -2,7 +2,6 @@ package com.seungwon.hrreward.coupon.dto.request;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -18,7 +17,8 @@ public record CouponIssueRequest(
         Long templateId,
         @NotEmpty @Size(max = 50)
         List<@NotNull Long> memberIds,
-        @NotBlank @Size(max = 100)
+        // 선택. 비어 있으면 사유 없이 지급
+        @Size(max = 100)
         String reason,
         @Min(1) @Max(10)
         Integer quantity
