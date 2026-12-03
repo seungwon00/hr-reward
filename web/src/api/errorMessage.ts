@@ -24,6 +24,7 @@ const FIELD_LABELS: Record<string, string> = {
   breakMinutes: '휴게시간',
   lateGraceMinutes: '지각 허용 시간',
   earlyLeaveGraceMinutes: '조퇴 허용 시간',
+  yearMonth: '마감 월',
 };
 
 export const FORBIDDEN_MESSAGE = '권한이 없습니다.';

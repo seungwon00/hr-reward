@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router';
-import { ChevronLeft, ChevronRight, Copy, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Lock, Plus } from 'lucide-react';
 import { Popover } from 'radix-ui';
+import { getClosedPeriodsBetween, type ClosedPeriod } from '@/api/closing';
 import { FORBIDDEN_MESSAGE, type ErrorView } from '@/api/errorMessage';
 import {
   copyPreviousWeek, createSchedule, deleteSchedule, getSchedules, updateSchedule, type Schedule,
@@ -15,6 +16,7 @@ import {
   addDays, breakLabel, businessDate, dayLabel, hoursLabel, isBreakBelowLegalMinimum, isWeeklyHolidayAllowanceEligible,
   legalMinimumBreakMinutes, requiredBreakForWork, scheduleLabel, seoulToday, shiftMinutes, shiftTimes, toShiftRange, totalWorkMinutes, weekDates, weekStartOf,
 } from '@/lib/schedule';
+import { isClosedDate } from '@/lib/closing';
 import { canManageStore } from '@/lib/storeRole';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useMyStore } from '@/lib/useMyStore';
@@ -57,12 +59,16 @@ type Editing =
 interface Board {
   rows: Row[];
   schedules: Schedule[];
+  /** 이 주와 겹치는 근태 마감. 마감된 날은 일정을 바꿀 수 없다 */
+  closed: ClosedPeriod[];
 }
 
 const loadBoard = async (storeId: number, weekStart: string): Promise<Board> => {
-  const [members, schedules] = await Promise.all([
+  const weekEnd = addDays(weekStart, 6);
+  const [members, schedules, closed] = await Promise.all([
     getMembers(storeId, 'ACTIVE'),
-    getSchedules(storeId, weekStart, addDays(weekStart, 6)),
+    getSchedules(storeId, weekStart, weekEnd),
+    getClosedPeriodsBetween(storeId, weekStart, weekEnd),
   ]);
   const rows: Row[] = members.map((m) => ({ memberId: m.memberId, name: m.name, active: true }));
   for (const s of schedules) {
@@ -70,7 +76,7 @@ const loadBoard = async (storeId: number, weekStart: string): Promise<Board> => 
       rows.push({ memberId: s.memberId, name: s.memberName, active: false });
     }
   }
-  return { rows, schedules };
+  return { rows, schedules, closed };
 };
 
 function WeeklyBoard({ storeId }: { storeId: number }) {
@@ -90,7 +96,7 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
       .catch((e: unknown) => {
         if (ignore) return;
         setError(handleError(e));
-        setBoard({ rows: [], schedules: [] });
+        setBoard({ rows: [], schedules: [], closed: [] });
       });
     return () => {
       ignore = true;
@@ -125,6 +131,10 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
 
   const dates = weekDates(weekStart);
   const activeRows = board?.rows.filter((r) => r.active) ?? [];
+  const isLocked = (date: string) => isClosedDate(date, board?.closed ?? []);
+  const openDates = dates.filter((d) => !isLocked(d));
+  // 대상 주에 마감된 날이 하루라도 있으면 서버가 복사 전체를 거절한다
+  const weekHasLock = openDates.length < dates.length;
 
   // 칸마다 팝오버를 두고, 열린 것은 editing 하나뿐이다
   const editorFor = (target: Editing, trigger: React.ReactElement) => (
@@ -134,8 +144,8 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
         setEditing(open ? target : null);
       }}
       trigger={trigger}>
-      <ScheduleEditor storeId={storeId} editing={target} rows={activeRows} dates={dates}
-        defaultDate={dates.includes(today) ? today : weekStart}
+      <ScheduleEditor storeId={storeId} editing={target} rows={activeRows} dates={openDates}
+        defaultDate={openDates.includes(today) ? today : (openDates[0] ?? weekStart)}
         onClose={() => setEditing(null)}
         onSaved={async () => { setEditing(null); await reload(); }} />
     </EditorPopover>
@@ -153,10 +163,12 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
         <ChevronRight className="h-4 w-4" />
       </button>
       <button type="button" className={buttonStyles.secondary} onClick={() => moveWeek(weekStartOf(today))}>이번 주</button>
-      <button type="button" disabled={copying || board === null} className={`${buttonStyles.secondary} flex items-center gap-1.5`} onClick={copy}>
+      <button type="button" disabled={copying || board === null || weekHasLock}
+        title={weekHasLock ? '근태가 마감된 날이 있는 주에는 복사할 수 없어요' : undefined}
+        className={`${buttonStyles.secondary} flex items-center gap-1.5`} onClick={copy}>
         <Copy className="h-4 w-4" /> {copying ? '복사 중...' : '지난주 복사'}
       </button>
-      {activeRows.length > 0 && editorFor({ mode: 'new' }, (
+      {activeRows.length > 0 && openDates.length > 0 && editorFor({ mode: 'new' }, (
         <button type="button" className={`${buttonStyles.primarySmall} flex items-center gap-1.5`}>
           <Plus className="h-4 w-4" /> 근무 추가
         </button>
@@ -179,7 +191,10 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
                   <th className="w-24 p-2 text-left font-medium text-muted-foreground">직원</th>
                   {dates.map((date) => (
                     <th key={date} className={`p-2 text-left font-medium ${date === today ? 'text-violet-600' : 'text-muted-foreground'}`}>
-                      {dayLabel(date)}
+                      <span className="flex items-center gap-1">
+                        {dayLabel(date)}
+                        {isLocked(date) && <Lock data-testid="day-locked" aria-label="근태 마감됨" className="h-3.5 w-3.5" />}
+                      </span>
                     </th>
                   ))}
                   <th className="w-36 p-2 text-left font-medium text-muted-foreground"
@@ -203,22 +218,37 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
                       {dates.map((date) => {
                         const daySchedules = rowSchedules.filter((s) => businessDate(s.startAt) === date);
                         const addLabel = `${row.name} ${dayLabel(date)} 근무 추가`;
+                        const locked = isLocked(date);
+                        const canAdd = row.active && !locked;
                         return (
-                          <td key={date} className="p-1.5">
+                          <td key={date} className={`p-1.5 ${locked ? 'bg-foreground/[0.03]' : ''}`}>
                             {/* 칸 안의 모든 요소는 높이 h-8로 맞춰, 근무 1건인 행과 빈 행의 높이가 같다 */}
                             <div className="group/cell relative flex flex-col gap-1">
-                              {daySchedules.length === 0 && row.active && editorFor({ mode: 'create', row, date }, (
+                              {daySchedules.length === 0 && canAdd && editorFor({ mode: 'create', row, date }, (
                                 <button type="button" aria-label={addLabel}
                                   className="group/add flex h-8 w-full items-center justify-center gap-1 rounded-xl border border-dashed border-transparent text-xs font-medium text-muted-foreground/40 transition-colors hover:border-violet-400/70 hover:bg-violet-500/5 hover:text-violet-600 focus-visible:border-violet-400/70 focus-visible:text-violet-600 data-[state=open]:border-violet-400/70 data-[state=open]:text-violet-600">
                                   <Plus className="h-3.5 w-3.5" />
                                   <span className="hidden group-hover/add:inline group-focus-visible/add:inline group-data-[state=open]/add:inline">추가</span>
                                 </button>
                               ))}
-                              {daySchedules.length === 0 && !row.active && <div className="h-8" />}
+                              {daySchedules.length === 0 && !canAdd && <div className="h-8" />}
                               {daySchedules.map((s) => {
                                 const { start, end } = shiftTimes(s.startAt, s.endAt);
                                 const overnight = businessDate(s.endAt) !== date;
                                 const rest = breakLabel(s.breakMinutes);
+                                if (locked) {
+                                  // 마감된 날: 같은 모양이지만 누를 수 없다
+                                  return (
+                                    <button key={s.scheduleId} type="button" disabled title={`${scheduleLabel(s)} · 근태 마감됨`}
+                                      aria-label={`${row.name} ${dayLabel(date)} ${scheduleLabel(s)} 근태 마감됨`}
+                                      className="flex h-8 w-full items-center gap-1 rounded-xl bg-foreground/5 px-1.5 text-left text-xs font-medium tabular-nums text-muted-foreground">
+                                      <Lock className="h-3 w-3 shrink-0" />
+                                      <span className="truncate">
+                                        {start}–{end}{overnight && <sup className="ml-0.5 text-[0.6rem]">+1</sup>}
+                                      </span>
+                                    </button>
+                                  );
+                                }
                                 return (
                                   <div key={s.scheduleId}>
                                     {editorFor({ mode: 'edit', row, schedule: s }, (
@@ -240,7 +270,7 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
                               })}
                               {/* 분할 근무 추가: 칸에 마우스를 올리면 첫 칩 오른쪽 위 모서리에 겹쳐 보인다.
                                   마우스가 없는 기기에서는 숨기고 상단 "근무 추가" 버튼을 쓴다 */}
-                              {daySchedules.length > 0 && row.active && editorFor({ mode: 'create', row, date }, (
+                              {daySchedules.length > 0 && canAdd && editorFor({ mode: 'create', row, date }, (
                                 <button type="button" aria-label={addLabel}
                                   className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border border-violet-300 bg-background text-violet-600 opacity-0 shadow-sm transition-opacity hover:bg-violet-50 group-hover/cell:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 dark:border-violet-700 dark:hover:bg-violet-950 [@media(hover:none)]:hidden">
                                   <Plus className="h-3 w-3" />

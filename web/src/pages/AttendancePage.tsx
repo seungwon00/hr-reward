@@ -4,6 +4,7 @@ import { RefreshCw } from 'lucide-react';
 import { getStoreRecords, getStoreToday, type WorkItem } from '@/api/attendance';
 import { FORBIDDEN_MESSAGE, type ErrorView } from '@/api/errorMessage';
 import { getMembers, type StoreMember } from '@/api/store';
+import { ClosingPanel } from '@/components/attendance/closing-panel';
 import { FlagBadges } from '@/components/attendance/work-badges';
 import { WorkRecordList } from '@/components/attendance/work-record-list';
 import { StoreNav } from '@/components/store/store-nav';
@@ -16,11 +17,12 @@ import { canManageStore } from '@/lib/storeRole';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useMyStore } from '@/lib/useMyStore';
 
-type Tab = 'today' | 'records';
+type Tab = 'today' | 'records' | 'closing';
 
 const TABS: { key: Tab; label: string }[] = [
   { key: 'today', label: '오늘' },
   { key: 'records', label: '직원별 기록' },
+  { key: 'closing', label: '근태 마감' },
 ];
 
 // 출퇴근 현황 (MANAGER 이상)
@@ -54,7 +56,9 @@ export default function AttendancePage() {
 
   return (
     <AppShell title={store.name} description={<StoreNav store={store} current="attendance" />} wide>
-      {tab === 'today' ? <TodayPanel storeId={storeId} tabs={tabs} /> : <RecordsPanel storeId={storeId} tabs={tabs} />}
+      {tab === 'today' && <TodayPanel storeId={storeId} tabs={tabs} />}
+      {tab === 'records' && <RecordsPanel storeId={storeId} tabs={tabs} />}
+      {tab === 'closing' && <ClosingPanel storeId={storeId} isOwner={store.role === 'OWNER'} tabs={tabs} />}
     </AppShell>
   );
 }
