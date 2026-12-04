@@ -103,9 +103,20 @@ export function LandingHeader({ loggedIn }: { loggedIn: boolean }) {
 }
 
 /** "무료로 시작하기 ↗" / "내 매장으로 ↗" */
-export const StartButton = ({ label, to, className = '' }: { label: string; to: string; className?: string }) => (
+const START_BUTTON_STYLE = {
+  primary: 'bg-primary text-primary-foreground hover:bg-primary/90',
+  outline: 'border border-border bg-background hover:bg-foreground/5',
+  gradient: 'bg-gradient-to-r from-violet-600 to-sky-500 text-white hover:opacity-90',
+};
+
+export const StartButton = ({ label, to, variant = 'primary', className = '' }: {
+  label: string;
+  to: string;
+  variant?: keyof typeof START_BUTTON_STYLE;
+  className?: string;
+}) => (
   <Link to={to}
-    className={`inline-flex items-center gap-1.5 rounded-2xl bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 ${className}`}>
+    className={`inline-flex items-center gap-1.5 rounded-2xl px-5 py-2.5 text-sm font-medium transition-colors ${START_BUTTON_STYLE[variant]} ${className}`}>
     {label} <ArrowUpRight className="h-4 w-4" />
   </Link>
 );

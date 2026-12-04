@@ -78,52 +78,40 @@ const STEPS = [
 ];
 
 // 정식 출시 후 요금(안). 결제 기능은 없고 모든 버튼은 시작하기(회원가입)로 간다.
-// soon: 아직 없는 기능. 있는 것처럼 보이지 않게 회색 "준비 중" 배지를 붙인다
+// label의 **굵게**는 강조, soon은 아직 없는 기능(회색 "준비 중" 배지)
 type PlanFeature = { label: string; soon?: boolean };
-const PLANS: {
-  name: string;
-  price: string;
-  period?: string;
-  note: string;
-  recommended?: boolean;
-  features: PlanFeature[];
-}[] = [
-  {
-    name: '무료',
-    price: '0원',
-    note: '작은 매장이 시작하기 좋아요',
-    features: [
-      { label: '직원 5명까지' },
-      { label: '근무표 · 주휴 대상 자동 표시' },
-      { label: '출퇴근 기록 · 지각·조퇴 자동 판정' },
-      { label: '월 근태 마감' },
-      { label: '보상 규칙 1개' },
-      { label: '쿠폰 지급 · 직원 쿠폰함' },
-    ],
-  },
-  {
-    name: '프로',
-    price: '9,900원',
-    period: '/ 월',
-    note: '매장당',
-    features: [
-      { label: '무료의 모든 기능 +' },
-      { label: '직원 수 무제한' },
-      { label: '보상 규칙 무제한' },
-      { label: '출퇴근 수정 요청·승인', soon: true },
-      { label: '근태 엑셀 내보내기', soon: true },
-      { label: '매장 여러 개 관리' },
-    ],
-  },
-  {
-    name: '프로 연간',
-    price: '99,000원',
-    period: '/ 년',
-    note: '매장당 · 월 8,250원꼴 · 2개월 무료',
-    recommended: true,
-    features: [{ label: '프로 월간과 기능 동일' }],
-  },
+
+const FREE_FEATURES: PlanFeature[] = [
+  { label: '직원 **5명**까지' },
+  { label: '근무표 · 주휴 대상 자동 표시' },
+  { label: '출퇴근 기록 · 지각·조퇴 자동 판정' },
+  { label: '월 근태 마감' },
+  { label: '보상 규칙 **1개**' },
+  { label: '쿠폰 지급 · 직원 쿠폰함' },
+  { label: '근태 기록 최근 **3개월** 보기' },
 ];
+
+// 무료와 다른 부분은 **강조**
+const PRO_FEATURES: PlanFeature[] = [
+  { label: '직원 수 **무제한**' },
+  { label: '근무표 · 주휴 대상 자동 표시' },
+  { label: '출퇴근 기록 · 지각·조퇴 자동 판정' },
+  { label: '월 근태 마감' },
+  { label: '보상 규칙 **무제한** (개근 + 누적 근무 함께)' },
+  { label: '쿠폰 지급 · 직원 쿠폰함' },
+  { label: '근태 기록 **기간 제한 없이** 보기' },
+  { label: '**매니저 권한** 지정' },
+  { label: '**매장 여러 개** 관리' },
+  { label: '출퇴근 수정 요청·승인', soon: true },
+  { label: '매장 출근 인증', soon: true },
+  { label: '근태 엑셀 내보내기', soon: true },
+];
+
+type Billing = 'monthly' | 'yearly';
+const PRO_PRICE: Record<Billing, { price: string; period: string; note: string }> = {
+  monthly: { price: '9,900원', period: '/ 월', note: '매장당' },
+  yearly: { price: '99,000원', period: '/ 년', note: '매장당 · 월 8,250원꼴' },
+};
 
 const FAQS = [
   {
@@ -151,6 +139,7 @@ const FAQS = [
 export default function LandingPage() {
   const loggedIn = isLoggedIn();
   const cta = startCta(loggedIn);
+  const [billing, setBilling] = useState<Billing>('yearly');
 
   // 다른 화면에서 /#faq처럼 들어오면 그 섹션으로
   useEffect(() => {
@@ -271,49 +260,25 @@ export default function LandingPage() {
           </div>
         </Section>
 
-        {/* 요금: 정식 출시 후 요금(안)을 카드 3개로 나란히. 토글 없이 월간·연간을 한눈에 비교하고, 모바일에서는 세로로 쌓인다 */}
+        {/* 요금: 무료·프로 두 장. 프로 가격은 월간/연간 토글(기본 연간). 모바일에서는 프로가 먼저 온다 */}
         <Section id="pricing" eyebrow="요금" title="베타 기간에는 모든 기능이 무료예요"
           description="정식 출시 후 적용될 요금이에요." tinted>
-          <div className="mx-auto grid w-full max-w-5xl items-stretch gap-4 md:grid-cols-3">
-            {PLANS.map((plan, i) => (
-              <Reveal key={plan.name} delay={i * 100} className="h-full">
-                <div className={`relative flex h-full flex-col gap-6 rounded-3xl border bg-background p-7 ${
-                  plan.recommended
-                    ? 'border-violet-400 shadow-xl shadow-violet-500/10 dark:border-violet-700'
-                    : 'border-border'
-                }`}>
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-lg font-semibold">{plan.name}</h3>
-                    {plan.recommended && (
-                      <span className="rounded-full bg-gradient-to-r from-violet-600 to-sky-500 px-2.5 py-0.5 text-xs font-medium text-white">추천</span>
-                    )}
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <p>
-                      <span className="text-4xl font-semibold tracking-tight">{plan.price}</span>
-                      {plan.period && <span className="ml-1.5 text-muted-foreground">{plan.period}</span>}
-                    </p>
-                    <p className="text-sm text-muted-foreground">{plan.note}</p>
-                  </div>
-                  <ul className="flex flex-col gap-2.5">
-                    {plan.features.map((f) => (
-                      <li key={f.label} className={`flex items-start gap-2 text-sm ${f.soon ? 'text-muted-foreground' : ''}`}>
-                        {f.soon
-                          ? <Clock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                          : <Check className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" />}
-                        <span>
-                          {f.label}
-                          {f.soon && (
-                            <span className="ml-1.5 whitespace-nowrap rounded-full bg-foreground/5 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">준비 중</span>
-                          )}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  <StartButton {...cta} className="mt-auto justify-center py-3" />
+          <div className="flex flex-col items-center gap-8">
+            <BillingToggle value={billing} onChange={setBilling} />
+            <div className="grid w-full max-w-4xl items-stretch gap-5 md:grid-cols-2">
+              <Reveal className="h-full">
+                <PlanCard name="무료" tagline="작은 매장이 시작하기 좋아요" price="0원" features={FREE_FEATURES}
+                  button={<StartButton {...cta} variant="outline" className="mt-auto justify-center py-3" />} />
+              </Reveal>
+              <Reveal delay={100} className="order-first h-full md:order-none">
+                <div className="h-full rounded-3xl bg-gradient-to-br from-violet-500 to-sky-400 p-[1.5px] shadow-xl shadow-violet-500/15">
+                  <PlanCard name="프로" tagline="직원이 늘어도 보상까지 자동으로" recommended
+                    price={PRO_PRICE[billing].price} period={PRO_PRICE[billing].period} note={PRO_PRICE[billing].note}
+                    features={PRO_FEATURES} highlight
+                    button={<StartButton {...cta} variant="gradient" className="mt-auto justify-center py-3" />} />
                 </div>
               </Reveal>
-            ))}
+            </div>
           </div>
         </Section>
 
@@ -374,6 +339,80 @@ export default function LandingPage() {
         </div>
         <p className="mx-auto max-w-6xl px-5 pb-8 text-xs text-muted-foreground md:px-8">© {COPYRIGHT_YEAR} HR Reward</p>
       </footer>
+    </div>
+  );
+}
+
+/** 월간 | 연간 토글. 연간에 "2개월 무료" 배지 */
+function BillingToggle({ value, onChange }: { value: Billing; onChange: (value: Billing) => void }) {
+  const option = (key: Billing, label: string, badge?: string) => (
+    <button type="button" aria-pressed={value === key} onClick={() => onChange(key)}
+      className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+        value === key ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+      }`}>
+      {label}
+      {badge && <span className="rounded-full bg-violet-500/10 px-1.5 py-0.5 text-[11px] font-medium text-violet-700 dark:text-violet-300">{badge}</span>}
+    </button>
+  );
+  return (
+    <div role="group" aria-label="결제 주기" className="flex gap-1 rounded-full border border-border bg-foreground/5 p-1">
+      {option('monthly', '월간')}
+      {option('yearly', '연간', '2개월 무료')}
+    </div>
+  );
+}
+
+function PlanCard({ name, tagline, price, period, note, recommended = false, highlight = false, features, button }: {
+  name: string;
+  tagline: string;
+  price: string;
+  period?: string;
+  note?: string;
+  recommended?: boolean;
+  /** 프로: **굵게** 부분을 보라색으로도 강조하고, 테두리는 바깥 그라데이션이 대신한다 */
+  highlight?: boolean;
+  features: PlanFeature[];
+  button: React.ReactNode;
+}) {
+  return (
+    <div className={`flex h-full flex-col gap-6 bg-background p-7 md:p-8 ${
+      highlight ? 'rounded-[calc(1.5rem-1.5px)]' : 'rounded-3xl border border-border'
+    }`}>
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-xl font-semibold">{name}</h3>
+          {recommended && (
+            <span className="rounded-full bg-gradient-to-r from-violet-600 to-sky-500 px-2.5 py-0.5 text-xs font-medium text-white">추천</span>
+          )}
+        </div>
+        <p className="text-sm text-muted-foreground">{tagline}</p>
+      </div>
+      <div className="flex flex-col gap-1">
+        <p>
+          <span className="text-4xl font-semibold tracking-tight">{price}</span>
+          {period && <span className="ml-1.5 text-muted-foreground">{period}</span>}
+        </p>
+        {/* 무료 카드도 같은 높이를 차지해 가격 아래 목록 시작 위치를 맞춘다 */}
+        <p className="min-h-5 text-sm text-muted-foreground">{note}</p>
+      </div>
+      <ul className="flex flex-col gap-2.5">
+        {features.map((f) => (
+          <li key={f.label} className={`flex items-start gap-2 text-sm ${f.soon ? 'text-muted-foreground' : ''}`}>
+            {f.soon
+              ? <Clock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+              : <Check className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" />}
+            <span>
+              {f.label.split(/\*\*(.+?)\*\*/).map((part, i) => (i % 2 === 1
+                ? <strong key={i} className={`font-semibold ${highlight ? 'text-violet-700 dark:text-violet-300' : ''}`}>{part}</strong>
+                : part))}
+              {f.soon && (
+                <span className="ml-1.5 whitespace-nowrap rounded-full bg-foreground/5 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">준비 중</span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {button}
     </div>
   );
 }
