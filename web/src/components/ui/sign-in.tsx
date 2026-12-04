@@ -25,7 +25,7 @@ export const SignInPage: React.FC<SignInPageProps> = ({
   onResetPassword,
   onCreateAccount,
 }) => (
-  <div className="min-h-[100dvh] md:h-[100dvh] flex flex-col md:flex-row font-geist w-full">
+  <div className="min-h-[100dvh] lg:h-[100dvh] flex flex-col lg:flex-row font-geist w-full">
     {/* 왼쪽: 로그인 폼 */}
     <section className="flex-1 flex items-center justify-center p-8">
       <div className="w-full max-w-md">

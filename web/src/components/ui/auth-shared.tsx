@@ -81,13 +81,13 @@ const FEATURE_DELAYS = ['animate-delay-1000', 'animate-delay-1200', 'animate-del
 const FeatureCard = ({ feature, delay }: { feature: Feature; delay: string }) => {
   const Icon = feature.icon;
   return (
-    <div className={`animate-feature ${delay} flex items-start gap-4 rounded-3xl bg-white/15 backdrop-blur-xl border border-white/20 p-5 text-white`}>
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/20">
-        <Icon className="h-5 w-5" />
+    <div className={`animate-feature ${delay} flex items-start gap-4 rounded-3xl bg-white/15 backdrop-blur-xl border border-white/20 p-6 text-white`}>
+      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/20">
+        <Icon className="h-6 w-6" />
       </div>
-      <div className="text-sm leading-snug">
-        <p className="font-semibold">{feature.title}</p>
-        <p className="mt-1 text-white/80">{feature.description}</p>
+      <div className="leading-snug">
+        <p className="text-[17px] font-semibold xl:text-lg">{feature.title}</p>
+        <p className="mt-1.5 text-[15px] leading-relaxed text-white/80 xl:text-base">{feature.description}</p>
       </div>
     </div>
   );
@@ -99,8 +99,8 @@ export const FormLayout = ({ title, description, children }: {
   description: React.ReactNode;
   children: React.ReactNode;
 }) => (
-  <div className="min-h-[100dvh] md:h-[100dvh] flex flex-col md:flex-row font-geist w-full">
-    <section className="flex-1 flex items-center justify-center p-8 md:overflow-y-auto">
+  <div className="min-h-[100dvh] lg:h-[100dvh] flex flex-col lg:flex-row font-geist w-full">
+    <section className="flex-1 flex items-center justify-center p-8 lg:overflow-y-auto">
       <div className="w-full max-w-md flex flex-col gap-6">
         <h1 className="animate-element animate-delay-100 text-4xl md:text-5xl font-light tracking-tighter leading-tight">{title}</h1>
         <p className="animate-element animate-delay-200 text-muted-foreground">{description}</p>
@@ -113,23 +113,28 @@ export const FormLayout = ({ title, description, children }: {
 
 // 외부 이미지 대신 그라데이션 배경 사용
 export const AuthHero = () => (
-  <section className="hidden md:block flex-1 relative p-4">
+  <section className="hidden lg:block flex-1 relative p-4">
     <div className="animate-slide-right animate-delay-300 absolute inset-4 overflow-hidden rounded-3xl bg-gradient-to-br from-violet-600 via-indigo-500 to-sky-400">
       <div className="absolute -top-24 -right-24 h-80 w-80 rounded-full bg-fuchsia-400/40 blur-3xl" />
       <div className="absolute -bottom-32 -left-16 h-96 w-96 rounded-full bg-sky-300/40 blur-3xl" />
     </div>
-    {/* 패널 가운데 정렬. 카드 안 글자는 읽기 쉽게 왼쪽 정렬 그대로 */}
-    <div className="relative flex h-full flex-col items-center justify-center gap-4 p-10 text-center lg:p-14">
-      <h2 className="animate-element animate-delay-700 text-3xl lg:text-4xl font-semibold leading-tight text-white">
-        일한 만큼,<br />제대로 보상받는 매장
-      </h2>
-      <p className="animate-element animate-delay-800 mb-4 text-white/80">
-        출퇴근 기록부터 직원 보상까지 한곳에서 관리하세요.
-      </p>
-      <div className="flex w-full max-w-md flex-col gap-3 text-left">
-        {FEATURES.map((feature, i) => (
-          <FeatureCard key={feature.title} feature={feature} delay={FEATURE_DELAYS[i]} />
-        ))}
+    {/*
+      왼쪽 정렬, 세로 가운데. 왼쪽 여백은 패널 너비의 10%(48~120px), 내용은 최대 560px까지만 넓어진다.
+      넓은 화면에서 내용이 가운데에 작게 몰려 보이지 않게 제목은 화면 너비에 따라 커진다 (최대 52px)
+    */}
+    <div className="relative flex h-full flex-col justify-center py-14 pr-12 pl-[clamp(48px,10%,120px)]">
+      <div className="w-full max-w-[560px]">
+        <h2 className="animate-element animate-delay-700 text-[clamp(2.25rem,1.6vw+1.25rem,3.25rem)] font-semibold leading-[1.15] tracking-tight text-white">
+          일한 만큼,<br />제대로 보상받는 매장
+        </h2>
+        <p className="animate-element animate-delay-800 mt-4 text-lg text-white/80">
+          출퇴근 기록부터 직원 보상까지 한곳에서 관리하세요.
+        </p>
+        <div className="mt-10 flex flex-col gap-4">
+          {FEATURES.map((feature, i) => (
+            <FeatureCard key={feature.title} feature={feature} delay={FEATURE_DELAYS[i]} />
+          ))}
+        </div>
       </div>
     </div>
   </section>

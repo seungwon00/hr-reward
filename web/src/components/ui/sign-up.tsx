@@ -21,9 +21,9 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
   onSignUp,
   onSignIn,
 }) => (
-  <div className="min-h-[100dvh] md:h-[100dvh] flex flex-col md:flex-row font-geist w-full">
+  <div className="min-h-[100dvh] lg:h-[100dvh] flex flex-col lg:flex-row font-geist w-full">
     {/* 왼쪽: 회원가입 폼 */}
-    <section className="flex-1 flex items-center justify-center p-8 md:overflow-y-auto">
+    <section className="flex-1 flex items-center justify-center p-8 lg:overflow-y-auto">
       <div className="w-full max-w-md">
         <div className="flex flex-col gap-6">
           <BrandLogo className="animate-element self-start" />
