@@ -234,6 +234,12 @@
 .marquee {
   /* 키워드↔점, 점↔다음 키워드 간격 (처음 1.5rem의 2배). 2560px에서 보이는 구간에 키워드 9~10개 */
   --marquee-gap: 3rem;
+  /* "개근 보상" 뒤 빈 칸. 앞뒤 간격(48px씩)과 합쳐 다음 "근무표"까지 288px (보통 간격 100px의 약 3배) */
+  --marquee-unit-gap: 12rem;
+}
+
+.marquee-unit-end > span {
+  width: var(--marquee-unit-gap);
 }
 
 /* 좁은 화면: 양 끝만 살짝 흐리게 */
@@ -294,8 +300,8 @@
     row-gap: 0.75rem;
   }
 
-  /* 단위 끝의 보이지 않는 점은 가운데 정렬을 한쪽으로 밀어서 뺀다 */
-  .marquee-sep.invisible {
+  /* 단위 끝의 빈 칸은 가운데 정렬을 한쪽으로 밀어서 뺀다 */
+  .marquee-unit-end {
     display: none;
   }
 

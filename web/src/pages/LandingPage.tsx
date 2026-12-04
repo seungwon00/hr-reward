@@ -347,8 +347,8 @@ const MARQUEE_PX_PER_SECOND = 15;
 /**
  * 기능 키워드가 흘러가는 띠.
  * - 단위: "근무표 • 출퇴근 • … • 개근 보상" 6개. 키워드와 점이 각각 같은 좌우 padding(간격의 절반)을 가져서
- *   키워드↔점 간격이 어디서나 같다. 마지막 "개근 보상" 뒤에는 보이지 않는 점을 둬서, 다음 단위의 "근무표"까지
- *   [간격 + 점 + 간격]만큼 떨어진다. 점만 빠지고 리듬은 그대로다.
+ *   키워드↔점 간격이 어디서나 같다. 마지막 "개근 보상" 뒤에는 점 대신 빈 칸(index.css --marquee-unit-gap)을 둬서
+ *   다음 단위의 "근무표"가 나오기 전에 한 박자 쉰다.
  * - 줄: 단위를 화면 너비 이상이 될 때까지 반복한다. 단위를 늘이거나(min-width·justify) gap을 쓰지 않아서
  *   이음새에도 빈 공간이 생기지 않는다.
  * - 같은 줄 두 개를 이어 붙이고 트랙을 -50%(줄 하나)만큼 흘린 뒤 처음으로 돌아가 끊김 없이 반복한다.
@@ -391,10 +391,14 @@ function KeywordBand() {
           {KEYWORDS.map((k, i) => (
             <span key={k} className="flex shrink-0 items-center">
               <span className="marquee-word whitespace-nowrap text-base font-medium text-muted-foreground md:text-lg">{k}</span>
-              {/* 마지막 키워드 뒤의 점은 자리만 차지해서 다음 단위와의 간격을 맞춘다 */}
-              <span className={`marquee-sep flex items-center ${i === KEYWORDS.length - 1 ? 'invisible' : ''}`}>
-                <span className="h-1 w-1 rounded-full bg-violet-400/60 dark:bg-violet-400/40" />
-              </span>
+              {i < KEYWORDS.length - 1 ? (
+                <span className="marquee-sep flex items-center">
+                  <span className="h-1 w-1 rounded-full bg-violet-400/60 dark:bg-violet-400/40" />
+                </span>
+              ) : (
+                // 마지막 키워드 뒤에는 점 대신 빈 칸을 둬서 다음 단위가 나오기 전에 한 박자 쉰다
+                <span className="marquee-sep marquee-unit-end invisible flex items-center"><span /></span>
+              )}
             </span>
           ))}
         </div>
