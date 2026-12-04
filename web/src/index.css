@@ -224,15 +224,25 @@
 }
 
 /* 기능 키워드 띠: 같은 묶음 두 개를 이어 붙이고 절반(묶음 하나)만큼 흘려서 끊김 없이 반복한다.
-   시간은 묶음 길이에 맞춰 컴포넌트에서 animation-duration으로 준다 */
+   반복 횟수와 시간은 컴포넌트가 실제 너비를 재서 정한다 (아래 시간은 재기 전 기본값) */
 @keyframes marquee {
   to {
     transform: translateX(-50%);
   }
 }
 
+.marquee {
+  /* 키워드↔점, 점↔다음 키워드 간격. 넓은 화면일수록 넓어져 2560px에서 키워드 7~8개가 보인다 */
+  --marquee-gap: clamp(2.5rem, 5vw, 8rem);
+}
+
 .marquee-track {
-  animation: marquee 240s linear infinite;
+  animation: marquee 120s linear infinite;
+}
+
+.marquee-item {
+  gap: var(--marquee-gap);
+  padding-right: var(--marquee-gap);
 }
 
 /* 마우스를 올리면 멈춰서 읽을 수 있게 한다 */
@@ -262,9 +272,15 @@
   .marquee-group {
     min-width: 0;
     width: 100%;
+    justify-content: center;
+  }
+
+  .marquee-set {
+    flex-shrink: 1;
     flex-wrap: wrap;
     justify-content: center;
     row-gap: 0.75rem;
+    padding-left: var(--marquee-gap);
   }
 
   .marquee-copy,

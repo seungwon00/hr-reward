@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import {
   ArrowUpRight, CalendarDays, Calculator, Check, Clock, FileSpreadsheet, Gift, Lock, Sparkles, UserMinus,
@@ -341,39 +341,64 @@ function Section({ id, eyebrow, title, description, tinted = false, children }: 
   );
 }
 
-/**
- * 띠 한 묶음에 키워드 목록을 몇 번 반복할지. 한 벌이 약 750px이라 6번이면 4K(3840px) 화면보다 길다.
- * 묶음이 화면보다 짧으면 화면 너비로 늘어나 그만큼 조금 빨라지므로 넉넉하게 둔다
- */
-const KEYWORD_REPEAT = 6;
-/** 키워드 한 벌이 지나가는 시간. 묶음 길이에 비례해 늘려서 반복 횟수와 상관없이 체감 속도를 같게 한다 */
-const SECONDS_PER_KEYWORD_SET = 40;
+/** 띠가 흐르는 속도(px/s). 화면 너비와 상관없이 같은 속도로 읽히게 한다 */
+const MARQUEE_PX_PER_SECOND = 15;
 
 /**
  * 기능 키워드가 흘러가는 띠.
  * 같은 묶음 두 개를 이어 붙이고 트랙을 -50%(묶음 하나)만큼 흘린 뒤 처음으로 돌아가 끊김 없이 반복한다.
- * 묶음은 최소 화면 너비(100vw)라서 어떤 너비에서도 띠가 양 끝까지 차 있다. 키워드가 화면보다 짧으면
- * justify-around로 남는 공간을 항목 사이에 나눠, 묶음 경계의 간격도 항목 사이 간격과 같다.
+ * 묶음 = 키워드 한 벌 × 반복 횟수. 한 벌의 실제 너비를 재서 묶음이 화면보다 길어지도록 반복 횟수를 정하고,
+ * 묶음 길이에 맞춰 시간을 정해 속도를 일정하게 한다. 간격은 화면 너비에 비례하므로(index.css --marquee-gap)
+ * 글꼴이 늦게 로드되거나 화면 크기가 바뀌면 다시 잰다.
  * 화면 읽기 프로그램에는 키워드를 한 번만 읽히고, 흘러가는 띠는 장식으로 뺀다
  */
 function KeywordBand() {
+  const bandRef = useRef<HTMLDivElement>(null);
+  const setRef = useRef<HTMLDivElement>(null);
+  const [layout, setLayout] = useState({ repeat: 1, setWidth: 0 });
+
+  // 그리기 전에 재서 반복 횟수가 1에서 바뀌는 순간이 보이지 않게 한다
+  useLayoutEffect(() => {
+    const band = bandRef.current;
+    const set = setRef.current;
+    if (!band || !set) return;
+    const update = () => {
+      const setWidth = set.getBoundingClientRect().width;
+      if (setWidth === 0) return;
+      const repeat = Math.max(1, Math.ceil(Math.max(band.clientWidth, window.innerWidth) / setWidth));
+      setLayout((prev) => (prev.repeat === repeat && Math.abs(prev.setWidth - setWidth) < 1 ? prev : { repeat, setWidth }));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(band);
+    observer.observe(set);
+    return () => observer.disconnect();
+  }, []);
+
   const group = (copy: boolean) => (
-    <div className={`marquee-group flex min-w-[100vw] shrink-0 items-center justify-around ${copy ? 'marquee-copy' : ''}`}>
-      {Array.from({ length: KEYWORD_REPEAT }, (_, r) => KEYWORDS.map((k) => (
-        <span key={`${r}-${k}`} className={`flex shrink-0 items-center gap-6 px-3 ${r > 0 ? 'marquee-repeat' : ''}`}>
-          <span className="whitespace-nowrap text-base font-medium text-muted-foreground md:text-lg">{k}</span>
-          <span className="h-1.5 w-1.5 rounded-full bg-violet-400" />
-        </span>
-      )))}
+    <div className={`marquee-group flex min-w-[100vw] shrink-0 ${copy ? 'marquee-copy' : ''}`}>
+      {Array.from({ length: layout.repeat }, (_, r) => (
+        <div key={r} ref={!copy && r === 0 ? setRef : undefined}
+          className={`marquee-set flex shrink-0 items-center ${r > 0 ? 'marquee-repeat' : ''}`}>
+          {KEYWORDS.map((k) => (
+            <span key={k} className="marquee-item flex shrink-0 items-center">
+              <span className="whitespace-nowrap text-base font-medium text-muted-foreground md:text-lg">{k}</span>
+              <span className="h-1 w-1 rounded-full bg-violet-400/60 dark:bg-violet-400/40" />
+            </span>
+          ))}
+        </div>
+      ))}
     </div>
   );
+
+  const duration = layout.setWidth > 0 ? (layout.repeat * layout.setWidth) / MARQUEE_PX_PER_SECOND : undefined;
   return (
-    <div className="marquee overflow-hidden border-y border-border py-5 [mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
+    <div ref={bandRef} className="marquee overflow-hidden border-y border-border py-5 [mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
       <ul className="sr-only" aria-label="주요 기능">
         {KEYWORDS.map((k) => <li key={k}>{k}</li>)}
       </ul>
       <div aria-hidden className="marquee-track flex w-max"
-        style={{ animationDuration: `${KEYWORD_REPEAT * SECONDS_PER_KEYWORD_SET}s` }}>
+        style={duration ? { animationDuration: `${duration}s` } : undefined}>
         {group(false)}
         {group(true)}
       </div>
