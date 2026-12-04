@@ -7,6 +7,8 @@ import com.seungwon.hrreward.closing.domain.AttendanceClosingSummary;
 import com.seungwon.hrreward.coupon.domain.Coupon;
 import com.seungwon.hrreward.coupon.domain.CouponTemplate;
 import com.seungwon.hrreward.global.common.BaseTimeEntity;
+import com.seungwon.hrreward.reward.domain.RewardCandidate;
+import com.seungwon.hrreward.reward.domain.RewardRule;
 import com.seungwon.hrreward.schedule.domain.WorkSchedule;
 import com.seungwon.hrreward.store.domain.Store;
 import com.seungwon.hrreward.store.domain.StoreInvitation;
@@ -42,7 +44,7 @@ class EntitySchemaTest {
     @ParameterizedTest
     @ValueSource(classes = {User.class, Store.class, StoreMember.class, StoreInvitation.class, WorkSchedule.class,
             AttendanceRecord.class, AttendanceClosing.class, AttendanceClosingSummary.class, CouponTemplate.class,
-            Coupon.class})
+            Coupon.class, RewardRule.class, RewardCandidate.class})
     void entityColumnsMatchSchema(Class<?> entity) {
         assertThat(entityColumns(entity))
                 .containsExactlyInAnyOrderElementsOf(tableColumns(entity.getAnnotation(Table.class).name()));

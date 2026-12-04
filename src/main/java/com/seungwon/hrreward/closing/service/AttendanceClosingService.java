@@ -3,7 +3,9 @@ package com.seungwon.hrreward.closing.service;
 import com.seungwon.hrreward.attendance.domain.WorkStatus;
 import com.seungwon.hrreward.attendance.dto.response.WorkItemResponse;
 import com.seungwon.hrreward.attendance.service.AttendanceService;
+import com.seungwon.hrreward.closing.domain.AttendanceClosedEvent;
 import com.seungwon.hrreward.closing.domain.AttendanceClosing;
+import com.seungwon.hrreward.closing.domain.AttendanceClosingCancelledEvent;
 import com.seungwon.hrreward.closing.domain.AttendanceClosingSummary;
 import com.seungwon.hrreward.closing.domain.AttendanceTally;
 import com.seungwon.hrreward.closing.dto.response.ClosedPeriodResponse;
@@ -20,6 +22,7 @@ import com.seungwon.hrreward.store.service.StoreMemberService;
 import com.seungwon.hrreward.store.service.StoreService;
 import com.seungwon.hrreward.user.service.UserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,6 +53,8 @@ public class AttendanceClosingService {
     private final StoreService storeService;
     private final StoreMemberService storeMemberService;
     private final UserService userService;
+    private final ClosingRewardChecker rewardChecker;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     // 달력 자물쇠 표시용: 그 해와 겹치는 활성 마감
@@ -70,16 +75,17 @@ public class AttendanceClosingService {
                     .stream()
                     .map(MemberSummaryResponse::from)
                     .toList();
-            // 보상 지급 이력이 있으면 취소 불가 조건은 보상 기능(PR2)에서 추가한다
+            // 보상이 한 건이라도 지급됐으면 취소할 수 없다 (#17)
+            ClosingRewardChecker.RewardCounts rewards = rewardChecker.countRewards(active.get().getId());
             return response(month, ClosingMonthResponse.Status.CLOSED, ClosingResponse.from(active.get()),
-                    summaries, List.of(), historyResponses, false, true);
+                    summaries, List.of(), historyResponses, false, !rewards.hasApproved(), rewards);
         }
 
         boolean ended = month.isBefore(YearMonth.now(clock));
         Preview preview = preview(storeId, month);
         List<WorkItemResponse> blockers = ended ? preview.blockers() : List.of();
         return response(month, ended ? ClosingMonthResponse.Status.OPEN : ClosingMonthResponse.Status.NOT_ENDED, null,
-                preview.summaries(), blockers, historyResponses, ended && blockers.isEmpty(), false);
+                preview.summaries(), blockers, historyResponses, ended && blockers.isEmpty(), false, null);
     }
 
     /**
@@ -108,6 +114,8 @@ public class AttendanceClosingService {
         summaryRepository.saveAll(preview.rows().stream()
                 .map(row -> AttendanceClosingSummary.snapshot(closing, row.member(), row.tally()))
                 .toList());
+        // 같은 트랜잭션에서 보상 후보를 계산한다 (실패하면 마감도 롤백)
+        eventPublisher.publishEvent(new AttendanceClosedEvent(storeId, closing.getId(), month));
         return getMonth(storeId, month);
     }
 
@@ -117,8 +125,13 @@ public class AttendanceClosingService {
         storeService.lockForUpdate(storeId);
         AttendanceClosing closing = closingRepository.findActive(storeId, month.atDay(1))
                 .orElseThrow(() -> new BusinessException(ErrorCode.CLOSING_NOT_FOUND));
-        // TODO(PR2): 이 마감으로 보상이 지급됐으면 취소할 수 없다
+        // 보상이 지급된 마감은 취소할 수 없다 (#17). 승인도 같은 매장 행 락을 잡으므로 확인과 취소 사이에 승인이 끼지 않는다
+        if (rewardChecker.countRewards(closing.getId()).hasApproved()) {
+            throw new BusinessException(ErrorCode.CLOSING_HAS_APPROVED_REWARD);
+        }
         closing.cancel(userService.getReference(userId), LocalDateTime.now(clock));
+        // 대기·제외 중인 보상 후보를 무효 처리한다
+        eventPublisher.publishEvent(new AttendanceClosingCancelledEvent(storeId, closing.getId()));
         return getMonth(storeId, month);
     }
 
@@ -149,7 +162,21 @@ public class AttendanceClosingService {
         return new Preview(rows, blockers);
     }
 
-    private static AttendanceTally.Item toTallyItem(WorkItemResponse item) {
+    /**
+     * 마감 대상 직원별 스냅샷(직원·사용자 함께 조회). 보상 후보 계산의 입력
+     */
+    public List<AttendanceClosingSummary> getSummaries(Long closingId) {
+        return summaryRepository.findByClosingIdWithMember(closingId);
+    }
+
+    // 승인 등에서 쓰는 그 달의 활성 마감. 없으면 404 K005
+    public AttendanceClosing getActiveClosing(Long storeId, YearMonth month) {
+        return closingRepository.findActive(storeId, month.atDay(1))
+                .orElseThrow(() -> new BusinessException(ErrorCode.CLOSING_NOT_FOUND));
+    }
+
+    /** 근무 항목 1건을 집계 입력으로 (귀속일: 일정 시작일, 일정 외 근무는 출근일). 보상 진행 상황도 같은 계산을 쓴다 */
+    public static AttendanceTally.Item toTallyItem(WorkItemResponse item) {
         LocalDateTime attributed = item.scheduledStartAt() != null ? item.scheduledStartAt() : item.clockInAt();
         return new AttendanceTally.Item(attributed.toLocalDate(), item.scheduleId() != null,
                 item.attendanceId() != null, item.status(), item.late(), item.earlyLeave(), item.workMinutes());
@@ -158,8 +185,9 @@ public class AttendanceClosingService {
     private static ClosingMonthResponse response(YearMonth month, ClosingMonthResponse.Status status,
                                                  ClosingResponse closing, List<MemberSummaryResponse> summaries,
                                                  List<WorkItemResponse> blockers, List<ClosingResponse> history,
-                                                 boolean closable, boolean cancelable) {
+                                                 boolean closable, boolean cancelable,
+                                                 ClosingRewardChecker.RewardCounts rewards) {
         return new ClosingMonthResponse(month, month.atDay(1), month.atEndOfMonth(), status, closing, summaries,
-                blockers, history, closable, cancelable);
+                blockers, history, closable, cancelable, rewards);
     }
 }

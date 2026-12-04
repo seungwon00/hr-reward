@@ -142,6 +142,13 @@ public class StoreMemberService {
         return member;
     }
 
+    // 본인(userId)의 ACTIVE 직원 행 (잠그지 않음). storeAuth를 통과한 요청에서 쓴다
+    public StoreMember getActiveMemberOfUser(Long storeId, Long userId) {
+        return memberRepository.findByStoreIdAndUserId(storeId, userId)
+                .filter(m -> m.getStatus() == StoreMemberStatus.ACTIVE)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+    }
+
     // 이 매장 소속 직원(상태 무관). 다른 매장의 memberId면 404
     public StoreMember getMember(Long storeId, Long memberId) {
         return findMember(storeId, memberId);

@@ -1,5 +1,6 @@
 import { apiRequest } from '@/api/client';
 import type { WorkItem } from '@/api/attendance';
+import type { RewardCounts } from '@/api/reward';
 import type { MemberStatus } from '@/api/store';
 
 /** 활성 근태 마감 (달력 자물쇠 표시용). 월은 "YYYY-MM", 날짜는 "YYYY-MM-DD" (periodEnd 포함) */
@@ -49,7 +50,10 @@ export interface ClosingMonth {
   blockers: WorkItem[];
   history: ClosingRecord[];
   closable: boolean;
+  /** 마감됐고 보상이 한 건도 지급되지 않았을 때 */
   cancelable: boolean;
+  /** 마감된 달의 보상 후보 수 (그 외 null) */
+  rewards: RewardCounts | null;
 }
 
 const closingsPath = (storeId: number) => `/api/v1/stores/${storeId}/attendance-closings`;

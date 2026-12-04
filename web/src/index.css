@@ -126,6 +126,9 @@
     }
   body {
     @apply bg-background text-foreground;
+    /* 한글을 음절 단위가 아닌 어절 단위로 줄바꿈 ("아니에/요" 방지). 긴 영문·URL은 넘치지 않게 끊는다 */
+    word-break: keep-all;
+    overflow-wrap: break-word;
     }
   html {
     @apply font-sans;

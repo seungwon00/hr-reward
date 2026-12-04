@@ -64,6 +64,7 @@ public enum ErrorCode {
     ALREADY_CLOSED(HttpStatus.CONFLICT, "K003", "이미 마감된 기간입니다."),
     CLOSING_HAS_WORK_IN_PROGRESS(HttpStatus.CONFLICT, "K004", "출근 전이거나 근무 중인 일정이 있어 마감할 수 없습니다."),
     CLOSING_NOT_FOUND(HttpStatus.NOT_FOUND, "K005", "마감 기록을 찾을 수 없습니다."),
+    CLOSING_HAS_APPROVED_REWARD(HttpStatus.CONFLICT, "K006", "보상이 지급된 마감은 취소할 수 없습니다."),
 
     // Coupon
     COUPON_TEMPLATE_NOT_FOUND(HttpStatus.NOT_FOUND, "P001", "쿠폰 종류를 찾을 수 없습니다."),
@@ -73,7 +74,14 @@ public enum ErrorCode {
     COUPON_EXPIRED(HttpStatus.CONFLICT, "P005", "유효 기간이 지난 쿠폰입니다."),
     COUPON_CANCELLED(HttpStatus.CONFLICT, "P006", "지급이 취소된 쿠폰입니다."),
     COUPON_INVALID_RECIPIENT(HttpStatus.CONFLICT, "P007", "쿠폰을 받을 수 없는 직원입니다. 근무 중인 직원·매니저에게만, 본인 외의 사람에게 지급할 수 있습니다."),
-    COUPON_OWN_REDEMPTION(HttpStatus.CONFLICT, "P008", "본인이 받은 쿠폰은 직접 사용 처리할 수 없습니다. 다른 관리자에게 요청해 주세요.");
+    COUPON_OWN_REDEMPTION(HttpStatus.CONFLICT, "P008", "본인이 받은 쿠폰은 직접 사용 처리할 수 없습니다. 다른 관리자에게 요청해 주세요."),
+
+    // Reward
+    REWARD_RULE_NOT_FOUND(HttpStatus.NOT_FOUND, "R001", "보상 규칙을 찾을 수 없습니다."),
+    REWARD_CANDIDATE_NOT_FOUND(HttpStatus.NOT_FOUND, "R002", "보상 대상을 찾을 수 없습니다."),
+    REWARD_CANDIDATE_DECIDED(HttpStatus.CONFLICT, "R003", "이미 지급되었거나 무효가 된 보상 대상입니다."),
+    REWARD_RULE_INVALID(HttpStatus.BAD_REQUEST, "R004", "보상 규칙 조건이 올바르지 않습니다."),
+    REWARD_RULE_TYPE_NOT_CHANGEABLE(HttpStatus.CONFLICT, "R005", "보상 규칙의 유형은 바꿀 수 없습니다. 다른 유형은 새 규칙으로 만들어 주세요.");
 
     private final HttpStatus status;
     private final String code;

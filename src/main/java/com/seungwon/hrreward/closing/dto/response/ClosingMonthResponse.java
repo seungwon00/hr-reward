@@ -1,6 +1,7 @@
 package com.seungwon.hrreward.closing.dto.response;
 
 import com.seungwon.hrreward.attendance.dto.response.WorkItemResponse;
+import com.seungwon.hrreward.closing.service.ClosingRewardChecker;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -11,6 +12,8 @@ import java.util.List;
  * - summaries: CLOSED면 마감 스냅샷, 아니면 지금 기준 미리보기
  * - blockers: 마감을 막는 근무 (출근 전인데 일정이 안 끝났거나 근무 중). CLOSED면 비어 있다
  * - history: 이 달의 마감·취소 이력, 최신순
+ * - cancelable: 마감됐고 보상이 한 건도 지급되지 않았을 때
+ * - rewards: 마감된 달의 보상 후보 수 (그 외 null)
  */
 public record ClosingMonthResponse(
         YearMonth yearMonth,
@@ -22,7 +25,8 @@ public record ClosingMonthResponse(
         List<WorkItemResponse> blockers,
         List<ClosingResponse> history,
         boolean closable,
-        boolean cancelable
+        boolean cancelable,
+        ClosingRewardChecker.RewardCounts rewards
 ) {
 
     public enum Status {

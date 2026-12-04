@@ -8,6 +8,8 @@ import { CouponPolicyNotice, INPUT } from '@/components/coupon/coupon-shared';
 import { Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
+import { NumberFieldError, NumberInput } from '@/components/ui/number-input';
+import { useNumberField } from '@/lib/numberField';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
 const DEFAULT_VALID_DAYS = 30;
@@ -101,15 +103,16 @@ function TemplateForm({ storeId, template, onClose, onSaved }: {
   const handleError = useApiErrorHandler();
   const [name, setName] = useState(template?.name ?? '');
   const [description, setDescription] = useState(template?.description ?? '');
-  const [validDays, setValidDays] = useState(template?.validDays ?? DEFAULT_VALID_DAYS);
+  const validDays = useNumberField(template?.validDays ?? DEFAULT_VALID_DAYS, { min: 1, max: 365, unit: '일' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorView | null>(null);
 
   const submit = async () => {
+    if (validDays.value === null || validDays.error) return;
     setError(null);
     setBusy(true);
     try {
-      const input = { name, description, validDays };
+      const input = { name, description, validDays: validDays.value };
       await (template ? updateCouponTemplate(storeId, template.templateId, input) : createCouponTemplate(storeId, input));
       await onSaved();
     } catch (e) {
@@ -136,16 +139,15 @@ function TemplateForm({ storeId, template, onClose, onSaved }: {
       <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
         유효 기간 (발급일 포함 일수)
         <span className="flex items-center gap-2">
-          <input type="number" required min={1} max={365} value={validDays}
-            onChange={(e) => setValidDays(Math.floor(Number(e.target.value)))}
-            className={`${INPUT} w-28 tabular-nums text-foreground`} />
+          <NumberInput id="template-valid-days" field={validDays} className={`${INPUT} w-28 tabular-nums text-foreground`} />
           <span className="text-foreground">일</span>
         </span>
+        <NumberFieldError id="template-valid-days" field={validDays} />
       </label>
       {template && <p className="text-xs text-muted-foreground">수정 내용은 앞으로 지급하는 쿠폰에만 적용돼요.</p>}
       <FormError message={error?.message} details={error?.details} />
       <div className="flex gap-2">
-        <button type="submit" disabled={busy} className={buttonStyles.primarySmall}>{busy ? '저장 중...' : '저장'}</button>
+        <button type="submit" disabled={busy || validDays.error !== null} className={buttonStyles.primarySmall}>{busy ? '저장 중...' : '저장'}</button>
         <button type="button" disabled={busy} className={buttonStyles.secondary} onClick={onClose}>취소</button>
       </div>
     </form>

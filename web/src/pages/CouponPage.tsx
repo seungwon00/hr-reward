@@ -4,6 +4,7 @@ import { FORBIDDEN_MESSAGE } from '@/api/errorMessage';
 import { IssuePanel } from '@/components/coupon/issue-panel';
 import { IssuedPanel } from '@/components/coupon/issued-panel';
 import { MyCoupons } from '@/components/coupon/my-coupons';
+import { RewardRulePanel } from '@/components/coupon/reward-rule-panel';
 import { TemplatePanel } from '@/components/coupon/template-panel';
 import { StoreNav } from '@/components/store/store-nav';
 import { AppShell } from '@/components/ui/app-shell';
@@ -12,9 +13,9 @@ import { useCurrentUser } from '@/lib/currentUser';
 import { canManageStore, canUseWork } from '@/lib/storeRole';
 import { useMyStore } from '@/lib/useMyStore';
 
-type Tab = 'issued' | 'issue' | 'templates' | 'mine';
+type Tab = 'issued' | 'issue' | 'templates' | 'rules' | 'mine';
 
-// 쿠폰: 관리자는 지급 내역·쿠폰 지급·쿠폰 종류(+ 매니저는 내 쿠폰), 직원은 내 쿠폰만
+// 쿠폰: 관리자는 지급 내역·쿠폰 지급·쿠폰 종류·보상 규칙(+ 매니저는 내 쿠폰), 직원은 내 쿠폰만
 export default function CouponPage() {
   const storeId = Number(useParams().storeId);
   const { store, error } = useMyStore(storeId);
@@ -45,6 +46,7 @@ export default function CouponPage() {
     { key: 'issued', label: '지급 내역' },
     { key: 'issue', label: '쿠폰 지급' },
     { key: 'templates', label: '쿠폰 종류' },
+    { key: 'rules', label: '보상 규칙' },
     ...(store.role === 'MANAGER' ? [{ key: 'mine' as const, label: '내 쿠폰' }] : []),
   ];
   const tabBar = (
@@ -65,6 +67,7 @@ export default function CouponPage() {
       {tab === 'issued' && <IssuedPanel storeId={storeId} myUserId={me?.userId ?? null} tabs={tabBar} refreshKey={version} />}
       {tab === 'issue' && <IssuePanel storeId={storeId} tabs={tabBar} onIssued={() => setVersion((v) => v + 1)} />}
       {tab === 'templates' && <TemplatePanel storeId={storeId} tabs={tabBar} />}
+      {tab === 'rules' && <RewardRulePanel storeId={storeId} isOwner={store.role === 'OWNER'} tabs={tabBar} />}
       {tab === 'mine' && <MyCoupons storeId={storeId} extraTabs={tabBar} />}
     </>,
   );
