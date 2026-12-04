@@ -7,12 +7,14 @@ import {
 } from '@/api/reward';
 import { INPUT } from '@/components/coupon/coupon-shared';
 import { Panel } from '@/components/ui/app-shell';
+import { NumberFieldError, NumberInput } from '@/components/ui/number-input';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import { MAX_QUANTITY } from '@/lib/coupon';
 import {
   conditionLabel, couponLabel, DEFAULT_MIN_SCHEDULE_COUNT, DEFAULT_MIN_WORK_HOURS, RULE_TYPE_LABEL,
 } from '@/lib/reward';
+import { useNumberField } from '@/lib/numberField';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
 /**
@@ -132,8 +134,9 @@ function RuleForm({ storeId, rule, templates, onClose, onSaved }: {
   const handleError = useApiErrorHandler();
   const [type, setType] = useState<RewardRuleType>(rule?.type ?? 'PERFECT_ATTENDANCE');
   const [name, setName] = useState(rule?.name ?? '개근 보상');
-  const [minScheduleCount, setMinScheduleCount] = useState(rule?.minScheduleCount ?? DEFAULT_MIN_SCHEDULE_COUNT);
-  const [minWorkHours, setMinWorkHours] = useState(rule?.minWorkHours ?? DEFAULT_MIN_WORK_HOURS);
+  const minScheduleCount = useNumberField(rule?.minScheduleCount ?? DEFAULT_MIN_SCHEDULE_COUNT, { min: 1, max: 31, unit: '회' });
+  const minWorkHours = useNumberField(rule?.minWorkHours ?? DEFAULT_MIN_WORK_HOURS, { min: 1, max: 744, unit: '시간' });
+  const conditionField = type === 'PERFECT_ATTENDANCE' ? minScheduleCount : minWorkHours;
   const [templateId, setTemplateId] = useState(
     rule && templates.some((t) => t.templateId === rule.couponTemplateId) ? rule.couponTemplateId : templates[0]?.templateId ?? 0,
   );
@@ -150,12 +153,15 @@ function RuleForm({ storeId, rule, templates, onClose, onSaved }: {
   };
 
   const submit = async () => {
+    if (conditionField.error) return;
     setError(null);
     setBusy(true);
     try {
       const input = {
         type, name, couponTemplateId: templateId, quantity,
-        ...(type === 'PERFECT_ATTENDANCE' ? { minScheduleCount } : { minWorkHours }),
+        ...(type === 'PERFECT_ATTENDANCE'
+          ? { minScheduleCount: minScheduleCount.value ?? undefined }
+          : { minWorkHours: minWorkHours.value ?? undefined }),
       };
       await (rule ? updateRewardRule(storeId, rule.ruleId, input) : createRewardRule(storeId, input));
       await onSaved();
@@ -195,20 +201,20 @@ function RuleForm({ storeId, rule, templates, onClose, onSaved }: {
         <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
           조건: 지각·조퇴·결근·미퇴근 0회 + 이번 달 일정
           <span className="flex items-center gap-2 text-foreground">
-            <input type="number" required min={1} max={31} value={minScheduleCount}
-              onChange={(e) => setMinScheduleCount(Math.floor(Number(e.target.value)))} className={`${INPUT} w-24 tabular-nums`} />
+            <NumberInput id="rule-min-schedule-count" field={minScheduleCount} className={`${INPUT} w-24 tabular-nums`} />
             회 이상
           </span>
+          <NumberFieldError id="rule-min-schedule-count" field={minScheduleCount} />
           <span className="text-xs font-normal">일정이 너무 적은 사람이 개근으로 잡히지 않게 최소 일정 수를 정해요.</span>
         </label>
       ) : (
         <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
           조건: 이번 달 실근무 (휴게 제외)
           <span className="flex items-center gap-2 text-foreground">
-            <input type="number" required min={1} max={744} value={minWorkHours}
-              onChange={(e) => setMinWorkHours(Math.floor(Number(e.target.value)))} className={`${INPUT} w-24 tabular-nums`} />
+            <NumberInput id="rule-min-work-hours" field={minWorkHours} className={`${INPUT} w-24 tabular-nums`} />
             시간 이상
           </span>
+          <NumberFieldError id="rule-min-work-hours" field={minWorkHours} />
         </label>
       )}
       <div className="flex flex-wrap gap-3">
@@ -228,7 +234,7 @@ function RuleForm({ storeId, rule, templates, onClose, onSaved }: {
       {rule && <p className="text-xs text-muted-foreground">수정 내용은 다음 마감부터 반영돼요. 이미 계산된 대상은 그대로예요.</p>}
       <FormError message={error?.message} details={error?.details} />
       <div className="flex gap-2">
-        <button type="submit" disabled={busy || templateId === 0} className={buttonStyles.primarySmall}>{busy ? '저장 중...' : '저장'}</button>
+        <button type="submit" disabled={busy || templateId === 0 || conditionField.error !== null} className={buttonStyles.primarySmall}>{busy ? '저장 중...' : '저장'}</button>
         <button type="button" disabled={busy} className={buttonStyles.secondary} onClick={onClose}>취소</button>
       </div>
     </form>

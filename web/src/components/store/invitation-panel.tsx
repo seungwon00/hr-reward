@@ -8,6 +8,8 @@ import {
 import { Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError, GlassInputWrapper } from '@/components/ui/auth-shared';
+import { NumberFieldError, NumberInput } from '@/components/ui/number-input';
+import { useNumberField } from '@/lib/numberField';
 import { remainingLabel } from '@/lib/time';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
@@ -68,16 +70,6 @@ export function InvitationPanel({ storeId }: { storeId: number }) {
   // 같은 설정(최대 사용 횟수)으로 바로 재발급. 유효 기간은 기본 7일
   const handleQuickIssue = () =>
     issue({ maxUses: invitation?.maxUses ?? null, expiresInDays: DEFAULT_EXPIRES_IN_DAYS });
-
-  const handleIssueWithSettings = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    const maxUses = String(formData.get('maxUses') ?? '').trim();
-    issue({
-      maxUses: maxUses === '' ? null : Number(maxUses),
-      expiresInDays: Number(formData.get('expiresInDays') ?? DEFAULT_EXPIRES_IN_DAYS),
-    });
-  };
 
   const handleRevoke = () => {
     if (!window.confirm(REVOKE_CONFIRM)) return;
@@ -148,33 +140,58 @@ export function InvitationPanel({ storeId }: { storeId: number }) {
         )}
 
         {showSettings && (
-          <form onSubmit={handleIssueWithSettings} className="flex flex-col gap-4 rounded-2xl border border-border p-4">
-            <div className="flex flex-wrap gap-3">
-              <label className="flex flex-col gap-1 text-sm text-muted-foreground">
-                최대 사용 횟수
-                <GlassInputWrapper>
-                  <input name="maxUses" type="number" min={1} max={1000} placeholder="무제한"
-                    defaultValue={invitation?.maxUses ?? undefined}
-                    className="w-32 bg-transparent p-3 text-sm text-foreground rounded-2xl focus:outline-none" />
-                </GlassInputWrapper>
-              </label>
-              <label className="flex flex-col gap-1 text-sm text-muted-foreground">
-                유효 기간(일)
-                <GlassInputWrapper>
-                  <input name="expiresInDays" type="number" min={1} max={30} defaultValue={DEFAULT_EXPIRES_IN_DAYS} required
-                    className="w-24 bg-transparent p-3 text-sm text-foreground rounded-2xl focus:outline-none" />
-                </GlassInputWrapper>
-              </label>
-            </div>
-            <div className="flex gap-2">
-              <button type="submit" disabled={busy} className={`${buttonStyles.primary} text-sm`}>이 설정으로 {verb}</button>
-              <button type="button" onClick={() => setShowSettings(false)} className={buttonStyles.secondary}>취소</button>
-            </div>
-          </form>
+          <IssueSettingsForm initialMaxUses={invitation?.maxUses ?? null} verb={verb} busy={busy}
+            onIssue={issue} onCancel={() => setShowSettings(false)} />
         )}
 
         <FormError message={error?.message} details={error?.details} />
       </div>
     </Panel>
+  );
+}
+
+// 최대 사용 횟수는 비우면 무제한. 펼칠 때마다 새로 그려서 현재 코드의 설정으로 시작한다
+function IssueSettingsForm({ initialMaxUses, verb, busy, onIssue, onCancel }: {
+  initialMaxUses: number | null;
+  verb: string;
+  busy: boolean;
+  onIssue: (request: InvitationIssueRequest) => void;
+  onCancel: () => void;
+}) {
+  const maxUses = useNumberField(initialMaxUses, { min: 1, max: 1000, optional: true, unit: '회' });
+  const expiresInDays = useNumberField(DEFAULT_EXPIRES_IN_DAYS, { min: 1, max: 30, unit: '일' });
+  const invalid = maxUses.error !== null || expiresInDays.error !== null;
+
+  const submit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (invalid || expiresInDays.value === null) return;
+    onIssue({ maxUses: maxUses.value, expiresInDays: expiresInDays.value });
+  };
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4 rounded-2xl border border-border p-4">
+      <div className="flex flex-wrap gap-3">
+        <label className="flex flex-col gap-1 text-sm text-muted-foreground">
+          최대 사용 횟수
+          <GlassInputWrapper>
+            <NumberInput id="invitation-max-uses" name="maxUses" field={maxUses} placeholder="무제한"
+              className="w-32 bg-transparent p-3 text-sm text-foreground rounded-2xl focus:outline-none" />
+          </GlassInputWrapper>
+          <NumberFieldError id="invitation-max-uses" field={maxUses} />
+        </label>
+        <label className="flex flex-col gap-1 text-sm text-muted-foreground">
+          유효 기간(일)
+          <GlassInputWrapper>
+            <NumberInput id="invitation-expires-in-days" name="expiresInDays" field={expiresInDays}
+              className="w-24 bg-transparent p-3 text-sm text-foreground rounded-2xl focus:outline-none" />
+          </GlassInputWrapper>
+          <NumberFieldError id="invitation-expires-in-days" field={expiresInDays} />
+        </label>
+      </div>
+      <div className="flex gap-2">
+        <button type="submit" disabled={busy || invalid} className={`${buttonStyles.primary} text-sm`}>이 설정으로 {verb}</button>
+        <button type="button" onClick={onCancel} className={buttonStyles.secondary}>취소</button>
+      </div>
+    </form>
   );
 }

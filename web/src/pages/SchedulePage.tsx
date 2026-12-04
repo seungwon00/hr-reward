@@ -12,12 +12,14 @@ import { StoreNav } from '@/components/store/store-nav';
 import { AppShell, Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
+import { NumberFieldError, NumberInput } from '@/components/ui/number-input';
 import {
   addDays, breakLabel, businessDate, dayLabel, hoursLabel, isBreakBelowLegalMinimum, isWeeklyHolidayAllowanceEligible,
   legalMinimumBreakMinutes, requiredBreakForWork, scheduleLabel, seoulToday, shiftMinutes, shiftTimes, toShiftRange, weekDates, weekStartOf,
 } from '@/lib/schedule';
 import { monthLabel } from '@/lib/calendar';
 import { isClosedDate } from '@/lib/closing';
+import { useNumberField } from '@/lib/numberField';
 import {
   boardRange, clampWeeks, expandedWeekStarts, maxExpandWeeks, monthOfWeek, monthWorkMinutes, nearestWeekCount,
   readExpandedWeeks, weekWorkMinutes, writeExpandedWeeks,
@@ -535,17 +537,20 @@ function ScheduleEditor({ storeId, editing, rows, dates, defaultDate, onClose, o
   });
   const [start, setStart] = useState(initial.start);
   const [end, setEnd] = useState(initial.end);
-  // null이면 근무 길이에 따른 법정 최소 휴게시간을 따라간다. 직접 입력하거나 기존 근무를 수정할 때는 그 값을 유지
-  const [manualBreak, setManualBreak] = useState<number | null>(
-    editing.mode === 'edit' ? editing.schedule.breakMinutes : null,
-  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorView | null>(null);
   const overnight = end <= start;
   const range = toShiftRange(date, start, end);
   const length = shiftMinutes(range.startAt, range.endAt);
   const legalMinimum = legalMinimumBreakMinutes(length);
-  const breakMinutes = manualBreak ?? legalMinimum;
+  // 휴게시간은 근무 길이보다 짧아야 한다 (서버와 같은 규칙)
+  const typedBreak = useNumberField(editing.mode === 'edit' ? editing.schedule.breakMinutes : legalMinimum,
+    { min: 0, max: Math.max(0, length - 1), unit: '분' });
+  // 새 근무에서 직접 고치지 않았으면 근무 길이에 따른 법정 최소 휴게시간을 따라간다. 기존 근무 수정은 그 값을 유지
+  const breakField = editing.mode !== 'edit' && !typedBreak.edited
+    ? { ...typedBreak, text: String(legalMinimum), value: legalMinimum, error: null }
+    : typedBreak;
+  const breakMinutes = breakField.value ?? 0;
   // 실근무(근무 길이 - 휴게) 기준으로 판정. 예: 09:00~17:00에 휴게 30분이면 실근무 7.5시간이라 적법
   const belowLegal = isBreakBelowLegalMinimum(length, breakMinutes);
 
@@ -562,6 +567,7 @@ function ScheduleEditor({ storeId, editing, rows, dates, defaultDate, onClose, o
   };
 
   const save = () => {
+    if (breakField.error) return;
     const input = { ...range, breakMinutes };
     return run(() => editing.mode === 'edit'
       ? updateSchedule(storeId, editing.schedule.scheduleId, input)
@@ -598,26 +604,26 @@ function ScheduleEditor({ storeId, editing, rows, dates, defaultDate, onClose, o
         <div className="flex flex-col gap-1">
           <label htmlFor="shift-break" className="text-sm font-medium text-muted-foreground">휴게시간 (분)</label>
           <div className="flex items-center gap-3">
-            <input id="shift-break" type="number" min={0} step={5} required value={breakMinutes}
-              onChange={(e) => setManualBreak(e.target.value === '' ? 0 : Math.max(0, Math.floor(Number(e.target.value))))}
+            <NumberInput id="shift-break" field={breakField}
               className="w-24 rounded-2xl border border-border bg-foreground/5 px-3 py-2.5 text-sm tabular-nums focus:border-violet-400/70 focus:outline-none" />
             <span data-testid="work-time" className="text-sm text-muted-foreground">
               실근무 <span className="font-medium text-foreground">{hoursLabel(Math.max(0, length - breakMinutes))}</span>
             </span>
           </div>
+          <NumberFieldError id="shift-break" field={breakField} />
         </div>
-        {belowLegal && (
+        {belowLegal && !breakField.error && (
           <p role="alert" className="rounded-2xl bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400">
             실근무 {hoursLabel(length - breakMinutes)}에는 휴게 {hoursLabel(requiredBreakForWork(length - breakMinutes))} 이상이 필요해요
             (근로기준법 제54조: 실근무 4시간 이상 30분, 8시간 이상 1시간). 저장은 할 수 있어요.
-            <button type="button" className="ml-1 font-medium underline" onClick={() => setManualBreak(legalMinimum)}>
+            <button type="button" className="ml-1 font-medium underline" onClick={() => typedBreak.set(legalMinimum)}>
               {hoursLabel(legalMinimum)}로 맞추기
             </button>
           </p>
         )}
         <FormError message={error?.message} details={error?.details} />
         <div className="flex flex-wrap gap-2">
-          <button type="submit" disabled={busy} className={buttonStyles.primarySmall}>{busy ? '저장 중...' : '저장'}</button>
+          <button type="submit" disabled={busy || breakField.error !== null} className={buttonStyles.primarySmall}>{busy ? '저장 중...' : '저장'}</button>
           {editing.mode === 'edit' && (
             <button type="button" disabled={busy} className={buttonStyles.danger} onClick={remove}>삭제</button>
           )}
