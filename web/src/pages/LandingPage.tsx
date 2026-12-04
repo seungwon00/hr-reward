@@ -77,13 +77,52 @@ const STEPS = [
   { title: '쿠폰 지급', body: '승인하면 직원 쿠폰함에 바로 들어가요.' },
 ];
 
-const PLAN_FEATURES = [
-  '근무표 · 주휴 대상 자동 표시',
-  '출퇴근 기록 · 지각·조퇴 자동 판정',
-  '월 근태 마감',
-  '보상 규칙 · 대상자 자동 계산',
-  '쿠폰 지급 · 직원 쿠폰함',
-  '초대 코드로 직원 초대 · 매니저 권한',
+// 정식 출시 후 요금(안). 결제 기능은 없고 모든 버튼은 시작하기(회원가입)로 간다.
+// soon: 아직 없는 기능. 있는 것처럼 보이지 않게 회색 "준비 중" 배지를 붙인다
+type PlanFeature = { label: string; soon?: boolean };
+const PLANS: {
+  name: string;
+  price: string;
+  period?: string;
+  note: string;
+  recommended?: boolean;
+  features: PlanFeature[];
+}[] = [
+  {
+    name: '무료',
+    price: '0원',
+    note: '작은 매장이 시작하기 좋아요',
+    features: [
+      { label: '직원 5명까지' },
+      { label: '근무표 · 주휴 대상 자동 표시' },
+      { label: '출퇴근 기록 · 지각·조퇴 자동 판정' },
+      { label: '월 근태 마감' },
+      { label: '보상 규칙 1개' },
+      { label: '쿠폰 지급 · 직원 쿠폰함' },
+    ],
+  },
+  {
+    name: '프로',
+    price: '9,900원',
+    period: '/ 월',
+    note: '매장당',
+    features: [
+      { label: '무료의 모든 기능 +' },
+      { label: '직원 수 무제한' },
+      { label: '보상 규칙 무제한' },
+      { label: '출퇴근 수정 요청·승인', soon: true },
+      { label: '근태 엑셀 내보내기', soon: true },
+      { label: '매장 여러 개 관리' },
+    ],
+  },
+  {
+    name: '프로 연간',
+    price: '99,000원',
+    period: '/ 년',
+    note: '매장당 · 월 8,250원꼴 · 2개월 무료',
+    recommended: true,
+    features: [{ label: '프로 월간과 기능 동일' }],
+  },
 ];
 
 const FAQS = [
@@ -232,29 +271,50 @@ export default function LandingPage() {
           </div>
         </Section>
 
-        {/* 요금 */}
-        <Section id="pricing" eyebrow="요금" title="베타 기간에는 무료예요" tinted>
-          <Reveal className="mx-auto max-w-md">
-            <div className="flex flex-col gap-6 rounded-3xl border border-violet-300 bg-background p-8 shadow-xl shadow-violet-500/10 dark:border-violet-800">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-semibold">베타</h3>
-                <span className="rounded-full bg-violet-500/10 px-2.5 py-0.5 text-xs font-medium text-violet-700 dark:text-violet-300">모든 기능</span>
-              </div>
-              <p>
-                <span className="text-5xl font-semibold tracking-tight">0원</span>
-                <span className="ml-2 text-muted-foreground">베타 기간 동안</span>
-              </p>
-              <ul className="flex flex-col gap-2.5">
-                {PLAN_FEATURES.map((f) => (
-                  <li key={f} className="flex items-start gap-2 text-sm">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" /> {f}
-                  </li>
-                ))}
-              </ul>
-              <StartButton {...cta} className="justify-center py-3" />
-              <p className="text-center text-xs text-muted-foreground">카드 등록 필요 없음</p>
-            </div>
-          </Reveal>
+        {/* 요금: 정식 출시 후 요금(안)을 카드 3개로 나란히. 토글 없이 월간·연간을 한눈에 비교하고, 모바일에서는 세로로 쌓인다 */}
+        <Section id="pricing" eyebrow="요금" title="베타 기간에는 모든 기능이 무료예요"
+          description="정식 출시 후 적용될 요금이에요." tinted>
+          <div className="mx-auto grid w-full max-w-5xl items-stretch gap-4 md:grid-cols-3">
+            {PLANS.map((plan, i) => (
+              <Reveal key={plan.name} delay={i * 100} className="h-full">
+                <div className={`relative flex h-full flex-col gap-6 rounded-3xl border bg-background p-7 ${
+                  plan.recommended
+                    ? 'border-violet-400 shadow-xl shadow-violet-500/10 dark:border-violet-700'
+                    : 'border-border'
+                }`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-lg font-semibold">{plan.name}</h3>
+                    {plan.recommended && (
+                      <span className="rounded-full bg-gradient-to-r from-violet-600 to-sky-500 px-2.5 py-0.5 text-xs font-medium text-white">추천</span>
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <p>
+                      <span className="text-4xl font-semibold tracking-tight">{plan.price}</span>
+                      {plan.period && <span className="ml-1.5 text-muted-foreground">{plan.period}</span>}
+                    </p>
+                    <p className="text-sm text-muted-foreground">{plan.note}</p>
+                  </div>
+                  <ul className="flex flex-col gap-2.5">
+                    {plan.features.map((f) => (
+                      <li key={f.label} className={`flex items-start gap-2 text-sm ${f.soon ? 'text-muted-foreground' : ''}`}>
+                        {f.soon
+                          ? <Clock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                          : <Check className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" />}
+                        <span>
+                          {f.label}
+                          {f.soon && (
+                            <span className="ml-1.5 whitespace-nowrap rounded-full bg-foreground/5 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">준비 중</span>
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <StartButton {...cta} className="mt-auto justify-center py-3" />
+                </div>
+              </Reveal>
+            ))}
+          </div>
         </Section>
 
         {/* FAQ */}
