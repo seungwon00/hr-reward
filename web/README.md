@@ -4,13 +4,19 @@
 
 | 이름 | 설명 | 로컬 예시 |
 | --- | --- | --- |
-| `VITE_API_BASE_URL` | 백엔드 API 기본 주소 | `http://localhost:8080` |
+| `VITE_API_BASE_URL` | 백엔드 API 기본 주소. 개발 모드에서는 비워도 된다 | (비움) |
 
-`web/.env.development.local` 파일(Git 제외)에 아래처럼 적고 `npm run dev`를 실행한다.
+개발 모드(`npm run dev`)에서 `VITE_API_BASE_URL`이 비어 있으면 API를 같은 주소의 `/api`로 부르고,
+Vite 개발 서버 프록시(`vite.config.ts`의 `server.proxy`)가 `http://localhost:8080`으로 넘긴다.
+브라우저 입장에서는 같은 출처라 CORS 설정 없이 동작한다.
+
+백엔드를 다른 주소로 직접 부르고 싶을 때만 `web/.env.development.local` 파일(Git 제외)에 적는다.
 
 ```
 VITE_API_BASE_URL=http://localhost:8080
 ```
+
+배포 빌드에서는 `VITE_API_BASE_URL`이 꼭 있어야 한다 (비어 있으면 요청 시 오류).
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 

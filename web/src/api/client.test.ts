@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login, logout } from '@/api/auth';
-import { ApiError, apiRequest } from '@/api/client';
+import { ApiError, apiRequest, resolveBaseUrl } from '@/api/client';
 import { tokenStore } from '@/api/tokenStore';
 import { currentUserStore } from '@/lib/currentUser';
 import { stubWebStorage } from '@/test/memoryStorage';
@@ -40,6 +40,35 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+});
+
+describe('API 기본 주소', () => {
+  it('값이 있으면 그 주소를 쓰고 끝의 / 는 뗀다', () => {
+    expect(resolveBaseUrl('http://localhost:8080/', true)).toBe('http://localhost:8080');
+    expect(resolveBaseUrl('https://api.example.com', false)).toBe('https://api.example.com');
+  });
+
+  it('비어 있으면 개발 모드에서는 같은 주소(상대 경로)를 쓴다', () => {
+    expect(resolveBaseUrl(undefined, true)).toBe('');
+    expect(resolveBaseUrl('', true)).toBe('');
+    expect(resolveBaseUrl('  ', true)).toBe('');
+  });
+
+  it('배포 빌드에서 비어 있으면 설정 누락으로 오류', () => {
+    expect(() => resolveBaseUrl(undefined, false)).toThrow('VITE_API_BASE_URL');
+    expect(() => resolveBaseUrl('', false)).toThrow('VITE_API_BASE_URL');
+  });
+
+  it('개발 모드에서 값을 비우면 /api 상대 경로로 요청한다 (Vite 프록시가 백엔드로 넘김)', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', '');
+    vi.stubEnv('DEV', true);
+    const fetchMock = vi.fn((_url: string, _init: RequestInit) => json(200, { ok: true }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await apiRequest('/api/v1/me');
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/me');
+  });
 });
 
 describe('apiRequest', () => {
