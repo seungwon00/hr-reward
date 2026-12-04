@@ -346,9 +346,9 @@ const MARQUEE_PX_PER_SECOND = 15;
 
 /**
  * 기능 키워드가 흘러가는 띠.
- * - 단위: "근무표 • 출퇴근 • … • 개근 보상" 6개. 키워드와 점이 각각 같은 좌우 padding(간격의 절반)을 가져서
- *   키워드↔점 간격이 어디서나 같다. 마지막 "개근 보상" 뒤에는 점 대신 빈 칸(index.css --marquee-unit-gap)을 둬서
- *   다음 단위의 "근무표"가 나오기 전에 한 박자 쉰다.
+ * - 단위: "• 근무표 • 출퇴근 • … • 개근 보상" 6개. 키워드와 점이 각각 같은 좌우 padding(간격의 절반)을 가져서
+ *   키워드↔점 간격이 어디서나 같다. 마지막 "개근 보상" 뒤에는 빈 칸(index.css --marquee-unit-gap)을 둬서
+ *   다음 단위의 "• 근무표"가 나오기 전에 한 박자 쉰다.
  * - 줄: 단위를 화면 너비 이상이 될 때까지 반복한다. 단위를 늘이거나(min-width·justify) gap을 쓰지 않아서
  *   이음새에도 빈 공간이 생기지 않는다.
  * - 같은 줄 두 개를 이어 붙이고 트랙을 -50%(줄 하나)만큼 흘린 뒤 처음으로 돌아가 끊김 없이 반복한다.
@@ -386,21 +386,18 @@ function KeywordBand() {
       {Array.from({ length: layout.repeat }, (_, r) => (
         <div key={r} ref={!copy && r === 0 ? unitRef : undefined}
           className={`marquee-unit flex shrink-0 items-center ${r > 0 ? 'marquee-repeat' : ''}`}>
-          {/* 키워드와 뒤의 점을 묶어 두면 줄바꿈(움직임 줄이기)할 때 점이 줄 맨 앞으로 떨어지지 않는다.
+          {/* 점을 뒤의 키워드와 묶어 두면 줄바꿈(움직임 줄이기)할 때 "• 근무표"처럼 함께 넘어간다.
               묶음 자체에는 여백이 없고 간격은 키워드·점의 padding이 만든다 */}
-          {KEYWORDS.map((k, i) => (
+          {KEYWORDS.map((k) => (
             <span key={k} className="flex shrink-0 items-center">
+              <span className="marquee-sep flex items-center">
+                <span className="h-1 w-1 rounded-full bg-violet-400/60 dark:bg-violet-400/40" />
+              </span>
               <span className="marquee-word whitespace-nowrap text-base font-medium text-muted-foreground md:text-lg">{k}</span>
-              {i < KEYWORDS.length - 1 ? (
-                <span className="marquee-sep flex items-center">
-                  <span className="h-1 w-1 rounded-full bg-violet-400/60 dark:bg-violet-400/40" />
-                </span>
-              ) : (
-                // 마지막 키워드 뒤에는 점 대신 빈 칸을 둬서 다음 단위가 나오기 전에 한 박자 쉰다
-                <span className="marquee-sep marquee-unit-end invisible flex items-center"><span /></span>
-              )}
             </span>
           ))}
+          {/* 마지막 "개근 보상" 뒤에는 빈 칸을 둬서 다음 단위가 나오기 전에 한 박자 쉰다 */}
+          <span className="marquee-sep marquee-unit-end invisible flex items-center"><span /></span>
         </div>
       ))}
     </div>

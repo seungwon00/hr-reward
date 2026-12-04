@@ -232,10 +232,10 @@
 }
 
 .marquee {
-  /* 키워드↔점, 점↔다음 키워드 간격 (처음 1.5rem의 2배). 2560px에서 보이는 구간에 키워드 9~10개 */
-  --marquee-gap: 3rem;
-  /* "개근 보상" 뒤 빈 칸. 앞뒤 간격(48px씩)과 합쳐 다음 "근무표"까지 288px (보통 간격 100px의 약 3배) */
-  --marquee-unit-gap: 12rem;
+  /* 점↔키워드 간격 */
+  --marquee-gap: 2rem;
+  /* "개근 보상" 뒤 빈 칸. 앞뒤 간격(32px씩)과 합쳐 다음 "• 근무표"의 점까지 320px */
+  --marquee-unit-gap: 16rem;
 }
 
 .marquee-unit-end > span {
