@@ -133,6 +133,8 @@ const FAQS = [
 export default function LandingPage() {
   const loggedIn = isLoggedIn();
   const cta = startCta(loggedIn);
+  // 요금 카드 버튼: 로그인 전에는 카드별 문구로 회원가입, 로그인 후에는 "내 매장으로"
+  const planCta = (label: string) => (loggedIn ? cta : { label, to: cta.to });
 
   // 다른 화면에서 /#faq처럼 들어오면 그 섹션으로
   useEffect(() => {
@@ -259,19 +261,22 @@ export default function LandingPage() {
           <div className="mx-auto grid w-full max-w-md items-stretch gap-5 xl:max-w-none xl:grid-cols-3">
             <Reveal className="order-3 h-full xl:order-1">
               <PlanCard name="무료" tagline="작은 매장이 시작하기 좋아요" price="0원" features={FREE_FEATURES}
-                button={<StartButton {...cta} variant="outline" className="mt-auto justify-center py-3" />} />
+                button={<StartButton {...planCta('무료로 시작하기')} variant="outline" className="justify-center py-3" />}
+                buttonNote="카드 등록 필요 없음" />
             </Reveal>
             <Reveal delay={100} className="order-2 h-full">
               <PlanCard name="프로 월간" tagline="부담 없이 한 달씩" price="9,900원" period="/ 월" note="매장당"
                 subnote="언제든 해지 가능" features={PRO_FEATURES} highlight
-                button={<StartButton {...cta} className="mt-auto justify-center py-3" />} />
+                button={<StartButton {...planCta('프로 시작하기')} className="justify-center border border-transparent py-3" />}
+                buttonNote="베타 기간에는 무료예요" />
             </Reveal>
             <Reveal delay={200} className="order-1 h-full xl:order-3">
               <div className="h-full rounded-3xl bg-gradient-to-br from-violet-500 to-sky-400 p-[1.5px] shadow-xl shadow-violet-500/15">
                 <PlanCard name="프로 연간" tagline="직원이 늘어도 보상까지 자동으로" recommended featured highlight
                   price="99,000원" period="/ 년" priceBadge="2개월 무료" note="매장당 · 월 8,250원꼴"
                   features={PRO_FEATURES}
-                  button={<StartButton {...cta} variant="gradient" className="mt-auto justify-center py-3" />} />
+                  button={<StartButton {...planCta('프로 연간으로 시작하기')} variant="gradient" className="justify-center border border-transparent py-3" />}
+                  buttonNote="베타 기간에는 무료예요" />
               </div>
             </Reveal>
           </div>
@@ -340,7 +345,7 @@ export default function LandingPage() {
 
 function PlanCard({
   name, tagline, price, period, priceBadge, note, subnote, recommended = false, featured = false, highlight = false,
-  features, button,
+  features, button, buttonNote,
 }: {
   name: string;
   tagline: string;
@@ -358,6 +363,8 @@ function PlanCard({
   highlight?: boolean;
   features: PlanFeature[];
   button: React.ReactNode;
+  /** 버튼 아래 작은 안내 ("카드 등록 필요 없음") */
+  buttonNote: string;
 }) {
   return (
     <div className={`flex h-full flex-col gap-6 bg-background p-7 md:p-8 ${
@@ -401,7 +408,11 @@ function PlanCard({
           </li>
         ))}
       </ul>
-      {button}
+      {/* mt-auto: 버튼과 안내를 카드 맨 아래로 내려 세 카드의 높이를 맞춘다 */}
+      <div className="mt-auto flex flex-col gap-2">
+        {button}
+        <p className="text-center text-xs text-muted-foreground">{buttonNote}</p>
+      </div>
     </div>
   );
 }
