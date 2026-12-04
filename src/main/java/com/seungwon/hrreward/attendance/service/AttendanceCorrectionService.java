@@ -58,7 +58,7 @@ import java.util.stream.Collectors;
  * <p>누가 하느냐에 따른 처리
  * <ul>
  *   <li>OWNER: 본인·다른 직원 기록 모두 바로 반영</li>
- *   <li>MANAGER: 다른 직원 기록은 바로 반영, 본인 기록은 직원과 같은 규칙</li>
+ *   <li>MANAGER: 다른 직원 기록은 바로 반영(사장님 기록은 403), 본인 기록은 직원과 같은 규칙</li>
  *   <li>직원(과 매니저 본인 기록): 매장 모드가 승인 후 반영이거나, 사장님·매니저가 확인한 기록이면 승인 요청</li>
  * </ul>
  *
@@ -97,7 +97,7 @@ public class AttendanceCorrectionService {
         if (!own && actor.role() == StoreRole.EMPLOYEE) {
             throw new BusinessException(ErrorCode.ATTENDANCE_RECORD_NOT_FOUND);
         }
-        lockMember(storeId, ownerId);
+        requireNotOwnerOfManager(actor, lockMember(storeId, ownerId));
         AttendanceRecord record = findActiveRecord(storeId, recordId);
         LocalDateTime now = LocalDateTime.now(clock);
 
@@ -146,6 +146,7 @@ public class AttendanceCorrectionService {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
         StoreMember member = lockMember(storeId, targetId);
+        requireNotOwnerOfManager(actor, member);
         // 퇴사한 직원의 지난 근무는 관리자가 추가할 수 있다. 가입 신청 중·거절된 직원은 근무가 없다
         if (member.getStatus() != StoreMemberStatus.ACTIVE && member.getStatus() != StoreMemberStatus.LEFT) {
             throw new BusinessException(ErrorCode.INVALID_MEMBER_STATUS);
@@ -192,7 +193,7 @@ public class AttendanceCorrectionService {
         Long ownerId = recordRepository.findActiveMemberId(recordId, storeId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.ATTENDANCE_RECORD_NOT_FOUND));
         boolean own = ownerId.equals(actor.memberId());
-        lockMember(storeId, ownerId);
+        requireNotOwnerOfManager(actor, lockMember(storeId, ownerId));
         AttendanceRecord record = findActiveRecord(storeId, recordId);
         LocalDateTime now = LocalDateTime.now(clock);
 
@@ -381,6 +382,13 @@ public class AttendanceCorrectionService {
         return store.getAttendanceCorrectionMode() == AttendanceCorrectionMode.APPROVAL
                 ? CorrectionPendingReason.APPROVAL_MODE
                 : null;
+    }
+
+    // 매니저는 사장님 기록을 고치거나 되돌리거나 대신 추가할 수 없다 (매니저끼리는 된다)
+    private static void requireNotOwnerOfManager(StoreMemberService.Actor actor, StoreMember target) {
+        if (actor.role() == StoreRole.MANAGER && target.getRole() == StoreRole.OWNER) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
     }
 
     private StoreMember lockMember(Long storeId, Long memberId) {

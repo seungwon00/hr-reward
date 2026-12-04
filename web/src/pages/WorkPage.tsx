@@ -53,7 +53,8 @@ function WorkContent({ storeId, canEditSchedules, showRewards }: {
     <>
       <TodayCard storeId={storeId} onChanged={() => setVersion((v) => v + 1)} />
       {showRewards && <RewardProgressCard storeId={storeId} refreshKey={version} />}
-      <MySchedulePanel storeId={storeId} canEditSchedules={canEditSchedules} refreshKey={version} />
+      <MySchedulePanel storeId={storeId} canEditSchedules={canEditSchedules} refreshKey={version}
+        onChanged={() => setVersion((v) => v + 1)} />
       <MyRecordsPanel key={version} storeId={storeId} />
     </>
   );
@@ -67,10 +68,11 @@ const VIEWS: { key: ScheduleView; label: string }[] = [
 ];
 
 // 내 근무 일정: 달력(기본) / 목록 전환
-function MySchedulePanel({ storeId, canEditSchedules, refreshKey }: {
+function MySchedulePanel({ storeId, canEditSchedules, refreshKey, onChanged }: {
   storeId: number;
   canEditSchedules: boolean;
   refreshKey: number;
+  onChanged: () => void;
 }) {
   const [view, setView] = useState<ScheduleView>('calendar');
   const tabs = (
@@ -88,7 +90,7 @@ function MySchedulePanel({ storeId, canEditSchedules, refreshKey }: {
   return (
     <Panel title="내 근무 일정" action={tabs}>
       {view === 'calendar'
-        ? <WorkCalendar storeId={storeId} refreshKey={refreshKey} />
+        ? <WorkCalendar storeId={storeId} refreshKey={refreshKey} onChanged={onChanged} />
         : <MyScheduleList key={refreshKey} storeId={storeId} canEditSchedules={canEditSchedules} />}
     </Panel>
   );

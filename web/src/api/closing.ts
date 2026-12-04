@@ -1,7 +1,7 @@
 import { apiRequest } from '@/api/client';
-import type { WorkItem } from '@/api/attendance';
+import type { AttendanceSource, CorrectionReason, WorkItem } from '@/api/attendance';
 import type { RewardCounts } from '@/api/reward';
-import type { MemberStatus } from '@/api/store';
+import type { MemberStatus, StoreRole } from '@/api/store';
 
 /** 활성 근태 마감 (달력 자물쇠 표시용). 월은 "YYYY-MM", 날짜는 "YYYY-MM-DD" (periodEnd 포함) */
 export interface ClosedPeriod {
@@ -54,6 +54,31 @@ export interface ClosingMonth {
   cancelable: boolean;
   /** 마감된 달의 보상 후보 수 (그 외 null) */
   rewards: RewardCounts | null;
+  /** 수정된 기록 (마감 전 달만, 마감된 달은 빈 목록) */
+  corrections: CorrectedRecord[];
+  /** 원래 귀속일이나 새 귀속일이 이 달인 승인 대기 요청 수. 1 이상이면 마감할 수 없다 */
+  pendingCorrectionCount: number;
+}
+
+/** 마감 화면 "수정한 기록" 한 줄. 사유·수정한 사람은 마지막 반영 기준 */
+export interface CorrectedRecord {
+  attendanceId: number;
+  memberId: number;
+  memberName: string;
+  scheduleId: number | null;
+  scheduledStartAt: string | null;
+  scheduledEndAt: string | null;
+  attributedDate: string;
+  source: AttendanceSource;
+  originalClockInAt: string | null;
+  originalClockOutAt: string | null;
+  clockInAt: string;
+  clockOutAt: string | null;
+  reasonCode: CorrectionReason | null;
+  reasonText: string | null;
+  correctedByName: string | null;
+  correctedByRole: StoreRole | null;
+  correctedAt: string | null;
 }
 
 const closingsPath = (storeId: number) => `/api/v1/stores/${storeId}/attendance-closings`;

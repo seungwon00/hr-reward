@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Lock } from 'lucide-react';
-import { getMyRecords, type WorkItem } from '@/api/attendance';
+import {
+  cancelCorrectionRequest, getMyCorrectionRequests, getMyRecords, type CorrectionRequest, type WorkItem,
+} from '@/api/attendance';
 import { getClosedPeriodsBetween, type ClosedPeriod } from '@/api/closing';
 import type { ErrorView } from '@/api/errorMessage';
+import { CorrectionSheet, type CorrectionTarget } from '@/components/attendance/correction-sheet';
+import { RecordHistorySheet } from '@/components/attendance/record-history-sheet';
+import { useCorrectionErrorHandler } from '@/components/attendance/use-correction-error';
 import { FlagBadges, StatusBadge } from '@/components/attendance/work-badges';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
@@ -13,6 +18,7 @@ import {
   type DayResult,
 } from '@/lib/calendar';
 import { isClosedDate } from '@/lib/closing';
+import { canAddOnDate, canAddToSchedule, canEditRecord, rangeLabel } from '@/lib/correction';
 import { dayLabel, hoursLabel, scheduleLabel, seoulToday, shiftTimes } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useViewSize, VIEW_SIZE_KEYS, type ViewSize } from '@/lib/viewSize';
@@ -46,16 +52,27 @@ const scheduleText = (i: WorkItem) =>
  * - 출퇴근 기록이 있거나 결근이면: 근태 결과 색 (날짜와 무관, 오늘 퇴근한 근무도)
  * - 출근 전이고 일정 종료 전이면: 근무 시간 칩 (야간은 +1)
  * - 모바일(sm 미만): 칸에는 색 점만, 내용은 아래 상세에서
- * refreshKey가 바뀌면(출근·퇴근 후) 다시 불러온다
+ * - 날짜를 고르면 아래 상세에서 기록 수정·추가, 승인 대기 요청 취소 (마감된 날은 안 된다)
+ * refreshKey가 바뀌면(출근·퇴근 후) 다시 불러온다. 기록을 고치면 onChanged로 알린다
  */
-export function WorkCalendar({ storeId, refreshKey }: { storeId: number; refreshKey: number }) {
+export function WorkCalendar({ storeId, refreshKey, onChanged }: {
+  storeId: number;
+  refreshKey: number;
+  onChanged?: () => void;
+}) {
   const handleError = useApiErrorHandler();
+  const handleCorrectionError = useCorrectionErrorHandler();
   const today = seoulToday();
   const [month, setMonth] = useState(() => monthOf(today));
   const [selected, setSelected] = useState(today);
   const [items, setItems] = useState<WorkItem[] | null>(null);
   const [closed, setClosed] = useState<ClosedPeriod[]>([]);
+  const [requests, setRequests] = useState<CorrectionRequest[]>([]);
   const [error, setError] = useState<ErrorView | null>(null);
+  const [target, setTarget] = useState<CorrectionTarget | null>(null);
+  const [historyId, setHistoryId] = useState<number | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [viewSize, setViewSize] = useViewSize(VIEW_SIZE_KEYS.workCalendar);
   const size = CALENDAR_SIZE[viewSize];
   const grid = monthGrid(month);
@@ -64,11 +81,15 @@ export function WorkCalendar({ storeId, refreshKey }: { storeId: number; refresh
     let ignore = false;
     const days = monthGrid(month);
     const [from, to] = [days[0], days[days.length - 1]];
-    Promise.all([getMyRecords(storeId, from, to), getClosedPeriodsBetween(storeId, from, to)])
-      .then(([records, periods]) => {
+    Promise.all([
+      getMyRecords(storeId, from, to), getClosedPeriodsBetween(storeId, from, to),
+      getMyCorrectionRequests(storeId, from, to),
+    ])
+      .then(([records, periods, myRequests]) => {
         if (ignore) return;
         setItems(records);
         setClosed(periods);
+        setRequests(myRequests);
       })
       .catch((e: unknown) => {
         if (ignore) return;
@@ -78,7 +99,27 @@ export function WorkCalendar({ storeId, refreshKey }: { storeId: number; refresh
     return () => {
       ignore = true;
     };
-  }, [handleError, storeId, month, refreshKey]);
+  }, [handleError, storeId, month, refreshKey, reloadKey]);
+
+  // 기록을 고쳤으면 부모(진행 상황·기록 목록)에 알리고, 부모가 없으면 달력만 다시 불러온다
+  const changed = (message: string) => {
+    setTarget(null);
+    setHistoryId(null);
+    setNotice(message);
+    if (onChanged) onChanged();
+    else setReloadKey((k) => k + 1);
+  };
+
+  const cancelRequest = async (requestId: number) => {
+    if (!window.confirm('승인 대기 중인 요청을 취소할까요?')) return;
+    setError(null);
+    try {
+      await cancelCorrectionRequest(storeId, requestId);
+      changed('요청을 취소했어요.');
+    } catch (e) {
+      setError({ message: handleCorrectionError(e) ?? '', details: [] });
+    }
+  };
 
   const moveTo = (target: string) => {
     setError(null);
@@ -86,11 +127,16 @@ export function WorkCalendar({ storeId, refreshKey }: { storeId: number; refresh
     setMonth(target);
     // 이번 달로 오면 오늘, 다른 달이면 1일을 선택
     setSelected(target === monthOf(today) ? today : `${target}-01`);
+    setNotice(null);
   };
 
   const byDate = itemsByDate(items ?? []);
   const summary = monthSummary(items ?? [], month);
   const selectedItems = byDate.get(selected) ?? [];
+  const selectedLocked = isClosedDate(selected, closed);
+  // 일정 없이 추가해 달라는 대기 요청은 근무 항목이 없어서 따로 보여 준다
+  const pendingAdds = requests.filter((r) => r.status === 'PENDING' && r.type === 'ADD' && r.scheduleId === null
+    && r.attributedDate === selected);
 
   return (
     <div className="flex flex-col gap-4">
@@ -141,7 +187,7 @@ export function WorkCalendar({ storeId, refreshKey }: { storeId: number; refresh
             return (
               <button key={date} type="button" aria-pressed={isSelected}
                 aria-label={`${dayLabel(date)}${isToday ? ' 오늘' : ''}${locked ? ' 근태 마감됨' : ''}${result ? ` ${RESULT_LABEL[result]}` : ''}${upcoming.length > 0 ? ` 예정 근무 ${upcoming.length}건` : ''}`}
-                onClick={() => setSelected(date)}
+                onClick={() => { setSelected(date); setNotice(null); }}
                 className={`flex min-h-11 flex-col items-stretch gap-1 rounded-xl p-1 text-left transition-colors sm:p-1.5 ${
                   // 근무가 있는 칸만 높게: 일정 없는 줄은 낮아져 한 화면에 더 들어온다
                   dayItems.length > 0 ? size.busy : size.idle
@@ -196,8 +242,17 @@ export function WorkCalendar({ storeId, refreshKey }: { storeId: number; refresh
             </span>
           )}
         </h3>
+        {notice && <p role="status" data-testid="correction-notice" className="text-sm text-violet-600">{notice}</p>}
         {selectedItems.length === 0 ? (
-          <p className="text-sm text-muted-foreground">근무 일정이 없어요.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm text-muted-foreground">근무 일정이 없어요.</p>
+            {!selectedLocked && canAddOnDate(selected, today, selectedItems) && pendingAdds.length === 0 && (
+              <button type="button" className={buttonStyles.secondary}
+                onClick={() => setTarget({ kind: 'add', date: selected })}>
+                기록 추가
+              </button>
+            )}
+          </div>
         ) : (
           <ul className="flex flex-col divide-y divide-border">
             {selectedItems.map((i) => (
@@ -213,11 +268,47 @@ export function WorkCalendar({ storeId, refreshKey }: { storeId: number; refresh
                   <dt>휴게</dt><dd className="tabular-nums text-foreground">{i.breakMinutes ? hoursLabel(i.breakMinutes) : '-'}</dd>
                   <dt>실근무</dt><dd className="tabular-nums text-foreground">{i.workMinutes !== null ? hoursLabel(i.workMinutes) : '-'}</dd>
                 </dl>
+                {i.pendingRequest && (
+                  <p className="flex flex-wrap items-center gap-2 text-xs text-amber-800 dark:text-amber-300">
+                    승인 대기: {i.pendingRequest.type === 'ADD' ? '기록 추가 ' : ''}{rangeLabel(i.pendingRequest.clockInAt, i.pendingRequest.clockOutAt)}
+                    <button type="button" className="font-medium underline" onClick={() => void cancelRequest(i.pendingRequest!.requestId)}>
+                      요청 취소
+                    </button>
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  {!selectedLocked && canEditRecord(i) && (
+                    <button type="button" className={buttonStyles.secondary} onClick={() => setTarget({ kind: 'edit', item: i })}>
+                      기록 수정
+                    </button>
+                  )}
+                  {!selectedLocked && canAddToSchedule(i) && (
+                    <button type="button" className={buttonStyles.secondary}
+                      onClick={() => setTarget({ kind: 'add', date: selected, item: i })}>
+                      기록 추가
+                    </button>
+                  )}
+                  {i.corrected && i.attendanceId !== null && (
+                    <button type="button" className={buttonStyles.secondary} onClick={() => setHistoryId(i.attendanceId)}>
+                      원본·이력 보기
+                    </button>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
         )}
+        {pendingAdds.map((r) => (
+          <p key={r.requestId} data-testid="pending-add" className="flex flex-wrap items-center gap-2 text-xs text-amber-800 dark:text-amber-300">
+            승인 대기: 기록 추가 {rangeLabel(r.requestedClockInAt, r.requestedClockOutAt)}
+            <button type="button" className="font-medium underline" onClick={() => void cancelRequest(r.requestId)}>요청 취소</button>
+          </p>
+        ))}
       </section>
+
+      <CorrectionSheet storeId={storeId} target={target} own onClose={() => setTarget(null)} onSaved={changed} />
+      <RecordHistorySheet storeId={storeId} attendanceId={historyId} canRevert={false} onClose={() => setHistoryId(null)}
+        onReverted={changed} />
     </div>
   );
 }
