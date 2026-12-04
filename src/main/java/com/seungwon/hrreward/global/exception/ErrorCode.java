@@ -80,7 +80,8 @@ public enum ErrorCode {
     REWARD_RULE_NOT_FOUND(HttpStatus.NOT_FOUND, "R001", "보상 규칙을 찾을 수 없습니다."),
     REWARD_CANDIDATE_NOT_FOUND(HttpStatus.NOT_FOUND, "R002", "보상 대상을 찾을 수 없습니다."),
     REWARD_CANDIDATE_DECIDED(HttpStatus.CONFLICT, "R003", "이미 지급되었거나 무효가 된 보상 대상입니다."),
-    REWARD_RULE_INVALID(HttpStatus.BAD_REQUEST, "R004", "보상 규칙 조건이 올바르지 않습니다.");
+    REWARD_RULE_INVALID(HttpStatus.BAD_REQUEST, "R004", "보상 규칙 조건이 올바르지 않습니다."),
+    REWARD_RULE_TYPE_NOT_CHANGEABLE(HttpStatus.CONFLICT, "R005", "보상 규칙의 유형은 바꿀 수 없습니다. 다른 유형은 새 규칙으로 만들어 주세요.");
 
     private final HttpStatus status;
     private final String code;

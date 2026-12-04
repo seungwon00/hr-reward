@@ -227,12 +227,31 @@ class RewardControllerTest extends AttendanceApiTestSupport {
         postAs(otherOwner, "/api/v1/stores/" + otherStore + "/reward-rules/" + perfectRuleId + "/deactivate")
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("R001"));
 
-        // 수정은 다음 마감부터: 누적 근무를 개근으로 바꾸면 조건이 바뀐다
-        putAs(owner, rulesUrl() + "/" + hoursRuleId, ruleJson("PERFECT_ATTENDANCE", "주 3일 개근", "\"minScheduleCount\":12", 3))
+        // 수정은 다음 마감부터: 같은 유형 안에서 조건·이름·장수를 바꿀 수 있다
+        putAs(owner, rulesUrl() + "/" + perfectRuleId, ruleJson("PERFECT_ATTENDANCE", "주 3일 개근", "\"minScheduleCount\":12", 3))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.type").value("PERFECT_ATTENDANCE"))
+                .andExpect(jsonPath("$.name").value("주 3일 개근"))
                 .andExpect(jsonPath("$.minScheduleCount").value(12))
-                .andExpect(jsonPath("$.minWorkHours").value(nullValue()));
+                .andExpect(jsonPath("$.minWorkHours").value(nullValue()))
+                .andExpect(jsonPath("$.quantity").value(3));
+    }
+
+    @Test
+    void ruleTypeCannotBeChanged() throws Exception {
+        putAs(owner, rulesUrl() + "/" + hoursRuleId, ruleJson("PERFECT_ATTENDANCE", "주 3일 개근", "\"minScheduleCount\":12", 3))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("R005"));
+        putAs(owner, rulesUrl() + "/" + perfectRuleId, ruleJson("WORK_HOURS", "누적 근무 보상", "\"minWorkHours\":8", 1))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("R005"));
+
+        // 거절된 수정은 아무것도 바꾸지 않는다
+        getAs(owner, rulesUrl())
+                .andExpect(jsonPath("$[?(@.ruleId == " + hoursRuleId + ")].type").value("WORK_HOURS"))
+                .andExpect(jsonPath("$[?(@.ruleId == " + hoursRuleId + ")].minWorkHours").value(8))
+                .andExpect(jsonPath("$[?(@.ruleId == " + perfectRuleId + ")].type").value("PERFECT_ATTENDANCE"))
+                .andExpect(jsonPath("$[?(@.ruleId == " + perfectRuleId + ")].minScheduleCount").value(2));
     }
 
     @Test

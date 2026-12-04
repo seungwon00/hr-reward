@@ -68,27 +68,31 @@ public class RewardRule extends BaseTimeEntity {
     @JoinColumn(name = "created_by", nullable = false, updatable = false)
     private User createdBy;
 
-    private RewardRule(Store store, User createdBy) {
+    private RewardRule(Store store, User createdBy, RewardRuleType type) {
         this.store = store;
         this.createdBy = createdBy;
+        this.type = type;
         this.active = true;
     }
 
     public static RewardRule create(Store store, User createdBy, String name, RewardCondition condition,
                                     CouponTemplate couponTemplate, int quantity) {
-        RewardRule rule = new RewardRule(store, createdBy);
+        RewardRule rule = new RewardRule(store, createdBy, condition.type());
         rule.change(name, condition, couponTemplate, quantity);
         return rule;
     }
 
-    // 다음 마감부터 반영된다. 중지된 쿠폰 종류는 고를 수 없다
+    // 다음 마감부터 반영된다. 중지된 쿠폰 종류는 고를 수 없다.
+    // 유형은 바꿀 수 없다 (조건의 의미가 달라지므로 다른 유형은 새 규칙으로)
     public void change(String name, RewardCondition condition, CouponTemplate couponTemplate, int quantity) {
+        if (condition.type() != type) {
+            throw new BusinessException(ErrorCode.REWARD_RULE_TYPE_NOT_CHANGEABLE);
+        }
         if (quantity < 1 || quantity > MAX_QUANTITY) {
             throw new BusinessException(ErrorCode.REWARD_RULE_INVALID, "1인당 장수는 1~" + MAX_QUANTITY + "장이어야 합니다.");
         }
         couponTemplate.requireActive();
         this.name = name.strip();
-        this.type = condition.type();
         this.minScheduleCount = condition.minScheduleCount();
         this.minWorkMinutes = condition.minWorkMinutes();
         this.couponTemplate = couponTemplate;
