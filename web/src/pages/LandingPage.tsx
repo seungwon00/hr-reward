@@ -107,12 +107,6 @@ const PRO_FEATURES: PlanFeature[] = [
   { label: '근태 엑셀 내보내기', soon: true },
 ];
 
-type Billing = 'monthly' | 'yearly';
-const PRO_PRICE: Record<Billing, { price: string; period: string; note: string }> = {
-  monthly: { price: '9,900원', period: '/ 월', note: '매장당' },
-  yearly: { price: '99,000원', period: '/ 년', note: '매장당 · 월 8,250원꼴' },
-};
-
 const FAQS = [
   {
     q: '5인 미만 매장도 쓸 수 있나요?',
@@ -139,7 +133,6 @@ const FAQS = [
 export default function LandingPage() {
   const loggedIn = isLoggedIn();
   const cta = startCta(loggedIn);
-  const [billing, setBilling] = useState<Billing>('yearly');
 
   // 다른 화면에서 /#faq처럼 들어오면 그 섹션으로
   useEffect(() => {
@@ -260,25 +253,27 @@ export default function LandingPage() {
           </div>
         </Section>
 
-        {/* 요금: 무료·프로 두 장. 프로 가격은 월간/연간 토글(기본 연간). 모바일에서는 프로가 먼저 온다 */}
+        {/* 요금: 무료 | 프로 월간 | 프로 연간. 1280px 이상 3열, 좁으면 세로로 쌓고 프로 연간 → 프로 월간 → 무료 순서 */}
         <Section id="pricing" eyebrow="요금" title="베타 기간에는 모든 기능이 무료예요"
           description="정식 출시 후 적용될 요금이에요." tinted>
-          <div className="flex flex-col items-center gap-8">
-            <BillingToggle value={billing} onChange={setBilling} />
-            <div className="grid w-full max-w-4xl items-stretch gap-5 md:grid-cols-2">
-              <Reveal className="h-full">
-                <PlanCard name="무료" tagline="작은 매장이 시작하기 좋아요" price="0원" features={FREE_FEATURES}
-                  button={<StartButton {...cta} variant="outline" className="mt-auto justify-center py-3" />} />
-              </Reveal>
-              <Reveal delay={100} className="order-first h-full md:order-none">
-                <div className="h-full rounded-3xl bg-gradient-to-br from-violet-500 to-sky-400 p-[1.5px] shadow-xl shadow-violet-500/15">
-                  <PlanCard name="프로" tagline="직원이 늘어도 보상까지 자동으로" recommended
-                    price={PRO_PRICE[billing].price} period={PRO_PRICE[billing].period} note={PRO_PRICE[billing].note}
-                    features={PRO_FEATURES} highlight
-                    button={<StartButton {...cta} variant="gradient" className="mt-auto justify-center py-3" />} />
-                </div>
-              </Reveal>
-            </div>
+          <div className="mx-auto grid w-full max-w-md items-stretch gap-5 xl:max-w-none xl:grid-cols-3">
+            <Reveal className="order-3 h-full xl:order-1">
+              <PlanCard name="무료" tagline="작은 매장이 시작하기 좋아요" price="0원" features={FREE_FEATURES}
+                button={<StartButton {...cta} variant="outline" className="mt-auto justify-center py-3" />} />
+            </Reveal>
+            <Reveal delay={100} className="order-2 h-full">
+              <PlanCard name="프로 월간" tagline="부담 없이 한 달씩" price="9,900원" period="/ 월" note="매장당"
+                subnote="언제든 해지 가능" features={PRO_FEATURES} highlight
+                button={<StartButton {...cta} className="mt-auto justify-center py-3" />} />
+            </Reveal>
+            <Reveal delay={200} className="order-1 h-full xl:order-3">
+              <div className="h-full rounded-3xl bg-gradient-to-br from-violet-500 to-sky-400 p-[1.5px] shadow-xl shadow-violet-500/15">
+                <PlanCard name="프로 연간" tagline="직원이 늘어도 보상까지 자동으로" recommended featured highlight
+                  price="99,000원" period="/ 년" priceBadge="2개월 무료" note="매장당 · 월 8,250원꼴"
+                  features={PRO_FEATURES}
+                  button={<StartButton {...cta} variant="gradient" className="mt-auto justify-center py-3" />} />
+              </div>
+            </Reveal>
           </div>
         </Section>
 
@@ -343,40 +338,30 @@ export default function LandingPage() {
   );
 }
 
-/** 월간 | 연간 토글. 연간에 "2개월 무료" 배지 */
-function BillingToggle({ value, onChange }: { value: Billing; onChange: (value: Billing) => void }) {
-  const option = (key: Billing, label: string, badge?: string) => (
-    <button type="button" aria-pressed={value === key} onClick={() => onChange(key)}
-      className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
-        value === key ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-      }`}>
-      {label}
-      {badge && <span className="rounded-full bg-violet-500/10 px-1.5 py-0.5 text-[11px] font-medium text-violet-700 dark:text-violet-300">{badge}</span>}
-    </button>
-  );
-  return (
-    <div role="group" aria-label="결제 주기" className="flex gap-1 rounded-full border border-border bg-foreground/5 p-1">
-      {option('monthly', '월간')}
-      {option('yearly', '연간', '2개월 무료')}
-    </div>
-  );
-}
-
-function PlanCard({ name, tagline, price, period, note, recommended = false, highlight = false, features, button }: {
+function PlanCard({
+  name, tagline, price, period, priceBadge, note, subnote, recommended = false, featured = false, highlight = false,
+  features, button,
+}: {
   name: string;
   tagline: string;
   price: string;
   period?: string;
+  /** 가격 옆 작은 배지 ("2개월 무료") */
+  priceBadge?: string;
   note?: string;
+  /** 가격 아래 더 작은 안내 ("언제든 해지 가능") */
+  subnote?: string;
   recommended?: boolean;
-  /** 프로: **굵게** 부분을 보라색으로도 강조하고, 테두리는 바깥 그라데이션이 대신한다 */
+  /** 가장 강조하는 카드: 테두리를 바깥 그라데이션이 대신한다 */
+  featured?: boolean;
+  /** 기능 목록의 **굵게** 부분을 보라색으로도 강조 */
   highlight?: boolean;
   features: PlanFeature[];
   button: React.ReactNode;
 }) {
   return (
     <div className={`flex h-full flex-col gap-6 bg-background p-7 md:p-8 ${
-      highlight ? 'rounded-[calc(1.5rem-1.5px)]' : 'rounded-3xl border border-border'
+      featured ? 'rounded-[calc(1.5rem-1.5px)]' : 'rounded-3xl border border-border'
     }`}>
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
@@ -388,12 +373,16 @@ function PlanCard({ name, tagline, price, period, note, recommended = false, hig
         <p className="text-sm text-muted-foreground">{tagline}</p>
       </div>
       <div className="flex flex-col gap-1">
-        <p>
+        <p className="flex flex-wrap items-baseline gap-x-1.5">
           <span className="text-4xl font-semibold tracking-tight">{price}</span>
-          {period && <span className="ml-1.5 text-muted-foreground">{period}</span>}
+          {period && <span className="text-muted-foreground">{period}</span>}
+          {priceBadge && (
+            <span className="ml-1 self-center rounded-full bg-violet-500/10 px-2 py-0.5 text-xs font-medium text-violet-700 dark:text-violet-300">{priceBadge}</span>
+          )}
         </p>
-        {/* 무료 카드도 같은 높이를 차지해 가격 아래 목록 시작 위치를 맞춘다 */}
+        {/* 비어 있어도 같은 높이를 차지해 세 카드의 목록 시작 위치를 맞춘다 */}
         <p className="min-h-5 text-sm text-muted-foreground">{note}</p>
+        <p className="min-h-4 text-xs text-muted-foreground">{subnote}</p>
       </div>
       <ul className="flex flex-col gap-2.5">
         {features.map((f) => (
