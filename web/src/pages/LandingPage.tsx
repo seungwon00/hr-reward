@@ -259,12 +259,13 @@ export default function LandingPage() {
 
         {/* FAQ */}
         <Section id="faq" eyebrow="FAQ" title="자주 묻는 질문">
-          <Reveal className="mx-auto max-w-3xl">
-            <Accordion type="single" collapsible className="rounded-3xl border border-border px-6">
+          {/* w-full: 세로 flex에서 mx-auto만 있으면 글자 길이만큼 줄어든다 */}
+          <Reveal className="mx-auto w-full max-w-3xl">
+            <Accordion type="single" collapsible className="rounded-3xl border border-border px-6 md:px-8">
               {FAQS.map((f, i) => (
                 <AccordionItem key={f.q} value={`faq-${i}`}>
-                  <AccordionTrigger className="py-5 text-base hover:no-underline">{f.q}</AccordionTrigger>
-                  <AccordionContent className="pb-5 text-muted-foreground">{f.a}</AccordionContent>
+                  <AccordionTrigger className="py-6 text-base hover:no-underline md:text-lg">{f.q}</AccordionTrigger>
+                  <AccordionContent className="pb-6 text-muted-foreground md:text-base">{f.a}</AccordionContent>
                 </AccordionItem>
               ))}
             </Accordion>
