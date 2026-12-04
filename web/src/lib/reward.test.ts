@@ -16,33 +16,41 @@ const hours = (overrides: Partial<RewardProgress>): RewardProgress => ({
 
 describe('progressMessage: 개근', () => {
   it('유지 중이면 남은 일정', () => {
-    expect(progressMessage(perfect({}))).toEqual({ headline: '개근 유지 중! 남은 일정 8회', detail: null, tone: 'good' });
+    expect(progressMessage(perfect({}), false)).toEqual({ headline: '개근 유지 중! 남은 일정 8회', detail: null, tone: 'good' });
   });
 
   it('놓쳤으면 다음 달 응원 + 짧은 사유', () => {
-    expect(progressMessage(perfect({ status: 'MISSED', failureDate: '2030-12-03', failureKind: 'LATE' }))).toEqual({
+    expect(progressMessage(perfect({ status: 'MISSED', failureDate: '2030-12-03', failureKind: 'LATE' }), false)).toEqual({
       headline: '이번 달 개근은 아쉽게 놓쳤어요. 다음 달에 다시 도전해요!',
       detail: '12/3 지각',
       tone: 'missed',
     });
   });
 
-  it('일정이 부족하면 대상 아님', () => {
-    expect(progressMessage(perfect({ status: 'NOT_ELIGIBLE', scheduleCount: 5 })).headline)
+  it('달이 끝나기 전 일정이 부족하면 필요한 일정 수와 지금 등록된 수 안내', () => {
+    expect(progressMessage(perfect({ status: 'NOT_ELIGIBLE', scheduleCount: 5 }), false)).toEqual({
+      headline: '이번 달 일정이 12회 이상이면 개근 보상을 받을 수 있어요 (지금 5회 등록됨)',
+      detail: null,
+      tone: 'info',
+    });
+  });
+
+  it('달이 끝났는데 일정이 부족하면 대상 아님', () => {
+    expect(progressMessage(perfect({ status: 'NOT_ELIGIBLE', scheduleCount: 5 }), true).headline)
       .toBe('이번 달 일정이 12회보다 적어서 개근 보상 대상이 아니에요');
   });
 });
 
 describe('progressMessage: 누적 근무', () => {
   it('남은 시간과 쿠폰 이름', () => {
-    expect(progressMessage(hours({})).headline).toBe('12시간만 더 일하면 식사 1회 제공!');
-    expect(progressMessage(hours({ remainingMinutes: 90 })).headline).toBe('1시간 30분만 더 일하면 식사 1회 제공!');
+    expect(progressMessage(hours({}), false).headline).toBe('12시간만 더 일하면 식사 1회 제공!');
+    expect(progressMessage(hours({ remainingMinutes: 90 }), false).headline).toBe('1시간 30분만 더 일하면 식사 1회 제공!');
   });
 
   it('달성하면 받을 쿠폰 (조사 처리)', () => {
-    expect(progressMessage(hours({ status: 'ACHIEVED', remainingMinutes: 0 })).headline)
+    expect(progressMessage(hours({ status: 'ACHIEVED', remainingMinutes: 0 }), false).headline)
       .toBe('달성! 마감 후 식사 1회 제공을 받을 수 있어요');
-    expect(progressMessage(hours({ status: 'ACHIEVED', couponName: '음료 1잔 무료' })).headline)
+    expect(progressMessage(hours({ status: 'ACHIEVED', couponName: '음료 1잔 무료' }), false).headline)
       .toBe('달성! 마감 후 음료 1잔 무료를 받을 수 있어요');
   });
 });

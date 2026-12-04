@@ -48,8 +48,11 @@ export function failureLabel(date: string, kind: FailureKind): string {
   return `${m}/${d} ${FAILURE_LABEL[kind]}`;
 }
 
-/** 진행 상황 카드 문구. tone: 강조 색 (달성·유지 / 아쉬움 / 안내) */
-export function progressMessage(p: RewardProgress): { headline: string; detail: string | null; tone: 'good' | 'missed' | 'info' } {
+/**
+ * 진행 상황 카드 문구. tone: 강조 색 (달성·유지 / 아쉬움 / 안내)
+ * monthEnded: 달이 끝났는지. 끝나기 전에는 일정이 더 잡힐 수 있어서 일정 부족을 "대상 아님"으로 단정하지 않는다
+ */
+export function progressMessage(p: RewardProgress, monthEnded: boolean): { headline: string; detail: string | null; tone: 'good' | 'missed' | 'info' } {
   if (p.type === 'PERFECT_ATTENDANCE') {
     switch (p.status) {
       case 'MISSED':
@@ -60,7 +63,9 @@ export function progressMessage(p: RewardProgress): { headline: string; detail: 
         };
       case 'NOT_ELIGIBLE':
         return {
-          headline: `이번 달 일정이 ${p.minScheduleCount}회보다 적어서 개근 보상 대상이 아니에요`,
+          headline: monthEnded
+            ? `이번 달 일정이 ${p.minScheduleCount}회보다 적어서 개근 보상 대상이 아니에요`
+            : `이번 달 일정이 ${p.minScheduleCount}회 이상이면 개근 보상을 받을 수 있어요 (지금 ${p.scheduleCount ?? 0}회 등록됨)`,
           detail: null,
           tone: 'info',
         };

@@ -40,7 +40,8 @@ export function RewardProgressCard({ storeId, refreshKey }: { storeId: number; r
       <div className="flex flex-col gap-3">
         <ul className="grid gap-3 sm:grid-cols-2">
           {progress.map((p) => {
-            const message = progressMessage(p);
+            // 서버가 진행 중인 이번 달을 집계하므로 아직 달이 끝나지 않은 상태
+            const message = progressMessage(p, false);
             return (
               <li key={p.ruleId} data-testid="reward-progress" className="flex flex-col gap-1.5 rounded-2xl border border-border p-4">
                 <div className="flex items-center justify-between gap-2 text-sm">

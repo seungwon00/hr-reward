@@ -142,8 +142,8 @@ function RuleForm({ storeId, rule, templates, onClose, onSaved }: {
   const [error, setError] = useState<ErrorView | null>(null);
 
   const changeType = (next: RewardRuleType) => {
-    // 이름을 손대지 않았으면 유형에 맞는 기본 이름으로
-    if (!rule && (name === '개근 보상' || name === '누적 근무 보상')) {
+    // 새 규칙에서만 호출된다. 이름을 손대지 않았으면 유형에 맞는 기본 이름으로
+    if (name === '개근 보상' || name === '누적 근무 보상') {
       setName(next === 'PERFECT_ATTENDANCE' ? '개근 보상' : '누적 근무 보상');
     }
     setType(next);
@@ -169,16 +169,24 @@ function RuleForm({ storeId, rule, templates, onClose, onSaved }: {
     <form data-testid="reward-rule-form" className="flex flex-col gap-4 rounded-2xl border border-violet-400/50 p-4"
       onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <h3 className="font-semibold">{rule ? '보상 규칙 수정' : '보상 규칙 만들기'}</h3>
-      <div role="radiogroup" aria-label="규칙 유형" className="flex gap-2">
-        {(['PERFECT_ATTENDANCE', 'WORK_HOURS'] as const).map((t) => (
-          <button key={t} type="button" role="radio" aria-checked={type === t} onClick={() => changeType(t)}
-            className={`rounded-xl border px-3 py-1.5 text-sm font-medium ${
-              type === t ? 'border-violet-400 bg-violet-500/10 text-violet-700 dark:text-violet-300' : 'border-border text-muted-foreground'
-            }`}>
-            {RULE_TYPE_LABEL[t]}
-          </button>
-        ))}
-      </div>
+      {rule ? (
+        // 유형을 바꾸면 조건 자체가 달라져서 수정에서는 막고, 새 규칙으로 만들게 한다
+        <p className="text-sm text-muted-foreground">
+          유형: <span className="font-medium text-foreground">{RULE_TYPE_LABEL[rule.type]}</span>
+          <span className="text-xs"> (유형은 바꿀 수 없어요. 다른 유형은 새 규칙으로 만들어 주세요.)</span>
+        </p>
+      ) : (
+        <div role="radiogroup" aria-label="규칙 유형" className="flex gap-2">
+          {(['PERFECT_ATTENDANCE', 'WORK_HOURS'] as const).map((t) => (
+            <button key={t} type="button" role="radio" aria-checked={type === t} onClick={() => changeType(t)}
+              className={`rounded-xl border px-3 py-1.5 text-sm font-medium ${
+                type === t ? 'border-violet-400 bg-violet-500/10 text-violet-700 dark:text-violet-300' : 'border-border text-muted-foreground'
+              }`}>
+              {RULE_TYPE_LABEL[t]}
+            </button>
+          ))}
+        </div>
+      )}
       <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
         이름 (직원에게 보이고 쿠폰 지급 사유가 돼요: "11월 {name || '개근 보상'}")
         <input required maxLength={30} value={name} onChange={(e) => setName(e.target.value)} className={`${INPUT} text-foreground`} />
