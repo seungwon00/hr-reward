@@ -1,7 +1,9 @@
 package com.seungwon.hrreward.db;
 
 import com.seungwon.hrreward.TestcontainersConfiguration;
+import com.seungwon.hrreward.attendance.domain.AttendanceCorrectionRequest;
 import com.seungwon.hrreward.attendance.domain.AttendanceRecord;
+import com.seungwon.hrreward.attendance.domain.AttendanceRecordHistory;
 import com.seungwon.hrreward.closing.domain.AttendanceClosing;
 import com.seungwon.hrreward.closing.domain.AttendanceClosingSummary;
 import com.seungwon.hrreward.coupon.domain.Coupon;
@@ -43,7 +45,8 @@ class EntitySchemaTest {
 
     @ParameterizedTest
     @ValueSource(classes = {User.class, Store.class, StoreMember.class, StoreInvitation.class, WorkSchedule.class,
-            AttendanceRecord.class, AttendanceClosing.class, AttendanceClosingSummary.class, CouponTemplate.class,
+            AttendanceRecord.class, AttendanceCorrectionRequest.class, AttendanceRecordHistory.class,
+            AttendanceClosing.class, AttendanceClosingSummary.class, CouponTemplate.class,
             Coupon.class, RewardRule.class, RewardCandidate.class})
     void entityColumnsMatchSchema(Class<?> entity) {
         assertThat(entityColumns(entity))

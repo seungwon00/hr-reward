@@ -1,5 +1,6 @@
 package com.seungwon.hrreward.attendance.service;
 
+import com.seungwon.hrreward.attendance.repository.AttendanceCorrectionRequestRepository;
 import com.seungwon.hrreward.attendance.repository.AttendanceRecordRepository;
 import com.seungwon.hrreward.schedule.service.ScheduleAttendanceChecker;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +14,7 @@ import java.util.Set;
 /**
  * schedule 도메인이 정의한 포트의 구현. AttendanceService가 ScheduleService에 의존하므로,
  * 여기서는 ScheduleService를 쓰지 않고 저장소만 써서 빈 순환 의존이 생기지 않게 한다.
+ * 무효 처리된 기록과 수정(추가) 요청도 일정을 가리키므로(FK) 연결된 것으로 센다 → 일정을 바꾸거나 지울 수 없다
  */
 @Component
 @Transactional(readOnly = true)
@@ -20,10 +22,11 @@ import java.util.Set;
 public class AttendanceScheduleChecker implements ScheduleAttendanceChecker {
 
     private final AttendanceRecordRepository recordRepository;
+    private final AttendanceCorrectionRequestRepository requestRepository;
 
     @Override
     public boolean hasAttendance(Long scheduleId) {
-        return recordRepository.existsByScheduleId(scheduleId);
+        return recordRepository.existsByScheduleId(scheduleId) || requestRepository.existsByScheduleId(scheduleId);
     }
 
     @Override
@@ -31,6 +34,8 @@ public class AttendanceScheduleChecker implements ScheduleAttendanceChecker {
         if (scheduleIds.isEmpty()) {
             return Set.of();
         }
-        return new HashSet<>(recordRepository.findLinkedScheduleIds(scheduleIds));
+        Set<Long> linked = new HashSet<>(recordRepository.findLinkedScheduleIds(scheduleIds));
+        linked.addAll(requestRepository.findLinkedScheduleIds(scheduleIds));
+        return linked;
     }
 }

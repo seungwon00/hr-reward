@@ -1,5 +1,6 @@
 package com.seungwon.hrreward.closing.dto.response;
 
+import com.seungwon.hrreward.attendance.dto.response.CorrectedRecordResponse;
 import com.seungwon.hrreward.attendance.dto.response.WorkItemResponse;
 import com.seungwon.hrreward.closing.service.ClosingRewardChecker;
 
@@ -14,6 +15,8 @@ import java.util.List;
  * - history: 이 달의 마감·취소 이력, 최신순
  * - cancelable: 마감됐고 보상이 한 건도 지급되지 않았을 때
  * - rewards: 마감된 달의 보상 후보 수 (그 외 null)
+ * - corrections: 수정된 기록(원본·반영 시각, 사유, 한 사람). 마감 전 달만, CLOSED면 비어 있다
+ * - pendingCorrectionCount: 원래 귀속일이나 새 귀속일이 이 달인 승인 대기 요청 수. 1 이상이면 마감할 수 없다
  */
 public record ClosingMonthResponse(
         YearMonth yearMonth,
@@ -26,7 +29,9 @@ public record ClosingMonthResponse(
         List<ClosingResponse> history,
         boolean closable,
         boolean cancelable,
-        ClosingRewardChecker.RewardCounts rewards
+        ClosingRewardChecker.RewardCounts rewards,
+        List<CorrectedRecordResponse> corrections,
+        long pendingCorrectionCount
 ) {
 
     public enum Status {

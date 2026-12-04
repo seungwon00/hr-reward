@@ -1,8 +1,10 @@
 package com.seungwon.hrreward.attendance.service;
 
+import com.seungwon.hrreward.attendance.domain.AttendanceCorrectionRequest;
 import com.seungwon.hrreward.attendance.domain.AttendanceRecord;
 import com.seungwon.hrreward.attendance.domain.WorkStatusPolicy;
 import com.seungwon.hrreward.attendance.dto.response.WorkItemResponse;
+import com.seungwon.hrreward.attendance.repository.AttendanceCorrectionRequestRepository;
 import com.seungwon.hrreward.attendance.repository.AttendanceRecordRepository;
 import com.seungwon.hrreward.global.exception.BusinessException;
 import com.seungwon.hrreward.global.exception.ErrorCode;
@@ -24,9 +26,11 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -41,6 +45,7 @@ public class AttendanceService {
     static final int MAX_PERIOD_DAYS = 42;
 
     private final AttendanceRecordRepository recordRepository;
+    private final AttendanceCorrectionRequestRepository requestRepository;
     private final ScheduleService scheduleService;
     private final StoreMemberService storeMemberService;
     private final StoreService storeService;
@@ -77,7 +82,7 @@ public class AttendanceService {
             // 직원 행 잠금으로 막히지만, 열린 기록·일정 연결 유니크 제약이 마지막 방어선
             throw new BusinessException(ErrorCode.ALREADY_CLOCKED_IN);
         }
-        return toItem(schedule, record, now);
+        return toItem(schedule, record, now, null);
     }
 
     @Transactional
@@ -87,7 +92,7 @@ public class AttendanceService {
         AttendanceRecord record = recordRepository.findOpenByMemberId(member.getId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_CLOCKED_IN));
         record.clockOut(now);
-        return toItem(record.getSchedule(), record, now);
+        return toItem(record.getSchedule(), record, now, null);
     }
 
     // 오늘 시작하는 내 근무 + 지금 열린 내 기록 (전날 시작한 야간 근무 포함)
@@ -153,14 +158,16 @@ public class AttendanceService {
         if (candidates.isEmpty()) {
             return null;
         }
-        Set<Long> linked = new HashSet<>(recordRepository.findLinkedScheduleIds(
+        // 무효 처리된 기록만 연결된 일정은 다시 연결할 수 있다
+        Set<Long> linked = new HashSet<>(recordRepository.findActiveLinkedScheduleIds(
                 candidates.stream().map(WorkSchedule::getId).toList()));
         return candidates.stream().filter(s -> !linked.contains(s.getId())).findFirst().orElse(null);
     }
 
     /**
      * 일정(+연결된 출근)과 일정 외 출근, 추가로 포함할 열린 기록을 근무 항목으로 합친다.
-     * 같은 기록이 두 번 나오지 않게 기록 id로 거른다. 정렬: 예정 시작(없으면 출근) 시각, 직원 id 순
+     * 같은 기록이 두 번 나오지 않게 기록 id로 거른다. 정렬: 예정 시작(없으면 출근) 시각, 직원 id 순.
+     * 대기 중인 수정 요청은 항목 수와 관계없이 한 번에 읽어 붙인다 (N+1 방지)
      */
     private List<WorkItemResponse> assemble(List<WorkSchedule> schedules,
                                             List<AttendanceRecord> unscheduled, List<AttendanceRecord> open) {
@@ -170,24 +177,30 @@ public class AttendanceService {
                 : recordRepository.findByScheduleIdIn(schedules.stream().map(WorkSchedule::getId).toList()).stream()
                 .collect(Collectors.toMap(r -> r.getSchedule().getId(), Function.identity()));
 
-        List<WorkItemResponse> items = new ArrayList<>();
+        List<Pair> pairs = new ArrayList<>();
         Set<Long> included = new HashSet<>();
         for (WorkSchedule schedule : schedules) {
             AttendanceRecord record = bySchedule.get(schedule.getId());
             if (record != null) {
                 included.add(record.getId());
             }
-            items.add(toItem(schedule, record, now));
+            pairs.add(new Pair(schedule, record));
         }
         for (AttendanceRecord record : unscheduled) {
             if (included.add(record.getId())) {
-                items.add(toItem(null, record, now));
+                pairs.add(new Pair(null, record));
             }
         }
         for (AttendanceRecord record : open) {
             if (included.add(record.getId())) {
-                items.add(toItem(record.getSchedule(), record, now));
+                pairs.add(new Pair(record.getSchedule(), record));
             }
+        }
+
+        Pending pending = findPending(pairs);
+        List<WorkItemResponse> items = new ArrayList<>(pairs.size());
+        for (Pair pair : pairs) {
+            items.add(toItem(pair.schedule(), pair.record(), now, pending.of(pair)));
         }
         items.sort(Comparator
                 .comparing((WorkItemResponse i) -> i.scheduledStartAt() != null ? i.scheduledStartAt() : i.clockInAt())
@@ -195,13 +208,57 @@ public class AttendanceService {
         return items;
     }
 
-    // 지각·조퇴는 기록에 저장된(출근 시점) 허용 시간으로 판정한다
-    private static WorkItemResponse toItem(WorkSchedule schedule, AttendanceRecord record, LocalDateTime now) {
+    /** 기록 한 건을 근무 항목으로 (수정·추가·되돌리기 응답). 대기 요청도 붙인다 */
+    public WorkItemResponse toItem(WorkSchedule schedule, AttendanceRecord record) {
+        Pair pair = new Pair(schedule, record);
+        return toItem(schedule, record, LocalDateTime.now(clock), findPending(List.of(pair)).of(pair));
+    }
+
+    private record Pair(WorkSchedule schedule, AttendanceRecord record) {
+    }
+
+    private record Pending(Map<Long, AttendanceCorrectionRequest> byRecord,
+                           Map<Long, AttendanceCorrectionRequest> addBySchedule) {
+
+        // 기록이 있으면 그 기록의 수정 요청, 없으면 그 일정에 추가하려는 요청
+        AttendanceCorrectionRequest of(Pair pair) {
+            if (pair.record() != null) {
+                return byRecord.get(pair.record().getId());
+            }
+            return pair.schedule() != null ? addBySchedule.get(pair.schedule().getId()) : null;
+        }
+    }
+
+    private Pending findPending(List<Pair> pairs) {
+        List<Long> recordIds = pairs.stream().map(Pair::record).filter(Objects::nonNull).map(AttendanceRecord::getId)
+                .toList();
+        List<Long> scheduleIds = pairs.stream().filter(p -> p.record() == null && p.schedule() != null)
+                .map(p -> p.schedule().getId()).toList();
+        if (recordIds.isEmpty() && scheduleIds.isEmpty()) {
+            return new Pending(Map.of(), Map.of());
+        }
+        Map<Long, AttendanceCorrectionRequest> byRecord = new HashMap<>();
+        Map<Long, AttendanceCorrectionRequest> addBySchedule = new HashMap<>();
+        // IN ()을 피하려고 빈 목록에는 존재하지 않는 id 0을 넣는다
+        for (AttendanceCorrectionRequest request : requestRepository.findPendingByRecordOrSchedule(
+                recordIds.isEmpty() ? List.of(0L) : recordIds, scheduleIds.isEmpty() ? List.of(0L) : scheduleIds)) {
+            if (request.getRecord() != null) {
+                byRecord.put(request.getRecord().getId(), request);
+            } else if (request.getSchedule() != null) {
+                addBySchedule.put(request.getSchedule().getId(), request);
+            }
+        }
+        return new Pending(byRecord, addBySchedule);
+    }
+
+    // 지각·조퇴는 기록에 저장된(출근·추가 시점) 허용 시간과 반영된 시각으로 판정한다
+    private static WorkItemResponse toItem(WorkSchedule schedule, AttendanceRecord record, LocalDateTime now,
+                                           AttendanceCorrectionRequest pending) {
         WorkStatusPolicy.Shift shift = schedule == null ? null
                 : new WorkStatusPolicy.Shift(schedule.getStartAt(), schedule.getEndAt(), schedule.getBreakMinutes());
         WorkStatusPolicy.Result result = WorkStatusPolicy.evaluate(
                 shift, record == null ? null : record.toPunch(), now);
-        return WorkItemResponse.of(schedule, record, result);
+        return WorkItemResponse.of(schedule, record, result, pending);
     }
 
     private static void validatePeriod(LocalDate from, LocalDate to) {

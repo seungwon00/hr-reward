@@ -96,6 +96,9 @@ public class StoreService {
     public AttendanceSettingsResponse changeAttendanceSettings(Long storeId, AttendanceSettingsRequest request) {
         Store store = getStore(storeId);
         store.changeAttendanceGrace(request.lateGraceMinutes(), request.earlyLeaveGraceMinutes());
+        if (request.correctionMode() != null) {
+            store.changeAttendanceCorrectionMode(request.correctionMode());
+        }
         return AttendanceSettingsResponse.from(store);
     }
 

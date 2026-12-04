@@ -45,6 +45,20 @@ public interface StoreMemberRepository extends JpaRepository<StoreMember, Long> 
     Optional<StoreRole> findRole(@Param("storeId") Long storeId, @Param("userId") Long userId,
                                  @Param("status") StoreMemberStatus status);
 
+    // 엔티티를 영속성 컨텍스트에 올리지 않는 id·역할 조회 (뒤에서 같은 행을 잠가 최신 상태로 읽을 때)
+    @Query("""
+            select m.id as id, m.role as role from StoreMember m
+            where m.store.id = :storeId and m.user.id = :userId and m.status = :status
+            """)
+    Optional<IdAndRole> findIdAndRole(@Param("storeId") Long storeId, @Param("userId") Long userId,
+                                      @Param("status") StoreMemberStatus status);
+
+    interface IdAndRole {
+        Long getId();
+
+        StoreRole getRole();
+    }
+
     @Query("""
             select m from StoreMember m join fetch m.store s
             where m.user.id = :userId and m.status in :statuses and s.status = :storeStatus

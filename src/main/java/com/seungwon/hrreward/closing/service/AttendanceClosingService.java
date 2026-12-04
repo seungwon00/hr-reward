@@ -1,7 +1,9 @@
 package com.seungwon.hrreward.closing.service;
 
 import com.seungwon.hrreward.attendance.domain.WorkStatus;
+import com.seungwon.hrreward.attendance.dto.response.CorrectedRecordResponse;
 import com.seungwon.hrreward.attendance.dto.response.WorkItemResponse;
+import com.seungwon.hrreward.attendance.service.AttendanceCorrectionService;
 import com.seungwon.hrreward.attendance.service.AttendanceService;
 import com.seungwon.hrreward.closing.domain.AttendanceClosedEvent;
 import com.seungwon.hrreward.closing.domain.AttendanceClosing;
@@ -50,6 +52,7 @@ public class AttendanceClosingService {
     private final AttendanceClosingRepository closingRepository;
     private final AttendanceClosingSummaryRepository summaryRepository;
     private final AttendanceService attendanceService;
+    private final AttendanceCorrectionService correctionService;
     private final StoreService storeService;
     private final StoreMemberService storeMemberService;
     private final UserService userService;
@@ -78,14 +81,17 @@ public class AttendanceClosingService {
             // 보상이 한 건이라도 지급됐으면 취소할 수 없다 (#17)
             ClosingRewardChecker.RewardCounts rewards = rewardChecker.countRewards(active.get().getId());
             return response(month, ClosingMonthResponse.Status.CLOSED, ClosingResponse.from(active.get()),
-                    summaries, List.of(), historyResponses, false, !rewards.hasApproved(), rewards);
+                    summaries, List.of(), historyResponses, false, !rewards.hasApproved(), rewards, List.of(), 0);
         }
 
         boolean ended = month.isBefore(YearMonth.now(clock));
         Preview preview = preview(storeId, month);
         List<WorkItemResponse> blockers = ended ? preview.blockers() : List.of();
+        // 승인 대기 요청이 있으면 마감할 수 없다 (원래 귀속일·새 귀속일 어느 쪽이든 이 달이면 센다)
+        long pendingCorrections = correctionService.countPending(storeId, month);
         return response(month, ended ? ClosingMonthResponse.Status.OPEN : ClosingMonthResponse.Status.NOT_ENDED, null,
-                preview.summaries(), blockers, historyResponses, ended && blockers.isEmpty(), false, null);
+                preview.summaries(), blockers, historyResponses, ended && blockers.isEmpty() && pendingCorrections == 0,
+                false, null, correctionService.getCorrected(preview.items()), pendingCorrections);
     }
 
     /**
@@ -103,6 +109,10 @@ public class AttendanceClosingService {
         Preview preview = preview(storeId, month);
         if (!preview.blockers().isEmpty()) {
             throw new BusinessException(ErrorCode.CLOSING_HAS_WORK_IN_PROGRESS);
+        }
+        // 수정 요청도 매장 행 공유 락을 잡으므로, 배타 락을 잡은 지금 센 대기 요청 수는 마감이 끝날 때까지 늘지 않는다
+        if (correctionService.countPending(storeId, month) > 0) {
+            throw new BusinessException(ErrorCode.CLOSING_HAS_PENDING_CORRECTIONS);
         }
 
         try {
@@ -138,7 +148,7 @@ public class AttendanceClosingService {
     private record Row(StoreMember member, AttendanceTally tally) {
     }
 
-    private record Preview(List<Row> rows, List<WorkItemResponse> blockers) {
+    private record Preview(List<Row> rows, List<WorkItemResponse> blockers, List<WorkItemResponse> items) {
         List<MemberSummaryResponse> summaries() {
             return rows.stream().map(r -> MemberSummaryResponse.preview(r.member(), r.tally())).toList();
         }
@@ -159,7 +169,7 @@ public class AttendanceClosingService {
         List<WorkItemResponse> blockers = items.stream()
                 .filter(i -> i.status() == WorkStatus.BEFORE_WORK || i.status() == WorkStatus.WORKING)
                 .toList();
-        return new Preview(rows, blockers);
+        return new Preview(rows, blockers, items);
     }
 
     /**
@@ -186,8 +196,9 @@ public class AttendanceClosingService {
                                                  ClosingResponse closing, List<MemberSummaryResponse> summaries,
                                                  List<WorkItemResponse> blockers, List<ClosingResponse> history,
                                                  boolean closable, boolean cancelable,
-                                                 ClosingRewardChecker.RewardCounts rewards) {
+                                                 ClosingRewardChecker.RewardCounts rewards,
+                                                 List<CorrectedRecordResponse> corrections, long pendingCorrections) {
         return new ClosingMonthResponse(month, month.atDay(1), month.atEndOfMonth(), status, closing, summaries,
-                blockers, history, closable, cancelable, rewards);
+                blockers, history, closable, cancelable, rewards, corrections, pendingCorrections);
     }
 }
