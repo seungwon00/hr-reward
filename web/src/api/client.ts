@@ -42,13 +42,19 @@ export interface RequestOptions {
   retryOnUnauthorized?: boolean;
 }
 
-function baseUrl(): string {
-  const url = import.meta.env.VITE_API_BASE_URL;
-  if (!url) {
-    throw new Error('VITE_API_BASE_URL이 설정되지 않았습니다. web/README.md의 환경변수 항목을 참고하세요.');
-  }
-  return url.replace(/\/$/, '');
+/**
+ * API 기본 주소. VITE_API_BASE_URL이 있으면 그 주소를 쓴다.
+ * 비어 있으면 개발 모드에서는 같은 주소(상대 경로 /api)를 써서 Vite 개발 서버 프록시가 백엔드로 넘기고,
+ * 배포 빌드에서는 설정 누락이라 오류를 낸다
+ */
+export function resolveBaseUrl(configured: string | undefined, dev: boolean): string {
+  const url = configured?.trim();
+  if (url) return url.replace(/\/$/, '');
+  if (dev) return '';
+  throw new Error('VITE_API_BASE_URL이 설정되지 않았습니다. web/README.md의 환경변수 항목을 참고하세요.');
 }
+
+const baseUrl = () => resolveBaseUrl(import.meta.env.VITE_API_BASE_URL, import.meta.env.DEV);
 
 async function send(path: string, { method = 'GET', body, auth = true }: RequestOptions): Promise<Response> {
   const headers: Record<string, string> = {};

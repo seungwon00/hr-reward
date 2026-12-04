@@ -11,4 +11,11 @@ export default defineConfig({
       '@': path.resolve(import.meta.dirname, './src'),
     },
   },
+  // 개발 서버: VITE_API_BASE_URL을 비우면 API를 같은 주소(/api)로 부르고, 여기서 백엔드로 넘긴다.
+  // 브라우저 입장에서는 같은 출처라 CORS를 거치지 않는다
+  server: {
+    proxy: {
+      '/api': 'http://localhost:8080',
+    },
+  },
 })
