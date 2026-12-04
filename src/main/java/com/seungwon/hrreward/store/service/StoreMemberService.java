@@ -149,6 +149,19 @@ public class StoreMemberService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
     }
 
+    /**
+     * 요청한 사람의 ACTIVE 직원 id와 역할. 엔티티를 읽지 않아서, 뒤에서 같은 직원 행을 잠그면 최신 상태로 읽힌다.
+     * storeAuth를 통과한 요청에서 쓴다
+     */
+    public Actor getActor(Long storeId, Long userId) {
+        return memberRepository.findIdAndRole(storeId, userId, StoreMemberStatus.ACTIVE)
+                .map(m -> new Actor(m.getId(), m.getRole()))
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+    }
+
+    public record Actor(Long memberId, StoreRole role) {
+    }
+
     // 이 매장 소속 직원(상태 무관). 다른 매장의 memberId면 404
     public StoreMember getMember(Long storeId, Long memberId) {
         return findMember(storeId, memberId);

@@ -57,6 +57,18 @@ public enum ErrorCode {
     ALREADY_CLOCKED_IN(HttpStatus.CONFLICT, "T001", "이미 출근한 상태입니다. 먼저 퇴근해 주세요."),
     NOT_CLOCKED_IN(HttpStatus.CONFLICT, "T002", "출근 기록이 없습니다."),
     CLOCK_OUT_EXPIRED(HttpStatus.CONFLICT, "T003", "퇴근할 수 있는 시간이 지났습니다. 관리자에게 기록 수정을 요청해 주세요."),
+    ATTENDANCE_RECORD_NOT_FOUND(HttpStatus.NOT_FOUND, "T004", "출퇴근 기록을 찾을 수 없습니다."),
+    CORRECTION_INVALID_RANGE(HttpStatus.BAD_REQUEST, "T005", "퇴근 시각은 출근 시각보다 늦어야 합니다."),
+    CORRECTION_FUTURE_TIME(HttpStatus.BAD_REQUEST, "T006", "아직 지나지 않은 시각으로는 고칠 수 없습니다."),
+    CORRECTION_TOO_LONG(HttpStatus.BAD_REQUEST, "T007", "근무 시간이 출퇴근 규칙의 범위를 벗어났습니다."),
+    CORRECTION_OVERLAP(HttpStatus.CONFLICT, "T008", "같은 직원의 다른 출퇴근 기록이나 대기 요청과 시간이 겹칩니다."),
+    CORRECTION_RECORD_IN_PROGRESS(HttpStatus.CONFLICT, "T009", "근무 중인 기록은 퇴근한 뒤에 고칠 수 있습니다."),
+    CORRECTION_PENDING_EXISTS(HttpStatus.CONFLICT, "T010", "승인 대기 중인 수정 요청이 있습니다. 요청을 먼저 처리해 주세요."),
+    CORRECTION_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "T011", "수정 요청을 찾을 수 없습니다."),
+    CORRECTION_REQUEST_DECIDED(HttpStatus.CONFLICT, "T012", "이미 처리된 수정 요청입니다."),
+    CORRECTION_SELF_APPROVAL_FORBIDDEN(HttpStatus.FORBIDDEN, "T013", "본인의 수정 요청은 직접 승인할 수 없습니다."),
+    ATTENDANCE_RECORD_NOT_CORRECTED(HttpStatus.CONFLICT, "T014", "수정되지 않은 기록이라 되돌릴 것이 없습니다."),
+    SCHEDULE_ALREADY_HAS_ATTENDANCE(HttpStatus.CONFLICT, "T015", "이미 출퇴근 기록이 있는 근무입니다."),
 
     // Attendance closing
     ATTENDANCE_PERIOD_CLOSED(HttpStatus.CONFLICT, "K001", "근태가 마감된 기간의 근무는 변경할 수 없습니다."),
@@ -65,6 +77,7 @@ public enum ErrorCode {
     CLOSING_HAS_WORK_IN_PROGRESS(HttpStatus.CONFLICT, "K004", "출근 전이거나 근무 중인 일정이 있어 마감할 수 없습니다."),
     CLOSING_NOT_FOUND(HttpStatus.NOT_FOUND, "K005", "마감 기록을 찾을 수 없습니다."),
     CLOSING_HAS_APPROVED_REWARD(HttpStatus.CONFLICT, "K006", "보상이 지급된 마감은 취소할 수 없습니다."),
+    CLOSING_HAS_PENDING_CORRECTIONS(HttpStatus.CONFLICT, "K007", "승인 대기 중인 출퇴근 수정 요청이 있어 마감할 수 없습니다."),
 
     // Coupon
     COUPON_TEMPLATE_NOT_FOUND(HttpStatus.NOT_FOUND, "P001", "쿠폰 종류를 찾을 수 없습니다."),

@@ -112,13 +112,15 @@ class V4MigrationTest {
                 .isInstanceOf(DataAccessException.class);
     }
 
+    // V9부터 반영 시각(effective_*)이 필수라 원본과 같은 값으로 넣는다
     private void insertRecord(Long scheduleId, String clockIn, String clockOut, String missed) {
         jdbcTemplate.update("""
                 INSERT INTO attendance_records
                     (store_id, store_member_id, schedule_id, clock_in_at, clock_out_at, missed_clock_out_at,
+                     effective_clock_in_at, effective_clock_out_at,
                      late_grace_minutes, early_leave_grace_minutes, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, 5, 5, NOW(6), NOW(6))
-                """, storeId, memberId, scheduleId, clockIn, clockOut, missed);
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 5, 5, NOW(6), NOW(6))
+                """, storeId, memberId, scheduleId, clockIn, clockOut, missed, clockIn, clockOut);
     }
 
     private Long lastId() {

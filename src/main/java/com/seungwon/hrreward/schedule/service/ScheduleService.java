@@ -112,6 +112,11 @@ public class ScheduleService {
         return scheduleRepository.findByStoreAndMember(storeId, memberId, from, to);
     }
 
+    // 출퇴근 기록 추가에서 연결할 일정. 다른 매장의 scheduleId면 404
+    public WorkSchedule getSchedule(Long storeId, Long scheduleId) {
+        return findSchedule(storeId, scheduleId);
+    }
+
     public List<WorkSchedule> findSchedulesOfUser(Long storeId, Long userId, LocalDateTime from, LocalDateTime to) {
         return scheduleRepository.findByStoreAndUser(storeId, userId, from, to);
     }

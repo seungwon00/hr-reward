@@ -50,6 +50,11 @@ public class Store extends BaseTimeEntity {
     @Column(name = "early_leave_grace_minutes", nullable = false)
     private int earlyLeaveGraceMinutes = DEFAULT_GRACE_MINUTES;
 
+    // 직원이 자기 출퇴근 기록을 고칠 때 바로 반영할지, 승인을 받을지
+    @Enumerated(EnumType.STRING)
+    @Column(name = "attendance_correction_mode", nullable = false, length = 20)
+    private AttendanceCorrectionMode attendanceCorrectionMode = AttendanceCorrectionMode.IMMEDIATE;
+
     public static final int DEFAULT_GRACE_MINUTES = 5;
     public static final int MAX_GRACE_MINUTES = 60;
 
@@ -71,6 +76,11 @@ public class Store extends BaseTimeEntity {
         }
         this.lateGraceMinutes = lateGraceMinutes;
         this.earlyLeaveGraceMinutes = earlyLeaveGraceMinutes;
+    }
+
+    // 바꿔도 이미 들어온 대기 요청은 그대로 승인·거절·취소할 수 있다
+    public void changeAttendanceCorrectionMode(AttendanceCorrectionMode mode) {
+        this.attendanceCorrectionMode = mode;
     }
 
     private static boolean isValidGrace(int minutes) {
