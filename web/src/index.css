@@ -232,10 +232,12 @@
 }
 
 .marquee {
-  /* 점↔키워드 간격 */
-  --marquee-gap: 2rem;
-  /* "개근 보상" 뒤 빈 칸. 앞뒤 간격(32px씩)과 합쳐 다음 "• 근무표"의 점까지 320px */
-  --marquee-unit-gap: 16rem;
+  /* 점→뒤 키워드 간격 ("• 근무표" 한 세트 안) */
+  --marquee-dot-gap: 1rem;
+  /* 키워드→다음 점 간격 (세트와 세트 사이) */
+  --marquee-gap: 2.5rem;
+  /* "개근 보상" 뒤 빈 칸. 키워드 뒤 간격(40px)과 합쳐 다음 묶음의 첫 점까지 320px */
+  --marquee-unit-gap: 17.5rem;
 }
 
 .marquee-unit-end > span {
@@ -258,10 +260,18 @@
   animation: marquee 120s linear infinite;
 }
 
-/* 키워드와 점이 같은 좌우 여백(간격의 절반)을 가져서, 키워드↔점 간격이 이음새를 포함해 어디서나 같다 */
-.marquee-word,
+/* 간격은 각 요소의 오른쪽 여백으로만 만든다: 점 뒤 = 세트 안 간격, 키워드 뒤 = 세트 사이 간격.
+   이음새에서도 같은 규칙이라 간격이 어디서나 같다 */
 .marquee-sep {
-  padding-inline: calc(var(--marquee-gap) / 2);
+  padding-right: var(--marquee-dot-gap);
+}
+
+.marquee-word {
+  padding-right: var(--marquee-gap);
+}
+
+.marquee-sep.marquee-unit-end {
+  padding-right: 0;
 }
 
 /* 마우스를 올리면 멈춰서 읽을 수 있게 한다 */
