@@ -11,6 +11,8 @@ export const RULE_TYPE_LABEL: Record<RewardRuleType, string> = {
 /** 새 규칙 기본값: 개근은 일정 12회(주 3일 × 4주) 이상 */
 export const DEFAULT_MIN_SCHEDULE_COUNT = 12;
 export const DEFAULT_MIN_WORK_HOURS = 80;
+/** 최소 일정 수 상한. 분할 근무가 있으면 한 달 31회를 넘을 수 있다 (서버 RewardCondition.MAX_SCHEDULE_COUNT와 같게) */
+export const MAX_MIN_SCHEDULE_COUNT = 100;
 
 /** 규칙 조건 한 줄: "지각·조퇴·결근·미퇴근 0회 + 일정 12회 이상" / "실근무 80시간 이상" */
 export function conditionLabel(rule: { type: RewardRuleType; minScheduleCount: number | null; minWorkHours: number | null }) {

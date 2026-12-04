@@ -217,7 +217,8 @@ class RewardControllerTest extends AttendanceApiTestSupport {
         // 조건 검증: 유형에 맞는 값, 범위, 다른 매장 쿠폰 종류
         createRule("PERFECT_ATTENDANCE", "개근 보상", "\"minWorkHours\":8", 1)
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("R004"));
-        createRule("PERFECT_ATTENDANCE", "개근 보상", "\"minScheduleCount\":32", 1).andExpect(status().isBadRequest());
+        createRule("PERFECT_ATTENDANCE", "개근 보상", "\"minScheduleCount\":101", 1).andExpect(status().isBadRequest());
+        createRule("PERFECT_ATTENDANCE", "분할 근무 개근", "\"minScheduleCount\":100", 1).andExpect(status().isCreated());
         createRule("WORK_HOURS", "누적 근무 보상", "\"minWorkHours\":8", 11).andExpect(status().isBadRequest());
         Long otherOwner = createUser();
         Long otherStore = createStore(otherOwner);

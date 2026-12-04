@@ -10,7 +10,7 @@ import com.seungwon.hrreward.global.exception.ErrorCode;
  */
 public record RewardCondition(RewardRuleType type, Integer minScheduleCount, Integer minWorkMinutes) {
 
-    public static final int MAX_SCHEDULE_COUNT = 31;
+    public static final int MAX_SCHEDULE_COUNT = 100; // 분할 근무가 있으면 한 달 31회를 넘을 수 있다
     public static final int MAX_WORK_HOURS = 744; // 31일 × 24시간
 
     public RewardCondition {

@@ -21,9 +21,10 @@ CREATE TABLE reward_rules
     CONSTRAINT fk_reward_rules_template FOREIGN KEY (coupon_template_id) REFERENCES coupon_templates (id),
     CONSTRAINT fk_reward_rules_created_by FOREIGN KEY (created_by) REFERENCES users (id),
     CONSTRAINT ck_reward_rules_type CHECK (type IN ('PERFECT_ATTENDANCE', 'WORK_HOURS')),
-    -- CHECK는 NULL이면 통과하므로 IS NOT NULL을 명시한다
+    -- CHECK는 NULL이면 통과하므로 IS NOT NULL을 명시한다.
+    -- 일정 수 상한은 100: 분할 근무가 있으면 한 달 31회를 넘을 수 있다
     CONSTRAINT ck_reward_rules_params CHECK (
-        (type = 'PERFECT_ATTENDANCE' AND min_schedule_count IS NOT NULL AND min_schedule_count BETWEEN 1 AND 31
+        (type = 'PERFECT_ATTENDANCE' AND min_schedule_count IS NOT NULL AND min_schedule_count BETWEEN 1 AND 100
             AND min_work_minutes IS NULL)
             OR (type = 'WORK_HOURS' AND min_work_minutes IS NOT NULL AND min_work_minutes > 0
             AND min_schedule_count IS NULL)),

@@ -1,5 +1,6 @@
 package com.seungwon.hrreward.reward.dto.request;
 
+import com.seungwon.hrreward.reward.domain.RewardCondition;
 import com.seungwon.hrreward.reward.domain.RewardRuleType;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -16,7 +17,7 @@ public record RewardRuleRequest(
         RewardRuleType type,
         @NotBlank @Size(max = 30)
         String name,
-        @Min(1) @Max(31)
+        @Min(1) @Max(RewardCondition.MAX_SCHEDULE_COUNT)
         Integer minScheduleCount,
         @Min(1) @Max(744)
         Integer minWorkHours,

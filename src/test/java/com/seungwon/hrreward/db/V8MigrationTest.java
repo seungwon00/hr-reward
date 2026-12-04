@@ -69,6 +69,9 @@ class V8MigrationTest {
     @Test
     void ruleParametersMatchType() {
         assertThatCode(() -> insertRule("WORK_HOURS", null, 4800)).doesNotThrowAnyException();
+        assertThatCode(() -> insertRule("PERFECT_ATTENDANCE", 100, null)).doesNotThrowAnyException();
+        assertThatThrownBy(() -> insertRule("PERFECT_ATTENDANCE", 101, null)).isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> insertRule("PERFECT_ATTENDANCE", 0, null)).isInstanceOf(DataAccessException.class);
         assertThatThrownBy(() -> insertRule("PERFECT_ATTENDANCE", null, null)).isInstanceOf(DataAccessException.class);
         assertThatThrownBy(() -> insertRule("PERFECT_ATTENDANCE", 12, 4800)).isInstanceOf(DataAccessException.class);
         assertThatThrownBy(() -> insertRule("WORK_HOURS", 12, null)).isInstanceOf(DataAccessException.class);

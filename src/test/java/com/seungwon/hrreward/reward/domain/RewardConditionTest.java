@@ -5,6 +5,7 @@ import com.seungwon.hrreward.global.exception.ErrorCode;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class RewardConditionTest {
@@ -39,7 +40,11 @@ class RewardConditionTest {
     void parametersMustMatchType() {
         assertThatThrownBy(() -> new RewardCondition(RewardRuleType.PERFECT_ATTENDANCE, null, null))
                 .extracting("errorCode").isEqualTo(ErrorCode.REWARD_RULE_INVALID);
-        assertThatThrownBy(() -> new RewardCondition(RewardRuleType.PERFECT_ATTENDANCE, 32, null))
+        // 일정 수는 1~100 (분할 근무가 있으면 한 달 31회를 넘을 수 있다)
+        assertThatCode(() -> new RewardCondition(RewardRuleType.PERFECT_ATTENDANCE, 100, null)).doesNotThrowAnyException();
+        assertThatThrownBy(() -> new RewardCondition(RewardRuleType.PERFECT_ATTENDANCE, 101, null))
+                .extracting("errorCode").isEqualTo(ErrorCode.REWARD_RULE_INVALID);
+        assertThatThrownBy(() -> new RewardCondition(RewardRuleType.PERFECT_ATTENDANCE, 0, null))
                 .extracting("errorCode").isEqualTo(ErrorCode.REWARD_RULE_INVALID);
         assertThatThrownBy(() -> new RewardCondition(RewardRuleType.PERFECT_ATTENDANCE, 12, 600))
                 .extracting("errorCode").isEqualTo(ErrorCode.REWARD_RULE_INVALID);

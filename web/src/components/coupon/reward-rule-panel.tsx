@@ -12,7 +12,7 @@ import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import { MAX_QUANTITY } from '@/lib/coupon';
 import {
-  conditionLabel, couponLabel, DEFAULT_MIN_SCHEDULE_COUNT, DEFAULT_MIN_WORK_HOURS, RULE_TYPE_LABEL,
+  conditionLabel, couponLabel, DEFAULT_MIN_SCHEDULE_COUNT, DEFAULT_MIN_WORK_HOURS, MAX_MIN_SCHEDULE_COUNT, RULE_TYPE_LABEL,
 } from '@/lib/reward';
 import { useNumberField } from '@/lib/numberField';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
@@ -134,7 +134,7 @@ function RuleForm({ storeId, rule, templates, onClose, onSaved }: {
   const handleError = useApiErrorHandler();
   const [type, setType] = useState<RewardRuleType>(rule?.type ?? 'PERFECT_ATTENDANCE');
   const [name, setName] = useState(rule?.name ?? '개근 보상');
-  const minScheduleCount = useNumberField(rule?.minScheduleCount ?? DEFAULT_MIN_SCHEDULE_COUNT, { min: 1, max: 31, unit: '회' });
+  const minScheduleCount = useNumberField(rule?.minScheduleCount ?? DEFAULT_MIN_SCHEDULE_COUNT, { min: 1, max: MAX_MIN_SCHEDULE_COUNT, unit: '회' });
   const minWorkHours = useNumberField(rule?.minWorkHours ?? DEFAULT_MIN_WORK_HOURS, { min: 1, max: 744, unit: '시간' });
   const conditionField = type === 'PERFECT_ATTENDANCE' ? minScheduleCount : minWorkHours;
   const [templateId, setTemplateId] = useState(
