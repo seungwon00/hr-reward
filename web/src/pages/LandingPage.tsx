@@ -341,21 +341,42 @@ function Section({ id, eyebrow, title, description, tinted = false, children }: 
   );
 }
 
-// 기능 키워드가 흘러가는 띠. 같은 목록을 두 벌 이어 붙이고, 두 번째 벌은 화면 읽기에서 뺀다.
-// 항목 사이 간격은 gap 대신 각 항목의 오른쪽 여백으로 줘야 두 벌의 너비가 정확히 같아 이음새가 안 보인다
+/**
+ * 띠 한 묶음에 키워드 목록을 몇 번 반복할지. 한 벌이 약 750px이라 6번이면 4K(3840px) 화면보다 길다.
+ * 묶음이 화면보다 짧으면 화면 너비로 늘어나 그만큼 조금 빨라지므로 넉넉하게 둔다
+ */
+const KEYWORD_REPEAT = 6;
+/** 키워드 한 벌이 지나가는 시간. 묶음 길이에 비례해 늘려서 반복 횟수와 상관없이 체감 속도를 같게 한다 */
+const SECONDS_PER_KEYWORD_SET = 40;
+
+/**
+ * 기능 키워드가 흘러가는 띠.
+ * 같은 묶음 두 개를 이어 붙이고 트랙을 -50%(묶음 하나)만큼 흘린 뒤 처음으로 돌아가 끊김 없이 반복한다.
+ * 묶음은 최소 화면 너비(100vw)라서 어떤 너비에서도 띠가 양 끝까지 차 있다. 키워드가 화면보다 짧으면
+ * justify-around로 남는 공간을 항목 사이에 나눠, 묶음 경계의 간격도 항목 사이 간격과 같다.
+ * 화면 읽기 프로그램에는 키워드를 한 번만 읽히고, 흘러가는 띠는 장식으로 뺀다
+ */
 function KeywordBand() {
-  const items = (copy: boolean) => KEYWORDS.map((k) => (
-    <li key={`${copy}-${k}`} aria-hidden={copy || undefined} className={`flex shrink-0 items-center gap-6 pr-6 ${copy ? 'marquee-copy' : ''}`}>
-      <span className="whitespace-nowrap text-base font-medium text-muted-foreground md:text-lg">{k}</span>
-      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-violet-400" />
-    </li>
-  ));
+  const group = (copy: boolean) => (
+    <div className={`marquee-group flex min-w-[100vw] shrink-0 items-center justify-around ${copy ? 'marquee-copy' : ''}`}>
+      {Array.from({ length: KEYWORD_REPEAT }, (_, r) => KEYWORDS.map((k) => (
+        <span key={`${r}-${k}`} className={`flex shrink-0 items-center gap-6 px-3 ${r > 0 ? 'marquee-repeat' : ''}`}>
+          <span className="whitespace-nowrap text-base font-medium text-muted-foreground md:text-lg">{k}</span>
+          <span className="h-1.5 w-1.5 rounded-full bg-violet-400" />
+        </span>
+      )))}
+    </div>
+  );
   return (
-    <div className="overflow-hidden border-y border-border py-5 [mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
-      <ul aria-label="주요 기능" className="marquee-track flex w-max">
-        {items(false)}
-        {items(true)}
+    <div className="marquee overflow-hidden border-y border-border py-5 [mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
+      <ul className="sr-only" aria-label="주요 기능">
+        {KEYWORDS.map((k) => <li key={k}>{k}</li>)}
       </ul>
+      <div aria-hidden className="marquee-track flex w-max"
+        style={{ animationDuration: `${KEYWORD_REPEAT * SECONDS_PER_KEYWORD_SET}s` }}>
+        {group(false)}
+        {group(true)}
+      </div>
     </div>
   );
 }
