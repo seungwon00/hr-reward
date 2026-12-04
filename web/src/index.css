@@ -235,9 +235,9 @@
   /* 점→뒤 키워드 간격 ("• 근무표" 한 세트 안) */
   --marquee-dot-gap: 1rem;
   /* 키워드→다음 점 간격 (세트와 세트 사이) */
-  --marquee-gap: 2.5rem;
-  /* "개근 보상" 뒤 빈 칸. 키워드 뒤 간격(40px)과 합쳐 다음 묶음의 첫 점까지 320px */
-  --marquee-unit-gap: 17.5rem;
+  --marquee-gap: 50px;
+  /* "개근 보상" 뒤 빈 칸. 키워드 뒤 간격과 합쳐 다음 묶음의 첫 점까지 항상 320px */
+  --marquee-unit-gap: calc(320px - var(--marquee-gap));
 }
 
 .marquee-unit-end > span {
