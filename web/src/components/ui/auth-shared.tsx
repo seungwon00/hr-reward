@@ -99,8 +99,8 @@ export const FormLayout = ({ title, description, children }: {
   description: React.ReactNode;
   children: React.ReactNode;
 }) => (
-  <div className="min-h-[100dvh] md:h-[100dvh] flex flex-col md:flex-row font-geist w-full">
-    <section className="flex-1 flex items-center justify-center p-8 md:overflow-y-auto">
+  <div className="min-h-[100dvh] lg:h-[100dvh] flex flex-col lg:flex-row font-geist w-full">
+    <section className="flex-1 flex items-center justify-center p-8 lg:overflow-y-auto">
       <div className="w-full max-w-md flex flex-col gap-6">
         <h1 className="animate-element animate-delay-100 text-4xl md:text-5xl font-light tracking-tighter leading-tight">{title}</h1>
         <p className="animate-element animate-delay-200 text-muted-foreground">{description}</p>
@@ -113,7 +113,7 @@ export const FormLayout = ({ title, description, children }: {
 
 // 외부 이미지 대신 그라데이션 배경 사용
 export const AuthHero = () => (
-  <section className="hidden md:block flex-1 relative p-4">
+  <section className="hidden lg:block flex-1 relative p-4">
     <div className="animate-slide-right animate-delay-300 absolute inset-4 overflow-hidden rounded-3xl bg-gradient-to-br from-violet-600 via-indigo-500 to-sky-400">
       <div className="absolute -top-24 -right-24 h-80 w-80 rounded-full bg-fuchsia-400/40 blur-3xl" />
       <div className="absolute -bottom-32 -left-16 h-96 w-96 rounded-full bg-sky-300/40 blur-3xl" />
