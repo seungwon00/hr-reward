@@ -209,6 +209,57 @@
   }
 }
 
+/* --- 랜딩 페이지 --- */
+
+/* 스크롤하면 살짝 떠오르며 나타난다. JS가 보일 때 .is-visible을 붙인다 */
+.reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* 기능 키워드 띠: 같은 목록을 두 번 이어 붙이고 절반만큼 흘려서 끊김 없이 반복한다 */
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.marquee-track {
+  animation: marquee 40s linear infinite;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  /* 띠는 멈추고 한 벌만 줄바꿈해서 보여 준다 */
+  .marquee-track {
+    animation: none;
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .marquee-copy {
+    display: none;
+  }
+}
+
 /* --- 커스텀 체크박스 --- */
 
 .custom-checkbox {

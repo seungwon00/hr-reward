@@ -1,0 +1,361 @@
+import { useEffect } from 'react';
+import { Link } from 'react-router';
+import {
+  ArrowUpRight, CalendarDays, Calculator, Check, Clock, FileSpreadsheet, Gift, Lock, Sparkles, UserMinus,
+  type LucideIcon,
+} from 'lucide-react';
+import { isLoggedIn } from '@/api/auth';
+import { LandingHeader, StartButton } from '@/components/landing/landing-header';
+import {
+  AttendancePreview, ClockInPreview, ClosingPreview, CouponPreview, RewardPreview, RewardProgressPreview, SchedulePreview,
+} from '@/components/landing/previews';
+import { Reveal } from '@/components/landing/reveal';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { BrandLogo } from '@/components/ui/brand-logo';
+import { LANDING_SECTIONS, scrollToSection, startCta } from '@/lib/landing';
+
+// 처음 온 사람에게 서비스를 소개하는 첫 화면 (로그인 없이 접근). 로그인 상태면 시작 버튼만 "내 매장으로"가 된다.
+// 신뢰 요소(후기·별점·사용 매장 수·로고)는 실제 데이터가 생기기 전까지 넣지 않는다
+
+const COPYRIGHT_YEAR = new Date().getFullYear();
+
+const KEYWORDS = ['근무표', '출퇴근', '주휴 대상 자동 표시', '근태 마감', '보상 쿠폰', '개근 보상'];
+
+const PAINS: { icon: LucideIcon; title: string; body: string }[] = [
+  {
+    icon: UserMinus,
+    title: '잦은 알바 이탈',
+    body: '성실하게 일한 직원과 그렇지 않은 직원이 똑같이 대우받으면, 성실한 직원부터 떠나요.',
+  },
+  {
+    icon: FileSpreadsheet,
+    title: '엑셀로 하는 근태 관리',
+    body: '출퇴근 시간을 메신저와 엑셀로 모으고, 월말마다 지각·결근을 손으로 세고 있지 않나요?',
+  },
+  {
+    icon: Calculator,
+    title: '헷갈리는 주휴·휴게 계산',
+    body: '이번 주 주휴 대상인지, 휴게시간은 몇 분 줘야 하는지 매번 찾아보게 돼요.',
+  },
+];
+
+const FEATURES: { icon: LucideIcon; title: string; body: string; points: string[]; preview: React.ReactNode }[] = [
+  {
+    icon: CalendarDays,
+    title: '근무표',
+    body: '주 단위로 근무를 짜고, 지난주 근무표를 그대로 복사해 쓸 수 있어요.',
+    points: ['주 15시간 이상이면 주휴 대상으로 자동 표시', '근무 길이에 맞는 법정 휴게시간 안내', '분할 근무·야간 근무 지원'],
+    preview: <SchedulePreview />,
+  },
+  {
+    icon: Clock,
+    title: '출퇴근',
+    body: '직원은 자기 휴대폰에서 버튼 한 번으로 출근·퇴근해요.',
+    points: ['매장에서 정한 허용 시간으로 지각·조퇴 자동 판정', '퇴근을 안 찍은 기록은 미퇴근으로 표시', '오늘 누가 근무 중인지 한눈에'],
+    preview: <AttendancePreview />,
+  },
+  {
+    icon: Lock,
+    title: '근태 마감',
+    body: '한 달 근무를 확인하고 마감하면 그 달의 기록이 확정돼요.',
+    points: ['직원별 근무일·실근무·지각·결근 집계', '마감한 기간의 근무는 바뀌지 않음', '보상은 마감된 기록으로만 판단'],
+    preview: <ClosingPreview />,
+  },
+  {
+    icon: Gift,
+    title: '보상 쿠폰',
+    body: '개근·누적 근무 같은 보상 규칙을 정해 두면, 마감할 때 대상자가 자동으로 계산돼요.',
+    points: ['사장님이 확인하고 승인해야 지급', '"음료 1잔 무료"처럼 매장 혜택을 쿠폰으로', '규칙 없이 직접 쿠폰을 줄 수도 있어요'],
+    preview: <RewardPreview />,
+  },
+];
+
+const STEPS = [
+  { title: '근무', body: '직원은 근무표대로 출근·퇴근 버튼만 눌러요.' },
+  { title: '월 마감', body: '사장님이 한 달 기록을 확인하고 마감해요.' },
+  { title: '보상 자동 계산', body: '정해 둔 규칙으로 보상 대상이 계산돼요.' },
+  { title: '쿠폰 지급', body: '승인하면 직원 쿠폰함에 바로 들어가요.' },
+];
+
+const PLAN_FEATURES = [
+  '근무표 · 주휴 대상 자동 표시',
+  '출퇴근 기록 · 지각·조퇴 자동 판정',
+  '월 근태 마감',
+  '보상 규칙 · 대상자 자동 계산',
+  '쿠폰 지급 · 직원 쿠폰함',
+  '초대 코드로 직원 초대 · 매니저 권한',
+];
+
+const FAQS = [
+  {
+    q: '5인 미만 매장도 쓸 수 있나요?',
+    a: '네. 매장 규모와 상관없이 쓸 수 있어요. 사장님이 매장을 만들고 직원을 한 명씩 초대하면 돼요.',
+  },
+  {
+    q: '직원도 따로 가입해야 하나요?',
+    a: '네. 직원도 각자 계정을 만들어요. 사장님이 발급한 초대 코드로 가입 신청을 하고, 사장님이 승인하면 매장에 합류해요. 한 계정으로 여러 매장에서 일할 수도 있어요.',
+  },
+  {
+    q: '쿠폰 비용은 누가 내나요?',
+    a: '쿠폰은 "음료 1잔 무료"처럼 매장이 직접 제공하는 혜택이에요. HR Reward가 쿠폰을 팔거나 결제를 받지 않고, 혜택 비용은 매장이 부담해요. 직원이 쿠폰 코드를 보여 주면 매장에서 사용 처리해요.',
+  },
+  {
+    q: '현금 보너스도 줄 수 있나요?',
+    a: 'HR Reward는 현금을 지급하지 않아요. 현금 보너스는 급여와 함께 지급해 주세요. 마감된 근태 기록을 근거 자료로 참고할 수 있어요.',
+  },
+  {
+    q: '근무 기록은 나중에 수정할 수 있나요?',
+    a: '마감 전에는 사장님·매니저가 근무 일정을 고칠 수 있어요(이미 출근 기록이 있는 근무는 제외). 월 근태를 마감하면 그 기간의 기록이 확정되어 바꿀 수 없고, 보상은 마감된 기록으로 판단해요. 고쳐야 하면 사장님이 마감을 취소한 뒤 고칠 수 있어요. 보상 쿠폰이 이미 지급된 마감은 취소할 수 없어요. 출퇴근 시각 자체를 고치는 기능은 아직 없어요.',
+  },
+];
+
+export default function LandingPage() {
+  const loggedIn = isLoggedIn();
+  const cta = startCta(loggedIn);
+
+  // 다른 화면에서 /#faq처럼 들어오면 그 섹션으로
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (LANDING_SECTIONS.some((s) => s.id === id)) document.getElementById(id)?.scrollIntoView();
+  }, []);
+
+  return (
+    // 색 번짐 장식이 화면 밖으로 나가도 가로 스크롤이 생기지 않게 자른다 (clip은 sticky·fixed를 깨지 않는다)
+    <div className="min-h-[100dvh] overflow-x-clip font-geist">
+      <LandingHeader loggedIn={loggedIn} />
+
+      <main>
+        {/* 히어로 */}
+        <section className="relative isolate overflow-hidden px-5 pt-32 pb-16 md:px-8 md:pt-44 md:pb-24">
+          <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+            <div className="absolute -top-32 left-1/2 h-[28rem] w-[28rem] -translate-x-[85%] rounded-full bg-violet-400/30 blur-3xl" />
+            <div className="absolute -top-10 left-1/2 h-[24rem] w-[24rem] translate-x-[5%] rounded-full bg-sky-300/30 blur-3xl" />
+            <div className="absolute top-56 left-1/2 h-[20rem] w-[20rem] -translate-x-1/2 rounded-full bg-fuchsia-300/20 blur-3xl" />
+          </div>
+          <div className="mx-auto flex max-w-4xl flex-col items-center gap-6 text-center">
+            <span className="animate-element animate-delay-100 flex items-center gap-1.5 rounded-full border border-violet-300/60 bg-background/60 px-3 py-1 text-xs font-medium text-violet-700 backdrop-blur dark:border-violet-700 dark:text-violet-300">
+              <Sparkles className="h-3.5 w-3.5" /> 알바 매장을 위한 근태·보상 관리
+            </span>
+            <h1 className="animate-element animate-delay-200 text-4xl font-semibold leading-tight tracking-tight sm:text-6xl md:text-7xl">
+              일한 만큼,<br />
+              <span className="bg-gradient-to-r from-violet-600 to-sky-500 bg-clip-text text-transparent">제대로 보상받는 매장</span>
+            </h1>
+            <p className="animate-element animate-delay-300 max-w-2xl text-base text-muted-foreground sm:text-lg">
+              출퇴근 기록부터 근태 마감, 보상 쿠폰까지. 알바 매장 운영에 필요한 근태와 보상을 한 곳에서 관리하세요.
+            </p>
+            <div className="animate-element animate-delay-400 flex flex-wrap items-center justify-center gap-3">
+              <StartButton {...cta} className="px-6 py-3 text-base" />
+              <a href="#features" onClick={(e) => { e.preventDefault(); scrollToSection('features'); }}
+                className="rounded-2xl border border-border bg-background/60 px-6 py-3 text-base font-medium backdrop-blur transition-colors hover:bg-foreground/5">
+                기능 살펴보기
+              </a>
+              {/* TODO(배포 후): 데모 계정으로 둘러보기 버튼 자리
+                  <Link to="/demo?as=owner">데모로 둘러보기 (사장님)</Link>
+                  <Link to="/demo?as=employee">데모로 둘러보기 (직원)</Link> */}
+            </div>
+            <p className="animate-element animate-delay-500 text-sm text-muted-foreground">베타 기간 무료 · 카드 등록 필요 없음</p>
+          </div>
+        </section>
+
+        <KeywordBand />
+
+        {/* 사장님의 고민 */}
+        <Section eyebrow="이런 고민 있으신가요?" title="사장님의 고민 3가지">
+          <div className="grid gap-4 md:grid-cols-3">
+            {PAINS.map((p, i) => (
+              <Reveal key={p.title} delay={i * 100} className="h-full">
+                <div className="flex h-full flex-col gap-3 rounded-3xl border border-border p-6">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-violet-500/10 text-violet-600">
+                    <p.icon className="h-5 w-5" />
+                  </span>
+                  <h3 className="text-lg font-semibold">{p.title}</h3>
+                  <p className="text-muted-foreground">{p.body}</p>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </Section>
+
+        {/* 주요 기능 */}
+        <Section id="features" eyebrow="주요 기능" title="근무부터 보상까지, 한 흐름으로">
+          <div className="flex flex-col gap-16 md:gap-24">
+            {FEATURES.map((f, i) => (
+              <Reveal key={f.title}>
+                <div className="grid items-center gap-8 md:grid-cols-2 md:gap-12">
+                  <div className={`flex flex-col gap-4 ${i % 2 === 1 ? 'md:order-2' : ''}`}>
+                    <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-sky-400 text-white">
+                      <f.icon className="h-5 w-5" />
+                    </span>
+                    <h3 className="text-2xl font-semibold md:text-3xl">{f.title}</h3>
+                    <p className="text-muted-foreground md:text-lg">{f.body}</p>
+                    <ul className="flex flex-col gap-2">
+                      {f.points.map((point) => (
+                        <li key={point} className="flex items-start gap-2 text-sm">
+                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" /> {point}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="min-w-0">{f.preview}</div>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </Section>
+
+        {/* 이용 방법 */}
+        <Section id="how-it-works" eyebrow="이용 방법" title="한 달이 이렇게 흘러가요" tinted>
+          <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {STEPS.map((s, i) => (
+              <li key={s.title}>
+                <Reveal delay={i * 100} className="h-full">
+                  <div className="flex h-full flex-col gap-3 rounded-3xl border border-border bg-background p-6">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-sky-400 text-sm font-semibold text-white">
+                      {i + 1}
+                    </span>
+                    <h3 className="text-lg font-semibold">{s.title}</h3>
+                    <p className="text-sm text-muted-foreground">{s.body}</p>
+                  </div>
+                </Reveal>
+              </li>
+            ))}
+          </ol>
+        </Section>
+
+        {/* 직원에게는 */}
+        <Section eyebrow="직원에게는" title="내 근무와 보상이 눈에 보여요"
+          description="직원은 휴대폰으로 출퇴근하고, 이번 달 보상까지 얼마나 남았는지 바로 확인해요.">
+          <div className="grid items-start gap-4 md:grid-cols-3">
+            <Reveal><ClockInPreview /></Reveal>
+            <Reveal delay={100}><RewardProgressPreview /></Reveal>
+            <Reveal delay={200}><CouponPreview /></Reveal>
+          </div>
+        </Section>
+
+        {/* 요금 */}
+        <Section id="pricing" eyebrow="요금" title="베타 기간에는 무료예요" tinted>
+          <Reveal className="mx-auto max-w-md">
+            <div className="flex flex-col gap-6 rounded-3xl border border-violet-300 bg-background p-8 shadow-xl shadow-violet-500/10 dark:border-violet-800">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-semibold">베타</h3>
+                <span className="rounded-full bg-violet-500/10 px-2.5 py-0.5 text-xs font-medium text-violet-700 dark:text-violet-300">모든 기능</span>
+              </div>
+              <p>
+                <span className="text-5xl font-semibold tracking-tight">0원</span>
+                <span className="ml-2 text-muted-foreground">베타 기간 동안</span>
+              </p>
+              <ul className="flex flex-col gap-2.5">
+                {PLAN_FEATURES.map((f) => (
+                  <li key={f} className="flex items-start gap-2 text-sm">
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" /> {f}
+                  </li>
+                ))}
+              </ul>
+              <StartButton {...cta} className="justify-center py-3" />
+              <p className="text-center text-xs text-muted-foreground">카드 등록 필요 없음</p>
+            </div>
+          </Reveal>
+        </Section>
+
+        {/* FAQ */}
+        <Section id="faq" eyebrow="FAQ" title="자주 묻는 질문">
+          <Reveal className="mx-auto max-w-3xl">
+            <Accordion type="single" collapsible className="rounded-3xl border border-border px-6">
+              {FAQS.map((f, i) => (
+                <AccordionItem key={f.q} value={`faq-${i}`}>
+                  <AccordionTrigger className="py-5 text-base hover:no-underline">{f.q}</AccordionTrigger>
+                  <AccordionContent className="pb-5 text-muted-foreground">{f.a}</AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </Reveal>
+        </Section>
+
+        {/* 마지막 행동 유도 */}
+        <section className="px-5 pb-20 md:px-8">
+          <Reveal className="mx-auto max-w-6xl">
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-violet-600 via-indigo-500 to-sky-400 px-6 py-14 text-center text-white md:py-20">
+              <div aria-hidden className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-fuchsia-400/40 blur-3xl" />
+              <div aria-hidden className="absolute -bottom-28 -left-16 h-80 w-80 rounded-full bg-sky-300/40 blur-3xl" />
+              <div className="relative flex flex-col items-center gap-5">
+                <h2 className="text-3xl font-semibold leading-tight md:text-4xl">
+                  성실한 직원이 오래 머무는 매장,<br />오늘 시작해 보세요
+                </h2>
+                <p className="text-white/80">매장을 만들고 초대 코드로 직원을 초대하면 바로 쓸 수 있어요.</p>
+                <Link to={cta.to}
+                  className="inline-flex items-center gap-1.5 rounded-2xl bg-white px-6 py-3 font-medium text-violet-700 transition-colors hover:bg-white/90">
+                  {cta.label} <ArrowUpRight className="h-4 w-4" />
+                </Link>
+              </div>
+            </div>
+          </Reveal>
+        </section>
+      </main>
+
+      <footer className="border-t border-border">
+        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 md:flex-row md:items-center md:justify-between md:px-8">
+          <div className="flex flex-col gap-2">
+            <BrandLogo />
+            <p className="text-sm text-muted-foreground">일한 만큼, 제대로 보상받는 매장</p>
+          </div>
+          <nav aria-label="바닥글 메뉴">
+            <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
+              {LANDING_SECTIONS.map((s) => (
+                <li key={s.id}>
+                  <a href={`#${s.id}`} onClick={(e) => { e.preventDefault(); scrollToSection(s.id); }} className="hover:text-foreground">
+                    {s.label}
+                  </a>
+                </li>
+              ))}
+              {!loggedIn && <li><Link to="/login" className="hover:text-foreground">로그인</Link></li>}
+            </ul>
+          </nav>
+        </div>
+        <p className="mx-auto max-w-6xl px-5 pb-8 text-xs text-muted-foreground md:px-8">© {COPYRIGHT_YEAR} HR Reward</p>
+      </footer>
+    </div>
+  );
+}
+
+function Section({ id, eyebrow, title, description, tinted = false, children }: {
+  id?: string;
+  eyebrow: string;
+  title: string;
+  description?: string;
+  /** 섹션 구분용 옅은 배경 */
+  tinted?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    // scroll-mt: 고정 헤더에 제목이 가려지지 않게
+    <section id={id} className={`scroll-mt-20 px-5 py-20 md:scroll-mt-24 md:px-8 md:py-28 ${tinted ? 'bg-foreground/[0.03]' : ''}`}>
+      <div className="mx-auto flex max-w-6xl flex-col gap-12">
+        <Reveal className="mx-auto flex max-w-2xl flex-col items-center gap-3 text-center">
+          <p className="text-sm font-semibold text-violet-600">{eyebrow}</p>
+          <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">{title}</h2>
+          {description && <p className="text-muted-foreground md:text-lg">{description}</p>}
+        </Reveal>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+// 기능 키워드가 흘러가는 띠. 같은 목록을 두 벌 이어 붙이고, 두 번째 벌은 화면 읽기에서 뺀다.
+// 항목 사이 간격은 gap 대신 각 항목의 오른쪽 여백으로 줘야 두 벌의 너비가 정확히 같아 이음새가 안 보인다
+function KeywordBand() {
+  const items = (copy: boolean) => KEYWORDS.map((k) => (
+    <li key={`${copy}-${k}`} aria-hidden={copy || undefined} className={`flex shrink-0 items-center gap-6 pr-6 ${copy ? 'marquee-copy' : ''}`}>
+      <span className="whitespace-nowrap text-base font-medium text-muted-foreground md:text-lg">{k}</span>
+      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-violet-400" />
+    </li>
+  ));
+  return (
+    <div className="overflow-hidden border-y border-border py-5 [mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
+      <ul aria-label="주요 기능" className="marquee-track flex w-max">
+        {items(false)}
+        {items(true)}
+      </ul>
+    </div>
+  );
+}

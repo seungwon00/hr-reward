@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 import { isLoggedIn } from '@/api/auth';
+import { loginPath } from '@/lib/nextPath';
 import AttendancePage from '@/pages/AttendancePage';
 import CouponPage from '@/pages/CouponPage';
+import LandingPage from '@/pages/LandingPage';
 import LoginPage from '@/pages/LoginPage';
 import SignUpPage from '@/pages/SignUpPage';
 import StoreCreatePage from '@/pages/StoreCreatePage';
@@ -12,15 +14,19 @@ import SchedulePage from '@/pages/SchedulePage';
 import StoreSelectPage from '@/pages/StoreSelectPage';
 import WorkPage from '@/pages/WorkPage';
 
-// Refresh Token이 있으면 로그인 상태로 본다. Access Token은 새로고침 시 사라지지만 첫 API 401에서 재발급된다
+// Refresh Token이 있으면 로그인 상태로 본다. Access Token은 새로고침 시 사라지지만 첫 API 401에서 재발급된다.
+// 로그인이 안 돼 있으면 로그인 후 지금 주소로 돌아오게 ?next=를 붙인다
 function RequireAuth({ children }: { children: ReactNode }) {
-  return isLoggedIn() ? children : <Navigate to="/login" replace />;
+  const location = useLocation();
+  if (isLoggedIn()) return children;
+  return <Navigate to={loginPath(location.pathname + location.search + location.hash)} replace />;
 }
 
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignUpPage />} />
         <Route path="/stores" element={<RequireAuth><StoreSelectPage /></RequireAuth>} />
@@ -33,7 +39,7 @@ export default function App() {
         <Route path="/stores/:storeId/coupons" element={<RequireAuth><CouponPage /></RequireAuth>} />
         {/* 이전 임시 홈 주소 */}
         <Route path="/home" element={<Navigate to="/stores" replace />} />
-        <Route path="*" element={<Navigate to="/login" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   );

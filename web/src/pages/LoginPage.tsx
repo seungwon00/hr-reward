@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { login } from '@/api/auth';
 import { toErrorView, type ErrorView } from '@/api/errorMessage';
 import { SignInPage } from '@/components/ui/sign-in';
+import { afterLoginPath, signUpPath } from '@/lib/nextPath';
 
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  // 로그인이 필요한 화면에서 넘어왔으면 로그인 후 그 화면으로 돌아간다
+  const next = useSearchParams()[0].get('next');
   const signedUp = (location.state as { signedUp?: boolean } | null)?.signedUp === true;
   const [error, setError] = useState<ErrorView | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -25,7 +28,7 @@ export default function LoginPage() {
         },
         formData.get('rememberMe') === 'on',
       );
-      navigate('/stores', { replace: true });
+      navigate(afterLoginPath(next), { replace: true });
     } catch (e) {
       setError(toErrorView(e));
       setSubmitting(false);
@@ -40,7 +43,7 @@ export default function LoginPage() {
       submitting={submitting}
       onSignIn={handleSignIn}
       onResetPassword={() => console.log('비밀번호 찾기 클릭')}
-      onCreateAccount={() => navigate('/signup')}
+      onCreateAccount={() => navigate(signUpPath(next))}
     />
   );
 }
