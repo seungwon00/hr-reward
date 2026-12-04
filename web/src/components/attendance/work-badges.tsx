@@ -19,13 +19,15 @@ export const StatusBadge = ({ status }: { status: WorkStatus }) => (
   <Badge className={STATUS_STYLE[status]}>{STATUS_LABEL[status]}</Badge>
 );
 
-/** 지각·조퇴·일정 외 근무 표시. 해당 사항이 없으면 아무것도 그리지 않는다 */
+/** 지각·조퇴·일정 외 근무·수정됨·승인 대기 표시. 해당 사항이 없으면 아무것도 그리지 않는다 */
 export function FlagBadges({ item }: { item: WorkItem }) {
   return (
     <>
       {item.late && <Badge className="bg-amber-500/10 text-amber-700 dark:text-amber-400">지각</Badge>}
       {item.earlyLeave && <Badge className="bg-amber-500/10 text-amber-700 dark:text-amber-400">조퇴</Badge>}
       {item.unscheduled && <Badge className="bg-sky-500/10 text-sky-700 dark:text-sky-400">일정 외</Badge>}
+      {item.corrected && <Badge className="bg-violet-500/10 text-violet-700 dark:text-violet-300">수정됨</Badge>}
+      {item.pendingRequest && <Badge className="bg-amber-500/15 text-amber-800 dark:text-amber-300">승인 대기</Badge>}
     </>
   );
 }

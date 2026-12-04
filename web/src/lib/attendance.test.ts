@@ -21,6 +21,12 @@ const item = (status: WorkStatus, overrides: Partial<WorkItem> = {}): WorkItem =
   earlyLeave: false,
   unscheduled: false,
   workMinutes: status === 'COMPLETED' ? 485 : null,
+  originalClockInAt: null,
+  originalClockOutAt: null,
+  source: null,
+  corrected: false,
+  managerReviewed: false,
+  pendingRequest: null,
   ...overrides,
 });
 

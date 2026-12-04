@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, ChevronLeft, ChevronRight, Lock } from 'lucide-react';
-import { cancelClosing, closeMonth, getClosingMonth, type ClosingMonth } from '@/api/closing';
+import { revertRecord } from '@/api/attendance';
+import { cancelClosing, closeMonth, getClosingMonth, type ClosingMonth, type CorrectedRecord } from '@/api/closing';
 import type { ErrorView } from '@/api/errorMessage';
 import { RewardReview } from '@/components/attendance/reward-review';
+import { useCorrectionErrorHandler } from '@/components/attendance/use-correction-error';
 import { StatusBadge } from '@/components/attendance/work-badges';
 import { Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
@@ -10,15 +12,26 @@ import { FormError } from '@/components/ui/auth-shared';
 import { clockTime } from '@/lib/attendance';
 import { addMonths, monthLabel, monthOf } from '@/lib/calendar';
 import { dateTimeLabel, totalMissingClockOuts } from '@/lib/closing';
-import { hoursLabel, seoulToday, shiftLabel } from '@/lib/schedule';
+import { rangeLabel, reasonLabel, ROLE_LABEL } from '@/lib/correction';
+import { dayLabel, hoursLabel, seoulToday, shiftLabel } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
 /**
  * 근태 마감: 월 선택 → 직원별 요약 미리보기 → 확인 후 마감.
- * 마감·취소 버튼은 OWNER에게만 보인다 (최종 판단은 서버). 기본 월은 지난달
+ * 마감·취소 버튼은 OWNER에게만 보인다 (최종 판단은 서버). 기본 월은 지난달.
+ * 마감 전 달에는 수정된 출퇴근 기록(원본·수정 시각·사유)과 되돌리기, 승인 대기 요청 안내를 보인다.
+ * canRevert(memberId): 그 직원 기록을 되돌릴 수 있는지 (매니저는 사장님 기록 불가)
  */
-export function ClosingPanel({ storeId, isOwner, tabs }: { storeId: number; isOwner: boolean; tabs: React.ReactNode }) {
+export function ClosingPanel({ storeId, isOwner, tabs, canRevert, onShowPending }: {
+  storeId: number;
+  isOwner: boolean;
+  tabs: React.ReactNode;
+  canRevert: (memberId: number) => boolean;
+  onShowPending: () => void;
+}) {
   const handleError = useApiErrorHandler();
+  const handleCorrectionError = useCorrectionErrorHandler();
+  const [notice, setNotice] = useState<string | null>(null);
   const [month, setMonth] = useState(() => addMonths(monthOf(seoulToday()), -1));
   const [data, setData] = useState<ClosingMonth | null>(null);
   const [error, setError] = useState<ErrorView | null>(null);
@@ -36,8 +49,29 @@ export function ClosingPanel({ storeId, isOwner, tabs }: { storeId: number; isOw
 
   const moveTo = (target: string) => {
     setError(null);
+    setNotice(null);
     setData(null);
     setMonth(target);
+  };
+
+  const revert = async (record: CorrectedRecord) => {
+    const question = record.source === 'MANUAL'
+      ? `${record.memberName}님이 나중에 추가한 기록을 무효 처리할까요? 이력은 남아요.`
+      : `${record.memberName}님 기록을 처음 찍은 시각(${rangeLabel(record.originalClockInAt, record.originalClockOutAt)})으로 되돌릴까요?`;
+    if (!window.confirm(question)) return;
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const result = await revertRecord(storeId, record.attendanceId);
+      setNotice(result.voided ? '추가한 기록을 무효 처리했어요.' : '처음 찍은 시각으로 되돌렸어요.');
+    } catch (e) {
+      const message = handleCorrectionError(e);
+      if (message) setError({ message, details: [] });
+    } finally {
+      setBusy(false);
+      getClosingMonth(storeId, month).then(setData).catch(() => undefined);
+    }
   };
 
   const run = useCallback(async (action: () => Promise<ClosingMonth>) => {
@@ -85,6 +119,7 @@ export function ClosingPanel({ storeId, isOwner, tabs }: { storeId: number; isOw
     <Panel title="근태 마감" action={action}>
       <div className="flex flex-col gap-5">
         <FormError message={error?.message} details={error?.details} />
+        {notice && <p role="status" className="text-sm text-violet-600">{notice}</p>}
         {data === null && !error && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
         {data && (
           <>
@@ -116,6 +151,16 @@ export function ClosingPanel({ storeId, isOwner, tabs }: { storeId: number; isOw
               </div>
             )}
 
+            {data.status !== 'CLOSED' && data.pendingCorrectionCount > 0 && (
+              <div role="alert" data-testid="pending-corrections-warning"
+                className="flex flex-wrap items-center gap-3 rounded-2xl bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <AlertTriangle className="h-4 w-4" /> 승인 대기 {data.pendingCorrectionCount}건이 있어요. 승인하거나 거절해야 마감할 수 있어요.
+                </span>
+                <button type="button" className="font-medium underline" onClick={onShowPending}>승인 대기 보기</button>
+              </div>
+            )}
+
             {data.status !== 'CLOSED' && missing > 0 && (
               <p data-testid="missing-warning" className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
                 미퇴근 기록 {missing}건이 있어요. 미퇴근은 실근무 0분으로 집계되고, 마감 후에는 바뀌지 않아요.
@@ -123,6 +168,9 @@ export function ClosingPanel({ storeId, isOwner, tabs }: { storeId: number; isOw
             )}
 
             <SummaryTable data={data} />
+            {data.corrections.length > 0 && (
+              <Corrections records={data.corrections} busy={busy} canRevert={canRevert} onRevert={(r) => void revert(r)} />
+            )}
             <History data={data} />
           </>
         )}
@@ -216,6 +264,58 @@ function SummaryTable({ data }: { data: ClosingMonth }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+// 수정된 기록: 원본 시각과 수정 시각을 나란히, 마지막 반영의 사유와 한 사람, 되돌리기
+function Corrections({ records, busy, canRevert, onRevert }: {
+  records: CorrectedRecord[];
+  busy: boolean;
+  canRevert: (memberId: number) => boolean;
+  onRevert: (record: CorrectedRecord) => void;
+}) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 data-testid="corrections-title" className="text-sm font-semibold">수정한 기록 {records.length}건</h3>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[48rem] border-collapse text-sm">
+          <thead>
+            <tr className="text-left text-muted-foreground">
+              <th className="p-2 font-medium">날짜</th>
+              <th className="p-2 font-medium">직원</th>
+              <th className="p-2 font-medium">처음 찍은 시각</th>
+              <th className="p-2 font-medium">수정된 시각</th>
+              <th className="p-2 font-medium">사유</th>
+              <th className="p-2 font-medium">수정한 사람</th>
+              <th className="p-2 font-medium"><span className="sr-only">되돌리기</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {records.map((r) => (
+              <tr key={r.attendanceId} data-testid="correction-row" className="border-t border-border">
+                <td className="whitespace-nowrap p-2">{dayLabel(r.attributedDate)}</td>
+                <td className="whitespace-nowrap p-2 font-medium">{r.memberName}</td>
+                <td className="whitespace-nowrap p-2 tabular-nums text-muted-foreground">
+                  {r.source === 'MANUAL' ? '없음 (추가한 기록)' : rangeLabel(r.originalClockInAt, r.originalClockOutAt)}
+                </td>
+                <td className="whitespace-nowrap p-2 tabular-nums font-medium">{rangeLabel(r.clockInAt, r.clockOutAt)}</td>
+                <td className="p-2 text-muted-foreground">{reasonLabel(r.reasonCode, r.reasonText)}</td>
+                <td className="whitespace-nowrap p-2 text-muted-foreground">
+                  {r.correctedByName ? `${r.correctedByName} (${ROLE_LABEL[r.correctedByRole!]})` : '-'}
+                </td>
+                <td className="whitespace-nowrap p-2 text-right">
+                  {canRevert(r.memberId) && (
+                    <button type="button" disabled={busy} className={buttonStyles.danger} onClick={() => onRevert(r)}>
+                      {r.source === 'MANUAL' ? '무효 처리' : '되돌리기'}
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 

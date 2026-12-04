@@ -279,6 +279,28 @@ class AttendanceCorrectionTest extends CorrectionApiTestSupport {
     }
 
     @Test
+    void managerCannotTouchOwnerRecordsButCanTouchOtherManagers() throws Exception {
+        Long secondManager = createUser();
+        addActiveManager(storeId, owner, secondManager);
+        Long ownerRecord = punch(owner, storeId, "2030-01-07T09:00:00", "2030-01-07T12:00:00");
+        Long managerRecord = punch(secondManager, storeId, "2030-01-07T09:00:00", "2030-01-07T12:00:00");
+        now(LATER);
+
+        correct(manager, storeId, ownerRecord, "2030-01-07T09:00:00", "2030-01-07T13:00:00")
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("C005"));
+        revert(manager, storeId, ownerRecord)
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("C005"));
+        add(manager, storeId, memberIdOf(storeId, owner), null, "2030-01-08T09:00:00", "2030-01-08T12:00:00")
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("C005"));
+
+        // 매니저끼리는 된다
+        correct(manager, storeId, managerRecord, "2030-01-07T09:00:00", "2030-01-07T13:00:00")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result").value("APPLIED"));
+        revert(manager, storeId, managerRecord).andExpect(status().isOk());
+    }
+
+    @Test
     void permissionsAndOtherStoreResourcesAre404() throws Exception {
         Long record = punch(employee, storeId, "2030-01-07T09:00:00", "2030-01-07T18:00:00");
         Long sameStoreSchedule = createSchedule(owner, storeId, otherMemberId, "2030-01-08T09:00:00",

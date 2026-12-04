@@ -89,7 +89,8 @@ export function SchedulePreview() {
 const workItem = (overrides: Partial<WorkItem>): WorkItem => ({
   scheduleId: 1, attendanceId: 1, memberId: 1, memberName: '', scheduledStartAt: null, scheduledEndAt: null,
   breakMinutes: 60, clockInAt: null, clockOutAt: null, status: 'COMPLETED', late: false, earlyLeave: false,
-  unscheduled: false, workMinutes: null, ...overrides,
+  unscheduled: false, workMinutes: null, originalClockInAt: null, originalClockOutAt: null, source: null,
+  corrected: false, managerReviewed: false, pendingRequest: null, ...overrides,
 });
 
 const TODAY_ITEMS = [
