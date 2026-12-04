@@ -88,9 +88,9 @@ export function MyCoupons({ storeId, extraTabs }: { storeId: number; extraTabs?:
 
 /**
  * 쿠폰 카드. 1장이면 누르면 바로 코드 크게 보기, 여러 장이면 펼쳐서 장마다 코드를 보여 준다.
- * 1장 = 1회 사용이라 사용하면 사용 가능 묶음의 장수가 줄어든다
+ * 1장 = 1회 사용이라 사용하면 사용 가능 묶음의 장수가 줄어든다. 랜딩 미리보기도 예시 데이터로 이 카드를 쓴다
  */
-function CouponGroupCard({ group, onOpen }: { group: CouponGroup; onOpen: (coupon: Coupon) => void }) {
+export function CouponGroupCard({ group, onOpen }: { group: CouponGroup; onOpen: (coupon: Coupon) => void }) {
   const [expanded, setExpanded] = useState(false);
   const first = group.coupons[0];
   const count = group.coupons.length;

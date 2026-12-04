@@ -118,14 +118,15 @@ export const AuthHero = () => (
       <div className="absolute -top-24 -right-24 h-80 w-80 rounded-full bg-fuchsia-400/40 blur-3xl" />
       <div className="absolute -bottom-32 -left-16 h-96 w-96 rounded-full bg-sky-300/40 blur-3xl" />
     </div>
-    <div className="relative flex h-full flex-col justify-end gap-4 p-10 lg:p-14">
+    {/* 패널 가운데 정렬. 카드 안 글자는 읽기 쉽게 왼쪽 정렬 그대로 */}
+    <div className="relative flex h-full flex-col items-center justify-center gap-4 p-10 text-center lg:p-14">
       <h2 className="animate-element animate-delay-700 text-3xl lg:text-4xl font-semibold leading-tight text-white">
         일한 만큼,<br />제대로 보상받는 매장
       </h2>
       <p className="animate-element animate-delay-800 mb-4 text-white/80">
         출퇴근 기록부터 직원 보상까지 한곳에서 관리하세요.
       </p>
-      <div className="flex flex-col gap-3 max-w-md">
+      <div className="flex w-full max-w-md flex-col gap-3 text-left">
         {FEATURES.map((feature, i) => (
           <FeatureCard key={feature.title} feature={feature} delay={FEATURE_DELAYS[i]} />
         ))}

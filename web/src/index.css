@@ -209,6 +209,123 @@
   }
 }
 
+/* --- 랜딩 페이지 --- */
+
+/* 스크롤하면 살짝 떠오르며 나타난다. JS가 보일 때 .is-visible을 붙인다 */
+.reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* 기능 키워드 띠: 같은 줄 두 개를 이어 붙이고 절반(줄 하나)만큼 흘려서 끊김 없이 반복한다.
+   반복 횟수와 시간은 컴포넌트가 실제 너비를 재서 정한다 (아래 시간은 재기 전 기본값) */
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.marquee {
+  /* 점→뒤 키워드 간격 ("• 근무표" 한 세트 안) */
+  --marquee-dot-gap: 1rem;
+  /* 키워드→다음 점 간격 (세트와 세트 사이) */
+  --marquee-gap: 50px;
+  /* "개근 보상" 뒤 빈 칸. 키워드 뒤 간격과 합쳐 다음 묶음의 첫 점까지 항상 320px */
+  --marquee-unit-gap: calc(320px - var(--marquee-gap));
+}
+
+.marquee-unit-end > span {
+  width: var(--marquee-unit-gap);
+}
+
+/* 좁은 화면: 양 끝만 살짝 흐리게 */
+.marquee-mask {
+  mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+}
+
+/* 넓은 화면: 오른쪽 끝이 아니라 약 62~78% 구간에서 글자가 서서히 나타나고, 그보다 오른쪽은 비어 보인다 */
+@media (min-width: 768px) {
+  .marquee-mask {
+    mask-image: linear-gradient(to right, transparent 0%, black 8%, black 62%, transparent 78%);
+  }
+}
+
+.marquee-track {
+  animation: marquee 120s linear infinite;
+}
+
+/* 간격은 각 요소의 오른쪽 여백으로만 만든다: 점 뒤 = 세트 안 간격, 키워드 뒤 = 세트 사이 간격.
+   이음새에서도 같은 규칙이라 간격이 어디서나 같다 */
+.marquee-sep {
+  padding-right: var(--marquee-dot-gap);
+}
+
+.marquee-word {
+  padding-right: var(--marquee-gap);
+}
+
+.marquee-sep.marquee-unit-end {
+  padding-right: 0;
+}
+
+/* 마우스를 올리면 멈춰서 읽을 수 있게 한다 */
+.marquee:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  /* 띠는 멈추고 키워드 한 벌만 가운데에 줄바꿈해서 보여 준다 */
+  .marquee-track {
+    animation: none;
+    width: 100%;
+  }
+
+  .marquee-lane {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .marquee-unit {
+    flex-shrink: 1;
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 0.75rem;
+  }
+
+  /* 단위 끝의 빈 칸은 가운데 정렬을 한쪽으로 밀어서 뺀다 */
+  .marquee-unit-end {
+    display: none;
+  }
+
+  .marquee-copy,
+  .marquee-repeat {
+    display: none;
+  }
+
+  /* 멈춘 띠는 흐림 마스크가 글자를 가리므로 끈다 */
+  .marquee-mask {
+    mask-image: none;
+  }
+}
+
 /* --- 커스텀 체크박스 --- */
 
 .custom-checkbox {
