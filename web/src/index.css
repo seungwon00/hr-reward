@@ -223,7 +223,7 @@
   transform: none;
 }
 
-/* 기능 키워드 띠: 같은 묶음 두 개를 이어 붙이고 절반(묶음 하나)만큼 흘려서 끊김 없이 반복한다.
+/* 기능 키워드 띠: 같은 줄 두 개를 이어 붙이고 절반(줄 하나)만큼 흘려서 끊김 없이 반복한다.
    반복 횟수와 시간은 컴포넌트가 실제 너비를 재서 정한다 (아래 시간은 재기 전 기본값) */
 @keyframes marquee {
   to {
@@ -252,9 +252,10 @@
   animation: marquee 120s linear infinite;
 }
 
-.marquee-item {
-  gap: var(--marquee-gap);
-  padding-right: var(--marquee-gap);
+/* 키워드와 점이 같은 좌우 여백(간격의 절반)을 가져서, 키워드↔점 간격이 이음새를 포함해 어디서나 같다 */
+.marquee-word,
+.marquee-sep {
+  padding-inline: calc(var(--marquee-gap) / 2);
 }
 
 /* 마우스를 올리면 멈춰서 읽을 수 있게 한다 */
@@ -281,18 +282,21 @@
     width: 100%;
   }
 
-  .marquee-group {
-    min-width: 0;
+  .marquee-lane {
     width: 100%;
     justify-content: center;
   }
 
-  .marquee-set {
+  .marquee-unit {
     flex-shrink: 1;
     flex-wrap: wrap;
     justify-content: center;
     row-gap: 0.75rem;
-    padding-left: var(--marquee-gap);
+  }
+
+  /* 단위 끝의 보이지 않는 점은 가운데 정렬을 한쪽으로 밀어서 뺀다 */
+  .marquee-sep.invisible {
+    display: none;
   }
 
   .marquee-copy,

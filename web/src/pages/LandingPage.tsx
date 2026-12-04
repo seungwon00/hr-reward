@@ -346,45 +346,55 @@ const MARQUEE_PX_PER_SECOND = 15;
 
 /**
  * 기능 키워드가 흘러가는 띠.
- * 같은 묶음 두 개를 이어 붙이고 트랙을 -50%(묶음 하나)만큼 흘린 뒤 처음으로 돌아가 끊김 없이 반복한다.
- * 묶음 = 키워드 한 벌 × 반복 횟수. 한 벌의 실제 너비를 재서 묶음이 화면보다 길어지도록 반복 횟수를 정하고,
- * 묶음 길이에 맞춰 시간을 정해 속도를 일정하게 한다. 글꼴이 늦게 로드되거나 화면 크기가 바뀌면 다시 잰다.
- * 넓은 화면에서는 마스크로 오른쪽 약 1/4을 가려서, 글자가 화면 오른쪽 끝이 아니라 약 70% 지점에서 서서히
- * 나타난다. 가린 구간에도 글자는 실제로 흐르고 있어 흐름은 끊기지 않는다.
- * 화면 읽기 프로그램에는 키워드를 한 번만 읽히고, 흘러가는 띠는 장식으로 뺀다
+ * - 단위: "근무표 • 출퇴근 • … • 개근 보상" 6개. 키워드와 점이 각각 같은 좌우 padding(간격의 절반)을 가져서
+ *   키워드↔점 간격이 어디서나 같다. 마지막 "개근 보상" 뒤에는 보이지 않는 점을 둬서, 다음 단위의 "근무표"까지
+ *   [간격 + 점 + 간격]만큼 떨어진다. 점만 빠지고 리듬은 그대로다.
+ * - 줄: 단위를 화면 너비 이상이 될 때까지 반복한다. 단위를 늘이거나(min-width·justify) gap을 쓰지 않아서
+ *   이음새에도 빈 공간이 생기지 않는다.
+ * - 같은 줄 두 개를 이어 붙이고 트랙을 -50%(줄 하나)만큼 흘린 뒤 처음으로 돌아가 끊김 없이 반복한다.
+ *   줄 길이로 시간을 정해 속도를 일정하게 하고, 글꼴이 늦게 로드되거나 화면 크기가 바뀌면 다시 잰다.
+ * - 넓은 화면에서는 마스크로 오른쪽 약 1/4을 가려서 글자가 약 70% 지점에서 서서히 나타난다.
+ *   가린 구간에도 글자는 실제로 흐르고 있다.
+ * - 화면 읽기 프로그램에는 키워드를 한 번만 읽히고, 흘러가는 띠는 장식으로 뺀다
  */
 function KeywordBand() {
   const bandRef = useRef<HTMLDivElement>(null);
-  const setRef = useRef<HTMLDivElement>(null);
-  const [layout, setLayout] = useState({ repeat: 1, setWidth: 0 });
+  const unitRef = useRef<HTMLDivElement>(null);
+  const [layout, setLayout] = useState({ repeat: 1, unitWidth: 0 });
 
   // 그리기 전에 재서 반복 횟수가 1에서 바뀌는 순간이 보이지 않게 한다
   useLayoutEffect(() => {
     const band = bandRef.current;
-    const set = setRef.current;
-    if (!band || !set) return;
+    const unit = unitRef.current;
+    if (!band || !unit) return;
     const update = () => {
-      const setWidth = set.getBoundingClientRect().width;
-      if (setWidth === 0) return;
-      const repeat = Math.max(1, Math.ceil(Math.max(band.clientWidth, window.innerWidth) / setWidth));
-      setLayout((prev) => (prev.repeat === repeat && Math.abs(prev.setWidth - setWidth) < 1 ? prev : { repeat, setWidth }));
+      const unitWidth = unit.getBoundingClientRect().width;
+      if (unitWidth === 0) return;
+      // 줄 하나가 화면보다 길어야 -50%까지 흐르는 동안 오른쪽 끝이 비지 않는다
+      const repeat = Math.max(1, Math.ceil(Math.max(band.clientWidth, window.innerWidth) / unitWidth));
+      setLayout((prev) => (prev.repeat === repeat && Math.abs(prev.unitWidth - unitWidth) < 1 ? prev : { repeat, unitWidth }));
     };
     update();
     const observer = new ResizeObserver(update);
     observer.observe(band);
-    observer.observe(set);
+    observer.observe(unit);
     return () => observer.disconnect();
   }, []);
 
-  const group = (copy: boolean) => (
-    <div className={`marquee-group flex min-w-[100vw] shrink-0 ${copy ? 'marquee-copy' : ''}`}>
+  const lane = (copy: boolean) => (
+    <div className={`marquee-lane flex shrink-0 ${copy ? 'marquee-copy' : ''}`}>
       {Array.from({ length: layout.repeat }, (_, r) => (
-        <div key={r} ref={!copy && r === 0 ? setRef : undefined}
-          className={`marquee-set flex shrink-0 items-center ${r > 0 ? 'marquee-repeat' : ''}`}>
-          {KEYWORDS.map((k) => (
-            <span key={k} className="marquee-item flex shrink-0 items-center">
-              <span className="whitespace-nowrap text-base font-medium text-muted-foreground md:text-lg">{k}</span>
-              <span className="h-1 w-1 rounded-full bg-violet-400/60 dark:bg-violet-400/40" />
+        <div key={r} ref={!copy && r === 0 ? unitRef : undefined}
+          className={`marquee-unit flex shrink-0 items-center ${r > 0 ? 'marquee-repeat' : ''}`}>
+          {/* 키워드와 뒤의 점을 묶어 두면 줄바꿈(움직임 줄이기)할 때 점이 줄 맨 앞으로 떨어지지 않는다.
+              묶음 자체에는 여백이 없고 간격은 키워드·점의 padding이 만든다 */}
+          {KEYWORDS.map((k, i) => (
+            <span key={k} className="flex shrink-0 items-center">
+              <span className="marquee-word whitespace-nowrap text-base font-medium text-muted-foreground md:text-lg">{k}</span>
+              {/* 마지막 키워드 뒤의 점은 자리만 차지해서 다음 단위와의 간격을 맞춘다 */}
+              <span className={`marquee-sep flex items-center ${i === KEYWORDS.length - 1 ? 'invisible' : ''}`}>
+                <span className="h-1 w-1 rounded-full bg-violet-400/60 dark:bg-violet-400/40" />
+              </span>
             </span>
           ))}
         </div>
@@ -392,7 +402,7 @@ function KeywordBand() {
     </div>
   );
 
-  const duration = layout.setWidth > 0 ? (layout.repeat * layout.setWidth) / MARQUEE_PX_PER_SECOND : undefined;
+  const duration = layout.unitWidth > 0 ? (layout.repeat * layout.unitWidth) / MARQUEE_PX_PER_SECOND : undefined;
   return (
     <div ref={bandRef} className="marquee overflow-hidden border-y border-border py-5">
       <ul className="sr-only" aria-label="주요 기능">
@@ -402,8 +412,8 @@ function KeywordBand() {
       <div className="marquee-mask overflow-hidden">
         <div aria-hidden className="marquee-track flex w-max"
           style={duration ? { animationDuration: `${duration}s` } : undefined}>
-          {group(false)}
-          {group(true)}
+          {lane(false)}
+          {lane(true)}
         </div>
       </div>
     </div>
