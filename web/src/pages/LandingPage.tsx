@@ -348,8 +348,9 @@ const MARQUEE_PX_PER_SECOND = 15;
  * 기능 키워드가 흘러가는 띠.
  * 같은 묶음 두 개를 이어 붙이고 트랙을 -50%(묶음 하나)만큼 흘린 뒤 처음으로 돌아가 끊김 없이 반복한다.
  * 묶음 = 키워드 한 벌 × 반복 횟수. 한 벌의 실제 너비를 재서 묶음이 화면보다 길어지도록 반복 횟수를 정하고,
- * 묶음 길이에 맞춰 시간을 정해 속도를 일정하게 한다. 간격은 화면 너비에 비례하므로(index.css --marquee-gap)
- * 글꼴이 늦게 로드되거나 화면 크기가 바뀌면 다시 잰다.
+ * 묶음 길이에 맞춰 시간을 정해 속도를 일정하게 한다. 글꼴이 늦게 로드되거나 화면 크기가 바뀌면 다시 잰다.
+ * 넓은 화면에서는 마스크로 오른쪽 약 1/4을 가려서, 글자가 화면 오른쪽 끝이 아니라 약 70% 지점에서 서서히
+ * 나타난다. 가린 구간에도 글자는 실제로 흐르고 있어 흐름은 끊기지 않는다.
  * 화면 읽기 프로그램에는 키워드를 한 번만 읽히고, 흘러가는 띠는 장식으로 뺀다
  */
 function KeywordBand() {
@@ -393,14 +394,17 @@ function KeywordBand() {
 
   const duration = layout.setWidth > 0 ? (layout.repeat * layout.setWidth) / MARQUEE_PX_PER_SECOND : undefined;
   return (
-    <div ref={bandRef} className="marquee overflow-hidden border-y border-border py-5 [mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
+    <div ref={bandRef} className="marquee overflow-hidden border-y border-border py-5">
       <ul className="sr-only" aria-label="주요 기능">
         {KEYWORDS.map((k) => <li key={k}>{k}</li>)}
       </ul>
-      <div aria-hidden className="marquee-track flex w-max"
-        style={duration ? { animationDuration: `${duration}s` } : undefined}>
-        {group(false)}
-        {group(true)}
+      {/* 흐림 마스크는 위아래 테두리선까지 지우지 않게 안쪽에 씌운다 (index.css .marquee-mask) */}
+      <div className="marquee-mask overflow-hidden">
+        <div aria-hidden className="marquee-track flex w-max"
+          style={duration ? { animationDuration: `${duration}s` } : undefined}>
+          {group(false)}
+          {group(true)}
+        </div>
       </div>
     </div>
   );

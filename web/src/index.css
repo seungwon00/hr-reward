@@ -232,8 +232,20 @@
 }
 
 .marquee {
-  /* 키워드↔점, 점↔다음 키워드 간격. 넓은 화면일수록 넓어져 2560px에서 키워드 7~8개가 보인다 */
-  --marquee-gap: clamp(2.5rem, 5vw, 8rem);
+  /* 키워드↔점, 점↔다음 키워드 간격 (처음 1.5rem의 2배). 2560px에서 보이는 구간에 키워드 9~10개 */
+  --marquee-gap: 3rem;
+}
+
+/* 좁은 화면: 양 끝만 살짝 흐리게 */
+.marquee-mask {
+  mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+}
+
+/* 넓은 화면: 오른쪽 끝이 아니라 약 62~78% 구간에서 글자가 서서히 나타나고, 그보다 오른쪽은 비어 보인다 */
+@media (min-width: 768px) {
+  .marquee-mask {
+    mask-image: linear-gradient(to right, transparent 0%, black 8%, black 62%, transparent 78%);
+  }
 }
 
 .marquee-track {
@@ -288,8 +300,8 @@
     display: none;
   }
 
-  /* 멈춘 띠는 양 끝 흐림이 글자를 가리므로 끈다 */
-  .marquee {
+  /* 멈춘 띠는 흐림 마스크가 글자를 가리므로 끈다 */
+  .marquee-mask {
     mask-image: none;
   }
 }
