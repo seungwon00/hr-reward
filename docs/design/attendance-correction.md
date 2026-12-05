@@ -296,7 +296,7 @@ PENDING ─승인(OWNER/MANAGER, 매니저 본인 요청 제외)→ APPROVED →
 
 - 새 클래스: `AttendanceCorrectionService`, `AttendanceCorrectionController`, 엔티티 `AttendanceCorrectionRequest`·`AttendanceRecordHistory`, 순수 검증 `CorrectionPolicy`.
 - 마이그레이션: `V9__attendance_corrections.sql`. 기존 기록은 반영 시각 = 원본으로 채운다.
-- 기존 일정 등록의 겹침 검사(`ScheduleService`)도 같은 REPEATABLE READ 스냅샷 문제가 있을 수 있다. 이번 범위 밖이라 고치지 않았다.
+- 기존 일정 쓰기(`ScheduleService`)에도 같은 REPEATABLE READ 스냅샷 문제가 있었다. #32에서 일정 쓰기도 READ COMMITTED로 맞췄다 (`ScheduleConcurrencyTest`).
 
 ## 구현 순서
 
