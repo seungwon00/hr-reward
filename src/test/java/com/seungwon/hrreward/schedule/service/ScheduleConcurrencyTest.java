@@ -1,6 +1,7 @@
 package com.seungwon.hrreward.schedule.service;
 
 import com.seungwon.hrreward.attendance.AttendanceApiTestSupport;
+import com.seungwon.hrreward.attendance.dto.response.WorkItemResponse;
 import com.seungwon.hrreward.attendance.service.AttendanceService;
 import com.seungwon.hrreward.global.exception.BusinessException;
 import com.seungwon.hrreward.global.exception.ErrorCode;
@@ -24,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * 같은 직원에 대한 일정 쓰기끼리의 동시성 (#32).
+ * 같은 직원에 대한 일정 쓰기끼리, 일정 쓰기와 출근 사이의 동시성 (#32).
  * 겹침은 DB 제약이 없어서 직원 행 락과 READ COMMITTED에 기댄다. 한쪽 트랜잭션을 커밋하지 않고 잡아 둔 채
  * 다른 쪽을 시작해서, 직원 행 락을 기다린 쪽이 먼저 커밋된 일정을 보고 겹침으로 판단하는지 확인한다
  */
@@ -125,6 +126,44 @@ class ScheduleConcurrencyTest extends AttendanceApiTestSupport {
 
         assertError(delete, ErrorCode.SCHEDULE_HAS_ATTENDANCE);
         assertThat(scheduleCount()).isEqualTo(1);
+    }
+
+    /*
+     * 반대 방향: 일정 수정·삭제가 직원 행 락을 잡고 있는 동안 출근하면, 출근은 기다렸다가 커밋된 일정을 본다.
+     * 출근은 직원 행 락 전에 잠금 조회만 하므로, 첫 일반 조회(=REPEATABLE READ 스냅샷 생성)가 락을 얻은 뒤에 일어난다
+     */
+    @Test
+    void clockInWaitsForInFlightScheduleDeleteAndRecordsUnscheduled() throws Exception {
+        Long schedule = createSchedule(owner, storeId, memberId, "2030-01-15T09:00:00", "2030-01-15T18:00:00");
+        now("2030-01-15T08:30:00");
+        CountDownLatch release = hold(() -> scheduleService.delete(storeId, schedule));
+
+        CompletableFuture<WorkItemResponse> clockIn =
+                CompletableFuture.supplyAsync(() -> attendanceService.clockIn(storeId, employee));
+        assertBlockedThenRelease(clockIn, release);
+
+        WorkItemResponse result = clockIn.get(10, TimeUnit.SECONDS);
+        assertThat(result.unscheduled()).isTrue();
+        assertThat(scheduleCount()).isZero();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM attendance_records WHERE schedule_id IS NULL", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void clockInWaitsForInFlightScheduleUpdateAndJudgesByNewStart() throws Exception {
+        Long schedule = createSchedule(owner, storeId, memberId, "2030-01-15T09:00:00", "2030-01-15T18:00:00");
+        now("2030-01-15T09:40:00");
+        CountDownLatch release = hold(() -> scheduleService.update(storeId, schedule, new ScheduleUpdateRequest(
+                at("2030-01-15T10:00:00"), at("2030-01-15T18:00:00"), 0)));
+
+        CompletableFuture<WorkItemResponse> clockIn =
+                CompletableFuture.supplyAsync(() -> attendanceService.clockIn(storeId, employee));
+        assertBlockedThenRelease(clockIn, release);
+
+        WorkItemResponse result = clockIn.get(10, TimeUnit.SECONDS);
+        assertThat(result.scheduleId()).isEqualTo(schedule);
+        assertThat(result.scheduledStartAt()).isEqualTo(at("2030-01-15T10:00:00"));
+        assertThat(result.late()).isFalse();
     }
 
     // 일정을 등록하고 커밋하지 않은 채 잡아 둔다. 돌려준 래치를 풀면 커밋한다
