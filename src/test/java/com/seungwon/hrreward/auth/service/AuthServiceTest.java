@@ -6,6 +6,7 @@ import com.seungwon.hrreward.auth.dto.request.SignUpRequest;
 import com.seungwon.hrreward.auth.dto.response.SignUpResponse;
 import com.seungwon.hrreward.auth.dto.response.TokenResponse;
 import com.seungwon.hrreward.global.auth.JwtTokenProvider;
+import com.seungwon.hrreward.global.auth.SecureTokens;
 import com.seungwon.hrreward.global.exception.BusinessException;
 import com.seungwon.hrreward.global.exception.ErrorCode;
 import com.seungwon.hrreward.user.domain.User;
@@ -88,7 +89,7 @@ class AuthServiceTest {
         assertThat(tokens.tokenType()).isEqualTo("Bearer");
         assertThat(tokens.accessTokenExpiresIn()).isEqualTo(30 * 60);
 
-        String hash = AuthService.hash(tokens.refreshToken());
+        String hash = SecureTokens.sha256(tokens.refreshToken());
         // 원문 토큰은 저장하지 않는다
         assertThat(redisTemplate.hasKey("auth:refresh:" + tokens.refreshToken())).isFalse();
         assertThat(redisTemplate.opsForValue().get("auth:refresh:" + hash)).isEqualTo(String.valueOf(userId));
@@ -105,7 +106,7 @@ class AuthServiceTest {
         TokenResponse second = authService.login(new LoginRequest(EMAIL, PASSWORD));
 
         assertThat(redisTemplate.opsForSet().members("auth:user:" + userId))
-                .containsExactlyInAnyOrder(AuthService.hash(first.refreshToken()), AuthService.hash(second.refreshToken()));
+                .containsExactlyInAnyOrder(SecureTokens.sha256(first.refreshToken()), SecureTokens.sha256(second.refreshToken()));
     }
 
     @Test
@@ -132,7 +133,7 @@ class AuthServiceTest {
         assertThat(reissued.refreshToken()).isNotEqualTo(original.refreshToken());
         assertThat(jwtTokenProvider.getUserId(reissued.accessToken())).isEqualTo(userId);
         assertThat(redisTemplate.opsForSet().members("auth:user:" + userId))
-                .containsExactly(AuthService.hash(reissued.refreshToken()));
+                .containsExactly(SecureTokens.sha256(reissued.refreshToken()));
 
         // 한 번 사용한 refresh token은 다시 쓸 수 없다
         assertInvalidToken(() -> authService.reissue(original.refreshToken()));
@@ -176,7 +177,7 @@ class AuthServiceTest {
 
         assertInvalidToken(() -> authService.reissue(phone.refreshToken()));
         assertThat(redisTemplate.opsForSet().members("auth:user:" + userId))
-                .containsExactly(AuthService.hash(laptop.refreshToken()));
+                .containsExactly(SecureTokens.sha256(laptop.refreshToken()));
         assertThat(authService.reissue(laptop.refreshToken())).isNotNull();
     }
 

@@ -1,6 +1,8 @@
 package com.seungwon.hrreward.global.exception;
 
+import com.seungwon.hrreward.global.ratelimit.RateLimitExceededException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -25,6 +27,15 @@ public class GlobalExceptionHandler {
         log.warn("BusinessException: {} - {}", errorCode.getCode(), e.getMessage());
         return ResponseEntity.status(errorCode.getStatus())
                 .body(ErrorResponse.of(errorCode, e.getMessage()));
+    }
+
+    // 요청 횟수 초과: 몇 초 뒤에 다시 시도할 수 있는지 Retry-After로 알려 준다
+    @ExceptionHandler(RateLimitExceededException.class)
+    public ResponseEntity<ErrorResponse> handleRateLimitExceeded(RateLimitExceededException e) {
+        ErrorCode errorCode = e.getErrorCode();
+        return ResponseEntity.status(errorCode.getStatus())
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.getRetryAfterSeconds()))
+                .body(ErrorResponse.of(errorCode));
     }
 
     // @Valid @RequestBody 검증 실패

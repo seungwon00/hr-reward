@@ -5,9 +5,11 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.RedisOperations;
 import org.springframework.data.redis.core.SessionCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Repository;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 
 // Refresh Token 저장소 (Redis)
@@ -21,6 +23,16 @@ public class RefreshTokenRepository {
 
     private static final String TOKEN_KEY_PREFIX = "auth:refresh:";
     private static final String USER_KEY_PREFIX = "auth:user:";
+
+    // 사용자 Set에 든 토큰 키를 모두 지우고 Set도 지운다. 도중에 새 토큰이 끼어들지 않게 Lua로 한 번에 처리
+    private static final RedisScript<Long> DELETE_ALL_BY_USER = RedisScript.of("""
+            local hashes = redis.call('SMEMBERS', KEYS[1])
+            for _, hash in ipairs(hashes) do
+              redis.call('DEL', ARGV[1] .. hash)
+            end
+            redis.call('DEL', KEYS[1])
+            return #hashes
+            """, Long.class);
 
     private final StringRedisTemplate redisTemplate;
 
@@ -65,6 +77,11 @@ public class RefreshTokenRepository {
                 return operations.exec();
             }
         });
+    }
+
+    // 전체 기기 로그아웃 (비밀번호 변경 등)
+    public void deleteAllByUserId(Long userId) {
+        redisTemplate.execute(DELETE_ALL_BY_USER, List.of(userKey(userId)), TOKEN_KEY_PREFIX);
     }
 
     private static String tokenKey(String tokenHash) {
