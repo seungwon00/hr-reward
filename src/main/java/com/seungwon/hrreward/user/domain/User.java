@@ -54,6 +54,10 @@ public class User extends BaseTimeEntity {
         return new User(email, encodedPassword, name, phone);
     }
 
+    public void changePassword(String encodedPassword) {
+        this.password = encodedPassword;
+    }
+
     public void withdraw() {
         if (status == UserStatus.WITHDRAWN) {
             throw new BusinessException(ErrorCode.USER_ALREADY_WITHDRAWN);

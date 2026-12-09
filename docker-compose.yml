@@ -36,6 +36,15 @@ services:
       timeout: 5s
       retries: 5
 
+  # 개발용 메일 서버: 메일을 실제로 보내지 않고 쌓아 둔다. 받은 메일은 http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.27
+    container_name: hr-reward-mailpit
+    restart: unless-stopped
+    ports:
+      - "${MAIL_PORT:-1025}:1025"
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+
 volumes:
   mysql-data:
   redis-data:

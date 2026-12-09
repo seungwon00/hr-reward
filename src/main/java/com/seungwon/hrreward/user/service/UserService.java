@@ -11,6 +11,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
+
 @Service
 @Transactional(readOnly = true)
 public class UserService {
@@ -52,6 +54,23 @@ public class UserService {
     // 다른 도메인에서 연관관계를 걸 때 사용. 인증된 userId(FK로 존재 보장)에만 사용한다
     public User getReference(Long userId) {
         return userRepository.getReferenceById(userId);
+    }
+
+    // 비밀번호 재설정 메일을 보낼 대상. 없는 이메일·탈퇴 회원은 똑같이 empty
+    public Optional<User> findActiveByEmail(String email) {
+        return userRepository.findByEmail(email)
+                .filter(user -> user.getStatus() == UserStatus.ACTIVE);
+    }
+
+    // 재설정 토큰으로 확인된 사용자의 비밀번호를 바꾼다. 그 사이 탈퇴했으면 empty
+    @Transactional
+    public Optional<User> resetPassword(Long userId, String rawPassword) {
+        return userRepository.findById(userId)
+                .filter(user -> user.getStatus() == UserStatus.ACTIVE)
+                .map(user -> {
+                    user.changePassword(passwordEncoder.encode(rawPassword));
+                    return user;
+                });
     }
 
     // 이메일 없음, 비밀번호 불일치, 소셜 전용 계정, 탈퇴 회원 모두 같은 에러로 응답한다

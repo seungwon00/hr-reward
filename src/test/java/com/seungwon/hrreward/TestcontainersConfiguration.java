@@ -1,8 +1,10 @@
 package com.seungwon.hrreward;
 
+import com.seungwon.hrreward.global.mail.RecordingEmailSender;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.utility.DockerImageName;
@@ -22,5 +24,12 @@ public class TestcontainersConfiguration {
     @ServiceConnection(name = "redis")
     GenericContainer<?> redisContainer() {
         return new GenericContainer<>(DockerImageName.parse("redis:7-alpine")).withExposedPorts(6379);
+    }
+
+    // 모든 통합 테스트에서 실제 SMTP 대신 메모리에 메일을 쌓는다 (컨텍스트를 하나로 공유하려고 여기에 둠)
+    @Bean
+    @Primary
+    RecordingEmailSender recordingEmailSender() {
+        return new RecordingEmailSender();
     }
 }

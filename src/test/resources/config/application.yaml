@@ -6,3 +6,7 @@ jwt:
 cors:
   allowed-origins:
     - http://localhost:5173
+
+app:
+  async:
+    enabled: false
