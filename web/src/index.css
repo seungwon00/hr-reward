@@ -133,15 +133,24 @@
   html {
     @apply font-sans;
     }
+  /* 꺼진 버튼은 누를 수 없음을 커서로도 알린다 (흐리게 하는 건 각 버튼의 disabled:opacity-60) */
+  button:disabled {
+    cursor: not-allowed;
+    }
 }
 
 /* --- 인증 페이지 애니메이션 --- */
 
+/*
+ * 시작 상태(from)만 정하고 끝은 요소의 원래 스타일로 돌아간다. fill-mode는 backwards(지연 동안만 시작 상태 유지).
+ * forwards로 끝 상태(opacity: 1)를 붙잡아 두면 애니메이션 값이 일반 스타일보다 우선해서
+ * 꺼진 버튼의 disabled:opacity-60 같은 스타일이 무시된다 (매장 만들기 버튼이 켜진 것처럼 보이던 문제)
+ */
 @keyframes fadeSlideIn {
-  to {
-    opacity: 1;
-    filter: blur(0px);
-    transform: translateY(0px);
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(16px);
   }
 }
 
@@ -163,10 +172,7 @@
 
 @layer utilities {
   .animate-element {
-    opacity: 0;
-    filter: blur(4px);
-    transform: translateY(16px);
-    animation: fadeSlideIn 0.6s ease-out forwards;
+    animation: fadeSlideIn 0.6s ease-out backwards;
   }
 
   .animate-slide-right {
@@ -199,7 +205,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-element,
+  /* .animate-element는 애니메이션만 끄면 원래 스타일 그대로다 (opacity를 여기서 1로 고정하면 disabled 흐림이 무시됨) */
+  .animate-element {
+    animation: none;
+  }
+
   .animate-slide-right,
   .animate-feature {
     animation: none;

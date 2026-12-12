@@ -2,6 +2,10 @@ package com.seungwon.hrreward.store.service;
 
 import com.seungwon.hrreward.global.exception.BusinessException;
 import com.seungwon.hrreward.global.exception.ErrorCode;
+import com.seungwon.hrreward.global.ratelimit.FailureAttempt;
+import com.seungwon.hrreward.global.ratelimit.RateLimitPolicy;
+import com.seungwon.hrreward.global.ratelimit.RateLimiter;
+import com.seungwon.hrreward.global.ratelimit.RateLimiter.Limit;
 import com.seungwon.hrreward.store.domain.Store;
 import com.seungwon.hrreward.store.domain.StoreInvitation;
 import com.seungwon.hrreward.store.domain.StoreMember;
@@ -34,14 +38,38 @@ public class StoreMemberService {
     private final StoreInvitationRepository invitationRepository;
     private final UserService userService;
     private final ApplicationEventPublisher eventPublisher;
+    private final RateLimiter rateLimiter;
 
     /**
      * 초대 코드로 가입 신청. 항상 EMPLOYEE·PENDING.
      * 초대 행을 비관적 락으로 잡아 usedCount 증가를 직렬화한다 (조건부 UPDATE와의 비교는 PR 참고).
      * 어느 단계에서 실패해도 트랜잭션 전체가 롤백되므로 usedCount도 증가하지 않는다.
      */
+    /**
+     * 초대 코드 무작위 대입 제한(#12): 없는 코드(I004)만 사용자별·IP별로 센다.
+     * 만료·폐기·소진(I001~I003), 이미 소속(M004) 같은 실패는 실제로 있는 코드라 세지 않는다
+     */
     @Transactional
-    public StoreJoinResponse join(Long userId, String code) {
+    public StoreJoinResponse join(Long userId, String code, String clientIp) {
+        FailureAttempt attempt = rateLimiter.beginFailureAttempt(
+                new Limit(RateLimitPolicy.STORE_JOIN_FAILURE_USER, String.valueOf(userId)),
+                new Limit(RateLimitPolicy.STORE_JOIN_FAILURE_IP, clientIp));
+        try {
+            StoreJoinResponse response = applyWithCode(userId, code);
+            attempt.succeeded();
+            return response;
+        } catch (BusinessException e) {
+            if (e.getErrorCode() != ErrorCode.INVITATION_NOT_FOUND) {
+                attempt.notCounted();
+            }
+            throw e;
+        } catch (RuntimeException e) {
+            attempt.notCounted();
+            throw e;
+        }
+    }
+
+    private StoreJoinResponse applyWithCode(Long userId, String code) {
         StoreInvitation invitation = invitationRepository.findByCodeForUpdate(code)
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVITATION_NOT_FOUND));
         Store store = invitation.getStore();
