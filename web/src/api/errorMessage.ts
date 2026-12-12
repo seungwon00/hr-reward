@@ -14,6 +14,7 @@ const FIELD_LABELS: Record<string, string> = {
   businessNumber: '사업자번호',
   address: '주소',
   code: '초대 코드',
+  agreedTerms: '약관 동의',
   maxUses: '최대 사용 횟수',
   expiresInDays: '유효 기간',
   memberId: '직원',
@@ -38,9 +39,12 @@ export const FORBIDDEN_MESSAGE = '권한이 없습니다.';
  */
 export type ApiErrorAction = { kind: 'login' } | { kind: 'forbidden' } | { kind: 'show'; view: ErrorView };
 
+/** 이메일 인증이 필요한 기능(매장 만들기)의 403. 권한이 사라진 게 아니라 그 자리에서 안내한다 */
+export const EMAIL_NOT_VERIFIED = 'A008';
+
 export function classifyApiError(error: unknown): ApiErrorAction {
   if (error instanceof ApiError && error.status === 401) return { kind: 'login' };
-  if (error instanceof ApiError && error.status === 403) return { kind: 'forbidden' };
+  if (error instanceof ApiError && error.status === 403 && error.code !== EMAIL_NOT_VERIFIED) return { kind: 'forbidden' };
   return { kind: 'show', view: toErrorView(error) };
 }
 

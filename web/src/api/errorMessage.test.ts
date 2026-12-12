@@ -36,6 +36,11 @@ describe('classifyApiError', () => {
     expect(classifyApiError(new ApiError(403, 'C005', '접근 권한이 없습니다.'))).toEqual({ kind: 'forbidden' });
   });
 
+  it('이메일 미인증(A008) 403은 권한 없음이 아니라 그 자리에서 보여 준다', () => {
+    expect(classifyApiError(new ApiError(403, 'A008', '이메일 인증 후 이용할 수 있습니다.')))
+      .toMatchObject({ kind: 'show', view: { message: '이메일 인증 후 이용할 수 있습니다.' } });
+  });
+
   it('그 외 API 에러는 메시지와 필드 오류를 보여 준다', () => {
     const error = new ApiError(400, 'C001', '입력값이 올바르지 않습니다.', [{ field: 'code', reason: '공백일 수 없습니다' }]);
 

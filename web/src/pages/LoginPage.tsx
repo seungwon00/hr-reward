@@ -7,7 +7,7 @@ import { afterLoginPath, signUpPath } from '@/lib/nextPath';
 
 function loginNotice(signedUp: boolean, passwordReset: boolean): string | null {
   if (passwordReset) return '비밀번호가 바뀌었어요. 모든 기기에서 로그아웃되었어요.';
-  if (signedUp) return '회원가입이 완료되었습니다. 로그인해 주세요.';
+  if (signedUp) return '회원가입이 완료되었어요. 인증 코드를 메일로 보냈어요. 로그인한 뒤 이메일 인증을 해 주세요.';
   return null;
 }
 

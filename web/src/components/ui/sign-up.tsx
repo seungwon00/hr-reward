@@ -1,13 +1,27 @@
 import React from 'react';
 import { AuthHero, Field, FormError, PasswordField } from '@/components/ui/auth-shared';
 import { BrandLogo } from '@/components/ui/brand-logo';
+import type { Terms, TermsType } from '@/api/terms';
+import { isAllChecked, TERMS_PAGE_PATH, type CheckedTerms } from '@/lib/termsAgreement';
 
-interface SignUpPageProps {
+interface TermsSectionProps {
+  /** null이면 불러오는 중 */
+  terms: Terms[] | null;
+  termsError?: string | null;
+  checked: CheckedTerms;
+  onToggle: (type: TermsType) => void;
+  onToggleAll: (on: boolean) => void;
+  onRetryTerms?: () => void;
+}
+
+interface SignUpPageProps extends TermsSectionProps {
   title?: React.ReactNode;
   description?: React.ReactNode;
   errorMessage?: string | null;
   errorDetails?: string[];
   submitting?: boolean;
+  /** 필수 약관을 모두 체크했을 때만 true */
+  canSubmit?: boolean;
   onSignUp?: (event: React.FormEvent<HTMLFormElement>) => void;
   onSignIn?: () => void;
 }
@@ -18,8 +32,10 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
   errorMessage,
   errorDetails,
   submitting = false,
+  canSubmit = true,
   onSignUp,
   onSignIn,
+  ...termsProps
 }) => (
   <div className="min-h-[100dvh] lg:h-[100dvh] flex flex-col lg:flex-row font-geist w-full">
     {/* 왼쪽: 회원가입 폼 */}
@@ -61,9 +77,11 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
               placeholder="비밀번호를 한 번 더 입력하세요" autoComplete="new-password" minLength={8} required
             />
 
+            <TermsSection {...termsProps} />
+
             <FormError message={errorMessage} details={errorDetails} />
 
-            <button type="submit" disabled={submitting} className="animate-element animate-delay-600 w-full rounded-2xl bg-primary py-4 font-medium text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-60">
+            <button type="submit" disabled={submitting || !canSubmit} className="animate-element animate-delay-600 w-full rounded-2xl bg-primary py-4 font-medium text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-60">
               {submitting ? '가입 중...' : '회원가입'}
             </button>
           </form>
@@ -81,3 +99,44 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
     <AuthHero />
   </div>
 );
+
+// "전체 동의" + 약관별 체크박스와 "보기" 링크. 보기는 새 탭으로 열어 입력 중인 가입 폼을 유지한다
+const TermsSection = ({ terms, termsError, checked, onToggle, onToggleAll, onRetryTerms }: TermsSectionProps) => {
+  if (termsError) {
+    return (
+      <div role="alert" className="animate-element animate-delay-500 rounded-2xl border border-border p-4 text-sm text-destructive">
+        <p>{termsError}</p>
+        <button type="button" onClick={onRetryTerms} className="mt-2 text-violet-500 hover:underline">약관 다시 불러오기</button>
+      </div>
+    );
+  }
+  if (terms === null) {
+    return <p className="animate-element animate-delay-500 text-sm text-muted-foreground">약관을 불러오는 중...</p>;
+  }
+  return (
+    <fieldset className="animate-element animate-delay-500 rounded-2xl border border-border p-4">
+      <legend className="sr-only">약관 동의</legend>
+      <label className="flex items-center gap-3 cursor-pointer font-medium">
+        <input type="checkbox" className="custom-checkbox" checked={isAllChecked(terms, checked)}
+          onChange={(e) => onToggleAll(e.target.checked)} />
+        전체 동의
+      </label>
+      <ul className="mt-3 space-y-2 border-t border-border pt-3 text-sm">
+        {terms.map((t) => (
+          <li key={t.type} className="flex items-center justify-between gap-3">
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" className="custom-checkbox" name={`terms-${t.type}`} checked={checked.has(t.type)}
+                onChange={() => onToggle(t.type)} />
+              <span>
+                <span className={t.required ? 'text-violet-600' : 'text-muted-foreground'}>{t.required ? '(필수)' : '(선택)'}</span>{' '}
+                {t.title}
+              </span>
+            </label>
+            <a href={TERMS_PAGE_PATH[t.type]} target="_blank" rel="noopener noreferrer"
+              className="shrink-0 text-muted-foreground hover:text-violet-500 hover:underline">보기</a>
+          </li>
+        ))}
+      </ul>
+    </fieldset>
+  );
+};
