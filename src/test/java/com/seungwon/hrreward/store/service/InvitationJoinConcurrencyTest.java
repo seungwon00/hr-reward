@@ -46,7 +46,7 @@ class InvitationJoinConcurrencyTest extends StoreApiTestSupport {
             pool.submit(() -> {
                 try {
                     start.await();
-                    storeMemberService.join(userId, code);
+                    storeMemberService.join(userId, code, null);
                     success.incrementAndGet();
                 } catch (BusinessException e) {
                     failures.computeIfAbsent(e.getErrorCode(), k -> new AtomicInteger()).incrementAndGet();

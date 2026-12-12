@@ -10,8 +10,10 @@ import com.seungwon.hrreward.global.auth.JwtTokenProvider;
 import com.seungwon.hrreward.global.auth.SecureTokens;
 import com.seungwon.hrreward.global.exception.BusinessException;
 import com.seungwon.hrreward.global.exception.ErrorCode;
+import com.seungwon.hrreward.global.ratelimit.FailureAttempt;
 import com.seungwon.hrreward.global.ratelimit.RateLimitPolicy;
 import com.seungwon.hrreward.global.ratelimit.RateLimiter;
+import com.seungwon.hrreward.global.ratelimit.RateLimiter.Limit;
 import com.seungwon.hrreward.terms.service.TermsService;
 import com.seungwon.hrreward.user.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -41,8 +43,30 @@ public class AuthService {
         return new SignUpResponse(userId);
     }
 
-    public TokenResponse login(LoginRequest request) {
-        Long userId = userService.authenticate(request.email(), request.password());
+    /**
+     * 비밀번호 무작위 대입 제한: 실패(A001)만 IP별·이메일+IP별·이메일별로 센다.
+     * 계정이 없는 이메일도 똑같이 세고 똑같이 429를 주므로 제한 응답으로 가입 여부가 드러나지 않는다.
+     * 막힌 요청은 비밀번호를 확인하지 않고 바로 429 (맞는 비밀번호여도). 성공하면 이메일+IP 카운터는 초기화한다
+     */
+    public TokenResponse login(LoginRequest request, String clientIp) {
+        Limit byIp = new Limit(RateLimitPolicy.LOGIN_FAILURE_IP, clientIp);
+        Limit byEmailAndIp = new Limit(RateLimitPolicy.LOGIN_FAILURE_EMAIL_IP, request.email() + "|" + clientIp);
+        Limit byEmail = new Limit(RateLimitPolicy.LOGIN_FAILURE_EMAIL, request.email());
+        FailureAttempt attempt = rateLimiter.beginFailureAttempt(byIp, byEmailAndIp, byEmail);
+
+        Long userId;
+        try {
+            userId = userService.authenticate(request.email(), request.password());
+        } catch (BusinessException e) {
+            if (e.getErrorCode() != ErrorCode.INVALID_CREDENTIALS) {
+                attempt.notCounted();
+            }
+            throw e;
+        } catch (RuntimeException e) {
+            attempt.notCounted();
+            throw e;
+        }
+        attempt.succeeded(byEmailAndIp);
         return issueTokens(userId);
     }
 

@@ -9,6 +9,8 @@ import com.seungwon.hrreward.store.dto.response.StoreCreateResponse;
 import com.seungwon.hrreward.store.dto.response.StoreJoinResponse;
 import com.seungwon.hrreward.store.service.StoreMemberService;
 import com.seungwon.hrreward.store.service.StoreService;
+import com.seungwon.hrreward.global.web.ClientIpResolver;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -32,6 +34,7 @@ public class StoreController {
 
     private final StoreService storeService;
     private final StoreMemberService storeMemberService;
+    private final ClientIpResolver clientIpResolver;
 
     @PostMapping("/stores")
     @ResponseStatus(HttpStatus.CREATED)
@@ -47,8 +50,9 @@ public class StoreController {
 
     @PostMapping("/stores/join")
     @ResponseStatus(HttpStatus.CREATED)
-    public StoreJoinResponse join(@AuthenticationPrincipal Long userId, @Valid @RequestBody StoreJoinRequest request) {
-        return storeMemberService.join(userId, request.code());
+    public StoreJoinResponse join(@AuthenticationPrincipal Long userId, @Valid @RequestBody StoreJoinRequest request,
+                                  HttpServletRequest httpRequest) {
+        return storeMemberService.join(userId, request.code(), clientIpResolver.resolve(httpRequest));
     }
 
     @PostMapping("/stores/{storeId}/leave")

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { confirmPasswordReset, login, logout, requestPasswordReset } from '@/api/auth';
 import { ApiError, apiRequest, parseRetryAfter, resolveBaseUrl } from '@/api/client';
+import { toErrorView } from '@/api/errorMessage';
 import { tokenStore } from '@/api/tokenStore';
 import { currentUserStore } from '@/lib/currentUser';
 import { stubWebStorage } from '@/test/memoryStorage';
@@ -255,6 +256,18 @@ describe('login', () => {
     expect(bodyOf(fetchMock.mock.calls[0][1])).toEqual({ email: 'user@test.com', password: 'password123!' });
     expect(localStorage.getItem(REFRESH_KEY)).toBe('refresh-1');
     expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull();
+  });
+
+  it('로그인 실패가 많아 429면 Retry-After로 "N분 후 다시 시도" 문구를 만든다', async () => {
+    mockFetch(() => new Response(
+      JSON.stringify({ code: 'C008', message: '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.', errors: [] }),
+      { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': '840' } },
+    ));
+
+    const error = await login({ email: 'user@test.com', password: 'wrong' }, false).catch((e: unknown) => e);
+
+    expect(toErrorView(error).message).toBe('요청이 너무 많습니다. 14분 후 다시 시도해 주세요.');
+    expect(tokenStore.getRefreshToken()).toBeNull();
   });
 
   it('로그인 유지를 체크하지 않으면 sessionStorage에 저장한다', async () => {

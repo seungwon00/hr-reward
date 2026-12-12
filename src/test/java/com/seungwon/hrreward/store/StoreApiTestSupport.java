@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -47,6 +48,9 @@ public abstract class StoreApiTestSupport {
     @Autowired
     private JwtTokenProvider jwtTokenProvider;
 
+    @Autowired
+    private StringRedisTemplate redisTemplate;
+
     @AfterEach
     void cleanUpStoreData() {
         jdbcTemplate.update("DELETE FROM coupons");
@@ -64,6 +68,11 @@ public abstract class StoreApiTestSupport {
         jdbcTemplate.update("DELETE FROM stores");
         jdbcTemplate.update("DELETE FROM user_terms_agreements");
         jdbcTemplate.update("DELETE FROM users");
+        // 요청 횟수 제한 카운터(초대 코드 가입 실패 등)가 다음 테스트로 넘어가지 않게
+        redisTemplate.execute(connection -> {
+            connection.serverCommands().flushAll();
+            return null;
+        }, true);
     }
 
     // 이메일 인증을 마친 사용자 (매장 생성에 인증이 필요하다)
@@ -104,6 +113,14 @@ public abstract class StoreApiTestSupport {
 
     protected ResultActions deleteAs(Long userId, String url) throws Exception {
         return perform(delete(url), userId);
+    }
+
+    // 다른 IP에서 보낸 요청 (IP별 요청 횟수 제한 확인용)
+    protected ResultActions postAsFrom(String ip, Long userId, String url, String json) throws Exception {
+        return perform(post(url).contentType(MediaType.APPLICATION_JSON).content(json).with(request -> {
+            request.setRemoteAddr(ip);
+            return request;
+        }), userId);
     }
 
     private ResultActions perform(MockHttpServletRequestBuilder builder, Long userId) throws Exception {

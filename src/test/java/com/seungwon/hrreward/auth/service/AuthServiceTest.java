@@ -39,6 +39,7 @@ class AuthServiceTest {
 
     private static final String EMAIL = "user@test.com";
     private static final String PASSWORD = "password123!";
+    private static final String IP = "127.0.0.1";
     private static final List<TermsAgreementRequest> AGREED_TERMS = List.of(
             new TermsAgreementRequest(TermsType.SERVICE, "2026-12-01"),
             new TermsAgreementRequest(TermsType.PRIVACY, "2026-12-01"));
@@ -93,7 +94,7 @@ class AuthServiceTest {
     void loginIssuesAccessTokenAndStoresHashedRefreshTokenInRedis() {
         Long userId = signUp(EMAIL).userId();
 
-        TokenResponse tokens = authService.login(new LoginRequest(EMAIL, PASSWORD));
+        TokenResponse tokens = authService.login(new LoginRequest(EMAIL, PASSWORD), IP);
 
         assertThat(jwtTokenProvider.getUserId(tokens.accessToken())).isEqualTo(userId);
         assertThat(tokens.tokenType()).isEqualTo("Bearer");
@@ -112,8 +113,8 @@ class AuthServiceTest {
     void loginFromEachDeviceKeepsSeparateRefreshTokens() {
         Long userId = signUp(EMAIL).userId();
 
-        TokenResponse first = authService.login(new LoginRequest(EMAIL, PASSWORD));
-        TokenResponse second = authService.login(new LoginRequest(EMAIL, PASSWORD));
+        TokenResponse first = authService.login(new LoginRequest(EMAIL, PASSWORD), IP);
+        TokenResponse second = authService.login(new LoginRequest(EMAIL, PASSWORD), IP);
 
         assertThat(redisTemplate.opsForSet().members("auth:user:" + userId))
                 .containsExactlyInAnyOrder(SecureTokens.sha256(first.refreshToken()), SecureTokens.sha256(second.refreshToken()));
@@ -136,7 +137,7 @@ class AuthServiceTest {
     @Test
     void reissueRotatesRefreshToken() {
         Long userId = signUp(EMAIL).userId();
-        TokenResponse original = authService.login(new LoginRequest(EMAIL, PASSWORD));
+        TokenResponse original = authService.login(new LoginRequest(EMAIL, PASSWORD), IP);
 
         TokenResponse reissued = authService.reissue(original.refreshToken());
 
@@ -153,7 +154,7 @@ class AuthServiceTest {
     @Test
     void concurrentReissueWithSameTokenSucceedsOnlyOnce() throws Exception {
         signUp(EMAIL);
-        String refreshToken = authService.login(new LoginRequest(EMAIL, PASSWORD)).refreshToken();
+        String refreshToken = authService.login(new LoginRequest(EMAIL, PASSWORD), IP).refreshToken();
         int threads = 8;
 
         List<Callable<Boolean>> tasks = Collections.nCopies(threads, () -> {
@@ -180,8 +181,8 @@ class AuthServiceTest {
     @Test
     void logoutDeletesOnlyThatDevicesRefreshToken() {
         Long userId = signUp(EMAIL).userId();
-        TokenResponse phone = authService.login(new LoginRequest(EMAIL, PASSWORD));
-        TokenResponse laptop = authService.login(new LoginRequest(EMAIL, PASSWORD));
+        TokenResponse phone = authService.login(new LoginRequest(EMAIL, PASSWORD), IP);
+        TokenResponse laptop = authService.login(new LoginRequest(EMAIL, PASSWORD), IP);
 
         authService.logout(userId, phone.refreshToken());
 
@@ -195,7 +196,7 @@ class AuthServiceTest {
     void logoutWithAnotherUsersTokenDoesNotDeleteIt() {
         Long attackerId = signUp("attacker@test.com").userId();
         signUp(EMAIL);
-        TokenResponse victim = authService.login(new LoginRequest(EMAIL, PASSWORD));
+        TokenResponse victim = authService.login(new LoginRequest(EMAIL, PASSWORD), IP);
 
         authService.logout(attackerId, victim.refreshToken());
 
@@ -208,7 +209,7 @@ class AuthServiceTest {
     }
 
     private void assertInvalidCredentials(LoginRequest request) {
-        assertThatThrownBy(() -> authService.login(request))
+        assertThatThrownBy(() -> authService.login(request, IP))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.INVALID_CREDENTIALS);
     }

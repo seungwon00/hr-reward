@@ -10,6 +10,22 @@ permissions:
   contents: read
 
 jobs:
+  # 비밀값 유출 검사. 전체 히스토리를 검사하고, 예외는 .gitleaks.toml (값은 로그에 가려서 출력)
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # 컨테이너 사용자와 저장소 소유자가 달라 git이 거부(dubious ownership)하지 않게 safe.directory 지정
+      - name: gitleaks
+        run: >
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo"
+          -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*'
+          ghcr.io/gitleaks/gitleaks:v8.30.1
+          git /repo --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1
+
   test:
     runs-on: ubuntu-latest
     steps:
