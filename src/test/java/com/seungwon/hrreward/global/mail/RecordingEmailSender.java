@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
 public class RecordingEmailSender implements EmailSender {
 
     private static final Pattern RESET_TOKEN = Pattern.compile("#token=([A-Za-z0-9_-]+)");
+    private static final Pattern VERIFICATION_CODE = Pattern.compile(">(\\d{6})<");
 
     private final List<MailMessage> sent = new CopyOnWriteArrayList<>();
     private volatile boolean failing;
@@ -36,6 +37,18 @@ public class RecordingEmailSender implements EmailSender {
     public void clear() {
         sent.clear();
         failing = false;
+    }
+
+    // 마지막 이메일 인증 코드 메일의 코드
+    public String lastVerificationCode(String to) {
+        List<MailMessage> mails = sentTo(to);
+        for (int i = mails.size() - 1; i >= 0; i--) {
+            Matcher matcher = VERIFICATION_CODE.matcher(mails.get(i).html());
+            if (matcher.find()) {
+                return matcher.group(1);
+            }
+        }
+        throw new AssertionError("no verification mail to " + to);
     }
 
     // 마지막 비밀번호 재설정 메일의 토큰

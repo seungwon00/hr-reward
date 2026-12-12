@@ -28,6 +28,17 @@ public final class MailTemplates {
         return new MailMessage(to, "[HR Reward] 비밀번호가 변경되었어요", layout(body));
     }
 
+    public static MailMessage verificationCode(String to, String name, String code, long validMinutes) {
+        String body = """
+                <p>%s님, 안녕하세요.</p>
+                <p>HR Reward 이메일 인증 코드예요. 화면에 아래 6자리를 입력해 주세요.</p>
+                <p style="font-size:28px;font-weight:bold;letter-spacing:6px">%s</p>
+                <p>코드는 %d분 동안 쓸 수 있어요.</p>
+                <p style="color:#6b7280">본인이 가입하지 않았다면 이 메일은 무시하셔도 됩니다.</p>
+                """.formatted(HtmlUtils.htmlEscape(name), code, validMinutes);
+        return new MailMessage(to, "[HR Reward] 이메일 인증 코드", layout(body));
+    }
+
     private static String layout(String body) {
         return """
                 <!doctype html>

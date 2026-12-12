@@ -44,6 +44,9 @@ app:
     from: ${MAIL_FROM:HR Reward <no-reply@hr-reward.local>}
     # 메일 속 링크의 웹 주소
     web-base-url: ${WEB_BASE_URL:http://localhost:5173}
+  verification:
+    # 이메일 인증 코드 HMAC 키. Base64 (디코딩 후 32바이트 이상), JWT_SECRET과 다른 값. 기본값 없음: 미설정 시 기동 실패
+    code-secret: ${VERIFICATION_CODE_SECRET}
   async:
     # 메일 발송·재설정 요청 처리를 별도 스레드에서. 테스트에서는 false(호출한 스레드에서 바로 실행)
     enabled: true

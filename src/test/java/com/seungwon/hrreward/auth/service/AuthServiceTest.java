@@ -9,6 +9,8 @@ import com.seungwon.hrreward.global.auth.JwtTokenProvider;
 import com.seungwon.hrreward.global.auth.SecureTokens;
 import com.seungwon.hrreward.global.exception.BusinessException;
 import com.seungwon.hrreward.global.exception.ErrorCode;
+import com.seungwon.hrreward.terms.domain.TermsType;
+import com.seungwon.hrreward.terms.dto.request.TermsAgreementRequest;
 import com.seungwon.hrreward.user.domain.User;
 import com.seungwon.hrreward.user.repository.UserRepository;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -18,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Collections;
@@ -36,6 +39,9 @@ class AuthServiceTest {
 
     private static final String EMAIL = "user@test.com";
     private static final String PASSWORD = "password123!";
+    private static final List<TermsAgreementRequest> AGREED_TERMS = List.of(
+            new TermsAgreementRequest(TermsType.SERVICE, "2026-12-01"),
+            new TermsAgreementRequest(TermsType.PRIVACY, "2026-12-01"));
 
     @Autowired
     private AuthService authService;
@@ -52,8 +58,12 @@ class AuthServiceTest {
     @Autowired
     private StringRedisTemplate redisTemplate;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @AfterEach
     void tearDown() {
+        jdbcTemplate.update("DELETE FROM user_terms_agreements");
         userRepository.deleteAll();
         redisTemplate.execute(connection -> {
             connection.serverCommands().flushAll();
@@ -193,7 +203,8 @@ class AuthServiceTest {
     }
 
     private SignUpResponse signUp(String email) {
-        return authService.signUp(new SignUpRequest(email, PASSWORD, "홍길동", "01012345678"));
+        return authService.signUp(new SignUpRequest(email, PASSWORD, "홍길동", "01012345678", AGREED_TERMS),
+                "127.0.0.1");
     }
 
     private void assertInvalidCredentials(LoginRequest request) {

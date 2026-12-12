@@ -10,6 +10,9 @@ import com.seungwon.hrreward.global.auth.JwtTokenProvider;
 import com.seungwon.hrreward.global.auth.SecureTokens;
 import com.seungwon.hrreward.global.exception.BusinessException;
 import com.seungwon.hrreward.global.exception.ErrorCode;
+import com.seungwon.hrreward.global.ratelimit.RateLimitPolicy;
+import com.seungwon.hrreward.global.ratelimit.RateLimiter;
+import com.seungwon.hrreward.terms.service.TermsService;
 import com.seungwon.hrreward.user.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,10 +27,17 @@ public class AuthService {
     private final JwtTokenProvider jwtTokenProvider;
     private final RefreshTokenRepository refreshTokenRepository;
     private final JwtProperties jwtProperties;
+    private final TermsService termsService;
+    private final EmailVerificationService emailVerificationService;
+    private final RateLimiter rateLimiter;
 
+    // 가입, 약관 동의 기록, 인증 코드 발급을 한 트랜잭션으로. 인증 메일은 커밋된 뒤에만 나간다
     @Transactional
-    public SignUpResponse signUp(SignUpRequest request) {
+    public SignUpResponse signUp(SignUpRequest request, String clientIp) {
+        rateLimiter.check(RateLimitPolicy.SIGN_UP_IP, clientIp);
         Long userId = userService.signUp(request.email(), request.password(), request.name(), request.phone());
+        termsService.recordSignUpAgreements(userId, request.agreedTerms());
+        emailVerificationService.sendForNewUser(userId, request.email(), request.name());
         return new SignUpResponse(userId);
     }
 

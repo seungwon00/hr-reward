@@ -6,6 +6,8 @@ import com.seungwon.hrreward.auth.dto.request.SignUpRequest;
 import com.seungwon.hrreward.auth.dto.response.SignUpResponse;
 import com.seungwon.hrreward.auth.dto.response.TokenResponse;
 import com.seungwon.hrreward.auth.service.AuthService;
+import com.seungwon.hrreward.global.web.ClientIpResolver;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -22,11 +24,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final ClientIpResolver clientIpResolver;
 
     @PostMapping("/signup")
     @ResponseStatus(HttpStatus.CREATED)
-    public SignUpResponse signUp(@Valid @RequestBody SignUpRequest request) {
-        return authService.signUp(request);
+    public SignUpResponse signUp(@Valid @RequestBody SignUpRequest request, HttpServletRequest httpRequest) {
+        return authService.signUp(request, clientIpResolver.resolve(httpRequest));
     }
 
     @PostMapping("/login")

@@ -29,6 +29,12 @@ public enum ErrorCode {
     INVALID_TOKEN(HttpStatus.UNAUTHORIZED, "A002", "유효하지 않은 토큰입니다."),
     EXPIRED_TOKEN(HttpStatus.UNAUTHORIZED, "A003", "만료된 토큰입니다."),
     INVALID_RESET_TOKEN(HttpStatus.BAD_REQUEST, "A004", "비밀번호 재설정 링크가 만료되었거나 이미 사용되었습니다. 다시 요청해 주세요."),
+    EMAIL_ALREADY_VERIFIED(HttpStatus.CONFLICT, "A005", "이미 인증된 이메일입니다."),
+    VERIFICATION_CODE_MISMATCH(HttpStatus.BAD_REQUEST, "A006", "인증 코드가 올바르지 않습니다."),
+    VERIFICATION_CODE_EXPIRED(HttpStatus.BAD_REQUEST, "A007", "인증 코드가 만료되었거나 입력 횟수를 초과했습니다. 새 코드를 받아 주세요."),
+    EMAIL_NOT_VERIFIED(HttpStatus.FORBIDDEN, "A008", "이메일 인증 후 이용할 수 있습니다."),
+    TERMS_AGREEMENT_REQUIRED(HttpStatus.BAD_REQUEST, "A009", "필수 약관에 동의해 주세요."),
+    TERMS_VERSION_OUTDATED(HttpStatus.CONFLICT, "A010", "약관이 변경되었습니다. 새 약관을 확인하고 다시 동의해 주세요."),
 
     // Store
     STORE_ALREADY_CLOSED(HttpStatus.CONFLICT, "S001", "이미 폐업 처리된 매장입니다."),

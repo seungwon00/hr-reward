@@ -15,6 +15,8 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDateTime;
+
 @Getter
 @Entity
 @Table(name = "users")
@@ -42,6 +44,10 @@ public class User extends BaseTimeEntity {
     @Column(name = "status", nullable = false, length = 20)
     private UserStatus status;
 
+    // null이면 이메일 미인증
+    @Column(name = "email_verified_at")
+    private LocalDateTime emailVerifiedAt;
+
     private User(String email, String password, String name, String phone) {
         this.email = email;
         this.password = password;
@@ -56,6 +62,17 @@ public class User extends BaseTimeEntity {
 
     public void changePassword(String encodedPassword) {
         this.password = encodedPassword;
+    }
+
+    public void verifyEmail(LocalDateTime now) {
+        if (isEmailVerified()) {
+            throw new BusinessException(ErrorCode.EMAIL_ALREADY_VERIFIED);
+        }
+        this.emailVerifiedAt = now;
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerifiedAt != null;
     }
 
     public void withdraw() {

@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.time.LocalDateTime;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -61,12 +62,24 @@ public abstract class StoreApiTestSupport {
         jdbcTemplate.update("DELETE FROM store_invitations");
         jdbcTemplate.update("DELETE FROM store_members");
         jdbcTemplate.update("DELETE FROM stores");
+        jdbcTemplate.update("DELETE FROM user_terms_agreements");
         jdbcTemplate.update("DELETE FROM users");
     }
 
+    // 이메일 인증을 마친 사용자 (매장 생성에 인증이 필요하다)
     protected Long createUser() {
+        User user = newUser();
+        user.verifyEmail(LocalDateTime.now());
+        return userRepository.save(user).getId();
+    }
+
+    protected Long createUnverifiedUser() {
+        return userRepository.save(newUser()).getId();
+    }
+
+    private static User newUser() {
         int n = SEQ.incrementAndGet();
-        return userRepository.save(User.create("user" + n + "@test.com", "hash", "직원" + n, "01012345678")).getId();
+        return User.create("user" + n + "@test.com", "hash", "직원" + n, "01012345678");
     }
 
     protected ResultActions getAs(Long userId, String url) throws Exception {

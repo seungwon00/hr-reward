@@ -4,6 +4,8 @@ import com.seungwon.hrreward.global.exception.BusinessException;
 import com.seungwon.hrreward.global.exception.ErrorCode;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDateTime;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -14,6 +16,26 @@ class UserTest {
     @Test
     void createdUserIsActive() {
         assertThat(user.getStatus()).isEqualTo(UserStatus.ACTIVE);
+    }
+
+    @Test
+    void createdUserIsNotEmailVerified() {
+        assertThat(user.isEmailVerified()).isFalse();
+        assertThat(user.getEmailVerifiedAt()).isNull();
+    }
+
+    @Test
+    void verifyEmailRecordsTimeOnlyOnce() {
+        LocalDateTime now = LocalDateTime.of(2026, 12, 20, 10, 0);
+
+        user.verifyEmail(now);
+
+        assertThat(user.isEmailVerified()).isTrue();
+        assertThat(user.getEmailVerifiedAt()).isEqualTo(now);
+        assertThatThrownBy(() -> user.verifyEmail(now.plusDays(1)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.EMAIL_ALREADY_VERIFIED);
+        assertThat(user.getEmailVerifiedAt()).isEqualTo(now);
     }
 
     @Test
