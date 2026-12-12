@@ -72,6 +72,19 @@ public class UserService {
         getActive(userId).verifyEmail(LocalDateTime.now(clock));
     }
 
+    // 세션 세대 (DB 원본). 없는 사용자면 empty
+    public Optional<Long> findSessionGeneration(Long userId) {
+        return userRepository.findSessionGeneration(userId);
+    }
+
+    // 세션 세대를 올려 새 세대를 반환한다. 호출한 쪽 트랜잭션이 커밋될 때 반영된다
+    @Transactional
+    public long advanceSessionGeneration(Long userId, long atLeast) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+        return user.advanceSessionGeneration(atLeast);
+    }
+
     // 다른 도메인에서 연관관계를 걸 때 사용. 인증된 userId(FK로 존재 보장)에만 사용한다
     public User getReference(Long userId) {
         return userRepository.getReferenceById(userId);

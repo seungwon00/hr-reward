@@ -48,6 +48,10 @@ public class User extends BaseTimeEntity {
     @Column(name = "email_verified_at")
     private LocalDateTime emailVerifiedAt;
 
+    // 세션 세대. 올리면 이전 세대로 발급된 리프레시·액세스 토큰이 모두 무효가 된다 (SessionService)
+    @Column(name = "session_generation", nullable = false)
+    private long sessionGeneration;
+
     private User(String email, String password, String name, String phone) {
         this.email = email;
         this.password = password;
@@ -73,6 +77,16 @@ public class User extends BaseTimeEntity {
 
     public boolean isEmailVerified() {
         return emailVerifiedAt != null;
+    }
+
+    /**
+     * 모든 세션을 끝낸다: 세대를 현재 값과 atLeast 중 큰 값보다 1 올리고 새 세대를 반환한다.
+     * atLeast는 Redis에 캐시된 세대다. 커밋에 실패해 캐시가 DB보다 앞서 있었더라도 새 세대가 그보다 커야
+     * 그사이 캐시 세대로 발급된 토큰까지 무효가 된다
+     */
+    public long advanceSessionGeneration(long atLeast) {
+        this.sessionGeneration = Math.max(sessionGeneration, atLeast) + 1;
+        return sessionGeneration;
     }
 
     public void withdraw() {

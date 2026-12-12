@@ -125,7 +125,7 @@ public abstract class StoreApiTestSupport {
 
     private ResultActions perform(MockHttpServletRequestBuilder builder, Long userId) throws Exception {
         return mockMvc.perform(builder.header(HttpHeaders.AUTHORIZATION,
-                "Bearer " + jwtTokenProvider.createAccessToken(userId)));
+                "Bearer " + jwtTokenProvider.createAccessToken(userId, 0L)));
     }
 
     protected Long createStore(Long ownerId) throws Exception {

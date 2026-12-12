@@ -1,11 +1,14 @@
 package com.seungwon.hrreward.global.auth;
 
 import com.seungwon.hrreward.global.exception.BusinessException;
+import com.seungwon.hrreward.global.exception.ErrorCode;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContext;
@@ -15,9 +18,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.List;
 
-// Bearer 토큰이 유효하면 userId를 principal로 인증 처리한다.
+// Bearer 토큰이 유효하고 토큰의 세션 세대가 현재 세대와 같으면 userId를 principal로 인증 처리한다.
+// 세대가 다르면(비밀번호 변경 등으로 모든 세션이 끝남) A011, 세대를 확인할 수 없으면(Redis·DB 장애) C009(503).
+// 확인할 수 없을 때 통과시키지 않는다: 끝난 세션이 장애 동안 다시 살아나지 않게.
 // 토큰이 잘못돼도 여기서 응답하지 않고 에러 코드만 남긴다: 인증이 필요 없는 경로는 그대로 통과하고,
 // 인증이 필요한 경로는 JwtAuthenticationEntryPoint가 그 코드로 401을 내려준다.
+@Slf4j
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
@@ -25,6 +31,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final JwtTokenProvider jwtTokenProvider;
+    private final SessionGenerations sessionGenerations;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -32,12 +39,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String header = request.getHeader(HttpHeaders.AUTHORIZATION);
         if (header != null && header.startsWith(BEARER_PREFIX)) {
             try {
-                Long userId = jwtTokenProvider.getUserId(header.substring(BEARER_PREFIX.length()));
+                JwtTokenProvider.AccessToken token = jwtTokenProvider.parse(header.substring(BEARER_PREFIX.length()));
+                if (token.generation() != sessionGenerations.current(token.userId())) {
+                    throw new BusinessException(ErrorCode.SESSION_EXPIRED);
+                }
+                Long userId = token.userId();
                 SecurityContext context = SecurityContextHolder.createEmptyContext();
                 context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(userId, null, List.of()));
                 SecurityContextHolder.setContext(context);
             } catch (BusinessException e) {
                 request.setAttribute(AUTH_ERROR_ATTRIBUTE, e.getErrorCode());
+            } catch (DataAccessException e) {
+                log.warn("[auth] 세션 세대를 확인할 수 없어 인증하지 않음: {}", e.getMessage());
+                request.setAttribute(AUTH_ERROR_ATTRIBUTE, ErrorCode.SESSION_CHECK_UNAVAILABLE);
             }
         }
         chain.doFilter(request, response);

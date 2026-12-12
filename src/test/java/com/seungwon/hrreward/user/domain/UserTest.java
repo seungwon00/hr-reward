@@ -39,6 +39,17 @@ class UserTest {
     }
 
     @Test
+    void sessionGenerationStartsAtZeroAndAdvancesPastCachedValue() {
+        assertThat(user.getSessionGeneration()).isZero();
+
+        assertThat(user.advanceSessionGeneration(0)).isEqualTo(1);
+        assertThat(user.advanceSessionGeneration(0)).isEqualTo(2);
+        // 캐시가 DB보다 앞서 있으면 그보다 1 크게
+        assertThat(user.advanceSessionGeneration(7)).isEqualTo(8);
+        assertThat(user.getSessionGeneration()).isEqualTo(8);
+    }
+
+    @Test
     void withdrawChangesStatus() {
         user.withdraw();
 

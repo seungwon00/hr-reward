@@ -17,6 +17,7 @@ public enum ErrorCode {
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "C006", "요청한 리소스를 찾을 수 없습니다."),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "C007", "지원하지 않는 HTTP 메서드입니다."),
     TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "C008", "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요."),
+    SESSION_CHECK_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "C009", "일시적으로 로그인 상태를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "C999", "서버 내부 오류가 발생했습니다."),
 
     // User
@@ -35,6 +36,7 @@ public enum ErrorCode {
     EMAIL_NOT_VERIFIED(HttpStatus.FORBIDDEN, "A008", "이메일 인증 후 이용할 수 있습니다."),
     TERMS_AGREEMENT_REQUIRED(HttpStatus.BAD_REQUEST, "A009", "필수 약관에 동의해 주세요."),
     TERMS_VERSION_OUTDATED(HttpStatus.CONFLICT, "A010", "약관이 변경되었습니다. 새 약관을 확인하고 다시 동의해 주세요."),
+    SESSION_EXPIRED(HttpStatus.UNAUTHORIZED, "A011", "로그인 세션이 종료되었습니다. 다시 로그인해 주세요."),
 
     // Store
     STORE_ALREADY_CLOSED(HttpStatus.CONFLICT, "S001", "이미 폐업 처리된 매장입니다."),
