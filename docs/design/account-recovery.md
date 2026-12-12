@@ -342,6 +342,7 @@ B 추천 이유: 이메일이 실제로 필요한 곳은 "계정 복구"이고, 
 - [ ] **Nginx**: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`, `proxy_set_header X-Forwarded-Proto $scheme;`. Nginx가 Docker 컨테이너면 Docker 네트워크 대역(예: `172\.18\.\d+\.\d+`)을 `internal-proxies`에 넣는다. 넓은 대역(`10.*` 전체 등)은 넣지 않는다
 - [ ] **앱 포트(8080)는 외부에 직접 열지 않는다.** 프록시를 거치지 않고 들어오는 경로가 있으면 그 경로의 IP 판단이 틀어진다
 - [ ] 확인 방법: 배포 후 두 네트워크(예: 휴대폰 LTE, 집 Wi‑Fi)에서 재설정 요청을 보내 `rl:*:ip:*` 키가 서로 다르게 생기는지 `redis-cli --scan --pattern 'rl:*'`로 확인. 같은 키 하나만 늘면 설정이 안 먹은 것
+- [ ] **웹과 API 주소(출처)가 다르면 CORS `exposedHeaders`에 `Retry-After` 추가.** `Retry-After`는 CORS 기본 노출 헤더가 아니라서, 추가하지 않으면 브라우저가 값을 읽지 못해 429 안내가 "N분 후" 대신 "잠시 후 다시"로만 나온다 (`SecurityConfig.corsConfigurationSource`에 `config.setExposedHeaders(List.of(HttpHeaders.RETRY_AFTER))`). 같은 출처(리버스 프록시로 `/api`를 넘기는 구성)면 필요 없다
 - [ ] 그 밖의 배포 항목: 실제 SMTP(`MAIL_*`), `MAIL_FROM` 도메인 SPF·DKIM, `WEB_BASE_URL`을 배포 주소로, `VERIFICATION_CODE_SECRET`·`JWT_SECRET` 운영 값 별도 생성, 웹 서버 `Referrer-Policy: no-referrer` 헤더
 
 ## 주요 파일 (구현 시)

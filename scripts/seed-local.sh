@@ -3,9 +3,11 @@
 # 실행 중인 로컬 API를 호출해서 만든다 (DB에 직접 넣지 않으므로 검증 규칙이 그대로 적용된다).
 #
 # 사용법:
-#   1) docker compose up -d && ./gradlew bootRun   (API: http://localhost:8080)
-#   2) ./scripts/seed-local.sh                       (다른 주소면 API_URL=http://... ./scripts/seed-local.sh)
+#   1) docker compose up -d && ./gradlew bootRun   (API: http://localhost:8080, Mailpit: http://localhost:8025)
+#   2) ./scripts/seed-local.sh                       (다른 주소면 API_URL=http://... MAILPIT_URL=http://... ./scripts/seed-local.sh)
 #
+# 가입할 때 현재 약관(GET /terms)에 동의하고, 가입 메일로 온 인증 코드를 Mailpit API에서 읽어 이메일 인증까지 한다
+# (운영에 개발용 우회 API를 만들지 않으려고 실제 메일 경로를 쓴다).
 # 여러 번 실행해도 된다: 이미 있는 계정·매장·소속은 그대로 쓰고, 겹치는 근무 일정은 건너뛴다.
 # 계정 비밀번호는 로컬 테스트 전용이다. 운영 환경에서 실행하지 말 것.
 #
@@ -14,6 +16,7 @@
 set -euo pipefail
 
 API_URL="${API_URL:-http://127.0.0.1:8080}"
+MAILPIT_URL="${MAILPIT_URL:-http://127.0.0.1:8025}"
 PASSWORD="Test1234!"
 STORE_NAME="테스트 카페"
 
@@ -64,21 +67,94 @@ expect() {
   fi
 }
 
-# ---------- 1. 계정 ----------
+# Mailpit API로 인증 코드 메일 읽기
+#   mailpit latest EMAIL       → 이 주소로 온 가장 최근 인증 코드 메일 ID (없으면 빈 값)
+#   mailpit code EMAIL PREV_ID → PREV_ID가 아닌(새로 온) 가장 최근 인증 코드 메일의 6자리 코드. 메일은 비동기로
+#                                발송되므로 최대 15초 기다린다. PREV_ID가 비어 있으면 이미 와 있는 메일도 쓴다
+# 검색어의 한글은 명령행 인자로 넘기면 Windows에서 깨지므로 JS 유니코드 이스케이프로 쓴다 ("인증 코드")
+mailpit() {
+  node -e '
+    const [mode, base, email, prev = ""] = process.argv.slice(1);
+    const query = `to:"${email}" subject:"인증 코드"`;
+    const latest = async () => {
+      const res = await fetch(`${base}/api/v1/search?limit=1&query=${encodeURIComponent(query)}`);
+      if (!res.ok) throw new Error(`Mailpit search HTTP ${res.status}`);
+      return (await res.json()).messages?.[0]?.ID ?? "";
+    };
+    (async () => {
+      if (mode === "latest") return process.stdout.write(await latest());
+      for (let i = 0; i < 30; i++) {
+        const id = await latest();
+        if (id && id !== prev) {
+          const message = await (await fetch(`${base}/api/v1/message/${id}`)).json();
+          const code = />(\d{6})</.exec(message.HTML ?? "")?.[1];
+          if (!code) throw new Error(`인증 코드를 찾지 못함: 메일 ${id}`);
+          return process.stdout.write(code);
+        }
+        await new Promise((r) => setTimeout(r, 500));
+      }
+      throw new Error(`${email}로 온 인증 코드 메일이 없습니다`);
+    })().catch((e) => { console.error(e.message); process.exit(1); });' "$1" "$MAILPIT_URL" "$2" "${3:-}"
+}
+
+# verify_email 이메일 토큰 이전메일ID 방금가입(1/0)
+# 가입 직후면 가입 메일의 코드를, 기존 미인증 계정이면 재발송해서 받은 코드를 쓴다
+verify_email() {
+  local email=$1 token=$2 prev=$3 signed_up=$4 code
+  call GET /api/v1/users/me "$token"
+  expect 200 "내 정보 $email"
+  [[ $(json '.emailVerified' <<<"$BODY") == true ]] && return 0
+  if [[ $signed_up != 1 ]]; then
+    prev=$(mailpit latest "$email")
+    call POST /api/v1/auth/email-verification/send "$token"
+    if [[ $STATUS == 429 ]]; then
+      # 60초 안에 보낸 코드가 있다. 이미 쓰였을 수 있으니 쿨다운이 지나면 새로 받는다
+      echo "$email: 인증 코드 재발송 대기 (60초)"
+      sleep 61
+      call POST /api/v1/auth/email-verification/send "$token"
+    fi
+    expect 202 "인증 코드 재발송 $email"
+  fi
+  code=$(mailpit code "$email" "$prev")
+  call POST /api/v1/auth/email-verification/verify "$token" "{\"code\":\"$code\"}"
+  expect "204 409" "이메일 인증 $email" # 409: 이미 인증됨
+  VERIFIED=$((VERIFIED + 1))
+}
+
+# ---------- 1. 계정 (약관 동의 → 가입 → 로그인 → 이메일 인증) ----------
+
+curl -s -o /dev/null "$MAILPIT_URL/api/v1/info" \
+  || { echo "Mailpit에 연결할 수 없습니다: $MAILPIT_URL (docker compose up -d 확인)" >&2; exit 1; }
+
+call GET /api/v1/terms
+expect 200 "약관 조회"
+AGREED_TERMS=$(node -e '
+  let d = ""; process.stdin.on("data", c => d += c).on("end", () =>
+    process.stdout.write(JSON.stringify(JSON.parse(d).map(t => ({ type: t.type, version: t.version })))));' <<<"$BODY")
 
 declare -A TOKEN NAME
+VERIFIED=0
 for entry in "${ACCOUNTS[@]}"; do
   IFS='|' read -r email name phone _ <<<"$entry"
-  call POST /api/v1/auth/signup "" \
-    "{\"email\":\"$email\",\"password\":\"$PASSWORD\",\"name\":\"$name\",\"phone\":\"$phone\"}"
-  expect "201 409" "가입 $email" # 409: 이미 가입됨
+  prev_mail=""
+  signed_up=0
+  # 로그인부터 해 본다: 가입은 IP당 10회/시간 제한이 있어, 이미 있는 계정까지 가입을 시도하면 몇 번 재실행만으로 막힌다
   call POST /api/v1/auth/login "" "{\"email\":\"$email\",\"password\":\"$PASSWORD\"}"
-  expect 200 "로그인 $email (이미 다른 비밀번호로 가입된 계정이면 실패)"
+  if [[ $STATUS == 401 ]]; then
+    prev_mail=$(mailpit latest "$email")
+    call POST /api/v1/auth/signup "" \
+      "{\"email\":\"$email\",\"password\":\"$PASSWORD\",\"name\":\"$name\",\"phone\":\"$phone\",\"agreedTerms\":$AGREED_TERMS}"
+    expect 201 "가입 $email (409면 이미 다른 비밀번호로 가입된 계정)"
+    signed_up=1
+    call POST /api/v1/auth/login "" "{\"email\":\"$email\",\"password\":\"$PASSWORD\"}"
+  fi
+  expect 200 "로그인 $email"
   TOKEN[$email]=$(json '.accessToken' <<<"$BODY")
   NAME[$email]=$name
+  verify_email "$email" "${TOKEN[$email]}" "$prev_mail" "$signed_up"
 done
 OWNER=owner@hr-reward.local
-echo "계정 ${#ACCOUNTS[@]}개 준비"
+echo "계정 ${#ACCOUNTS[@]}개 준비 (이번에 이메일 인증 $VERIFIED개)"
 
 # ---------- 2. 매장 ----------
 

@@ -39,8 +39,12 @@ public class StoreService {
     private final UserService userService;
     private final AvailableCouponCounter couponCounter;
 
+    // 매장 데이터를 가진 사장님 계정은 비밀번호 분실 시 복구할 수 있어야 하므로 이메일 인증이 필요하다
     @Transactional
     public StoreCreateResponse create(Long userId, StoreCreateRequest request) {
+        if (!userService.isEmailVerified(userId)) {
+            throw new BusinessException(ErrorCode.EMAIL_NOT_VERIFIED);
+        }
         Store store = storeRepository.save(
                 Store.create(request.name(), request.businessNumber(), request.address(), request.phone()));
         StoreMember owner = storeMemberRepository.save(

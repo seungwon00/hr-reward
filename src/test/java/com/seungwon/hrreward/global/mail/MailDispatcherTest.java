@@ -2,6 +2,7 @@ package com.seungwon.hrreward.global.mail;
 
 import com.seungwon.hrreward.TestcontainersConfiguration;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -26,8 +27,10 @@ class MailDispatcherTest {
     @Autowired
     private TransactionTemplate transactionTemplate;
 
+    // 가입하는 다른 테스트가 인증 코드 메일을 남겨 둘 수 있어 시작할 때도 비운다
+    @BeforeEach
     @AfterEach
-    void tearDown() {
+    void clearMails() {
         emailSender.clear();
     }
 

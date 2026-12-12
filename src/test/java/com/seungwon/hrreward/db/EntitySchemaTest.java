@@ -15,6 +15,8 @@ import com.seungwon.hrreward.schedule.domain.WorkSchedule;
 import com.seungwon.hrreward.store.domain.Store;
 import com.seungwon.hrreward.store.domain.StoreInvitation;
 import com.seungwon.hrreward.store.domain.StoreMember;
+import com.seungwon.hrreward.terms.domain.Terms;
+import com.seungwon.hrreward.terms.domain.UserTermsAgreement;
 import com.seungwon.hrreward.user.domain.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Id;
@@ -47,7 +49,7 @@ class EntitySchemaTest {
     @ValueSource(classes = {User.class, Store.class, StoreMember.class, StoreInvitation.class, WorkSchedule.class,
             AttendanceRecord.class, AttendanceCorrectionRequest.class, AttendanceRecordHistory.class,
             AttendanceClosing.class, AttendanceClosingSummary.class, CouponTemplate.class,
-            Coupon.class, RewardRule.class, RewardCandidate.class})
+            Coupon.class, RewardRule.class, RewardCandidate.class, Terms.class, UserTermsAgreement.class})
     void entityColumnsMatchSchema(Class<?> entity) {
         assertThat(entityColumns(entity))
                 .containsExactlyInAnyOrderElementsOf(tableColumns(entity.getAnnotation(Table.class).name()));
@@ -57,8 +59,12 @@ class EntitySchemaTest {
     private record ColumnSpec(String name, boolean nullable, Integer length, boolean generated) {
     }
 
+    // BaseTimeEntity를 상속하지 않는 엔티티(약관·약관 동의)는 created_at/updated_at을 따로 두거나 두지 않는다
     private List<ColumnSpec> entityColumns(Class<?> entity) {
-        return Stream.of(entity.getDeclaredFields(), BaseTimeEntity.class.getDeclaredFields())
+        Field[] baseFields = BaseTimeEntity.class.isAssignableFrom(entity)
+                ? BaseTimeEntity.class.getDeclaredFields()
+                : new Field[0];
+        return Stream.of(entity.getDeclaredFields(), baseFields)
                 .flatMap(Stream::of)
                 .filter(field -> !field.isSynthetic() && !Modifier.isStatic(field.getModifiers()))
                 .map(this::toSpec)

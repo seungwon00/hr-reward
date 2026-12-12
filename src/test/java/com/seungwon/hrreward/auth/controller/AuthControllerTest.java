@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -26,7 +27,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AuthControllerTest {
 
     private static final String SIGN_UP_BODY = """
-            {"email":"user@test.com","password":"password123!","name":"홍길동","phone":"01012345678"}
+            {"email":"user@test.com","password":"password123!","name":"홍길동","phone":"01012345678",
+             "agreedTerms":[{"type":"SERVICE","version":"2026-12-01"},{"type":"PRIVACY","version":"2026-12-01"}]}
             """;
     private static final String LOGIN_BODY = """
             {"email":"user@test.com","password":"password123!"}
@@ -41,8 +43,12 @@ class AuthControllerTest {
     @Autowired
     private StringRedisTemplate redisTemplate;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @AfterEach
     void tearDown() {
+        jdbcTemplate.update("DELETE FROM user_terms_agreements");
         userRepository.deleteAll();
         redisTemplate.execute(connection -> {
             connection.serverCommands().flushAll();
@@ -75,7 +81,7 @@ class AuthControllerTest {
     @Test
     void signUpWithInvalidInputReturnsFieldErrors() throws Exception {
         postJson("/api/v1/auth/signup", """
-                {"email":"not-email","password":"short","name":"","phone":"010-1234-5678"}
+                {"email":"not-email","password":"short","name":"","phone":"010-1234-5678","agreedTerms":[]}
                 """)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("C001"))

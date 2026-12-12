@@ -11,6 +11,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 @Service
@@ -21,10 +23,12 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     // 없는 이메일로 로그인해도 BCrypt 비교를 한 번 수행해 응답 시간으로 가입 여부가 드러나지 않게 함
     private final String dummyPasswordHash;
+    private final Clock clock;
 
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, Clock clock) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.clock = clock;
         this.dummyPasswordHash = passwordEncoder.encode("dummy-password-for-timing");
     }
 
@@ -51,6 +55,23 @@ public class UserService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
     }
 
+    // 인증 코드 발송·확인 대상. 탈퇴 회원은 없는 회원으로 본다
+    public User getActive(Long userId) {
+        return userRepository.findById(userId)
+                .filter(user -> user.getStatus() == UserStatus.ACTIVE)
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+    }
+
+    public boolean isEmailVerified(Long userId) {
+        return getActive(userId).isEmailVerified();
+    }
+
+    // 이미 인증됐으면 A005
+    @Transactional
+    public void verifyEmail(Long userId) {
+        getActive(userId).verifyEmail(LocalDateTime.now(clock));
+    }
+
     // 다른 도메인에서 연관관계를 걸 때 사용. 인증된 userId(FK로 존재 보장)에만 사용한다
     public User getReference(Long userId) {
         return userRepository.getReferenceById(userId);
@@ -62,13 +83,17 @@ public class UserService {
                 .filter(user -> user.getStatus() == UserStatus.ACTIVE);
     }
 
-    // 재설정 토큰으로 확인된 사용자의 비밀번호를 바꾼다. 그 사이 탈퇴했으면 empty
+    // 재설정 토큰으로 확인된 사용자의 비밀번호를 바꾼다. 그 사이 탈퇴했으면 empty.
+    // 메일의 링크를 받았다는 건 이메일 소유 증명이므로 미인증이면 인증됨으로 기록한다
     @Transactional
     public Optional<User> resetPassword(Long userId, String rawPassword) {
         return userRepository.findById(userId)
                 .filter(user -> user.getStatus() == UserStatus.ACTIVE)
                 .map(user -> {
                     user.changePassword(passwordEncoder.encode(rawPassword));
+                    if (!user.isEmailVerified()) {
+                        user.verifyEmail(LocalDateTime.now(clock));
+                    }
                     return user;
                 });
     }

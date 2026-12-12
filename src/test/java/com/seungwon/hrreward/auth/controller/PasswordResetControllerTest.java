@@ -17,10 +17,12 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -56,13 +58,18 @@ class PasswordResetControllerTest {
     @Autowired
     private RecordingEmailSender emailSender;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @BeforeEach
     void setUp() throws Exception {
         signUp(EMAIL);
+        emailSender.clear(); // 가입 때 나간 인증 코드 메일은 이 테스트의 관심 밖
     }
 
     @AfterEach
     void tearDown() {
+        jdbcTemplate.update("DELETE FROM user_terms_agreements");
         userRepository.deleteAll();
         redisTemplate.execute(connection -> {
             connection.serverCommands().flushAll();
@@ -96,6 +103,7 @@ class PasswordResetControllerTest {
         User withdrawn = userRepository.findByEmail("withdrawn@test.com").orElseThrow();
         withdrawn.withdraw();
         userRepository.save(withdrawn);
+        emailSender.clear();
 
         MvcResult existing = requestReset(EMAIL).andReturn();
         MvcResult unknown = requestReset("none@test.com").andReturn();
@@ -155,6 +163,27 @@ class PasswordResetControllerTest {
 
         List<MailMessage> mails = emailSender.sentTo(EMAIL);
         assertThat(mails.getLast().subject()).isEqualTo("[HR Reward] 비밀번호가 변경되었어요");
+    }
+
+    @Test
+    void confirmMarksUnverifiedEmailAsVerified() throws Exception {
+        assertThat(userRepository.findByEmail(EMAIL).orElseThrow().isEmailVerified()).isFalse();
+        requestReset(EMAIL);
+
+        confirm(emailSender.lastResetToken(EMAIL), NEW_PASSWORD).andExpect(status().isNoContent());
+
+        assertThat(userRepository.findByEmail(EMAIL).orElseThrow().isEmailVerified()).isTrue();
+    }
+
+    @Test
+    void confirmKeepsExistingVerificationTime() throws Exception {
+        jdbcTemplate.update("UPDATE users SET email_verified_at = '2026-01-02 03:04:05' WHERE email = ?", EMAIL);
+        requestReset(EMAIL);
+
+        confirm(emailSender.lastResetToken(EMAIL), NEW_PASSWORD).andExpect(status().isNoContent());
+
+        assertThat(jdbcTemplate.queryForObject("SELECT email_verified_at FROM users WHERE email = ?",
+                LocalDateTime.class, EMAIL)).isEqualTo(LocalDateTime.of(2026, 1, 2, 3, 4, 5));
     }
 
     @Test
@@ -268,7 +297,8 @@ class PasswordResetControllerTest {
 
     private void signUp(String email) throws Exception {
         postJson("/api/v1/auth/signup", """
-                {"email":"%s","password":"%s","name":"홍길동","phone":"01012345678"}
+                {"email":"%s","password":"%s","name":"홍길동","phone":"01012345678",
+                 "agreedTerms":[{"type":"SERVICE","version":"2026-12-01"},{"type":"PRIVACY","version":"2026-12-01"}]}
                 """.formatted(email, OLD_PASSWORD))
                 .andExpect(status().isCreated());
     }
