@@ -32,6 +32,7 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    JwtTokenProvider jwtTokenProvider,
+                                                   SessionGenerations sessionGenerations,
                                                    JwtAuthenticationEntryPoint entryPoint) throws Exception {
         http
                 // corsConfigurationSource 빈을 사용. 인증 전에 preflight(OPTIONS)를 처리한다
@@ -54,7 +55,8 @@ public class SecurityConfig {
                         .authenticationEntryPoint(entryPoint)
                         .accessDeniedHandler(entryPoint))
                 // @Component로 등록하면 서블릿 필터로도 자동 등록돼 두 번 실행되므로 여기서만 생성
-                .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider), UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider, sessionGenerations),
+                        UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 

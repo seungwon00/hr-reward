@@ -103,7 +103,7 @@ class AuthServiceTest {
         String hash = SecureTokens.sha256(tokens.refreshToken());
         // 원문 토큰은 저장하지 않는다
         assertThat(redisTemplate.hasKey("auth:refresh:" + tokens.refreshToken())).isFalse();
-        assertThat(redisTemplate.opsForValue().get("auth:refresh:" + hash)).isEqualTo(String.valueOf(userId));
+        assertThat(redisTemplate.opsForValue().get("auth:refresh:" + hash)).isEqualTo(userId + ":0");
         assertThat(redisTemplate.getExpire("auth:refresh:" + hash)).isBetween(14L * 24 * 3600 - 60, 14L * 24 * 3600);
         assertThat(redisTemplate.opsForSet().members("auth:user:" + userId)).containsExactly(hash);
         assertThat(redisTemplate.getExpire("auth:user:" + userId)).isPositive();

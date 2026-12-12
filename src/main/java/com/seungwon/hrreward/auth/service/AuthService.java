@@ -5,6 +5,7 @@ import com.seungwon.hrreward.auth.dto.request.SignUpRequest;
 import com.seungwon.hrreward.auth.dto.response.SignUpResponse;
 import com.seungwon.hrreward.auth.dto.response.TokenResponse;
 import com.seungwon.hrreward.auth.repository.RefreshTokenRepository;
+import com.seungwon.hrreward.auth.repository.RefreshTokenRepository.Rotation;
 import com.seungwon.hrreward.global.auth.JwtProperties;
 import com.seungwon.hrreward.global.auth.JwtTokenProvider;
 import com.seungwon.hrreward.global.auth.SecureTokens;
@@ -32,6 +33,7 @@ public class AuthService {
     private final TermsService termsService;
     private final EmailVerificationService emailVerificationService;
     private final RateLimiter rateLimiter;
+    private final SessionService sessionService;
 
     // 가입, 약관 동의 기록, 인증 코드 발급을 한 트랜잭션으로. 인증 메일은 커밋된 뒤에만 나간다
     @Transactional
@@ -70,12 +72,27 @@ public class AuthService {
         return issueTokens(userId);
     }
 
-    // 로테이션: 기존 refresh token을 꺼내면서 삭제하고 새 토큰 쌍을 발급한다.
-    // 이미 사용됐거나 만료된 토큰이면 Redis에 없으므로 거부된다.
+    /**
+     * 로테이션: 기존 refresh token을 소비하고 새 토큰 쌍을 발급한다.
+     * 이미 사용됐거나 만료된 토큰, 비밀번호 변경 등으로 세대가 바뀐 토큰은 거부된다.
+     * 소비·세대 확인·새 토큰 저장은 RefreshTokenRepository.rotate 한 번(Lua)으로 처리해
+     * 그 사이에 전체 로그아웃이 끼어들어 새 토큰이 살아남는 일이 없다 (이슈 #39)
+     */
     public TokenResponse reissue(String refreshToken) {
-        Long userId = refreshTokenRepository.consume(SecureTokens.sha256(refreshToken))
+        String tokenHash = SecureTokens.sha256(refreshToken);
+        Long owner = refreshTokenRepository.findUserId(tokenHash)
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_TOKEN));
-        return issueTokens(userId);
+        // Lua 안에서는 DB를 읽을 수 없으므로 세대 캐시가 비어 있으면 미리 채운다
+        sessionService.current(owner);
+
+        String newRefreshToken = SecureTokens.generate();
+        Rotation rotation = refreshTokenRepository.rotate(tokenHash, SecureTokens.sha256(newRefreshToken),
+                jwtProperties.refreshTokenValidity());
+        if (!rotation.rotated()) {
+            throw new BusinessException(ErrorCode.INVALID_TOKEN);
+        }
+        String accessToken = jwtTokenProvider.createAccessToken(rotation.userId(), rotation.generation());
+        return TokenResponse.of(accessToken, newRefreshToken, jwtTokenProvider.getAccessTokenValidity());
     }
 
     // 본인 토큰일 때만 삭제한다. 없거나 다른 사용자의 토큰이면 아무것도 하지 않는다 (멱등).
@@ -86,10 +103,13 @@ public class AuthService {
                 .ifPresent(owner -> refreshTokenRepository.delete(tokenHash, owner));
     }
 
+    // 로그인 직후 발급. 이 사이에 세대가 올라가면 여기서 담은 세대가 낡은 값이 되어 두 토큰 모두 곧바로 거부된다
     private TokenResponse issueTokens(Long userId) {
-        String accessToken = jwtTokenProvider.createAccessToken(userId);
+        long generation = sessionService.current(userId);
+        String accessToken = jwtTokenProvider.createAccessToken(userId, generation);
         String refreshToken = SecureTokens.generate();
-        refreshTokenRepository.save(SecureTokens.sha256(refreshToken), userId, jwtProperties.refreshTokenValidity());
+        refreshTokenRepository.save(SecureTokens.sha256(refreshToken), userId, generation,
+                jwtProperties.refreshTokenValidity());
         return TokenResponse.of(accessToken, refreshToken, jwtTokenProvider.getAccessTokenValidity());
     }
 }

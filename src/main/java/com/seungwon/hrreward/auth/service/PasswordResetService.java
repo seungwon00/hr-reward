@@ -1,7 +1,6 @@
 package com.seungwon.hrreward.auth.service;
 
 import com.seungwon.hrreward.auth.repository.PasswordResetTokenRepository;
-import com.seungwon.hrreward.auth.repository.RefreshTokenRepository;
 import com.seungwon.hrreward.global.async.BackgroundTaskRunner;
 import com.seungwon.hrreward.global.auth.SecureTokens;
 import com.seungwon.hrreward.global.exception.BusinessException;
@@ -30,7 +29,7 @@ public class PasswordResetService {
 
     private final UserService userService;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
-    private final RefreshTokenRepository refreshTokenRepository;
+    private final SessionService sessionService;
     private final RateLimiter rateLimiter;
     private final MailDispatcher mailDispatcher;
     private final MailProperties mailProperties;
@@ -45,7 +44,7 @@ public class PasswordResetService {
     }
 
     // 토큰을 먼저 꺼내(1회용) 사용자를 확정하고, 비밀번호 변경과 전체 로그아웃을 한다.
-    // 리프레시 토큰은 커밋 전에 지운다: 커밋이 실패해도 결과는 "로그아웃만 됨"으로 안전한 쪽이다
+    // 세션 종료(세대 올림·리프레시 토큰 삭제)는 커밋 전에 한다: 커밋이 실패해도 결과는 "로그아웃만 됨"으로 안전한 쪽이다
     @Transactional
     public void confirmReset(String token, String newPassword, String clientIp) {
         rateLimiter.check(RateLimitPolicy.PASSWORD_RESET_CONFIRM_IP, clientIp);
@@ -55,7 +54,8 @@ public class PasswordResetService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_RESET_TOKEN));
 
         passwordResetTokenRepository.deleteByUserId(userId);
-        refreshTokenRepository.deleteAllByUserId(userId);
+        // 세션 세대를 올려 모든 리프레시·액세스 토큰을 즉시 무효로 (이슈 #39)
+        sessionService.endAllSessions(userId);
         mailDispatcher.send(MailTemplates.passwordChanged(user.getEmail(), user.getName()));
     }
 

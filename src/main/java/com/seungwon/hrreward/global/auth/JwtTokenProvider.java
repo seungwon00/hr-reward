@@ -2,6 +2,7 @@ package com.seungwon.hrreward.global.auth;
 
 import com.seungwon.hrreward.global.exception.BusinessException;
 import com.seungwon.hrreward.global.exception.ErrorCode;
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.JwtParser;
@@ -17,7 +18,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 
-// Access Token(JWT) 발급·검증. 클레임은 sub(userId), iat, exp 만 사용한다.
+// Access Token(JWT) 발급·검증. 클레임은 sub(userId), gen(세션 세대), iat, exp.
+// gen이 없는 토큰(세대 도입 전에 발급)은 세대 0으로 본다.
 @Component
 public class JwtTokenProvider {
 
@@ -43,10 +45,17 @@ public class JwtTokenProvider {
                 .build();
     }
 
-    public String createAccessToken(Long userId) {
+    static final String GENERATION_CLAIM = "gen";
+
+    /** 검증된 액세스 토큰의 내용 */
+    public record AccessToken(Long userId, long generation) {
+    }
+
+    public String createAccessToken(Long userId, long generation) {
         Instant now = clock.instant();
         return Jwts.builder()
                 .subject(String.valueOf(userId))
+                .claim(GENERATION_CLAIM, generation)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(accessTokenValidity)))
                 .signWith(key)
@@ -54,9 +63,15 @@ public class JwtTokenProvider {
     }
 
     public Long getUserId(String accessToken) {
+        return parse(accessToken).userId();
+    }
+
+    // 서명·만료를 확인하고 내용을 꺼낸다. 세대가 현재와 같은지는 호출한 쪽(JwtAuthenticationFilter)이 확인한다
+    public AccessToken parse(String accessToken) {
         try {
-            String subject = parser.parseSignedClaims(accessToken).getPayload().getSubject();
-            return Long.valueOf(subject);
+            Claims claims = parser.parseSignedClaims(accessToken).getPayload();
+            Number generation = claims.get(GENERATION_CLAIM, Number.class);
+            return new AccessToken(Long.valueOf(claims.getSubject()), generation == null ? 0 : generation.longValue());
         } catch (ExpiredJwtException e) {
             throw new BusinessException(ErrorCode.EXPIRED_TOKEN);
         } catch (JwtException | IllegalArgumentException e) {
