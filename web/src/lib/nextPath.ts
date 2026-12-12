@@ -30,6 +30,12 @@ export function loginPath(next?: string | null): string {
   return safe ? `/login?next=${encodeURIComponent(safe)}` : '/login';
 }
 
+/** 이메일 인증 화면 주소. 인증을 마치면 돌아갈 경로가 안전할 때만 ?next=를 붙인다 (예: 매장 만들기) */
+export function verifyEmailPath(next?: string | null): string {
+  const safe = safeNextPath(next);
+  return safe ? `/verify-email?next=${encodeURIComponent(safe)}` : '/verify-email';
+}
+
 /** 회원가입 화면 주소. 로그인 화면에서 넘어갈 때 돌아갈 경로를 이어 준다 */
 export function signUpPath(next?: string | null): string {
   const safe = safeNextPath(next);

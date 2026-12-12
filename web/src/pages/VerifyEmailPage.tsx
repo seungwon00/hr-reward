@@ -39,8 +39,9 @@ export default function VerifyEmailPage() {
     setSubmitting(true);
     try {
       await verifyEmail(code);
-      // 헤더 배너·매장 만들기 화면이 새 인증 상태를 보도록 사용자 정보를 다시 불러오게 한다
-      currentUserStore.clear();
+      // 이동하기 전에 사용자 정보를 다시 받아, 돌아간 화면에서 배너·매장 만들기 안내가 바로 사라지게 한다.
+      // 다시 받기가 실패해도 인증은 끝났으므로 이동한다 (다음 화면에서 다시 불러옴)
+      await currentUserStore.refresh().catch(() => currentUserStore.clear());
       navigate(next, { replace: true, state: { notice: '이메일 인증이 완료되었어요.' } });
     } catch (e) {
       setError(handleError(e));
@@ -66,7 +67,8 @@ export default function VerifyEmailPage() {
     }
   };
 
-  if (me?.emailVerified) {
+  // 방금 인증해서 이동하는 중(submitting)에는 이 안내를 띄우지 않는다
+  if (me?.emailVerified && !submitting) {
     return (
       <FormLayout title="이메일 인증" description="이미 인증된 이메일이에요.">
         <Link to={next} className={`${buttonStyles.primary} animate-element animate-delay-300 text-center`}>계속하기</Link>

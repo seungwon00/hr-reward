@@ -4,6 +4,9 @@ import { BrandLogo } from '@/components/ui/brand-logo';
 import type { Terms, TermsType } from '@/api/terms';
 import { isAllChecked, TERMS_PAGE_PATH, type CheckedTerms } from '@/lib/termsAgreement';
 
+const TERMS_ALL_ID = 'terms-all';
+const termsCheckboxId = (type: TermsType) => `terms-${type}`;
+
 interface TermsSectionProps {
   /** null이면 불러오는 중 */
   terms: Terms[] | null;
@@ -100,8 +103,10 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
   </div>
 );
 
-// "전체 동의" + 약관별 체크박스와 "보기" 링크. 보기는 새 탭으로 열어 입력 중인 가입 폼을 유지한다
-const TermsSection = ({ terms, termsError, checked, onToggle, onToggleAll, onRetryTerms }: TermsSectionProps) => {
+// "전체 동의" + 약관별 체크박스와 "보기" 링크. 보기는 새 탭으로 열어 입력 중인 가입 폼을 유지한다.
+// 체크박스마다 id를 두고 label htmlFor로 연결해 화면 읽기 프로그램이 "전체 동의", "(필수) 서비스 이용약관"으로
+// 읽고, 글자를 눌러도 체크되게 한다
+export const TermsSection = ({ terms, termsError, checked, onToggle, onToggleAll, onRetryTerms }: TermsSectionProps) => {
   if (termsError) {
     return (
       <div role="alert" className="animate-element animate-delay-500 rounded-2xl border border-border p-4 text-sm text-destructive">
@@ -116,26 +121,29 @@ const TermsSection = ({ terms, termsError, checked, onToggle, onToggleAll, onRet
   return (
     <fieldset className="animate-element animate-delay-500 rounded-2xl border border-border p-4">
       <legend className="sr-only">약관 동의</legend>
-      <label className="flex items-center gap-3 cursor-pointer font-medium">
-        <input type="checkbox" className="custom-checkbox" checked={isAllChecked(terms, checked)}
+      <div className="flex items-center gap-3 font-medium">
+        <input type="checkbox" id={TERMS_ALL_ID} className="custom-checkbox" checked={isAllChecked(terms, checked)}
           onChange={(e) => onToggleAll(e.target.checked)} />
-        전체 동의
-      </label>
+        <label htmlFor={TERMS_ALL_ID} className="cursor-pointer">전체 동의</label>
+      </div>
       <ul className="mt-3 space-y-2 border-t border-border pt-3 text-sm">
-        {terms.map((t) => (
-          <li key={t.type} className="flex items-center justify-between gap-3">
-            <label className="flex items-center gap-3 cursor-pointer">
-              <input type="checkbox" className="custom-checkbox" name={`terms-${t.type}`} checked={checked.has(t.type)}
-                onChange={() => onToggle(t.type)} />
-              <span>
-                <span className={t.required ? 'text-violet-600' : 'text-muted-foreground'}>{t.required ? '(필수)' : '(선택)'}</span>{' '}
-                {t.title}
-              </span>
-            </label>
-            <a href={TERMS_PAGE_PATH[t.type]} target="_blank" rel="noopener noreferrer"
-              className="shrink-0 text-muted-foreground hover:text-violet-500 hover:underline">보기</a>
-          </li>
-        ))}
+        {terms.map((t) => {
+          const id = termsCheckboxId(t.type);
+          return (
+            <li key={t.type} className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <input type="checkbox" id={id} className="custom-checkbox" name={id} checked={checked.has(t.type)}
+                  onChange={() => onToggle(t.type)} />
+                <label htmlFor={id} className="cursor-pointer">
+                  <span className={t.required ? 'text-violet-600' : 'text-muted-foreground'}>{t.required ? '(필수)' : '(선택)'}</span>{' '}
+                  {t.title}
+                </label>
+              </div>
+              <a href={TERMS_PAGE_PATH[t.type]} target="_blank" rel="noopener noreferrer" aria-label={`${t.title} 보기 (새 탭)`}
+                className="shrink-0 text-muted-foreground hover:text-violet-500 hover:underline">보기</a>
+            </li>
+          );
+        })}
       </ul>
     </fieldset>
   );
