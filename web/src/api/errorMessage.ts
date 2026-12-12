@@ -8,6 +8,7 @@ export interface ErrorView {
 const FIELD_LABELS: Record<string, string> = {
   email: '이메일',
   password: '비밀번호',
+  newPassword: '새 비밀번호',
   name: '이름',
   phone: '휴대폰 번호',
   businessNumber: '사업자번호',
@@ -43,8 +44,23 @@ export function classifyApiError(error: unknown): ApiErrorAction {
   return { kind: 'show', view: toErrorView(error) };
 }
 
+/**
+ * 요청 횟수 초과(429) 문구. Retry-After(초)를 "N분 후"로 바꾼다 (1분 미만은 "N초 후").
+ * 헤더를 못 읽었으면(배포 환경에서 CORS로 노출되지 않는 경우 등) 서버 문구를 그대로 쓴다
+ */
+export function tooManyRequestsMessage(retryAfterSeconds: number | null, fallback: string): string {
+  if (retryAfterSeconds === null) return fallback;
+  const wait = retryAfterSeconds < 60
+    ? `${Math.max(retryAfterSeconds, 1)}초`
+    : `${Math.ceil(retryAfterSeconds / 60)}분`;
+  return `요청이 너무 많습니다. ${wait} 후 다시 시도해 주세요.`;
+}
+
 // API 에러를 화면에 보여 줄 문구로 바꾼다. 입력값 오류(C001)는 필드별 사유를 함께 보여 준다
 export function toErrorView(error: unknown): ErrorView {
+  if (error instanceof ApiError && error.status === 429) {
+    return { message: tooManyRequestsMessage(error.retryAfterSeconds, error.message), details: [] };
+  }
   if (error instanceof ApiError) {
     return {
       message: error.message,

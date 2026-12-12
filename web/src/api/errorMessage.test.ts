@@ -1,6 +1,31 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/api/client';
-import { classifyApiError } from '@/api/errorMessage';
+import { classifyApiError, tooManyRequestsMessage, toErrorView } from '@/api/errorMessage';
+
+describe('요청 횟수 초과(429) 문구', () => {
+  const fallback = '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.';
+
+  it('Retry-After를 분 단위로 올림해서 보여 준다', () => {
+    expect(tooManyRequestsMessage(60, fallback)).toBe('요청이 너무 많습니다. 1분 후 다시 시도해 주세요.');
+    expect(tooManyRequestsMessage(61, fallback)).toBe('요청이 너무 많습니다. 2분 후 다시 시도해 주세요.');
+    expect(tooManyRequestsMessage(3600, fallback)).toBe('요청이 너무 많습니다. 60분 후 다시 시도해 주세요.');
+  });
+
+  it('1분 미만은 초 단위로 보여 준다 (0초면 1초)', () => {
+    expect(tooManyRequestsMessage(59, fallback)).toBe('요청이 너무 많습니다. 59초 후 다시 시도해 주세요.');
+    expect(tooManyRequestsMessage(0, fallback)).toBe('요청이 너무 많습니다. 1초 후 다시 시도해 주세요.');
+  });
+
+  it('Retry-After가 없으면 서버 문구를 그대로 쓴다', () => {
+    expect(tooManyRequestsMessage(null, fallback)).toBe(fallback);
+  });
+
+  it('toErrorView는 429를 대기 시간 문구로 바꾼다', () => {
+    const error = new ApiError(429, 'C008', fallback, [], 1800);
+
+    expect(toErrorView(error)).toEqual({ message: '요청이 너무 많습니다. 30분 후 다시 시도해 주세요.', details: [] });
+  });
+});
 
 describe('classifyApiError', () => {
   it('401이면 로그인 화면으로 보낸다', () => {
