@@ -6,8 +6,8 @@ vi.mock('@/api/user', () => ({ getMe: () => getMe() }));
 
 const { currentUserStore } = await import('@/lib/currentUser');
 
-const KIM: Me = { userId: 1, name: '김사장', email: 'owner@test.com' };
-const LEE: Me = { userId: 2, name: '이매니저', email: 'manager@test.com' };
+const KIM: Me = { userId: 1, name: '김사장', email: 'owner@test.com', emailVerified: true };
+const LEE: Me = { userId: 2, name: '이매니저', email: 'manager@test.com', emailVerified: true };
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -65,6 +65,34 @@ describe('currentUserStore', () => {
     await stale;
 
     expect(currentUserStore.get()).toEqual(LEE);
+  });
+
+  it('refresh는 이미 불러온 정보도 다시 받아 구독자에게 알린다 (이메일 인증 후 배너를 바로 숨김)', async () => {
+    getMe.mockResolvedValueOnce({ ...KIM, emailVerified: false }).mockResolvedValueOnce(KIM);
+    await currentUserStore.load();
+    const listener = vi.fn();
+    const unsubscribe = currentUserStore.subscribe(listener);
+
+    const refreshing = currentUserStore.refresh();
+    expect(currentUserStore.get()?.emailVerified).toBe(false); // 새 값이 올 때까지 이전 값 유지
+    await refreshing;
+
+    expect(currentUserStore.get()?.emailVerified).toBe(true);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(getMe).toHaveBeenCalledTimes(2);
+    unsubscribe();
+  });
+
+  it('refresh 전에 보낸 요청의 결과는 버린다', async () => {
+    const slow = deferred<Me>();
+    getMe.mockReturnValueOnce(slow.promise).mockResolvedValueOnce(KIM);
+    const stale = currentUserStore.load();
+
+    await currentUserStore.refresh();
+    slow.resolve({ ...KIM, emailVerified: false });
+    await stale;
+
+    expect(currentUserStore.get()?.emailVerified).toBe(true);
   });
 
   it('실패하면 비워 두고 다음에 다시 시도할 수 있다', async () => {

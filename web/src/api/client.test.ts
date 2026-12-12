@@ -298,7 +298,7 @@ describe('logout', () => {
 });
 
 describe('로그인한 사용자 정보', () => {
-  const me = { userId: 1, name: '김사장', email: 'owner@test.com' };
+  const me = { userId: 1, name: '김사장', email: 'owner@test.com', emailVerified: true };
   const tokenBody = { accessToken: 'access-1', refreshToken: 'refresh-1', tokenType: 'Bearer', accessTokenExpiresIn: 1800 };
 
   async function loadMe() {

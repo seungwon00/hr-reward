@@ -5,6 +5,7 @@ import { DropdownMenu } from 'radix-ui';
 import { logout } from '@/api/auth';
 import type { MemberStatus, StoreRole } from '@/api/store';
 import { buttonStyles } from '@/components/ui/button-styles';
+import { EmailVerificationBanner } from '@/components/ui/email-verification';
 import { useCurrentUser } from '@/lib/currentUser';
 import { ROLE_LABEL } from '@/lib/storeRole';
 
@@ -19,6 +20,7 @@ export function AppShell({ title, description, wide = false, children }: {
 }) {
   const width = wide ? 'max-w-6xl' : 'max-w-4xl';
   const navigate = useNavigate();
+  const me = useCurrentUser();
   const [loggingOut, setLoggingOut] = useState(false);
 
   const handleLogout = async () => {
@@ -46,6 +48,7 @@ export function AppShell({ title, description, wide = false, children }: {
           </div>
         </div>
       </header>
+      <EmailVerificationBanner me={me} width={width} />
       <main className={`mx-auto flex ${width} flex-col gap-8 px-6 py-10`}>
         <div className="flex flex-col gap-2">
           <h1 className="text-4xl font-light tracking-tighter">{title}</h1>

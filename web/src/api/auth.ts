@@ -1,5 +1,6 @@
 import { ApiError, apiRequest, reissue, type TokenResponse } from '@/api/client';
 import { tokenStore } from '@/api/tokenStore';
+import type { AgreedTerms } from '@/api/terms';
 import { currentUserStore } from '@/lib/currentUser';
 
 export interface LoginRequest {
@@ -12,6 +13,8 @@ export interface SignUpRequest {
   email: string;
   phone: string;
   password: string;
+  /** GET /terms로 받은 약관 중 동의한 것 (type·version 그대로) */
+  agreedTerms: AgreedTerms[];
 }
 
 export interface SignUpResponse {
@@ -42,6 +45,15 @@ export function confirmPasswordReset(token: string, newPassword: string): Promis
     body: { token, newPassword },
     auth: false,
   });
+}
+
+// 인증 코드 재발송. 60초 안이면 429 (Retry-After)
+export function sendVerificationCode(): Promise<void> {
+  return apiRequest<void>('/api/v1/auth/email-verification/send', { method: 'POST' });
+}
+
+export function verifyEmail(code: string): Promise<void> {
+  return apiRequest<void>('/api/v1/auth/email-verification/verify', { method: 'POST', body: { code } });
 }
 
 export function isLoggedIn(): boolean {

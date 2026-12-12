@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterLoginPath, loginPath, safeNextPath, signUpPath } from '@/lib/nextPath';
+import { afterLoginPath, loginPath, safeNextPath, signUpPath, verifyEmailPath } from '@/lib/nextPath';
 
 describe('safeNextPath', () => {
   it.each([
@@ -55,5 +55,17 @@ describe('로그인 경로', () => {
     expect(loginPath('//evil.com')).toBe('/login');
     expect(loginPath(null)).toBe('/login');
     expect(signUpPath('https://evil.com')).toBe('/signup');
+  });
+});
+
+describe('이메일 인증 경로', () => {
+  it('인증 후 돌아갈 경로를 인코딩해서 붙인다', () => {
+    expect(verifyEmailPath('/stores/new')).toBe('/verify-email?next=%2Fstores%2Fnew');
+  });
+
+  it('안전하지 않거나 없으면 ?next= 없이', () => {
+    expect(verifyEmailPath('//evil.com')).toBe('/verify-email');
+    expect(verifyEmailPath('https://evil.com')).toBe('/verify-email');
+    expect(verifyEmailPath(null)).toBe('/verify-email');
   });
 });

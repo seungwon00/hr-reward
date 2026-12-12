@@ -50,6 +50,16 @@ export const currentUserStore = {
       emit();
     }
   },
+
+  /**
+   * 서버에서 바뀐 정보(이메일 인증 등)를 반영한다. 진행 중인 이전 요청 결과는 버리고 새로 불러오며,
+   * 새 값이 올 때까지 이전 값을 유지해 헤더의 이름이 깜빡이지 않는다
+   */
+  refresh(): Promise<void> {
+    generation += 1;
+    pending = null;
+    return currentUserStore.load();
+  },
 };
 
 export function useCurrentUser(): Me | null {
