@@ -30,6 +30,20 @@ export async function login(request: LoginRequest, rememberMe: boolean): Promise
   currentUserStore.clear();
 }
 
+// 계정 유무와 관계없이 항상 202. 429(요청 횟수 초과)만 에러
+export function requestPasswordReset(email: string): Promise<void> {
+  return apiRequest<void>('/api/v1/auth/password-reset/request', { method: 'POST', body: { email }, auth: false });
+}
+
+// 토큰은 항상 POST 본문으로 보낸다 (쿼리스트링이면 서버 접근 로그에 남는다)
+export function confirmPasswordReset(token: string, newPassword: string): Promise<void> {
+  return apiRequest<void>('/api/v1/auth/password-reset/confirm', {
+    method: 'POST',
+    body: { token, newPassword },
+    auth: false,
+  });
+}
+
 export function isLoggedIn(): boolean {
   return tokenStore.getRefreshToken() !== null;
 }

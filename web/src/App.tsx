@@ -4,8 +4,10 @@ import { isLoggedIn } from '@/api/auth';
 import { loginPath } from '@/lib/nextPath';
 import AttendancePage from '@/pages/AttendancePage';
 import CouponPage from '@/pages/CouponPage';
+import ForgotPasswordPage from '@/pages/ForgotPasswordPage';
 import LandingPage from '@/pages/LandingPage';
 import LoginPage from '@/pages/LoginPage';
+import ResetPasswordPage from '@/pages/ResetPasswordPage';
 import SignUpPage from '@/pages/SignUpPage';
 import StoreCreatePage from '@/pages/StoreCreatePage';
 import StoreJoinPage from '@/pages/StoreJoinPage';
@@ -29,6 +31,8 @@ export default function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignUpPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/stores" element={<RequireAuth><StoreSelectPage /></RequireAuth>} />
         <Route path="/stores/new" element={<RequireAuth><StoreCreatePage /></RequireAuth>} />
         <Route path="/stores/join" element={<RequireAuth><StoreJoinPage /></RequireAuth>} />

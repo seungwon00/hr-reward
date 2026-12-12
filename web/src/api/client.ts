@@ -16,14 +16,23 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly errors: FieldError[];
+  /** 429의 Retry-After(초). 헤더가 없거나 읽을 수 없으면 null */
+  readonly retryAfterSeconds: number | null;
 
-  constructor(status: number, code: string, message: string, errors: FieldError[] = []) {
+  constructor(status: number, code: string, message: string, errors: FieldError[] = [], retryAfterSeconds: number | null = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.errors = errors;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+// 서버는 Retry-After를 초 단위 정수로 보낸다 (GlobalExceptionHandler). 날짜 형식 등은 무시한다
+export function parseRetryAfter(value: string | null): number | null {
+  if (value === null || !/^\d+$/.test(value.trim())) return null;
+  return Number(value.trim());
 }
 
 export interface TokenResponse {
@@ -75,7 +84,9 @@ async function send(path: string, { method = 'GET', body, auth = true }: Request
 
 async function parse<T>(res: Response): Promise<T> {
   if (res.ok) {
-    return (res.status === 204 ? undefined : await res.json()) as T;
+    // 204나 202(빈 본문)처럼 본문이 없으면 undefined
+    const text = await res.text();
+    return (text === '' ? undefined : JSON.parse(text)) as T;
   }
   const data = (await res.json().catch(() => null)) as Partial<ErrorBody> | null;
   throw new ApiError(
@@ -83,6 +94,7 @@ async function parse<T>(res: Response): Promise<T> {
     data?.code ?? 'UNKNOWN',
     data?.message ?? `요청을 처리하지 못했습니다. (${res.status})`,
     data?.errors ?? [],
+    parseRetryAfter(res.headers.get('Retry-After')),
   );
 }
 

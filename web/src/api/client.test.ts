@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { login, logout } from '@/api/auth';
-import { ApiError, apiRequest, resolveBaseUrl } from '@/api/client';
+import { confirmPasswordReset, login, logout, requestPasswordReset } from '@/api/auth';
+import { ApiError, apiRequest, parseRetryAfter, resolveBaseUrl } from '@/api/client';
 import { tokenStore } from '@/api/tokenStore';
 import { currentUserStore } from '@/lib/currentUser';
 import { stubWebStorage } from '@/test/memoryStorage';
@@ -182,10 +182,65 @@ describe('apiRequest', () => {
     expect(authHeader(fetchMock.mock.calls[0][1])).toBeUndefined();
   });
 
+  it('202처럼 본문이 비어 있는 성공 응답은 undefined를 반환한다', async () => {
+    mockFetch(() => new Response(null, { status: 202 }));
+
+    await expect(apiRequest('/api/v1/auth/password-reset/request', { method: 'POST', body: {}, auth: false }))
+      .resolves.toBeUndefined();
+  });
+
+  it('429면 Retry-After(초)를 ApiError에 담는다', async () => {
+    mockFetch(() => new Response(
+      JSON.stringify({ code: 'C008', message: '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.', errors: [] }),
+      { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': '120' } },
+    ));
+
+    await expect(apiRequest('/api/v1/auth/password-reset/request', { method: 'POST', body: {}, auth: false }))
+      .rejects.toMatchObject({ status: 429, code: 'C008', retryAfterSeconds: 120 });
+  });
+
   it('서버에 연결할 수 없으면 NETWORK_ERROR를 던진다', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
 
     await expect(apiRequest('/api/v1/me')).rejects.toMatchObject({ status: 0, code: 'NETWORK_ERROR' });
+  });
+});
+
+describe('parseRetryAfter', () => {
+  it('초 단위 정수만 읽는다', () => {
+    expect(parseRetryAfter('120')).toBe(120);
+    expect(parseRetryAfter(' 5 ')).toBe(5);
+  });
+
+  it('없거나 날짜 형식 등은 null', () => {
+    expect(parseRetryAfter(null)).toBeNull();
+    expect(parseRetryAfter('')).toBeNull();
+    expect(parseRetryAfter('Wed, 21 Oct 2026 07:28:00 GMT')).toBeNull();
+    expect(parseRetryAfter('-1')).toBeNull();
+  });
+});
+
+describe('비밀번호 재설정 API', () => {
+  it('재설정 요청은 이메일을 본문으로 보내고 인증 헤더를 붙이지 않는다', async () => {
+    tokenStore.save({ accessToken: 'access-1', refreshToken: 'refresh-1' });
+    const fetchMock = mockFetch(() => new Response(null, { status: 202 }));
+
+    await requestPasswordReset('user@test.com');
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(BASE + '/api/v1/auth/password-reset/request');
+    expect(bodyOf(init)).toEqual({ email: 'user@test.com' });
+    expect(authHeader(init)).toBeUndefined();
+  });
+
+  it('재설정 확인은 토큰을 쿼리스트링이 아닌 본문으로 보낸다', async () => {
+    const fetchMock = mockFetch(() => json(204));
+
+    await confirmPasswordReset('reset-token', 'newPassword1!');
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(BASE + '/api/v1/auth/password-reset/confirm');
+    expect(bodyOf(init)).toEqual({ token: 'reset-token', newPassword: 'newPassword1!' });
   });
 });
 
