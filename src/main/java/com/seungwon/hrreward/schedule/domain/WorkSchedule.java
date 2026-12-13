@@ -20,6 +20,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Objects;
 
 /**
  * 날짜별 근무 한 건. 시각은 Asia/Seoul 로컬 시각이고, 종료가 다음 날이면 자정을 넘는 야간 근무다.
@@ -75,9 +76,22 @@ public class WorkSchedule extends BaseTimeEntity {
         this.breakMinutes = breakMinutes;
     }
 
-    // "지난주 복사": 같은 직원, 같은 시각·휴게시간으로 days일 뒤
-    public WorkSchedule copyAfterDays(int days) {
-        return new WorkSchedule(member, startAt.plusDays(days), endAt.plusDays(days), breakMinutes);
+    // "지난주 복사": 같은 시각·휴게시간으로 days일 뒤, assignee에게 (대타로 받은 근무는 원래 담당자에게 복사한다)
+    public WorkSchedule copyAfterDays(int days, StoreMember assignee) {
+        requireSameStore(assignee);
+        return new WorkSchedule(assignee, startAt.plusDays(days), endAt.plusDays(days), breakMinutes);
+    }
+
+    // 대타 확정·되돌리기: 담당자만 바뀌고 시간은 그대로다
+    public void reassignTo(StoreMember assignee) {
+        requireSameStore(assignee);
+        this.member = assignee;
+    }
+
+    private void requireSameStore(StoreMember assignee) {
+        if (!Objects.equals(assignee.getStore().getId(), store.getId())) {
+            throw new IllegalArgumentException("다른 매장 직원에게 일정을 줄 수 없습니다.");
+        }
     }
 
     // 실근무 시간(분) = 근무 길이 - 휴게시간

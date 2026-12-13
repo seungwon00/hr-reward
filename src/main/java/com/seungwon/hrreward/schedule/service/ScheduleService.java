@@ -7,6 +7,7 @@ import com.seungwon.hrreward.schedule.dto.request.ScheduleCreateRequest;
 import com.seungwon.hrreward.schedule.dto.request.ScheduleUpdateRequest;
 import com.seungwon.hrreward.schedule.dto.response.ScheduleCopyResponse;
 import com.seungwon.hrreward.schedule.dto.response.ScheduleResponse;
+import com.seungwon.hrreward.schedule.dto.response.ScheduleSwapResponse;
 import com.seungwon.hrreward.schedule.repository.WorkScheduleRepository;
 import com.seungwon.hrreward.store.domain.StoreMember;
 import com.seungwon.hrreward.store.domain.StoreMemberLeftEvent;
@@ -25,8 +26,11 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -43,23 +47,20 @@ public class ScheduleService {
     private final ScheduleAttendanceChecker attendanceChecker;
     private final ClosedPeriodChecker closedPeriodChecker;
     private final StoreService storeService;
+    private final ScheduleSwaps scheduleSwaps;
     private final Clock clock;
 
     // from ~ to(포함) 날짜에 시작하는 매장 근무
     public List<ScheduleResponse> getSchedules(Long storeId, LocalDate from, LocalDate to) {
         validatePeriod(from, to);
-        return scheduleRepository.findByStoreWithMember(storeId, from.atStartOfDay(), to.plusDays(1).atStartOfDay())
-                .stream()
-                .map(ScheduleResponse::from)
-                .toList();
+        return withSwaps(scheduleRepository.findByStoreWithMember(
+                storeId, from.atStartOfDay(), to.plusDays(1).atStartOfDay()));
     }
 
     public List<ScheduleResponse> getMySchedules(Long storeId, Long userId, LocalDate from, LocalDate to) {
         validatePeriod(from, to);
-        return scheduleRepository.findByStoreAndUser(storeId, userId, from.atStartOfDay(), to.plusDays(1).atStartOfDay())
-                .stream()
-                .map(ScheduleResponse::from)
-                .toList();
+        return withSwaps(scheduleRepository.findByStoreAndUser(
+                storeId, userId, from.atStartOfDay(), to.plusDays(1).atStartOfDay()));
     }
 
     /**
@@ -76,34 +77,77 @@ public class ScheduleService {
         StoreMember member = storeMemberService.lockActiveMember(storeId, request.memberId());
         WorkSchedule schedule = WorkSchedule.create(member, request.startAt(), request.endAt(), request.breakMinutes());
         requireNoOverlap(member.getId(), null, schedule.getStartAt(), schedule.getEndAt());
-        return ScheduleResponse.from(scheduleRepository.save(schedule));
+        return ScheduleResponse.from(scheduleRepository.save(schedule), null);
     }
 
     // 출근이 연결된 일정은 판정 기준(시작·종료·휴게)이 바뀌지 않도록 수정·삭제를 막는다.
-    // 출근도 같은 직원 행을 잠그므로, 확인과 출근 연결이 동시에 일어나지 않는다
+    // 출근도 같은 직원 행을 잠그므로, 확인과 출근 연결이 동시에 일어나지 않는다.
+    // 대타로 담당자가 바뀔 수 있어 담당자 id만 읽고 잠근 뒤 일정을 읽는다 (그사이 바뀌었으면 W013).
+    // 수정하면 그 일정의 열린 대타 요청은 자동 취소된다 (받을 사람이 본 시간과 달라지므로)
     @Transactional(isolation = Isolation.READ_COMMITTED)
     // 마감된 달로 옮겨 넣는 것과 마감된 달에서 빼내는 것을 모두 막는다
     public ScheduleResponse update(Long storeId, Long scheduleId, ScheduleUpdateRequest request) {
         storeService.lockForShare(storeId);
-        WorkSchedule schedule = findSchedule(storeId, scheduleId);
+        Long memberId = getMemberId(storeId, scheduleId);
+        storeMemberService.lockActiveMember(storeId, memberId);
+        WorkSchedule schedule = getLockedSchedule(storeId, scheduleId, memberId);
         requireNotClosed(storeId, schedule.getStartAt().toLocalDate());
         requireNotClosed(storeId, request.startAt().toLocalDate());
-        storeMemberService.lockActiveMember(storeId, schedule.getMember().getId());
         requireNoAttendance(schedule);
         schedule.reschedule(request.startAt(), request.endAt(), request.breakMinutes());
-        requireNoOverlap(schedule.getMember().getId(), schedule.getId(), schedule.getStartAt(), schedule.getEndAt());
-        return ScheduleResponse.from(schedule);
+        requireNoOverlap(memberId, schedule.getId(), schedule.getStartAt(), schedule.getEndAt());
+        scheduleSwaps.beforeScheduleUpdated(scheduleId);
+        return ScheduleResponse.from(schedule, scheduleSwaps.findActive(List.of(scheduleId)).get(scheduleId));
     }
 
     // 퇴사한 직원의 지난 일정도 지울 수 있어 ACTIVE 확인 없이 잠그기만 한다
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void delete(Long storeId, Long scheduleId) {
         storeService.lockForShare(storeId);
-        WorkSchedule schedule = findSchedule(storeId, scheduleId);
+        Long memberId = getMemberId(storeId, scheduleId);
+        storeMemberService.lockMembers(storeId, List.of(memberId));
+        WorkSchedule schedule = getLockedSchedule(storeId, scheduleId, memberId);
         requireNotClosed(storeId, schedule.getStartAt().toLocalDate());
-        storeMemberService.lockMembers(storeId, List.of(schedule.getMember().getId()));
         requireNoAttendance(schedule);
+        scheduleSwaps.beforeSchedulesDeleted(List.of(scheduleId), false);
         scheduleRepository.delete(schedule);
+    }
+
+    // 대타: 잠글 담당자 id. 다른 매장의 scheduleId면 404
+    public Long getMemberId(Long storeId, Long scheduleId) {
+        return scheduleRepository.findMemberId(scheduleId, storeId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.SCHEDULE_NOT_FOUND));
+    }
+
+    /**
+     * 담당자 행을 잠근 뒤 일정을 읽는다. 잠그기 전에 읽은 담당자(lockedMemberId)와 지금 담당자가 다르면
+     * 그사이 대타 확정·되돌리기가 커밋된 것이라 W013 (잠근 직원이 이 일정의 담당자가 아니다)
+     */
+    public WorkSchedule getLockedSchedule(Long storeId, Long scheduleId, Long lockedMemberId) {
+        WorkSchedule schedule = findSchedule(storeId, scheduleId);
+        if (!schedule.getMember().getId().equals(lockedMemberId)) {
+            throw new BusinessException(ErrorCode.SCHEDULE_CHANGED);
+        }
+        return schedule;
+    }
+
+    // 대타 올리기·받기·되돌리기 공통 조건: 시작 전, 마감 안 됨, 출근 연결 없음. 담당자 행을 잠근 뒤 호출한다
+    public void requireSwappable(WorkSchedule schedule, LocalDateTime now) {
+        if (!schedule.getStartAt().isAfter(now)) {
+            throw new BusinessException(ErrorCode.SWAP_SHIFT_STARTED);
+        }
+        requireNotClosed(schedule.getStore().getId(), schedule.getStartAt().toLocalDate());
+        requireNoAttendance(schedule);
+    }
+
+    // 대타 확정·되돌리기: 새 담당자의 다른 근무와 겹치면 409. 현재·새 담당자 행을 모두 잠근 뒤 호출한다
+    public void reassign(WorkSchedule schedule, StoreMember assignee) {
+        requireNoOverlap(assignee.getId(), schedule.getId(), schedule.getStartAt(), schedule.getEndAt());
+        schedule.reassignTo(assignee);
+    }
+
+    public boolean hasOverlap(Long memberId, LocalDateTime startAt, LocalDateTime endAt) {
+        return scheduleRepository.existsOverlap(memberId, null, startAt, endAt);
     }
 
     // 출근 시 연결할 후보: 시작 60분 전부터 종료 전까지, 시작이 이른 순. 이미 연결된 일정은 attendance가 거른다
@@ -131,6 +175,8 @@ public class ScheduleService {
      * 직원 행을 id 순으로 먼저 잠가(최신 상태로 읽힘) 개별 등록·퇴사 처리와 직렬화한다.
      * 대상 주에 마감된 날이 하루라도 있으면 전체를 409로 막는다.
      * READ COMMITTED라 잠근 뒤 읽는 원본에 그사이 추가된 다른 직원의 일정이 섞일 수 있어, 잠근 직원의 일정만 복사한다.
+     * 대타로 받은 근무는 받은 사람이 아니라 원래 담당자에게 복사한다 (대타가 다음 주 정규 근무로 굳지 않게).
+     * 원래 담당자도 같이 잠그되, 잠근 뒤 다시 확인한 원래 담당자가 잠근 목록에 없으면(그사이 대타 확정) 건너뛴다.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ScheduleCopyResponse copyPreviousWeek(Long storeId, LocalDate weekStart) {
@@ -144,18 +190,26 @@ public class ScheduleService {
         LocalDateTime targetFrom = weekStart.atStartOfDay();
         LocalDateTime sourceFrom = targetFrom.minusDays(7);
 
-        Set<Long> lockedIds = storeMemberService.lockMembers(storeId,
-                        scheduleRepository.findMemberIds(storeId, sourceFrom, targetFrom))
-                .stream().map(StoreMember::getId).collect(Collectors.toSet());
+        Set<Long> toLock = new HashSet<>(scheduleRepository.findMemberIds(storeId, sourceFrom, targetFrom));
+        toLock.addAll(scheduleSwaps.findOriginalMembers(
+                scheduleRepository.findIds(storeId, sourceFrom, targetFrom)).values());
+        Map<Long, StoreMember> locked = storeMemberService.lockMembers(storeId, toLock).stream()
+                .collect(Collectors.toMap(StoreMember::getId, Function.identity()));
+
+        List<WorkSchedule> sources = scheduleRepository.findByStoreWithMember(storeId, sourceFrom, targetFrom).stream()
+                .filter(source -> locked.containsKey(source.getMember().getId()))
+                .toList();
+        Map<Long, Long> originals = scheduleSwaps.findOriginalMembers(sources.stream().map(WorkSchedule::getId).toList());
         int created = 0;
         int skipped = 0;
-        for (WorkSchedule source : scheduleRepository.findByStoreWithMember(storeId, sourceFrom, targetFrom)) {
-            if (!lockedIds.contains(source.getMember().getId())) {
+        for (WorkSchedule source : sources) {
+            StoreMember assignee = locked.get(originals.getOrDefault(source.getId(), source.getMember().getId()));
+            if (assignee == null || assignee.getStatus() != StoreMemberStatus.ACTIVE) {
+                skipped++;
                 continue;
             }
-            WorkSchedule copy = source.copyAfterDays(7);
-            if (source.getMember().getStatus() != StoreMemberStatus.ACTIVE
-                    || scheduleRepository.existsOverlap(source.getMember().getId(), null, copy.getStartAt(), copy.getEndAt())) {
+            WorkSchedule copy = source.copyAfterDays(7, assignee);
+            if (scheduleRepository.existsOverlap(assignee.getId(), null, copy.getStartAt(), copy.getEndAt())) {
                 skipped++;
                 continue;
             }
@@ -169,6 +223,7 @@ public class ScheduleService {
      * 퇴사(LEFT) 시 아직 시작하지 않은 일정을 지운다. 퇴사 처리와 같은 트랜잭션에서 동기로 실행된다.
      * 시작 60분 전부터 출근을 연결할 수 있어, 시작 전 일정이라도 출근이 연결됐으면 기록이라 남긴다.
      * 직원 행을 잠가 출근 연결과 동시에 일어나지 않게 한다.
+     * 지우는 일정의 열린 대타 요청은 자동 취소하고, 요청들의 일정 연결을 끊는다 (받은 대타도 지우며 원래 담당자로 되돌리지 않는다)
      */
     @EventListener
     @Transactional
@@ -181,8 +236,16 @@ public class ScheduleService {
         Set<Long> linked = attendanceChecker.scheduleIdsWithAttendance(notStarted);
         List<Long> deletable = notStarted.stream().filter(id -> !linked.contains(id)).toList();
         if (!deletable.isEmpty()) {
+            scheduleSwaps.beforeSchedulesDeleted(deletable, true);
             scheduleRepository.deleteAllByIdIn(deletable);
         }
+    }
+
+    private List<ScheduleResponse> withSwaps(List<WorkSchedule> schedules) {
+        Map<Long, ScheduleSwapResponse> swaps = scheduleSwaps.findActive(schedules.stream().map(WorkSchedule::getId).toList());
+        return schedules.stream()
+                .map(schedule -> ScheduleResponse.from(schedule, swaps.get(schedule.getId())))
+                .toList();
     }
 
     // 근무는 시작한 날에 귀속된다

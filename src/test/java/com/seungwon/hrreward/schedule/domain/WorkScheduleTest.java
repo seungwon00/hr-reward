@@ -113,13 +113,35 @@ class WorkScheduleTest {
     void copyAfterDaysKeepsMemberTimeOfDayAndBreak() {
         WorkSchedule schedule = WorkSchedule.create(member, MON_09, MON_09.plusHours(8), 45);
 
-        WorkSchedule copy = schedule.copyAfterDays(7);
+        WorkSchedule copy = schedule.copyAfterDays(7, member);
 
         assertThat(copy).isNotSameAs(schedule);
         assertThat(copy.getMember()).isSameAs(member);
         assertThat(copy.getStartAt()).isEqualTo(MON_09.plusDays(7));
         assertThat(copy.getEndAt()).isEqualTo(MON_09.plusDays(7).plusHours(8));
         assertThat(copy.getBreakMinutes()).isEqualTo(45);
+    }
+
+    @Test
+    void copyAfterDaysCanGoToAnotherMemberOfSameStore() {
+        StoreMember original = StoreMember.apply(store, User.create("a@test.com", "hash", "원래", "010-0000-0001"));
+        WorkSchedule schedule = WorkSchedule.create(member, MON_09, MON_09.plusHours(8), 0);
+
+        assertThat(schedule.copyAfterDays(7, original).getMember()).isSameAs(original);
+    }
+
+    @Test
+    void reassignToChangesOnlyAssignee() {
+        StoreMember taker = StoreMember.apply(store, User.create("b@test.com", "hash", "대타", "010-0000-0002"));
+        WorkSchedule schedule = WorkSchedule.create(member, MON_09, MON_09.plusHours(8), 30);
+
+        schedule.reassignTo(taker);
+
+        assertThat(schedule.getMember()).isSameAs(taker);
+        assertThat(schedule.getStore()).isSameAs(store);
+        assertThat(schedule.getStartAt()).isEqualTo(MON_09);
+        assertThat(schedule.getEndAt()).isEqualTo(MON_09.plusHours(8));
+        assertThat(schedule.getBreakMinutes()).isEqualTo(30);
     }
 
     private static void assertError(org.assertj.core.api.ThrowableAssert.ThrowingCallable call, ErrorCode errorCode) {
