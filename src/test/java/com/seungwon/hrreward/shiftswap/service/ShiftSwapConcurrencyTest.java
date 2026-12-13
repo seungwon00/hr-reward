@@ -13,6 +13,7 @@ import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
@@ -249,12 +250,15 @@ class ShiftSwapConcurrencyTest extends ShiftSwapApiTestSupport {
                 "SELECT COUNT(*) FROM shift_swap_requests WHERE schedule_id = ?", Integer.class, other)).isEqualTo(1);
     }
 
-    // 쓰기를 실행하고 커밋하지 않은 채 잡아 둔다. 돌려준 래치를 풀면 커밋한다
+    // 쓰기를 실행하고 커밋하지 않은 채 잡아 둔다. 돌려준 래치를 풀면 커밋한다.
+    // 서비스 메서드는 이 트랜잭션에 합류해 자기 격리 설정이 무시되므로, 일정·대타 쓰기와 같은 READ COMMITTED로 연다
     private CountDownLatch hold(Runnable write) throws InterruptedException {
         CountDownLatch done = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
+        TransactionTemplate template = new TransactionTemplate(transactionManager);
+        template.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         CompletableFuture.runAsync(() ->
-                new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+                template.executeWithoutResult(status -> {
                     write.run();
                     done.countDown();
                     await(release);

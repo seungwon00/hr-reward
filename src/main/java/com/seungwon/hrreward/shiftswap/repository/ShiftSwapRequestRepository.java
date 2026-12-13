@@ -3,6 +3,7 @@ package com.seungwon.hrreward.shiftswap.repository;
 import com.seungwon.hrreward.shiftswap.domain.ShiftSwapCancelReason;
 import com.seungwon.hrreward.shiftswap.domain.ShiftSwapRequest;
 import com.seungwon.hrreward.shiftswap.domain.ShiftSwapStatus;
+import com.seungwon.hrreward.shiftswap.dto.response.TakenSwapResponse;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -71,6 +72,30 @@ public interface ShiftSwapRequestRepository extends JpaRepository<ShiftSwapReque
             order by r.id
             """)
     List<Object[]> findTakenOriginals(@Param("scheduleIds") Collection<Long> scheduleIds);
+
+    // 마감 집계용: 일정들의 확정 요청, 오래된 것부터
+    @Query("""
+            select new com.seungwon.hrreward.shiftswap.dto.response.TakenSwapResponse(
+                r.schedule.id, r.originalMember.id, r.takerMember.id)
+            from ShiftSwapRequest r
+            where r.schedule.id in :scheduleIds
+              and r.status = com.seungwon.hrreward.shiftswap.domain.ShiftSwapStatus.TAKEN
+            order by r.id
+            """)
+    List<TakenSwapResponse> findTaken(@Param("scheduleIds") Collection<Long> scheduleIds);
+
+    // 마감 때: 그 기간의 시작이 지난 열린 요청을 만료로 확정. 만료 시각은 처리 시각이 아니라 근무 시작 시각
+    @Modifying(flushAutomatically = true)
+    @Query("""
+            update ShiftSwapRequest r
+            set r.status = com.seungwon.hrreward.shiftswap.domain.ShiftSwapStatus.EXPIRED,
+                r.expiredAt = r.shiftStartAt, r.updatedAt = :now
+            where r.store.id = :storeId
+              and r.status = com.seungwon.hrreward.shiftswap.domain.ShiftSwapStatus.OPEN
+              and r.shiftStartAt >= :from and r.shiftStartAt < :to and r.shiftStartAt <= :now
+            """)
+    int expireOpen(@Param("storeId") Long storeId, @Param("from") LocalDateTime from,
+                   @Param("to") LocalDateTime to, @Param("now") LocalDateTime now);
 
     // 일정 수정·삭제·퇴사로 열린 요청 자동 취소 (취소한 사람 없음)
     @Modifying(flushAutomatically = true)

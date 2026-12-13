@@ -22,6 +22,7 @@ import com.seungwon.hrreward.reward.dto.response.ClosingRewardsResponse;
 import com.seungwon.hrreward.reward.dto.response.RewardProgressResponse;
 import com.seungwon.hrreward.reward.repository.RewardCandidateRepository;
 import com.seungwon.hrreward.reward.repository.RewardRuleRepository;
+import com.seungwon.hrreward.shiftswap.service.ShiftSwapService;
 import com.seungwon.hrreward.store.domain.StoreMember;
 import com.seungwon.hrreward.store.domain.StoreMemberStatus;
 import com.seungwon.hrreward.store.domain.StoreRole;
@@ -64,6 +65,7 @@ public class RewardService {
     private final AttendanceClosingService closingService;
     private final AttendanceService attendanceService;
     private final CouponService couponService;
+    private final ShiftSwapService shiftSwapService;
     private final StoreService storeService;
     private final StoreMemberService storeMemberService;
     private final UserService userService;
@@ -191,7 +193,10 @@ public class RewardService {
         YearMonth month = YearMonth.now(clock);
         List<WorkItemResponse> items = attendanceService.getRecords(storeId, member.getId(), month.atDay(1),
                 month.atEndOfMonth());
-        AttendanceTally tally = AttendanceTally.of(items.stream().map(AttendanceClosingService::toTallyItem).toList());
+        // 마감 스냅샷과 같은 계산 (대타 완료 횟수 포함). 이 직원의 항목만 넣으므로 결과도 이 직원 것만 쓴다
+        AttendanceTally tally = AttendanceClosingService.tally(items,
+                        shiftSwapService.findTaken(AttendanceClosingService.scheduleIds(items)))
+                .getOrDefault(member.getId(), AttendanceTally.of(List.of()));
         int remainingSchedules = (int) items.stream()
                 .filter(i -> i.scheduleId() != null && i.status() == WorkStatus.BEFORE_WORK)
                 .count();
@@ -209,13 +214,23 @@ public class RewardService {
             return new RewardProgressResponse(rule.getId(), rule.getType(), rule.getName(), couponName,
                     rule.getQuantity(), status, rule.getMinScheduleCount(), tally.scheduleCount(), remainingSchedules,
                     failure != null ? failure.date() : null, failure != null ? failure.kind() : null,
-                    null, null, null);
+                    null, null, null, null, null, null);
+        }
+        if (rule.getType() == RewardRuleType.SHIFT_COVER) {
+            int remaining = Math.max(0, rule.getMinCoverCount() - tally.swapCoveredCount());
+            return new RewardProgressResponse(rule.getId(), rule.getType(), rule.getName(), couponName,
+                    rule.getQuantity(), achieved(remaining), null, null, null, null, null, null, null, null,
+                    rule.getMinCoverCount(), tally.swapCoveredCount(), remaining);
         }
         int remaining = Math.max(0, rule.getMinWorkMinutes() - tally.workMinutes());
         return new RewardProgressResponse(rule.getId(), rule.getType(), rule.getName(), couponName,
-                rule.getQuantity(), remaining == 0 ? RewardProgressResponse.Status.ACHIEVED
-                : RewardProgressResponse.Status.ON_TRACK,
-                null, null, null, null, null, rule.getMinWorkMinutes(), tally.workMinutes(), remaining);
+                rule.getQuantity(), achieved(remaining),
+                null, null, null, null, null, rule.getMinWorkMinutes(), tally.workMinutes(), remaining,
+                null, null, null);
+    }
+
+    private static RewardProgressResponse.Status achieved(int remaining) {
+        return remaining == 0 ? RewardProgressResponse.Status.ACHIEVED : RewardProgressResponse.Status.ON_TRACK;
     }
 
     private record Failure(LocalDate date, RewardProgressResponse.FailureKind kind) {

@@ -18,6 +18,9 @@ import com.seungwon.hrreward.closing.repository.AttendanceClosingRepository;
 import com.seungwon.hrreward.closing.repository.AttendanceClosingSummaryRepository;
 import com.seungwon.hrreward.global.exception.BusinessException;
 import com.seungwon.hrreward.global.exception.ErrorCode;
+import com.seungwon.hrreward.shiftswap.dto.response.SwapResponse;
+import com.seungwon.hrreward.shiftswap.dto.response.TakenSwapResponse;
+import com.seungwon.hrreward.shiftswap.service.ShiftSwapService;
 import com.seungwon.hrreward.store.domain.Store;
 import com.seungwon.hrreward.store.domain.StoreMember;
 import com.seungwon.hrreward.store.service.StoreMemberService;
@@ -33,10 +36,16 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
-import java.util.TreeMap;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -56,6 +65,7 @@ public class AttendanceClosingService {
     private final StoreService storeService;
     private final StoreMemberService storeMemberService;
     private final UserService userService;
+    private final ShiftSwapService shiftSwapService;
     private final ClosingRewardChecker rewardChecker;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
@@ -70,6 +80,7 @@ public class AttendanceClosingService {
 
     public ClosingMonthResponse getMonth(Long storeId, YearMonth month) {
         List<AttendanceClosing> history = closingRepository.findHistory(storeId, month.atDay(1));
+        List<SwapResponse> swaps = shiftSwapService.getTakenOrReverted(storeId, month.atDay(1), month.atEndOfMonth());
         List<ClosingResponse> historyResponses = history.stream().map(ClosingResponse::from).toList();
         Optional<AttendanceClosing> active = history.stream().filter(c -> !c.isCancelled()).findFirst();
 
@@ -81,7 +92,7 @@ public class AttendanceClosingService {
             // 보상이 한 건이라도 지급됐으면 취소할 수 없다 (#17)
             ClosingRewardChecker.RewardCounts rewards = rewardChecker.countRewards(active.get().getId());
             return response(month, ClosingMonthResponse.Status.CLOSED, ClosingResponse.from(active.get()),
-                    summaries, List.of(), historyResponses, false, !rewards.hasApproved(), rewards, List.of(), 0);
+                    summaries, List.of(), historyResponses, false, !rewards.hasApproved(), rewards, List.of(), 0, swaps);
         }
 
         boolean ended = month.isBefore(YearMonth.now(clock));
@@ -91,7 +102,7 @@ public class AttendanceClosingService {
         long pendingCorrections = correctionService.countPending(storeId, month);
         return response(month, ended ? ClosingMonthResponse.Status.OPEN : ClosingMonthResponse.Status.NOT_ENDED, null,
                 preview.summaries(), blockers, historyResponses, ended && blockers.isEmpty() && pendingCorrections == 0,
-                false, null, correctionService.getCorrected(preview.items()), pendingCorrections);
+                false, null, correctionService.getCorrected(preview.items()), pendingCorrections, swaps);
     }
 
     /**
@@ -114,6 +125,8 @@ public class AttendanceClosingService {
         if (correctionService.countPending(storeId, month) > 0) {
             throw new BusinessException(ErrorCode.CLOSING_HAS_PENDING_CORRECTIONS);
         }
+        // 그 기간의 열린 대타 요청은 모두 시작이 지났다 (끝난 달만 마감). 조회 때 EXPIRED로 보이던 것을 DB에 확정
+        shiftSwapService.expireOpen(storeId, closing.getPeriodStart(), closing.getPeriodEnd());
 
         try {
             closingRepository.saveAndFlush(closing);
@@ -154,17 +167,16 @@ public class AttendanceClosingService {
         }
     }
 
-    // 그 달에 귀속된 근무 항목을 지금 기준으로 판정해 직원별로 집계한다. 항목이 없는 직원은 빠진다
+    // 그 달에 귀속된 근무 항목을 지금 기준으로 판정해 직원별로 집계한다. 근무 항목도 대타도 없는 직원은 빠진다
+    // (근무를 모두 넘긴 직원도 보낸 대타가 있으면 행이 생긴다)
     private Preview preview(Long storeId, YearMonth month) {
         List<WorkItemResponse> items = attendanceService.getRecords(storeId, null, month.atDay(1), month.atEndOfMonth());
-        Map<Long, List<AttendanceTally.Item>> byMember = items.stream()
-                .collect(Collectors.groupingBy(WorkItemResponse::memberId, TreeMap::new,
-                        Collectors.mapping(AttendanceClosingService::toTallyItem, Collectors.toList())));
-        Map<Long, StoreMember> members = storeMemberService.findMembers(storeId, byMember.keySet()).stream()
+        Map<Long, AttendanceTally> tallies = tally(items, shiftSwapService.findTaken(scheduleIds(items)));
+        Map<Long, StoreMember> members = storeMemberService.findMembers(storeId, tallies.keySet()).stream()
                 .collect(Collectors.toMap(StoreMember::getId, Function.identity()));
 
-        List<Row> rows = byMember.entrySet().stream()
-                .map(e -> new Row(members.get(e.getKey()), AttendanceTally.of(e.getValue())))
+        List<Row> rows = tallies.entrySet().stream()
+                .map(e -> new Row(members.get(e.getKey()), e.getValue()))
                 .toList();
         List<WorkItemResponse> blockers = items.stream()
                 .filter(i -> i.status() == WorkStatus.BEFORE_WORK || i.status() == WorkStatus.WORKING)
@@ -185,6 +197,61 @@ public class AttendanceClosingService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.CLOSING_NOT_FOUND));
     }
 
+    /** 근무 항목들이 가리키는 일정 id (대타 조회용) */
+    public static List<Long> scheduleIds(List<WorkItemResponse> items) {
+        return items.stream().map(WorkItemResponse::scheduleId).filter(Objects::nonNull).distinct().toList();
+    }
+
+    /**
+     * 직원별 집계 (직원 id 순). 근무 항목과, 그 일정들의 확정 대타 건수를 합친다. 보상 진행 상황도 같은 계산을 쓴다.
+     * - 보냄: 원래 담당자였던 확정 대타 수, 받음: 받은 확정 대타 수 (받은 사람이 다시 넘겨도 각각 센다)
+     * - 완료: 받은 대타 근무를 지금 담당자로서 퇴근까지 마친(COMPLETED) 일정 수. 일정당 1회이고,
+     *   그 일정의 처음 원래 담당자가 되받아 마친 경우는 세지 않는다 (A→B→A로 자기 근무를 대타로 세지 않게)
+     * 삭제된 일정의 대타는 일정이 없어 근무 항목에 없으므로 세지 않는다
+     */
+    public static Map<Long, AttendanceTally> tally(List<WorkItemResponse> items, List<TakenSwapResponse> taken) {
+        Map<Long, List<AttendanceTally.Item>> itemsByMember = items.stream()
+                .collect(Collectors.groupingBy(WorkItemResponse::memberId,
+                        Collectors.mapping(AttendanceClosingService::toTallyItem, Collectors.toList())));
+        Map<Long, int[]> swapCounts = countSwaps(items, taken);
+
+        Collection<Long> memberIds = new TreeSet<>(itemsByMember.keySet());
+        memberIds.addAll(swapCounts.keySet());
+        Map<Long, AttendanceTally> tallies = new LinkedHashMap<>();
+        for (Long memberId : memberIds) {
+            int[] c = swapCounts.getOrDefault(memberId, new int[3]);
+            tallies.put(memberId, AttendanceTally.of(itemsByMember.getOrDefault(memberId, List.of()))
+                    .withSwaps(new AttendanceTally.Swaps(c[0], c[1], c[2])));
+        }
+        return tallies;
+    }
+
+    // 직원 id → [보냄, 받음, 완료]
+    private static Map<Long, int[]> countSwaps(List<WorkItemResponse> items, List<TakenSwapResponse> taken) {
+        Map<Long, int[]> counts = new HashMap<>();
+        Map<Long, Long> firstOriginal = new HashMap<>(); // 일정 → 처음 원래 담당자 (taken은 오래된 것부터)
+        Map<Long, Set<Long>> takers = new HashMap<>(); // 일정 → 받은 사람들
+        for (TakenSwapResponse swap : taken) {
+            counts.computeIfAbsent(swap.originalMemberId(), k -> new int[3])[0]++;
+            counts.computeIfAbsent(swap.takerMemberId(), k -> new int[3])[1]++;
+            firstOriginal.putIfAbsent(swap.scheduleId(), swap.originalMemberId());
+            takers.computeIfAbsent(swap.scheduleId(), k -> new HashSet<>()).add(swap.takerMemberId());
+        }
+        Set<Long> counted = new HashSet<>();
+        for (WorkItemResponse item : items) {
+            Long scheduleId = item.scheduleId();
+            if (scheduleId == null || item.status() != WorkStatus.COMPLETED || !takers.containsKey(scheduleId)) {
+                continue;
+            }
+            Long assignee = item.memberId();
+            if (takers.get(scheduleId).contains(assignee) && !assignee.equals(firstOriginal.get(scheduleId))
+                    && counted.add(scheduleId)) {
+                counts.get(assignee)[2]++;
+            }
+        }
+        return counts;
+    }
+
     /** 근무 항목 1건을 집계 입력으로 (귀속일: 일정 시작일, 일정 외 근무는 출근일). 보상 진행 상황도 같은 계산을 쓴다 */
     public static AttendanceTally.Item toTallyItem(WorkItemResponse item) {
         LocalDateTime attributed = item.scheduledStartAt() != null ? item.scheduledStartAt() : item.clockInAt();
@@ -197,8 +264,9 @@ public class AttendanceClosingService {
                                                  List<WorkItemResponse> blockers, List<ClosingResponse> history,
                                                  boolean closable, boolean cancelable,
                                                  ClosingRewardChecker.RewardCounts rewards,
-                                                 List<CorrectedRecordResponse> corrections, long pendingCorrections) {
+                                                 List<CorrectedRecordResponse> corrections, long pendingCorrections,
+                                                 List<SwapResponse> swaps) {
         return new ClosingMonthResponse(month, month.atDay(1), month.atEndOfMonth(), status, closing, summaries,
-                blockers, history, closable, cancelable, rewards, corrections, pendingCorrections);
+                blockers, history, closable, cancelable, rewards, corrections, pendingCorrections, swaps);
     }
 }

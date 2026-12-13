@@ -18,24 +18,27 @@ public record ClosingRewardsResponse(Long closingId, YearMonth yearMonth, Closin
                                      List<RuleGroup> groups, List<SkippedRule> skippedRules) {
 
     public record RuleGroup(Long ruleId, RewardRuleType ruleType, String ruleName, Integer minScheduleCount,
-                            Integer minWorkHours, String couponName, int quantity, List<Candidate> candidates) {
+                            Integer minWorkHours, Integer minCoverCount, String couponName, int quantity, List<Candidate> candidates) {
 
         public static RuleGroup of(RewardCandidate first, List<Candidate> candidates) {
             return new RuleGroup(first.getRule().getId(), first.getRuleType(), first.getRuleName(),
                     first.getMinScheduleCount(), first.getMinWorkMinutes() != null ? first.getMinWorkMinutes() / 60 : null,
+                    first.getMinCoverCount(),
                     first.getCouponName(), first.getQuantity(), candidates);
         }
     }
 
     /** 판정 근거는 마감 스냅샷 값. decidedByName이 null이고 excludeReason이 있으면 시스템 제외(퇴사) */
     public record Candidate(Long candidateId, Long memberId, String memberName, RewardCandidateStatus status,
-                            int scheduleCount, int workDayCount, int workMinutes, String excludeReason,
+                            int scheduleCount, int workDayCount, int workMinutes, int swapCoveredCount,
+                            String excludeReason,
                             String decidedByName, LocalDateTime decidedAt) {
 
         public static Candidate from(RewardCandidate c) {
             AttendanceClosingSummary s = c.getSummary();
             return new Candidate(c.getId(), c.getMember().getId(), c.getMember().getUser().getName(), c.getStatus(),
-                    s.getScheduleCount(), s.getWorkDayCount(), s.getWorkMinutes(), c.getExcludeReason(),
+                    s.getScheduleCount(), s.getWorkDayCount(), s.getWorkMinutes(), s.getSwapCoveredCount(),
+                    c.getExcludeReason(),
                     c.getDecidedBy() != null ? c.getDecidedBy().getName() : null, c.getDecidedAt());
         }
     }

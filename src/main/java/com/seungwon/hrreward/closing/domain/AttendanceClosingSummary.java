@@ -68,6 +68,15 @@ public class AttendanceClosingSummary extends BaseTimeEntity {
     @Column(name = "unscheduled_count", nullable = false, updatable = false)
     private int unscheduledCount;
 
+    @Column(name = "swap_sent_count", nullable = false, updatable = false)
+    private int swapSentCount;
+
+    @Column(name = "swap_taken_count", nullable = false, updatable = false)
+    private int swapTakenCount;
+
+    @Column(name = "swap_covered_count", nullable = false, updatable = false)
+    private int swapCoveredCount;
+
     private AttendanceClosingSummary(AttendanceClosing closing, StoreMember member, AttendanceTally tally) {
         this.closing = closing;
         this.member = member;
@@ -80,6 +89,9 @@ public class AttendanceClosingSummary extends BaseTimeEntity {
         this.absentCount = tally.absentCount();
         this.missingClockOutCount = tally.missingClockOutCount();
         this.unscheduledCount = tally.unscheduledCount();
+        this.swapSentCount = tally.swapSentCount();
+        this.swapTakenCount = tally.swapTakenCount();
+        this.swapCoveredCount = tally.swapCoveredCount();
     }
 
     public static AttendanceClosingSummary snapshot(AttendanceClosing closing, StoreMember member, AttendanceTally tally) {
@@ -88,6 +100,6 @@ public class AttendanceClosingSummary extends BaseTimeEntity {
 
     public AttendanceTally toTally() {
         return new AttendanceTally(scheduleCount, workDayCount, workMinutes, lateCount, earlyLeaveCount,
-                absentCount, missingClockOutCount, unscheduledCount);
+                absentCount, missingClockOutCount, unscheduledCount, swapSentCount, swapTakenCount, swapCoveredCount);
     }
 }

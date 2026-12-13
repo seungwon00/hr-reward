@@ -21,7 +21,7 @@ class AttendanceTallyTest {
                 new AttendanceTally.Item(D2, true, false, WorkStatus.ABSENT, false, false, null),
                 new AttendanceTally.Item(D2, false, true, WorkStatus.COMPLETED, false, false, 120L)));
 
-        assertThat(tally).isEqualTo(new AttendanceTally(3, 2, 520, 2, 1, 1, 1, 1));
+        assertThat(tally).isEqualTo(new AttendanceTally(3, 2, 520, 2, 1, 1, 1, 1, 0, 0, 0));
     }
 
     @Test
@@ -38,6 +38,6 @@ class AttendanceTallyTest {
 
     @Test
     void emptyIsAllZero() {
-        assertThat(AttendanceTally.of(List.of())).isEqualTo(new AttendanceTally(0, 0, 0, 0, 0, 0, 0, 0));
+        assertThat(AttendanceTally.of(List.of())).isEqualTo(new AttendanceTally(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
     }
 }
