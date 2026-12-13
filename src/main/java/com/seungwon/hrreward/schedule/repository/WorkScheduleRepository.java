@@ -80,8 +80,9 @@ public interface WorkScheduleRepository extends JpaRepository<WorkSchedule, Long
     @Query("select s.id from WorkSchedule s where s.member.id = :memberId and s.startAt > :now")
     List<Long> findNotStartedIds(@Param("memberId") Long memberId, @Param("now") LocalDateTime now);
 
+    // 퇴사자의 일정만 지운다: 조회한 뒤 담당자가 바뀐 일정(대타 확정 등)은 id가 있어도 지우지 않는다.
     // clearAutomatically는 쓰지 않는다: 퇴사 처리 트랜잭션의 StoreMember까지 분리되어 응답 변환 중 지연 로딩이 실패한다
     @Modifying(flushAutomatically = true)
-    @Query("delete from WorkSchedule s where s.id in :ids")
-    int deleteAllByIdIn(@Param("ids") Collection<Long> ids);
+    @Query("delete from WorkSchedule s where s.id in :ids and s.member.id = :memberId")
+    int deleteOfMember(@Param("ids") Collection<Long> ids, @Param("memberId") Long memberId);
 }
