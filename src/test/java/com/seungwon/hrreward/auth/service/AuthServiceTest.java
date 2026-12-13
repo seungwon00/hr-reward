@@ -4,7 +4,6 @@ import com.seungwon.hrreward.TestcontainersConfiguration;
 import com.seungwon.hrreward.auth.dto.request.LoginRequest;
 import com.seungwon.hrreward.auth.dto.request.SignUpRequest;
 import com.seungwon.hrreward.auth.dto.response.SignUpResponse;
-import com.seungwon.hrreward.auth.dto.response.TokenResponse;
 import com.seungwon.hrreward.global.auth.JwtTokenProvider;
 import com.seungwon.hrreward.global.auth.SecureTokens;
 import com.seungwon.hrreward.global.exception.BusinessException;
@@ -23,6 +22,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -94,16 +94,16 @@ class AuthServiceTest {
     void loginIssuesAccessTokenAndStoresHashedRefreshTokenInRedis() {
         Long userId = signUp(EMAIL).userId();
 
-        TokenResponse tokens = authService.login(new LoginRequest(EMAIL, PASSWORD), IP);
+        IssuedTokens tokens = authService.login(new LoginRequest(EMAIL, PASSWORD, true), IP);
 
         assertThat(jwtTokenProvider.getUserId(tokens.accessToken())).isEqualTo(userId);
-        assertThat(tokens.tokenType()).isEqualTo("Bearer");
-        assertThat(tokens.accessTokenExpiresIn()).isEqualTo(30 * 60);
+        assertThat(tokens.persistent()).isTrue();
+        assertThat(tokens.accessTokenValidity()).isEqualTo(Duration.ofMinutes(30));
 
         String hash = SecureTokens.sha256(tokens.refreshToken());
         // 원문 토큰은 저장하지 않는다
         assertThat(redisTemplate.hasKey("auth:refresh:" + tokens.refreshToken())).isFalse();
-        assertThat(redisTemplate.opsForValue().get("auth:refresh:" + hash)).isEqualTo(userId + ":0");
+        assertThat(redisTemplate.opsForValue().get("auth:refresh:" + hash)).isEqualTo(userId + ":0:1");
         assertThat(redisTemplate.getExpire("auth:refresh:" + hash)).isBetween(14L * 24 * 3600 - 60, 14L * 24 * 3600);
         assertThat(redisTemplate.opsForSet().members("auth:user:" + userId)).containsExactly(hash);
         assertThat(redisTemplate.getExpire("auth:user:" + userId)).isPositive();
@@ -113,8 +113,8 @@ class AuthServiceTest {
     void loginFromEachDeviceKeepsSeparateRefreshTokens() {
         Long userId = signUp(EMAIL).userId();
 
-        TokenResponse first = authService.login(new LoginRequest(EMAIL, PASSWORD), IP);
-        TokenResponse second = authService.login(new LoginRequest(EMAIL, PASSWORD), IP);
+        IssuedTokens first = authService.login(new LoginRequest(EMAIL, PASSWORD, false), IP);
+        IssuedTokens second = authService.login(new LoginRequest(EMAIL, PASSWORD, false), IP);
 
         assertThat(redisTemplate.opsForSet().members("auth:user:" + userId))
                 .containsExactlyInAnyOrder(SecureTokens.sha256(first.refreshToken()), SecureTokens.sha256(second.refreshToken()));
@@ -128,18 +128,18 @@ class AuthServiceTest {
         withdrawn.withdraw();
         userRepository.save(withdrawn);
 
-        assertInvalidCredentials(new LoginRequest(EMAIL, "wrong-password"));
-        assertInvalidCredentials(new LoginRequest("none@test.com", PASSWORD));
-        assertInvalidCredentials(new LoginRequest("withdrawn@test.com", PASSWORD));
+        assertInvalidCredentials(new LoginRequest(EMAIL, "wrong-password", false));
+        assertInvalidCredentials(new LoginRequest("none@test.com", PASSWORD, false));
+        assertInvalidCredentials(new LoginRequest("withdrawn@test.com", PASSWORD, false));
         assertThat(redisTemplate.hasKey("auth:user:" + userId)).isFalse();
     }
 
     @Test
     void reissueRotatesRefreshToken() {
         Long userId = signUp(EMAIL).userId();
-        TokenResponse original = authService.login(new LoginRequest(EMAIL, PASSWORD), IP);
+        IssuedTokens original = authService.login(new LoginRequest(EMAIL, PASSWORD, false), IP);
 
-        TokenResponse reissued = authService.reissue(original.refreshToken());
+        IssuedTokens reissued = authService.reissue(original.refreshToken());
 
         assertThat(reissued.refreshToken()).isNotEqualTo(original.refreshToken());
         assertThat(jwtTokenProvider.getUserId(reissued.accessToken())).isEqualTo(userId);
@@ -154,7 +154,7 @@ class AuthServiceTest {
     @Test
     void concurrentReissueWithSameTokenSucceedsOnlyOnce() throws Exception {
         signUp(EMAIL);
-        String refreshToken = authService.login(new LoginRequest(EMAIL, PASSWORD), IP).refreshToken();
+        String refreshToken = authService.login(new LoginRequest(EMAIL, PASSWORD, false), IP).refreshToken();
         int threads = 8;
 
         List<Callable<Boolean>> tasks = Collections.nCopies(threads, () -> {
@@ -181,10 +181,10 @@ class AuthServiceTest {
     @Test
     void logoutDeletesOnlyThatDevicesRefreshToken() {
         Long userId = signUp(EMAIL).userId();
-        TokenResponse phone = authService.login(new LoginRequest(EMAIL, PASSWORD), IP);
-        TokenResponse laptop = authService.login(new LoginRequest(EMAIL, PASSWORD), IP);
+        IssuedTokens phone = authService.login(new LoginRequest(EMAIL, PASSWORD, false), IP);
+        IssuedTokens laptop = authService.login(new LoginRequest(EMAIL, PASSWORD, false), IP);
 
-        authService.logout(userId, phone.refreshToken());
+        authService.logout(phone.refreshToken());
 
         assertInvalidToken(() -> authService.reissue(phone.refreshToken()));
         assertThat(redisTemplate.opsForSet().members("auth:user:" + userId))
@@ -193,14 +193,42 @@ class AuthServiceTest {
     }
 
     @Test
-    void logoutWithAnotherUsersTokenDoesNotDeleteIt() {
-        Long attackerId = signUp("attacker@test.com").userId();
+    void logoutWithoutOrWithUnknownTokenDoesNothing() {
         signUp(EMAIL);
-        TokenResponse victim = authService.login(new LoginRequest(EMAIL, PASSWORD), IP);
+        IssuedTokens tokens = authService.login(new LoginRequest(EMAIL, PASSWORD, false), IP);
 
-        authService.logout(attackerId, victim.refreshToken());
+        authService.logout(null);
+        authService.logout("unknown-token");
 
-        assertThat(authService.reissue(victim.refreshToken())).isNotNull();
+        assertThat(authService.reissue(tokens.refreshToken())).isNotNull();
+    }
+
+    @Test
+    void sessionTokenHasShortServerTtlAndKeepsItsKindOnReissue() {
+        Long userId = signUp(EMAIL).userId();
+        IssuedTokens persistent = authService.login(new LoginRequest(EMAIL, PASSWORD, true), IP);
+        IssuedTokens session = authService.login(new LoginRequest(EMAIL, PASSWORD, false), IP);
+
+        assertThat(ttlSeconds(session.refreshToken())).isBetween(24L * 3600 - 60, 24L * 3600);
+        IssuedTokens reissued = authService.reissue(session.refreshToken());
+
+        assertThat(reissued.persistent()).isFalse();
+        assertThat(redisTemplate.opsForValue().get("auth:refresh:" + SecureTokens.sha256(reissued.refreshToken())))
+                .isEqualTo(userId + ":0:0");
+        assertThat(ttlSeconds(reissued.refreshToken())).isLessThanOrEqualTo(24L * 3600);
+        assertThat(authService.reissue(persistent.refreshToken()).persistent()).isTrue();
+        // 1일짜리 토큰을 저장·재발급해도 14일짜리 토큰이 든 사용자 Set의 TTL을 줄이지 않는다
+        assertThat(redisTemplate.getExpire("auth:user:" + userId)).isGreaterThan(13L * 24 * 3600);
+    }
+
+    @Test
+    void reissueWithoutTokenFails() {
+        assertInvalidToken(() -> authService.reissue(null));
+        assertInvalidToken(() -> authService.reissue(""));
+    }
+
+    private long ttlSeconds(String refreshToken) {
+        return redisTemplate.getExpire("auth:refresh:" + SecureTokens.sha256(refreshToken));
     }
 
     private SignUpResponse signUp(String email) {

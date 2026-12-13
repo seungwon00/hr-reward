@@ -1,7 +1,7 @@
 package com.seungwon.hrreward.auth.controller;
 
-import com.jayway.jsonpath.JsonPath;
 import com.seungwon.hrreward.TestcontainersConfiguration;
+import com.seungwon.hrreward.auth.AuthRequests;
 import com.seungwon.hrreward.global.auth.SecureTokens;
 import com.seungwon.hrreward.global.mail.MailMessage;
 import com.seungwon.hrreward.global.mail.RecordingEmailSender;
@@ -317,15 +317,15 @@ class PasswordResetControllerTest {
     }
 
     private ResultActions login(String email, String password) throws Exception {
-        return postJson("/api/v1/auth/login", "{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}");
+        return mockMvc.perform(AuthRequests.login(email, password));
     }
 
     private ResultActions reissue(String refreshToken) throws Exception {
-        return postJson("/api/v1/auth/reissue", "{\"refreshToken\":\"" + refreshToken + "\"}");
+        return mockMvc.perform(AuthRequests.reissue(refreshToken));
     }
 
     private static String refreshToken(ResultActions login) throws Exception {
-        return JsonPath.read(login.andReturn().getResponse().getContentAsString(), "$.refreshToken");
+        return AuthRequests.refreshToken(login.andReturn());
     }
 
     private ResultActions postJson(String url, String body) throws Exception {

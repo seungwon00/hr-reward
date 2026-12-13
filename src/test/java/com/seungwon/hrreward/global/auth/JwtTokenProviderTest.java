@@ -101,7 +101,7 @@ class JwtTokenProviderTest {
     }
 
     private static JwtTokenProvider providerAt(String secret, Instant now) {
-        JwtProperties properties = new JwtProperties(secret, Duration.ofMinutes(30), Duration.ofDays(14));
+        JwtProperties properties = new JwtProperties(secret, Duration.ofMinutes(30), Duration.ofDays(14), Duration.ofDays(1));
         return new JwtTokenProvider(properties, Clock.fixed(now, ZoneOffset.UTC));
     }
 }
