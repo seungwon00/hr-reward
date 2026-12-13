@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { confirmPasswordReset, login, logout, requestPasswordReset } from '@/api/auth';
-import { ApiError, apiRequest, parseRetryAfter, resolveBaseUrl } from '@/api/client';
+import { confirmPasswordReset, login, logout, logoutAll, requestPasswordReset } from '@/api/auth';
+import { resetAuthChannel } from '@/api/authChannel';
+import { ApiError, apiRequest, parseRetryAfter, REISSUE_LOCK, reissue, resolveBaseUrl } from '@/api/client';
 import { toErrorView } from '@/api/errorMessage';
 import { tokenStore } from '@/api/tokenStore';
 import { currentUserStore } from '@/lib/currentUser';
 import { stubWebStorage } from '@/test/memoryStorage';
 
-const REFRESH_KEY = 'hr-reward.refreshToken';
+const HINT_KEY = 'hr-reward.hasSession';
 
 const BASE = 'http://api.test';
 
@@ -29,6 +30,7 @@ function mockFetch(handler: Handler) {
 
 const authHeader = (init: RequestInit) => (init.headers as Record<string, string>).Authorization;
 const bodyOf = (init: RequestInit) => JSON.parse(init.body as string);
+const headerOf = (init: RequestInit, name: string) => (init.headers as Record<string, string>)[name];
 const callsTo = (fetchMock: ReturnType<typeof mockFetch>, path: string) =>
   fetchMock.mock.calls.filter(([url]) => url === BASE + path);
 
@@ -41,7 +43,21 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  resetAuthChannel();
 });
+
+const reissued = (n: number) => json(200, { accessToken: `access-${n}`, tokenType: 'Bearer', accessTokenExpiresIn: 1800 });
+
+/** 저장소에 토큰 문자열이 하나도 남지 않았는지 (세션 표시 '1'만 허용) */
+function expectNoTokenInStorage() {
+  for (const storage of [localStorage, sessionStorage]) {
+    for (const key of ['hr-reward.refreshToken', HINT_KEY]) {
+      const value = storage.getItem(key);
+      expect(value === null || value === '1').toBe(true);
+    }
+  }
+}
 
 describe('API 기본 주소', () => {
   it('값이 있으면 그 주소를 쓰고 끝의 / 는 뗀다', () => {
@@ -74,12 +90,22 @@ describe('API 기본 주소', () => {
 
 describe('apiRequest', () => {
   it('Access Token이 있으면 Authorization 헤더를 붙인다', async () => {
-    tokenStore.save({ accessToken: 'access-1', refreshToken: 'refresh-1' });
+    tokenStore.save('access-1');
     const fetchMock = mockFetch(() => json(200, { ok: true }));
 
     await apiRequest('/api/v1/me');
 
     expect(authHeader(fetchMock.mock.calls[0][1])).toBe('Bearer access-1');
+  });
+
+  it('쿠키를 주고받도록 credentials: include와 CSRF 헤더를 붙인다', async () => {
+    const fetchMock = mockFetch(() => json(200, {}));
+
+    await apiRequest('/api/v1/auth/login', { method: 'POST', body: {}, auth: false });
+
+    const init = fetchMock.mock.calls[0][1];
+    expect(init.credentials).toBe('include');
+    expect(headerOf(init, 'X-Requested-With')).toBe('XMLHttpRequest');
   });
 
   it('에러 응답의 code, message, errors를 ApiError로 전달한다', async () => {
@@ -101,44 +127,34 @@ describe('apiRequest', () => {
     });
   });
 
-  it('401이면 한 번 재발급하고 새 토큰으로 재시도한다', async () => {
-    tokenStore.save({ accessToken: 'expired', refreshToken: 'refresh-1' });
+  it('401이면 쿠키로 한 번 재발급하고 새 토큰으로 재시도한다', async () => {
+    tokenStore.save('expired');
     const fetchMock = mockFetch((path, init) => {
-      if (path === '/api/v1/auth/reissue') {
-        return json(200, { accessToken: 'access-2', refreshToken: 'refresh-2', tokenType: 'Bearer', accessTokenExpiresIn: 1800 });
-      }
+      if (path === '/api/v1/auth/reissue') return reissued(2);
       return authHeader(init) === 'Bearer access-2' ? json(200, { ok: true }) : unauthorized();
     });
 
     await expect(apiRequest('/api/v1/me')).resolves.toEqual({ ok: true });
 
-    expect(bodyOf(callsTo(fetchMock, '/api/v1/auth/reissue')[0][1])).toEqual({ refreshToken: 'refresh-1' });
+    const [, reissueInit] = callsTo(fetchMock, '/api/v1/auth/reissue')[0];
+    expect(reissueInit.body).toBeUndefined();
+    expect(reissueInit.credentials).toBe('include');
     expect(callsTo(fetchMock, '/api/v1/me')).toHaveLength(2);
     expect(tokenStore.getAccessToken()).toBe('access-2');
-    expect(tokenStore.getRefreshToken()).toBe('refresh-2');
+    expectNoTokenInStorage();
   });
 
-  it.each([true, false])('재발급한 Refresh Token은 기존 저장소에 저장한다 (로그인 유지: %s)', async (rememberMe) => {
-    tokenStore.save({ accessToken: 'expired', refreshToken: 'refresh-1' }, rememberMe);
-    mockFetch((path, init) => {
-      if (path === '/api/v1/auth/reissue') {
-        return json(200, { accessToken: 'access-2', refreshToken: 'refresh-2', tokenType: 'Bearer', accessTokenExpiresIn: 1800 });
-      }
-      return authHeader(init) === 'Bearer access-2' ? json(200, {}) : unauthorized();
-    });
+  it('세션 표시가 없으면 401이어도 재발급하지 않는다', async () => {
+    const fetchMock = mockFetch(() => unauthorized());
 
-    await apiRequest('/api/v1/me');
+    await expect(apiRequest('/api/v1/me')).rejects.toMatchObject({ status: 401 });
 
-    const [kept, other] = rememberMe ? [localStorage, sessionStorage] : [sessionStorage, localStorage];
-    expect(kept.getItem(REFRESH_KEY)).toBe('refresh-2');
-    expect(other.getItem(REFRESH_KEY)).toBeNull();
+    expect(callsTo(fetchMock, '/api/v1/auth/reissue')).toHaveLength(0);
   });
 
   it('재시도도 401이면 더 재발급하지 않고 에러를 던진다', async () => {
-    tokenStore.save({ accessToken: 'expired', refreshToken: 'refresh-1' });
-    const fetchMock = mockFetch((path) => path === '/api/v1/auth/reissue'
-      ? json(200, { accessToken: 'access-2', refreshToken: 'refresh-2', tokenType: 'Bearer', accessTokenExpiresIn: 1800 })
-      : unauthorized());
+    tokenStore.save('expired');
+    const fetchMock = mockFetch((path) => path === '/api/v1/auth/reissue' ? reissued(2) : unauthorized());
 
     await expect(apiRequest('/api/v1/me')).rejects.toMatchObject({ status: 401 });
 
@@ -147,11 +163,9 @@ describe('apiRequest', () => {
   });
 
   it('동시에 401을 받아도 재발급은 한 번만 한다', async () => {
-    tokenStore.save({ accessToken: 'expired', refreshToken: 'refresh-1' });
+    tokenStore.save('expired');
     const fetchMock = mockFetch((path, init) => {
-      if (path === '/api/v1/auth/reissue') {
-        return json(200, { accessToken: 'access-2', refreshToken: 'refresh-2', tokenType: 'Bearer', accessTokenExpiresIn: 1800 });
-      }
+      if (path === '/api/v1/auth/reissue') return reissued(2);
       return authHeader(init) === 'Bearer access-2' ? json(200, {}) : unauthorized();
     });
 
@@ -160,8 +174,8 @@ describe('apiRequest', () => {
     expect(callsTo(fetchMock, '/api/v1/auth/reissue')).toHaveLength(1);
   });
 
-  it('재발급이 실패하면 토큰을 지우고 에러를 던진다', async () => {
-    tokenStore.save({ accessToken: 'expired', refreshToken: 'revoked' });
+  it('재발급이 401이면 토큰과 세션 표시를 지우고 에러를 던진다', async () => {
+    tokenStore.save('expired');
     mockFetch((path) => path === '/api/v1/auth/reissue'
       ? json(401, { code: 'A002', message: '유효하지 않은 토큰입니다.', errors: [] })
       : unauthorized());
@@ -169,11 +183,22 @@ describe('apiRequest', () => {
     await expect(apiRequest('/api/v1/me')).rejects.toMatchObject({ code: 'A002' });
 
     expect(tokenStore.getAccessToken()).toBeNull();
-    expect(tokenStore.getRefreshToken()).toBeNull();
+    expect(tokenStore.hasSession()).toBe(false);
+  });
+
+  it('재발급이 503(서버 장애)이면 세션 표시를 남긴다', async () => {
+    tokenStore.save('expired');
+    mockFetch((path) => path === '/api/v1/auth/reissue'
+      ? json(503, { code: 'C009', message: '일시적으로 로그인 상태를 확인할 수 없습니다.', errors: [] })
+      : unauthorized());
+
+    await expect(apiRequest('/api/v1/me')).rejects.toMatchObject({ code: 'C009' });
+
+    expect(tokenStore.hasSession()).toBe(true);
   });
 
   it('auth: false 요청(로그인 실패 등)은 401이어도 재발급하지 않는다', async () => {
-    tokenStore.save({ accessToken: 'access-1', refreshToken: 'refresh-1' });
+    tokenStore.save('access-1');
     const fetchMock = mockFetch(() => json(401, { code: 'A001', message: '이메일 또는 비밀번호가 올바르지 않습니다.', errors: [] }));
 
     await expect(apiRequest('/api/v1/auth/login', { method: 'POST', body: {}, auth: false }))
@@ -207,6 +232,80 @@ describe('apiRequest', () => {
   });
 });
 
+describe('여러 탭 동시 재발급 (Web Locks)', () => {
+  // 브라우저처럼 같은 이름의 락을 차례로 실행하는 가짜 navigator.locks
+  function fakeLocks() {
+    let tail: Promise<unknown> = Promise.resolve();
+    const names: string[] = [];
+    const request = vi.fn((name: string, task: () => Promise<unknown>) => {
+      names.push(name);
+      const run = tail.then(task);
+      tail = run.catch(() => undefined);
+      return run;
+    });
+    vi.stubGlobal('navigator', { locks: { request } });
+    return { request, names };
+  }
+
+  it('재발급은 탭 공용 락 안에서 실행한다', async () => {
+    const { names } = fakeLocks();
+    tokenStore.save('expired');
+    mockFetch(() => reissued(2));
+
+    await reissue();
+
+    expect(names).toEqual([REISSUE_LOCK]);
+    expect(tokenStore.getAccessToken()).toBe('access-2');
+  });
+
+  it('두 탭이 동시에 재발급해도 차례로 실행되어 뒤 탭은 앞 탭이 받은 새 쿠키로 보낸다', async () => {
+    fakeLocks();
+    tokenStore.save('expired');
+    // 쿠키 저장소 흉내: 재발급 응답마다 쿠키가 바뀌고, 이미 쓴 쿠키로 오면 401
+    let cookie = 'rt-1';
+    const used = new Set<string>();
+    let inFlight = 0;
+    let maxInFlight = 0;
+    mockFetch(async () => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      const sent = cookie;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      inFlight -= 1;
+      if (used.has(sent)) return json(401, { code: 'A002', message: '유효하지 않은 토큰입니다.', errors: [] });
+      used.add(sent);
+      cookie = `rt-${used.size + 1}`;
+      return reissued(used.size + 1);
+    });
+
+    // 다른 탭은 별도 모듈 인스턴스라 탭 안 중복 제거(reissuing)가 공유되지 않는다 → 락만으로 막히는지 본다
+    const otherTab = withReissueOfAnotherTab();
+    await Promise.all([reissue(), otherTab()]);
+
+    expect(maxInFlight).toBe(1);
+    expect(tokenStore.hasSession()).toBe(true);
+  });
+
+  it('Web Locks를 지원하지 않으면 락 없이 재발급한다', async () => {
+    vi.stubGlobal('navigator', {});
+    tokenStore.save('expired');
+    mockFetch(() => reissued(2));
+
+    await reissue();
+
+    expect(tokenStore.getAccessToken()).toBe('access-2');
+  });
+
+  // 같은 락 구현을 쓰지만 탭 안 프로미스 공유가 없는 "다른 탭"의 재발급
+  function withReissueOfAnotherTab() {
+    return async () => {
+      vi.resetModules();
+      const other = await import('@/api/client');
+      await other.reissue();
+    };
+  }
+});
+
 describe('parseRetryAfter', () => {
   it('초 단위 정수만 읽는다', () => {
     expect(parseRetryAfter('120')).toBe(120);
@@ -223,7 +322,7 @@ describe('parseRetryAfter', () => {
 
 describe('비밀번호 재설정 API', () => {
   it('재설정 요청은 이메일을 본문으로 보내고 인증 헤더를 붙이지 않는다', async () => {
-    tokenStore.save({ accessToken: 'access-1', refreshToken: 'refresh-1' });
+    tokenStore.save('access-1');
     const fetchMock = mockFetch(() => new Response(null, { status: 202 }));
 
     await requestPasswordReset('user@test.com');
@@ -246,16 +345,17 @@ describe('비밀번호 재설정 API', () => {
 });
 
 describe('login', () => {
-  const tokenBody = { accessToken: 'access-1', refreshToken: 'refresh-1', tokenType: 'Bearer', accessTokenExpiresIn: 1800 };
+  const tokenBody = { accessToken: 'access-1', tokenType: 'Bearer', accessTokenExpiresIn: 1800 };
 
-  it('로그인 유지를 체크하면 localStorage에 저장하고, rememberMe는 서버로 보내지 않는다', async () => {
+  it.each([true, false])('로그인 유지(%s)를 서버로 보내고, 저장소에는 토큰을 남기지 않는다', async (rememberMe) => {
     const fetchMock = mockFetch(() => json(200, tokenBody));
 
-    await login({ email: 'user@test.com', password: 'password123!' }, true);
+    await login({ email: 'user@test.com', password: 'password123!' }, rememberMe);
 
-    expect(bodyOf(fetchMock.mock.calls[0][1])).toEqual({ email: 'user@test.com', password: 'password123!' });
-    expect(localStorage.getItem(REFRESH_KEY)).toBe('refresh-1');
-    expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull();
+    expect(bodyOf(fetchMock.mock.calls[0][1])).toEqual({ email: 'user@test.com', password: 'password123!', rememberMe });
+    expect(tokenStore.getAccessToken()).toBe('access-1');
+    expect(tokenStore.hasSession()).toBe(true);
+    expectNoTokenInStorage();
   });
 
   it('로그인 실패가 많아 429면 Retry-After로 "N분 후 다시 시도" 문구를 만든다', async () => {
@@ -267,55 +367,75 @@ describe('login', () => {
     const error = await login({ email: 'user@test.com', password: 'wrong' }, false).catch((e: unknown) => e);
 
     expect(toErrorView(error).message).toBe('요청이 너무 많습니다. 14분 후 다시 시도해 주세요.');
-    expect(tokenStore.getRefreshToken()).toBeNull();
-  });
-
-  it('로그인 유지를 체크하지 않으면 sessionStorage에 저장한다', async () => {
-    mockFetch(() => json(200, tokenBody));
-
-    await login({ email: 'user@test.com', password: 'password123!' }, false);
-
-    expect(sessionStorage.getItem(REFRESH_KEY)).toBe('refresh-1');
-    expect(localStorage.getItem(REFRESH_KEY)).toBeNull();
+    expect(tokenStore.hasSession()).toBe(false);
   });
 });
 
 describe('logout', () => {
-  it('Access Token이 만료됐으면 재발급 후 새 Refresh Token으로 로그아웃하고 토큰을 지운다', async () => {
-    tokenStore.save({ accessToken: 'expired', refreshToken: 'refresh-1' });
-    const fetchMock = mockFetch((path, init) => {
-      if (path === '/api/v1/auth/reissue') {
-        return json(200, { accessToken: 'access-2', refreshToken: 'refresh-2', tokenType: 'Bearer', accessTokenExpiresIn: 1800 });
-      }
-      return authHeader(init) === 'Bearer access-2' ? json(204) : unauthorized();
-    });
+  it('Access Token 없이 쿠키만으로 로그아웃하고 로그인 상태를 지운다', async () => {
+    tokenStore.save('expired');
+    const fetchMock = mockFetch(() => json(204));
 
     await logout();
 
-    const logoutCalls = callsTo(fetchMock, '/api/v1/auth/logout');
-    expect(logoutCalls).toHaveLength(2);
-    expect(bodyOf(logoutCalls[1][1])).toEqual({ refreshToken: 'refresh-2' });
-    expect(tokenStore.getRefreshToken()).toBeNull();
+    const [[, init]] = callsTo(fetchMock, '/api/v1/auth/logout');
+    expect(authHeader(init)).toBeUndefined();
+    expect(init.body).toBeUndefined();
     expect(tokenStore.getAccessToken()).toBeNull();
+    expect(tokenStore.hasSession()).toBe(false);
   });
 
-  it('서버 호출이 실패해도 로컬 토큰은 지운다', async () => {
-    tokenStore.save({ accessToken: 'access-1', refreshToken: 'refresh-1' });
+  it('서버 호출이 실패해도 로그인 상태는 지운다', async () => {
+    tokenStore.save('access-1');
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     mockFetch(() => json(500, { code: 'C999', message: '서버 내부 오류가 발생했습니다.', errors: [] }));
 
     await logout();
 
-    expect(tokenStore.getRefreshToken()).toBeNull();
+    expect(tokenStore.hasSession()).toBe(false);
+  });
+
+  it('다른 탭에 로그아웃을 알린다', async () => {
+    tokenStore.save('access-1');
+    mockFetch(() => json(204));
+    const otherTab = new BroadcastChannel('hr-reward:auth');
+    const received = new Promise((resolve) => otherTab.addEventListener('message', (e) => resolve(e.data), { once: true }));
+
+    await logout();
+
+    await expect(received).resolves.toBe('logout');
+    otherTab.close();
+  });
+});
+
+describe('logoutAll', () => {
+  it('모든 기기에서 로그아웃하고 이 브라우저의 로그인 상태를 지운다', async () => {
+    tokenStore.save('access-1');
+    const fetchMock = mockFetch(() => json(204));
+
+    await logoutAll();
+
+    const [[, init]] = callsTo(fetchMock, '/api/v1/auth/logout-all');
+    expect(authHeader(init)).toBe('Bearer access-1');
+    expect(tokenStore.hasSession()).toBe(false);
+  });
+
+  it('서버가 실패하면 에러를 던지고 로그인 상태를 유지한다', async () => {
+    tokenStore.save('access-1');
+    mockFetch(() => json(503, { code: 'C009', message: '일시적으로 로그인 상태를 확인할 수 없습니다.', errors: [] }));
+
+    await expect(logoutAll()).rejects.toMatchObject({ code: 'C009' });
+
+    expect(tokenStore.hasSession()).toBe(true);
   });
 });
 
 describe('로그인한 사용자 정보', () => {
   const me = { userId: 1, name: '김사장', email: 'owner@test.com', emailVerified: true };
-  const tokenBody = { accessToken: 'access-1', refreshToken: 'refresh-1', tokenType: 'Bearer', accessTokenExpiresIn: 1800 };
+  const tokenBody = { accessToken: 'access-1', tokenType: 'Bearer', accessTokenExpiresIn: 1800 };
 
   async function loadMe() {
-    tokenStore.save({ accessToken: 'access-0', refreshToken: 'refresh-0' });
+    tokenStore.save('access-0');
     mockFetch((path) => (path === '/api/v1/users/me' ? json(200, me) : json(204)));
     await currentUserStore.load();
     expect(currentUserStore.get()).toEqual(me);

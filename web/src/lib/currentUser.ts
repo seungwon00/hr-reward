@@ -66,7 +66,7 @@ export function useCurrentUser(): Me | null {
   const me = useSyncExternalStore(currentUserStore.subscribe, currentUserStore.get);
   useEffect(() => {
     // 실패(401 등)는 각 화면의 API 에러 처리에 맡기고 여기서는 비워 둔다
-    if (me === null && tokenStore.getRefreshToken() !== null) currentUserStore.load().catch(() => undefined);
+    if (me === null && tokenStore.getAccessToken() !== null) currentUserStore.load().catch(() => undefined);
   }, [me]);
   return me;
 }
