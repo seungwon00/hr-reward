@@ -4,6 +4,7 @@ import com.seungwon.hrreward.global.config.CorsProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
@@ -19,6 +20,8 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.filter.CorsFilter;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import java.time.Duration;
 import java.util.List;
@@ -26,17 +29,20 @@ import java.util.List;
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
-@EnableConfigurationProperties({JwtProperties.class, CorsProperties.class})
+@EnableConfigurationProperties({JwtProperties.class, CorsProperties.class, RefreshCookieProperties.class})
 public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    JwtTokenProvider jwtTokenProvider,
                                                    SessionGenerations sessionGenerations,
-                                                   JwtAuthenticationEntryPoint entryPoint) throws Exception {
+                                                   JwtAuthenticationEntryPoint entryPoint,
+                                                   @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver)
+            throws Exception {
         http
                 // corsConfigurationSource 빈을 사용. 인증 전에 preflight(OPTIONS)를 처리한다
                 .cors(Customizer.withDefaults())
+                // 세션·폼 기반 CSRF 보호는 쓰지 않는다. 리프레시 토큰 쿠키를 쓰는 경로만 AuthCsrfFilter가 막는다
                 .csrf(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
@@ -48,13 +54,17 @@ public class SecurityConfig {
                                 "/api/v1/auth/signup",
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/reissue",
+                                // 쿠키의 리프레시 토큰이 곧 증명. 액세스 토큰이 만료돼도 로그아웃할 수 있게
+                                "/api/v1/auth/logout",
                                 "/api/v1/auth/password-reset/request",
                                 "/api/v1/auth/password-reset/confirm").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint(entryPoint)
                         .accessDeniedHandler(entryPoint))
-                // @Component로 등록하면 서블릿 필터로도 자동 등록돼 두 번 실행되므로 여기서만 생성
+                // @Component로 등록하면 서블릿 필터로도 자동 등록돼 두 번 실행되므로 여기서만 생성.
+                // CSRF 검사는 CORS 다음(preflight는 CorsFilter가 먼저 응답)
+                .addFilterAfter(new AuthCsrfFilter(resolver), CorsFilter.class)
                 .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider, sessionGenerations),
                         UsernamePasswordAuthenticationFilter.class);
         return http.build();
@@ -65,9 +75,10 @@ public class SecurityConfig {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(corsProperties.allowedOrigins());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE));
-        // 토큰은 Authorization 헤더로 보내므로 쿠키(credentials)는 허용하지 않는다
-        config.setAllowCredentials(false);
+        config.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, AuthCsrfFilter.HEADER));
+        // 리프레시 토큰 쿠키(/api/v1/auth)를 웹과 API가 다른 출처일 때도 주고받을 수 있게.
+        // 허용 출처는 정확한 주소만 (credentials와 함께 * 나 패턴을 쓰면 CSRF 방어가 뚫린다)
+        config.setAllowCredentials(true);
         config.setMaxAge(Duration.ofHours(1));
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

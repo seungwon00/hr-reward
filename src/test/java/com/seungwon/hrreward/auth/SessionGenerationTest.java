@@ -26,6 +26,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -96,9 +97,9 @@ class SessionGenerationTest {
 
     @Test
     void endingAllSessionsRejectsExistingAccessAndRefreshTokensImmediately() throws Exception {
-        String login = login();
-        String accessToken = JsonPath.read(login, "$.accessToken");
-        String refreshToken = JsonPath.read(login, "$.refreshToken");
+        MvcResult login = login();
+        String accessToken = accessOf(login);
+        String refreshToken = AuthRequests.refreshToken(login);
         me(accessToken).andExpect(status().isOk());
 
         endAllSessions();
@@ -106,9 +107,9 @@ class SessionGenerationTest {
         me(accessToken).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("A011"));
         reissue(refreshToken).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("A002"));
         // 새로 로그인하면 새 세대로 정상 사용
-        String again = login();
-        me(JsonPath.read(again, "$.accessToken")).andExpect(status().isOk());
-        reissue(JsonPath.read(again, "$.refreshToken")).andExpect(status().isOk());
+        MvcResult again = login();
+        me(accessOf(again)).andExpect(status().isOk());
+        reissue(AuthRequests.refreshToken(again)).andExpect(status().isOk());
         assertThat(dbGeneration()).isEqualTo(1);
         assertThat(redisTemplate.opsForValue().get("auth:gen:" + userId)).isEqualTo("1");
     }
@@ -116,20 +117,20 @@ class SessionGenerationTest {
     @Test
     void reissuedTokensKeepTheGeneration() throws Exception {
         endAllSessions(); // 세대 1
-        String refreshToken = JsonPath.read(login(), "$.refreshToken");
+        String refreshToken = AuthRequests.refreshToken(login());
 
-        String reissued = reissue(refreshToken).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        MvcResult reissued = reissue(refreshToken).andExpect(status().isOk()).andReturn();
 
-        me(JsonPath.read(reissued, "$.accessToken")).andExpect(status().isOk());
-        String newHash = SecureTokens.sha256(JsonPath.read(reissued, "$.refreshToken"));
-        assertThat(redisTemplate.opsForValue().get("auth:refresh:" + newHash)).isEqualTo(userId + ":1");
+        me(accessOf(reissued)).andExpect(status().isOk());
+        String newHash = SecureTokens.sha256(AuthRequests.refreshToken(reissued));
+        assertThat(redisTemplate.opsForValue().get("auth:refresh:" + newHash)).isEqualTo(userId + ":1:0");
     }
 
     @Test
     void redisResetFallsBackToDatabaseAndDoesNotReviveOldTokens() throws Exception {
-        String oldToken = JsonPath.read(login(), "$.accessToken"); // 세대 0
+        String oldToken = accessOf(login()); // 세대 0
         endAllSessions();
-        String newToken = JsonPath.read(login(), "$.accessToken"); // 세대 1
+        String newToken = accessOf(login()); // 세대 1
 
         flushRedis(); // Redis 초기화: 세대 캐시가 사라짐
 
@@ -147,7 +148,10 @@ class SessionGenerationTest {
                 Duration.ofDays(1));
 
         me(legacyAccess).andExpect(status().isOk());
-        String reissued = reissue(legacyRefresh).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        MvcResult reissued = reissue(legacyRefresh).andExpect(status().isOk()).andReturn();
+        // 예전 값은 "로그인 유지 아님"으로 옮겨 적는다
+        assertThat(redisTemplate.opsForValue().get("auth:refresh:" + SecureTokens.sha256(AuthRequests.refreshToken(reissued))))
+                .isEqualTo(userId + ":0:0");
         String anotherLegacyRefresh = SecureTokens.generate();
         redisTemplate.opsForValue().set("auth:refresh:" + SecureTokens.sha256(anotherLegacyRefresh),
                 String.valueOf(userId), Duration.ofDays(1));
@@ -155,7 +159,7 @@ class SessionGenerationTest {
         endAllSessions();
 
         me(legacyAccess).andExpect(status().isUnauthorized());
-        me(JsonPath.read(reissued, "$.accessToken")).andExpect(status().isUnauthorized());
+        me(accessOf(reissued)).andExpect(status().isUnauthorized());
         // 전체 삭제 목록(사용자 Set)에 없던 옛 토큰이 남아 있어도 세대가 달라 재발급 불가
         reissue(anotherLegacyRefresh).andExpect(status().isUnauthorized());
     }
@@ -195,7 +199,7 @@ class SessionGenerationTest {
 
     @Test
     void rollbackLeavesOnlyTheLogoutEffect() throws Exception {
-        String accessToken = JsonPath.read(login(), "$.accessToken");
+        String accessToken = accessOf(login());
 
         transactionTemplate.executeWithoutResult(status -> {
             sessionService.endAllSessions(userId);
@@ -205,12 +209,12 @@ class SessionGenerationTest {
         // DB는 그대로(0)지만 Redis가 앞서(1) 있어 기존 토큰은 무효 = 로그아웃만 된 상태
         assertThat(dbGeneration()).isZero();
         me(accessToken).andExpect(status().isUnauthorized());
-        me(JsonPath.read(login(), "$.accessToken")).andExpect(status().isOk());
+        me(accessOf(login())).andExpect(status().isOk());
     }
 
     @Test
     void redisFailureRejectsAuthenticatedRequestsWith503() throws Exception {
-        String accessToken = JsonPath.read(login(), "$.accessToken");
+        String accessToken = accessOf(login());
         doThrow(new RedisConnectionFailureException("down (test)")).when(generationRepository).find(anyLong());
 
         me(accessToken)
@@ -223,7 +227,7 @@ class SessionGenerationTest {
 
     @Test
     void deletedUserTokenIsRejected() throws Exception {
-        String accessToken = JsonPath.read(login(), "$.accessToken");
+        String accessToken = accessOf(login());
         userRepository.deleteAll();
         flushRedis();
 
@@ -250,10 +254,12 @@ class SessionGenerationTest {
                 .compact();
     }
 
-    private String login() throws Exception {
-        return postJson("/api/v1/auth/login", "{\"email\":\"" + EMAIL + "\",\"password\":\"" + PASSWORD + "\"}")
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
+    private MvcResult login() throws Exception {
+        return mockMvc.perform(AuthRequests.login(EMAIL, PASSWORD)).andExpect(status().isOk()).andReturn();
+    }
+
+    private static String accessOf(MvcResult result) throws Exception {
+        return JsonPath.read(result.getResponse().getContentAsString(), "$.accessToken");
     }
 
     private ResultActions me(String accessToken) throws Exception {
@@ -261,7 +267,7 @@ class SessionGenerationTest {
     }
 
     private ResultActions reissue(String refreshToken) throws Exception {
-        return postJson("/api/v1/auth/reissue", "{\"refreshToken\":\"" + refreshToken + "\"}");
+        return mockMvc.perform(AuthRequests.reissue(refreshToken));
     }
 
     private ResultActions postJson(String url, String body) throws Exception {

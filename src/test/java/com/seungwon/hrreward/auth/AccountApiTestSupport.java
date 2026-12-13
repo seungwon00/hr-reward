@@ -105,7 +105,7 @@ public abstract class AccountApiTestSupport {
     }
 
     protected String accessToken(String email) throws Exception {
-        String body = postJson("/api/v1/auth/login", "{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}")
+        String body = mockMvc.perform(AuthRequests.login(email, PASSWORD))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.read(body, "$.accessToken");

@@ -21,6 +21,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.concurrent.CountDownLatch;
@@ -94,7 +95,7 @@ class SessionRaceTest {
 
     @Test
     void tokensReissuedWhilePasswordChangesDoNotSurvive() throws Exception {
-        String refreshToken = JsonPath.read(login().andReturn().getResponse().getContentAsString(), "$.refreshToken");
+        String refreshToken = AuthRequests.refreshToken(login().andReturn());
         postJson("/api/v1/auth/password-reset/request", "{\"email\":\"" + EMAIL + "\"}").andExpect(status().isAccepted());
         String resetToken = emailSender.lastResetToken(EMAIL);
 
@@ -109,10 +110,9 @@ class SessionRaceTest {
             return invocation.callRealMethod();
         }).when(jwtTokenProvider).createAccessToken(anyLong(), anyLong());
 
-        String reissued;
+        MvcResult reissued;
         try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
-            Future<String> reissue = executor.submit(() ->
-                    reissue(refreshToken).andReturn().getResponse().getContentAsString());
+            Future<MvcResult> reissue = executor.submit(() -> reissue(refreshToken).andReturn());
             assertThat(paused.await(10, TimeUnit.SECONDS)).isTrue();
 
             // 재발급이 멈춰 있는 사이 비밀번호 변경 (전체 로그아웃)
@@ -124,10 +124,11 @@ class SessionRaceTest {
         }
 
         // 재발급 자체가 거부됐거나, 받은 토큰이 있어도 둘 다 쓸 수 없어야 한다
-        if (reissued.contains("refreshToken")) {
-            reissue(JsonPath.read(reissued, "$.refreshToken")).andExpect(status().isUnauthorized());
+        if (reissued.getResponse().getStatus() == 200) {
+            reissue(AuthRequests.refreshToken(reissued)).andExpect(status().isUnauthorized());
             mockMvc.perform(get("/api/v1/users/me")
-                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + JsonPath.read(reissued, "$.accessToken")))
+                            .header(HttpHeaders.AUTHORIZATION,
+                                    "Bearer " + JsonPath.read(reissued.getResponse().getContentAsString(), "$.accessToken")))
                     .andExpect(status().isUnauthorized());
         }
     }
@@ -138,7 +139,7 @@ class SessionRaceTest {
      */
     @Test
     void passwordChangeJustBeforeRotationRejectsTheReissue() throws Exception {
-        String refreshToken = JsonPath.read(login().andReturn().getResponse().getContentAsString(), "$.refreshToken");
+        String refreshToken = AuthRequests.refreshToken(login().andReturn());
         postJson("/api/v1/auth/password-reset/request", "{\"email\":\"" + EMAIL + "\"}").andExpect(status().isAccepted());
         String resetToken = emailSender.lastResetToken(EMAIL);
 
@@ -148,7 +149,7 @@ class SessionRaceTest {
             paused.countDown();
             assertThat(resume.await(10, TimeUnit.SECONDS)).isTrue();
             return invocation.callRealMethod();
-        }).when(refreshTokenRepository).rotate(any(), any(), any());
+        }).when(refreshTokenRepository).rotate(any(), any(), any(), any());
 
         int reissueStatus;
         try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
@@ -167,12 +168,11 @@ class SessionRaceTest {
     }
 
     private ResultActions login() throws Exception {
-        return postJson("/api/v1/auth/login", "{\"email\":\"" + EMAIL + "\",\"password\":\"" + PASSWORD + "\"}")
-                .andExpect(status().isOk());
+        return mockMvc.perform(AuthRequests.login(EMAIL, PASSWORD)).andExpect(status().isOk());
     }
 
     private ResultActions reissue(String refreshToken) throws Exception {
-        return postJson("/api/v1/auth/reissue", "{\"refreshToken\":\"" + refreshToken + "\"}");
+        return mockMvc.perform(AuthRequests.reissue(refreshToken));
     }
 
     private ResultActions postJson(String url, String body) throws Exception {

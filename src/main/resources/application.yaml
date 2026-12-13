@@ -37,9 +37,17 @@ jwt:
   # Base64 인코딩된 HMAC 키 (디코딩 후 32바이트 이상). 기본값 없음: 미설정 시 기동 실패
   secret: ${JWT_SECRET}
   access-token-validity: 30m
+  # "로그인 유지" 리프레시 토큰 (쿠키 Max-Age와 서버 TTL). 재발급마다 다시 연장
   refresh-token-validity: 14d
+  # "로그인 유지"가 아닌 토큰(세션 쿠키)의 서버 TTL. 탭 복원으로 세션 쿠키가 되살아나도 이만큼 안 쓰면 끝난다
+  session-refresh-token-validity: 1d
 
 app:
+  auth:
+    refresh-cookie:
+      # 리프레시 토큰 쿠키의 Secure 속성. http://localhost는 Chrome·Firefox에서 Secure여도 동작한다.
+      # 휴대폰으로 LAN IP(http://192.168.x.x)에 접속해 볼 때만 false로. 운영에서는 끄지 않는다
+      secure: ${REFRESH_COOKIE_SECURE:true}
   mail:
     from: ${MAIL_FROM:HR Reward <no-reply@hr-reward.local>}
     # 메일 속 링크의 웹 주소

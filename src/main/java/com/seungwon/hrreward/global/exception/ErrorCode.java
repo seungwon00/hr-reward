@@ -37,6 +37,7 @@ public enum ErrorCode {
     TERMS_AGREEMENT_REQUIRED(HttpStatus.BAD_REQUEST, "A009", "필수 약관에 동의해 주세요."),
     TERMS_VERSION_OUTDATED(HttpStatus.CONFLICT, "A010", "약관이 변경되었습니다. 새 약관을 확인하고 다시 동의해 주세요."),
     SESSION_EXPIRED(HttpStatus.UNAUTHORIZED, "A011", "로그인 세션이 종료되었습니다. 다시 로그인해 주세요."),
+    CSRF_HEADER_MISSING(HttpStatus.FORBIDDEN, "A012", "허용되지 않은 요청입니다."),
 
     // Store
     STORE_ALREADY_CLOSED(HttpStatus.CONFLICT, "S001", "이미 폐업 처리된 매장입니다."),

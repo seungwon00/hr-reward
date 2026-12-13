@@ -26,3 +26,13 @@ commits = [
   "28a70e7fd91bc58657e9beb71b051a04ddab7193",
   "6db92ca5ff752e59ab29e9eb33d393c8b86fcdcf",
 ]
+
+# 쿠키 속성 오탐: 테스트의 "Path=/api/v1/auth", "Max-Age=1209600" 에서 generic-api-key가 "auth"를 키 이름으로,
+# 다음 문자열을 값으로 잡는다 (AuthControllerTest, 5ac5b06). Max-Age는 초 단위 숫자라 비밀값일 수 없으므로
+# 값 전체가 "Max-Age=숫자"인 경우만 허용한다
+[[allowlists]]
+description = "cookie Max-Age attribute (seconds), not a secret"
+regexTarget = "secret"
+regexes = [
+  '''^Max-Age=\d+$''',
+]

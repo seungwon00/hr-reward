@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  # 비밀값 유출 검사. 전체 히스토리를 검사하고, 예외는 .gitleaks.toml (값은 로그에 가려서 출력)
+  # 비밀값 유출 검사. 전체 히스토리를 검사하고, 예외는 .gitleaks.toml (검출 위치는 --verbose로 출력, 값은 --redact로 가림)
   secret-scan:
     runs-on: ubuntu-latest
     steps:
@@ -24,7 +24,7 @@ jobs:
           docker run --rm -v "$GITHUB_WORKSPACE:/repo"
           -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*'
           ghcr.io/gitleaks/gitleaks:v8.30.1
-          git /repo --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1
+          git /repo --config /repo/.gitleaks.toml --redact --verbose --no-banner --exit-code 1
 
   test:
     runs-on: ubuntu-latest

@@ -1,6 +1,7 @@
 package com.seungwon.hrreward.auth.controller;
 
 import com.seungwon.hrreward.TestcontainersConfiguration;
+import com.seungwon.hrreward.auth.AuthRequests;
 import com.seungwon.hrreward.global.auth.SecureTokens;
 import com.seungwon.hrreward.user.domain.User;
 import com.seungwon.hrreward.user.repository.UserRepository;
@@ -158,7 +159,7 @@ class LoginRateLimitTest {
     }
 
     private ResultActions login(String email, String password, String ip) throws Exception {
-        return mockMvc.perform(post("/api/v1/auth/login")
+        return mockMvc.perform(AuthRequests.withCsrfHeader(post("/api/v1/auth/login"))
                 .with(request -> {
                     request.setRemoteAddr(ip);
                     return request;
