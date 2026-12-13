@@ -63,6 +63,14 @@ public enum ErrorCode {
     SCHEDULE_OVERLAP(HttpStatus.CONFLICT, "W003", "같은 직원의 다른 근무와 시간이 겹칩니다."),
     SCHEDULE_INVALID_BREAK(HttpStatus.BAD_REQUEST, "W004", "휴게시간은 0분 이상, 근무 시간보다 짧아야 합니다."),
     SCHEDULE_HAS_ATTENDANCE(HttpStatus.CONFLICT, "W005", "출근 기록이 있는 근무는 수정하거나 삭제할 수 없습니다."),
+    SWAP_NOT_FOUND(HttpStatus.NOT_FOUND, "W006", "대타 요청을 찾을 수 없습니다."),
+    SWAP_ALREADY_OPEN(HttpStatus.CONFLICT, "W007", "이미 대타를 구하고 있는 근무입니다."),
+    SWAP_NOT_OPEN(HttpStatus.CONFLICT, "W008", "이미 처리된 대타 요청입니다."),
+    SWAP_SHIFT_STARTED(HttpStatus.CONFLICT, "W009", "이미 시작한 근무입니다."),
+    SWAP_OWN_SHIFT(HttpStatus.CONFLICT, "W010", "본인 근무는 받을 수 없습니다."),
+    SWAP_NOT_TAKEN(HttpStatus.CONFLICT, "W011", "현재 확정된 대타만 되돌릴 수 있습니다."),
+    SWAP_CANCEL_FORBIDDEN(HttpStatus.FORBIDDEN, "W012", "요청한 사람이나 관리자만 취소할 수 있습니다."),
+    SCHEDULE_CHANGED(HttpStatus.CONFLICT, "W013", "일정이 방금 바뀌었습니다. 새로고침 후 다시 시도해 주세요."),
 
     // Attendance
     ALREADY_CLOCKED_IN(HttpStatus.CONFLICT, "T001", "이미 출근한 상태입니다. 먼저 퇴근해 주세요."),
