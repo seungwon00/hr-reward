@@ -54,6 +54,9 @@ public class RewardRule extends BaseTimeEntity {
     @Column(name = "min_work_minutes")
     private Integer minWorkMinutes;
 
+    @Column(name = "min_cover_count")
+    private Integer minCoverCount;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "coupon_template_id", nullable = false)
     private CouponTemplate couponTemplate;
@@ -95,12 +98,13 @@ public class RewardRule extends BaseTimeEntity {
         this.name = name.strip();
         this.minScheduleCount = condition.minScheduleCount();
         this.minWorkMinutes = condition.minWorkMinutes();
+        this.minCoverCount = condition.minCoverCount();
         this.couponTemplate = couponTemplate;
         this.quantity = quantity;
     }
 
     public RewardCondition condition() {
-        return new RewardCondition(type, minScheduleCount, minWorkMinutes);
+        return new RewardCondition(type, minScheduleCount, minWorkMinutes, minCoverCount);
     }
 
     public void activate() {

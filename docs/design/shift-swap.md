@@ -1,7 +1,7 @@
 # 대타 구하기 설계안
 
 - 브랜치: `feat/shift-swap` (main 최신에서)
-- 상태: 설계 확정 (11장 모두 추천안). PR 1a 구현 중
+- 상태: 설계 확정 (11장 모두 추천안). PR 1a 머지(#49), PR 1b 구현 중
 - 검토 후 수정: FK `ON DELETE SET NULL` 제거(2장), 받기·취소 시 만료는 저장 없이 `W009`(4장), `W008` 문구, 마감 일괄 만료 근거(4장), PR 3개로 나눔(12장)
 - 목표: 같은 매장 안에서 "이 근무 대신 나갈 사람?"을 올리고, 먼저 누른 사람이 바로 가져간다
 - 범위 밖: 외부 구인, 다른 매장 직원, 푸시 알림, 근무 교환(맞바꾸기)
@@ -89,11 +89,19 @@
 - `swap_taken_count INT NOT NULL DEFAULT 0`: 받은 건수
 - `swap_covered_count INT NOT NULL DEFAULT 0`: 받은 대타 중 퇴근까지 마친(COMPLETED) 건수 → 보상 계산
 - 스냅샷 행 생성 조건을 "근무 항목 1건 이상 **또는 대타 건수 1 이상**"으로 넓힘 (근무를 다 넘긴 직원도 보낸 횟수가 보이게)
+- CHECK `ck_attendance_closing_summaries_swaps`: 셋 다 0 이상, `swap_covered_count <= swap_taken_count`
+- 세는 기준 (PR 1b에서 확정, `AttendanceClosingService.tally`):
+  - 대상: 그 기간에 귀속된 일정(일정 시작일)의 `TAKEN` 요청. `REVERTED`·`EXPIRED`·`CANCELLED`는 세지 않음
+  - 삭제된 일정의 요청(`schedule_id` NULL)은 근무 항목이 없어 세지 않음 (내역에는 보임)
+  - 받은 사람이 다시 넘긴 연쇄(A→B→C)는 요청마다 셈: A 보냄 1, B 받음 1·보냄 1, C 받음 1
+  - 완료는 **일정당 1회**, 그 일정의 지금 담당자가 그 일정의 `TAKEN` 요청을 받은 사람이고 근무가 `COMPLETED`일 때. 처음 원래 담당자가 되받아 마친 경우(A→B→A)는 자기 근무라 세지 않음
+  - 누적 진행(`getMyProgress`)도 같은 계산
 
 ### `reward_rules` (종류 추가)
 - `type`에 `SHIFT_COVER`("대타 N회"), 컬럼 `min_cover_count INT NULL` (1~31)
 - CHECK 두 개 교체: `SHIFT_COVER`면 `min_cover_count` 만 NOT NULL
 - `reward_candidates`에도 `min_cover_count` 스냅샷 컬럼 추가 (기존 min 값 복사 방식과 같게)
+- 기존 마감 행은 V13 적용 시 대타 건수 0 (`V13MigrationTest`: V12까지 올린 DB에 마감 행을 넣고 V13 적용)
 
 ## 3. 상태 흐름
 

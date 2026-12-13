@@ -10,6 +10,7 @@ import java.util.Set;
 /**
  * 직원 한 명의 기간 근태 집계. 마감 미리보기와 스냅샷이 같은 계산을 쓴다.
  * 미퇴근은 실근무 0분으로 보고 횟수만 센다. 지각은 미퇴근이어도 센다 (출근 시각으로 판정되므로).
+ * 대타 건수(보냄·받음·완료)는 근무 항목만으로는 알 수 없어 {@link #withSwaps}로 붙인다
  */
 public record AttendanceTally(
         int scheduleCount,
@@ -19,8 +20,21 @@ public record AttendanceTally(
         int earlyLeaveCount,
         int absentCount,
         int missingClockOutCount,
-        int unscheduledCount
+        int unscheduledCount,
+        int swapSentCount,
+        int swapTakenCount,
+        int swapCoveredCount
 ) {
+
+    /** 대타 건수 (기간에 귀속된 일정의 확정 대타 기준) */
+    public record Swaps(int sent, int taken, int covered) {
+        public static final Swaps NONE = new Swaps(0, 0, 0);
+    }
+
+    public AttendanceTally withSwaps(Swaps swaps) {
+        return new AttendanceTally(scheduleCount, workDayCount, workMinutes, lateCount, earlyLeaveCount, absentCount,
+                missingClockOutCount, unscheduledCount, swaps.sent(), swaps.taken(), swaps.covered());
+    }
 
     /**
      * 근무 항목 1건 (일정 1건 또는 일정 외 출근 1건).
@@ -65,6 +79,6 @@ public record AttendanceTally(
             }
         }
         return new AttendanceTally(scheduleCount, workDays.size(), Math.toIntExact(workMinutes), late, earlyLeave,
-                absent, missing, unscheduled);
+                absent, missing, unscheduled, 0, 0, 0);
     }
 }

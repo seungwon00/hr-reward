@@ -3,6 +3,7 @@ package com.seungwon.hrreward.closing.dto.response;
 import com.seungwon.hrreward.attendance.dto.response.CorrectedRecordResponse;
 import com.seungwon.hrreward.attendance.dto.response.WorkItemResponse;
 import com.seungwon.hrreward.closing.service.ClosingRewardChecker;
+import com.seungwon.hrreward.shiftswap.dto.response.SwapResponse;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -17,6 +18,7 @@ import java.util.List;
  * - rewards: 마감된 달의 보상 후보 수 (그 외 null)
  * - corrections: 수정된 기록(원본·반영 시각, 사유, 한 사람). 마감 전 달만, CLOSED면 비어 있다
  * - pendingCorrectionCount: 원래 귀속일이나 새 귀속일이 이 달인 승인 대기 요청 수. 1 이상이면 마감할 수 없다
+ * - swaps: 근무 시작일이 이 달인 확정(TAKEN)·되돌린(REVERTED) 대타 내역, 근무 시작순
  */
 public record ClosingMonthResponse(
         YearMonth yearMonth,
@@ -31,7 +33,8 @@ public record ClosingMonthResponse(
         boolean cancelable,
         ClosingRewardChecker.RewardCounts rewards,
         List<CorrectedRecordResponse> corrections,
-        long pendingCorrectionCount
+        long pendingCorrectionCount,
+        List<SwapResponse> swaps
 ) {
 
     public enum Status {

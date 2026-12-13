@@ -11,6 +11,7 @@ import com.seungwon.hrreward.shiftswap.dto.response.OpenSwapResponse;
 import com.seungwon.hrreward.shiftswap.dto.response.OpenSwapResponse.BlockReason;
 import com.seungwon.hrreward.shiftswap.dto.response.SwapResponse;
 import com.seungwon.hrreward.shiftswap.dto.response.TakePreviewResponse;
+import com.seungwon.hrreward.shiftswap.dto.response.TakenSwapResponse;
 import com.seungwon.hrreward.shiftswap.repository.ShiftSwapRequestRepository;
 import com.seungwon.hrreward.shiftswap.repository.ShiftSwapRequestRepository.LockKeys;
 import com.seungwon.hrreward.store.domain.StoreMember;
@@ -30,6 +31,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -199,6 +201,32 @@ public class ShiftSwapService {
     public List<SwapResponse> getStoreHistory(Long storeId, LocalDate from, LocalDate to) {
         validatePeriod(from, to);
         return history(storeId, null, null, from, to);
+    }
+
+    /** 마감 집계용: 일정들의 확정(TAKEN) 대타, 오래된 것부터 */
+    public List<TakenSwapResponse> findTaken(Collection<Long> scheduleIds) {
+        if (scheduleIds.isEmpty()) {
+            return List.of();
+        }
+        return requestRepository.findTaken(scheduleIds);
+    }
+
+    /** 마감 화면: 근무 시작일이 기간 안인 확정·되돌린 대타 내역 (일정이 삭제된 것도 스냅샷 시간으로) */
+    public List<SwapResponse> getTakenOrReverted(Long storeId, LocalDate from, LocalDate to) {
+        return history(storeId, null, null, from, to).stream()
+                .filter(s -> s.status() == ShiftSwapStatus.TAKEN || s.status() == ShiftSwapStatus.REVERTED)
+                .toList();
+    }
+
+    /**
+     * 마감 때 그 기간의 열린 요청을 EXPIRED로 확정한다 (마감 트랜잭션 안, 매장 배타 락이라 대타 쓰기와 겹치지 않는다).
+     * 끝난 달만 마감되므로 그 기간 요청은 모두 시작이 지났다. shift_start_at <= now 조건은 규칙이 바뀌어도
+     * 시작 전 요청을 만료시키지 않기 위한 안전장치
+     */
+    @Transactional
+    public int expireOpen(Long storeId, LocalDate from, LocalDate to) {
+        return requestRepository.expireOpen(storeId, from.atStartOfDay(), to.plusDays(1).atStartOfDay(),
+                LocalDateTime.now(clock));
     }
 
     private List<SwapResponse> history(Long storeId, Long memberId, Long userId, LocalDate from, LocalDate to) {

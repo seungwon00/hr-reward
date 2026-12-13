@@ -6,7 +6,6 @@ import com.seungwon.hrreward.global.exception.BusinessException;
 import com.seungwon.hrreward.global.exception.ErrorCode;
 import com.seungwon.hrreward.reward.domain.RewardCondition;
 import com.seungwon.hrreward.reward.domain.RewardRule;
-import com.seungwon.hrreward.reward.domain.RewardRuleType;
 import com.seungwon.hrreward.reward.dto.request.RewardRuleRequest;
 import com.seungwon.hrreward.reward.dto.response.RewardRuleResponse;
 import com.seungwon.hrreward.reward.repository.RewardRuleRepository;
@@ -73,9 +72,11 @@ public class RewardRuleService {
 
     // 유형에 맞는 조건만 쓴다. 누적 근무는 시간 단위로 받아 분으로 저장
     private static RewardCondition condition(RewardRuleRequest request) {
-        return request.type() == RewardRuleType.PERFECT_ATTENDANCE
-                ? new RewardCondition(request.type(), request.minScheduleCount(), null)
-                : new RewardCondition(request.type(), null,
-                request.minWorkHours() != null ? request.minWorkHours() * 60 : null);
+        return switch (request.type()) {
+            case PERFECT_ATTENDANCE -> new RewardCondition(request.type(), request.minScheduleCount(), null, null);
+            case WORK_HOURS -> new RewardCondition(request.type(), null,
+                    request.minWorkHours() != null ? request.minWorkHours() * 60 : null, null);
+            case SHIFT_COVER -> new RewardCondition(request.type(), null, null, request.minCoverCount());
+        };
     }
 }

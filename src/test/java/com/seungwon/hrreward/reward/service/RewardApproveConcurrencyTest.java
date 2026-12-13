@@ -59,7 +59,7 @@ class RewardApproveConcurrencyTest extends AttendanceApiTestSupport {
         Long templateId = templateService.create(storeId, owner, new CouponTemplateRequest("음료 1잔 무료", null, 7))
                 .templateId();
         ruleService.create(storeId, owner, new RewardRuleRequest(RewardRuleType.PERFECT_ATTENDANCE, "개근 보상",
-                1, null, templateId, 2));
+                1, null, null, templateId, 2));
         now("2030-02-01T07:00:00");
         closingService.close(storeId, owner, JANUARY);
 

@@ -17,13 +17,17 @@ public record MemberSummaryResponse(
         int earlyLeaveCount,
         int absentCount,
         int missingClockOutCount,
-        int unscheduledCount
+        int unscheduledCount,
+        int swapSentCount,
+        int swapTakenCount,
+        int swapCoveredCount
 ) {
 
     public static MemberSummaryResponse of(StoreMember member, StoreMemberStatus status, AttendanceTally tally) {
         return new MemberSummaryResponse(member.getId(), member.getUser().getName(), status,
                 tally.scheduleCount(), tally.workDayCount(), tally.workMinutes(), tally.lateCount(),
-                tally.earlyLeaveCount(), tally.absentCount(), tally.missingClockOutCount(), tally.unscheduledCount());
+                tally.earlyLeaveCount(), tally.absentCount(), tally.missingClockOutCount(), tally.unscheduledCount(),
+                tally.swapSentCount(), tally.swapTakenCount(), tally.swapCoveredCount());
     }
 
     public static MemberSummaryResponse preview(StoreMember member, AttendanceTally tally) {
