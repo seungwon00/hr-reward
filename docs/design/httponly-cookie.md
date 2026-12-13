@@ -153,10 +153,10 @@
 - `api/client.ts`: `credentials: 'include'`, 인증 API에 `X-Requested-With`, `reissue()` 본문 없음 + `navigator.locks`, 401 재시도 조건을 "세션 표시 있음"으로
 - `api/auth.ts`: `login`이 `rememberMe`를 서버로 보냄, `logout` 단순화, `logoutAll`, `bootstrapSession()`(옛 키 정리 → 표시가 있으면 조용한 재발급, 401이면 표시 삭제), `isLoggedIn()` = 메모리 액세스 토큰 있음
 - `api/authChannel.ts`(신규): BroadcastChannel 송수신
-- `main.tsx`: 렌더 전에 `await bootstrapSession()` (한 번, 짧은 로딩)
+- `main.tsx` + `lib/startApp.ts`(신규): 렌더 전에 `bootstrapSession()`. `'unavailable'`이면 `components/ui/server-unavailable.tsx`(신규) 안내 화면, 다시 시도 성공 시 앱. 다른 탭의 로그인·로그아웃 알림을 받으면 새로고침
 - `lib/currentUser.ts:69`: `getRefreshToken()` → `isLoggedIn()`
 - `components/ui/app-shell.tsx`: "모든 기기에서 로그아웃" 메뉴
-- `api/errorMessage.ts`: `A012`
+- `api/errorMessage.ts`: 변경 없음 (웹은 CSRF 헤더를 항상 붙이므로 `A012`가 화면에 나올 일이 없음)
 - `pages/ResetPasswordPage.tsx`: `tokenStore.clear()` 의미 유지 확인
 - 테스트: `api/client.test.ts`, `api/tokenStore.test.ts` 갱신, `api/auth.test.ts`(부트스트랩)
 - `web/README.md`: 로컬 쿠키 메모(LAN IP·Safari)
@@ -170,7 +170,7 @@
 | 503 (`C009`, Redis 장애) · 네트워크 오류 · 그 밖의 5xx | **유지** | **판단 보류** (`'unavailable'`) | 앱 대신 "서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요" + 다시 시도 버튼 (다시 시도 = `bootstrapSession` 재실행) |
 | 표시 없음 | - | 로그아웃 | 네트워크 호출 없이 렌더 |
 
-- `bootstrapSession()`은 `'authenticated' | 'anonymous' | 'unavailable'`을 반환, `main.tsx`가 `'unavailable'`이면 `BootstrapErrorScreen`을 렌더
+- `bootstrapSession()`은 `'authenticated' | 'anonymous' | 'unavailable'`을 반환, `main.tsx`(`startApp`)가 `'unavailable'`이면 `ServerUnavailableScreen`을 렌더
 - 평소 401 재발급(`client.ts reissue()`)도 같은 규칙: 401일 때만 표시·메모리 토큰 삭제 (현행 동작 유지)
 
 **"세션 있음" 표시를 두는 이유**: HttpOnly 쿠키는 JS가 존재 여부도 모름. 표시 없이 매번 재발급을 시도하면 비로그인 방문자도 시작할 때마다 401이 남. 표시는 다른 출처 배포에서도 동작(쿠키 표시와 달리). 로그인 유지가 아닌데 브라우저를 닫은 경우엔 표시만 남아 한 번 401 후 지워짐 → 허용

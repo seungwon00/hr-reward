@@ -18,6 +18,17 @@ VITE_API_BASE_URL=http://localhost:8080
 
 배포 빌드에서는 `VITE_API_BASE_URL`이 꼭 있어야 한다 (비어 있으면 요청 시 오류).
 
+## 로그인 토큰 (HttpOnly 쿠키)
+
+리프레시 토큰은 서버가 `hr_rt` HttpOnly 쿠키(`Secure`, `SameSite=Strict`, `Path=/api/v1/auth`)로 주고받는다.
+웹은 액세스 토큰을 메모리에만 두고, 새로고침하면 시작할 때 쿠키로 조용히 재발급한다 (`src/main.tsx`).
+자세한 내용은 `docs/design/httponly-cookie.md`.
+
+- Chrome·Edge·Firefox는 `http://localhost`를 안전한 출처로 봐서 `Secure` 쿠키가 로컬에서도 동작한다
+- 휴대폰으로 LAN IP(`http://192.168.x.x:5173`)에 접속하거나 Safari에서 로그인이 유지되지 않으면,
+  백엔드를 `REFRESH_COOKIE_SECURE=false`로 실행한다 (운영에서는 끄지 않는다)
+- `vite.config.ts`의 프록시는 `/api` 경로를 바꾸지 않고 넘겨야 한다 (쿠키 Path와 맞아야 함)
+
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
 Currently, two official plugins are available:

@@ -1,31 +1,31 @@
-// Access Token은 메모리(XSS로 저장소를 읽어도 노출되지 않도록)에 둔다.
-// Refresh Token은 "로그인 유지"면 localStorage(브라우저를 닫아도 유지), 아니면 sessionStorage(탭을 닫으면 삭제)에 둔다.
-// TODO: Refresh Token을 HttpOnly 쿠키로 전환
+// Access Token은 메모리에만 둔다 (저장소에 남기지 않는다). 새로고침하면 사라지고, 시작할 때 쿠키로 조용히 재발급한다.
+// Refresh Token은 서버가 HttpOnly 쿠키로 주고받아 자바스크립트로 읽을 수 없다 (이슈 #13, docs/design/httponly-cookie.md).
+// localStorage에는 "세션 있음" 표시만 둔다 (비밀 아님): HttpOnly 쿠키는 있는지조차 알 수 없어서,
+// 시작할 때 재발급을 시도할지 이 표시로 정한다 (로그인한 적 없는 방문자에게 매번 401이 나지 않게)
 
-const REFRESH_TOKEN_KEY = 'hr-reward.refreshToken';
+const SESSION_HINT_KEY = 'hr-reward.hasSession';
+// 쿠키 전환 전에 Refresh Token을 저장하던 키. 남아 있으면 시작할 때 지운다
+const LEGACY_REFRESH_TOKEN_KEY = 'hr-reward.refreshToken';
 
 let accessToken: string | null = null;
 
 export const tokenStore = {
   getAccessToken: () => accessToken,
 
-  getRefreshToken: () =>
-    sessionStorage.getItem(REFRESH_TOKEN_KEY) ?? localStorage.getItem(REFRESH_TOKEN_KEY),
+  hasSession: () => localStorage.getItem(SESSION_HINT_KEY) !== null,
 
-  /**
-   * @param persist true면 localStorage, false면 sessionStorage.
-   *   생략하면(재발급) 기존 Refresh Token이 있던 저장소를 그대로 쓴다.
-   */
-  save(tokens: { accessToken: string; refreshToken: string }, persist?: boolean) {
-    const useLocal = persist ?? localStorage.getItem(REFRESH_TOKEN_KEY) !== null;
-    accessToken = tokens.accessToken;
-    (useLocal ? sessionStorage : localStorage).removeItem(REFRESH_TOKEN_KEY);
-    (useLocal ? localStorage : sessionStorage).setItem(REFRESH_TOKEN_KEY, tokens.refreshToken);
+  save(token: string) {
+    accessToken = token;
+    localStorage.setItem(SESSION_HINT_KEY, '1');
   },
 
   clear() {
     accessToken = null;
-    localStorage.removeItem(REFRESH_TOKEN_KEY);
-    sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+    localStorage.removeItem(SESSION_HINT_KEY);
+  },
+
+  removeLegacyTokens() {
+    localStorage.removeItem(LEGACY_REFRESH_TOKEN_KEY);
+    sessionStorage.removeItem(LEGACY_REFRESH_TOKEN_KEY);
   },
 };

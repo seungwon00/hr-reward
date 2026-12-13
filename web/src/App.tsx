@@ -19,7 +19,7 @@ import TermsPage from '@/pages/TermsPage';
 import VerifyEmailPage from '@/pages/VerifyEmailPage';
 import WorkPage from '@/pages/WorkPage';
 
-// Refresh Token이 있으면 로그인 상태로 본다. Access Token은 새로고침 시 사라지지만 첫 API 401에서 재발급된다.
+// 시작할 때(main.tsx) 쿠키로 재발급해 Access Token이 메모리에 있으면 로그인 상태로 본다.
 // 로그인이 안 돼 있으면 로그인 후 지금 주소로 돌아오게 ?next=를 붙인다
 function RequireAuth({ children }: { children: ReactNode }) {
   const location = useLocation();

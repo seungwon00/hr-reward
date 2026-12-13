@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { ChevronDown, LogOut, Store, UserRound } from 'lucide-react';
+import { ChevronDown, LogOut, MonitorSmartphone, Store, UserRound } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
-import { logout } from '@/api/auth';
+import { logout, logoutAll } from '@/api/auth';
+import { toErrorView } from '@/api/errorMessage';
 import type { MemberStatus, StoreRole } from '@/api/store';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { EmailVerificationBanner } from '@/components/ui/email-verification';
@@ -29,6 +30,18 @@ export function AppShell({ title, description, wide = false, children }: {
     navigate('/login', { replace: true });
   };
 
+  const handleLogoutAll = async () => {
+    if (!window.confirm('이 계정으로 로그인한 모든 기기(이 기기 포함)에서 로그아웃할까요?')) return;
+    setLoggingOut(true);
+    try {
+      await logoutAll();
+      navigate('/login', { replace: true });
+    } catch (error) {
+      setLoggingOut(false);
+      window.alert(toErrorView(error).message);
+    }
+  };
+
   return (
     <div className="min-h-[100dvh] font-geist">
       <header className="border-b border-border">
@@ -40,7 +53,7 @@ export function AppShell({ title, description, wide = false, children }: {
             HR Reward
           </Link>
           <div className="flex items-center gap-2">
-            <UserMenu onLogout={handleLogout} loggingOut={loggingOut} />
+            <UserMenu onLogout={handleLogout} onLogoutAll={handleLogoutAll} loggingOut={loggingOut} />
             <button type="button" onClick={handleLogout} disabled={loggingOut} className={`${buttonStyles.secondary} flex items-center gap-2`}>
               <LogOut className="h-4 w-4" />
               {loggingOut ? '로그아웃 중...' : '로그아웃'}
@@ -61,7 +74,11 @@ export function AppShell({ title, description, wide = false, children }: {
 }
 
 // "이름 님" 버튼과 이름·이메일·로그아웃 메뉴. 사용자 정보를 불러오기 전에는 그리지 않는다
-function UserMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOut: boolean }) {
+function UserMenu({ onLogout, onLogoutAll, loggingOut }: {
+  onLogout: () => void;
+  onLogoutAll: () => void;
+  loggingOut: boolean;
+}) {
   const me = useCurrentUser();
   if (!me) return null;
   return (
@@ -85,6 +102,10 @@ function UserMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOut: 
           <DropdownMenu.Item disabled={loggingOut} onSelect={onLogout}
             className="flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm outline-none data-[highlighted]:bg-foreground/5 data-[disabled]:opacity-60">
             <LogOut className="h-4 w-4" /> 로그아웃
+          </DropdownMenu.Item>
+          <DropdownMenu.Item disabled={loggingOut} onSelect={onLogoutAll}
+            className="flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm text-destructive outline-none data-[highlighted]:bg-destructive/10 data-[disabled]:opacity-60">
+            <MonitorSmartphone className="h-4 w-4" /> 모든 기기에서 로그아웃
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
