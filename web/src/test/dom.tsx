@@ -50,4 +50,13 @@ export async function click(el: Element) {
   await act(async () => { (el as HTMLElement).click(); });
 }
 
+/** 입력칸에 글자를 넣는다 (React가 바뀐 값을 알아채도록 기본 setter + input 이벤트) */
+export async function type(el: HTMLTextAreaElement | HTMLInputElement, text: string) {
+  const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')!.set!;
+  await act(async () => {
+    setter.call(el, text);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
 export { textOf };
