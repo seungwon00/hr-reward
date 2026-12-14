@@ -1,6 +1,6 @@
 import { apiRequest } from '@/api/client';
 
-export type RewardRuleType = 'PERFECT_ATTENDANCE' | 'WORK_HOURS';
+export type RewardRuleType = 'PERFECT_ATTENDANCE' | 'WORK_HOURS' | 'SHIFT_COVER';
 
 /** 월 보상 규칙. 바꾼 내용은 다음 마감부터 반영된다 */
 export interface RewardRule {
@@ -11,6 +11,8 @@ export interface RewardRule {
   minScheduleCount: number | null;
   /** 누적 근무: N시간 이상 */
   minWorkHours: number | null;
+  /** 대타 N회: 받은 대타 근무를 퇴근까지 마친 횟수 N회 이상 */
+  minCoverCount: number | null;
   couponTemplateId: number;
   couponName: string;
   quantity: number;
@@ -24,6 +26,7 @@ export interface RewardRuleInput {
   name: string;
   minScheduleCount?: number;
   minWorkHours?: number;
+  minCoverCount?: number;
   couponTemplateId: number;
   quantity: number;
 }
@@ -39,6 +42,8 @@ export interface RewardCandidate {
   scheduleCount: number;
   workDayCount: number;
   workMinutes: number;
+  /** 받은 대타 근무를 퇴근까지 마친 횟수 */
+  swapCoveredCount: number;
   /** 시스템 제외 사유 (퇴사) */
   excludeReason: string | null;
   decidedByName: string | null;
@@ -51,6 +56,7 @@ export interface RewardRuleGroup {
   ruleName: string;
   minScheduleCount: number | null;
   minWorkHours: number | null;
+  minCoverCount: number | null;
   couponName: string;
   quantity: number;
   candidates: RewardCandidate[];
@@ -89,6 +95,10 @@ export interface RewardProgress {
   minWorkMinutes: number | null;
   workMinutes: number | null;
   remainingMinutes: number | null;
+  /** 대타 N회: 목표, 지금까지 마친 횟수, 남은 횟수 */
+  minCoverCount: number | null;
+  coverCount: number | null;
+  remainingCovers: number | null;
 }
 
 const storePath = (storeId: number) => `/api/v1/stores/${storeId}`;

@@ -6,6 +6,7 @@ import { hoursLabel } from '@/lib/schedule';
 export const RULE_TYPE_LABEL: Record<RewardRuleType, string> = {
   PERFECT_ATTENDANCE: '개근',
   WORK_HOURS: '누적 근무',
+  SHIFT_COVER: '대타 N회',
 };
 
 /** 새 규칙 기본값: 개근은 일정 12회(주 3일 × 4주) 이상 */
@@ -13,12 +14,50 @@ export const DEFAULT_MIN_SCHEDULE_COUNT = 12;
 export const DEFAULT_MIN_WORK_HOURS = 80;
 /** 최소 일정 수 상한. 분할 근무가 있으면 한 달 31회를 넘을 수 있다 (서버 RewardCondition.MAX_SCHEDULE_COUNT와 같게) */
 export const MAX_MIN_SCHEDULE_COUNT = 100;
+/** 대타 N회: 기본 3회, 1~31회 (서버 RewardCondition.MAX_COVER_COUNT와 같게) */
+export const DEFAULT_MIN_COVER_COUNT = 3;
+export const MAX_MIN_COVER_COUNT = 31;
 
-/** 규칙 조건 한 줄: "지각·조퇴·결근·미퇴근 0회 + 일정 12회 이상" / "실근무 80시간 이상" */
-export function conditionLabel(rule: { type: RewardRuleType; minScheduleCount: number | null; minWorkHours: number | null }) {
-  return rule.type === 'PERFECT_ATTENDANCE'
-    ? `지각·조퇴·결근·미퇴근 0회 + 일정 ${rule.minScheduleCount}회 이상`
-    : `실근무 ${rule.minWorkHours}시간 이상`;
+/** 유형별 기본 이름. 새 규칙에서 이름을 손대지 않았으면 유형을 바꿀 때 따라간다 */
+export const DEFAULT_RULE_NAME: Record<RewardRuleType, string> = {
+  PERFECT_ATTENDANCE: '개근 보상',
+  WORK_HOURS: '누적 근무 보상',
+  SHIFT_COVER: '대타 보상',
+};
+
+interface RuleCondition {
+  type: RewardRuleType;
+  minScheduleCount: number | null;
+  minWorkHours: number | null;
+  minCoverCount?: number | null;
+}
+
+/** 규칙 조건 한 줄: "지각·조퇴·결근·미퇴근 0회 + 일정 12회 이상" / "실근무 80시간 이상" / "대타 3회 이상 (퇴근까지 마친 횟수)" */
+export function conditionLabel(rule: RuleCondition) {
+  switch (rule.type) {
+    case 'PERFECT_ATTENDANCE':
+      return `지각·조퇴·결근·미퇴근 0회 + 일정 ${rule.minScheduleCount}회 이상`;
+    case 'WORK_HOURS':
+      return `실근무 ${rule.minWorkHours}시간 이상`;
+    case 'SHIFT_COVER':
+      return `대타 ${rule.minCoverCount}회 이상 (퇴근까지 마친 횟수)`;
+  }
+}
+
+/** 저장 요청의 조건 값: 유형에 맞는 값 하나만 보낸다 (서버가 다른 유형의 값을 거절한다) */
+export function conditionInput(type: RewardRuleType, values: {
+  minScheduleCount: number | null;
+  minWorkHours: number | null;
+  minCoverCount: number | null;
+}) {
+  switch (type) {
+    case 'PERFECT_ATTENDANCE':
+      return { minScheduleCount: values.minScheduleCount ?? undefined };
+    case 'WORK_HOURS':
+      return { minWorkHours: values.minWorkHours ?? undefined };
+    case 'SHIFT_COVER':
+      return { minCoverCount: values.minCoverCount ?? undefined };
+  }
 }
 
 /** "음료 1잔 무료 × 2" (1장이면 이름만) */
@@ -77,6 +116,13 @@ export function progressMessage(p: RewardProgress, monthEnded: boolean): { headl
   }
   if (p.status === 'ACHIEVED') {
     return { headline: `달성! 마감 후 ${withObjectParticle(p.couponName)} 받을 수 있어요`, detail: null, tone: 'good' };
+  }
+  if (p.type === 'SHIFT_COVER') {
+    return {
+      headline: `대타 ${p.coverCount ?? 0}/${p.minCoverCount ?? 0}회`,
+      detail: `받은 대타 근무를 ${p.remainingCovers ?? 0}회 더 마치면 ${p.couponName}!`,
+      tone: 'info',
+    };
   }
   return {
     headline: `${hoursLabel(p.remainingMinutes ?? 0)}만 더 일하면 ${p.couponName}!`,

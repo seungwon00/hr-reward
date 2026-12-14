@@ -231,7 +231,8 @@ export function ClockInPreview() {
 const progress = (overrides: Partial<RewardProgress>): RewardProgress => ({
   ruleId: 1, type: 'PERFECT_ATTENDANCE', name: '개근 보상', couponName: '음료 1잔 무료', quantity: 2,
   status: 'ON_TRACK', minScheduleCount: 12, scheduleCount: 16, remainingSchedules: 6, failureDate: null,
-  failureKind: null, minWorkMinutes: null, workMinutes: null, remainingMinutes: null, ...overrides,
+  failureKind: null, minWorkMinutes: null, workMinutes: null, remainingMinutes: null,
+  minCoverCount: null, coverCount: null, remainingCovers: null, ...overrides,
 });
 
 const PROGRESS = [

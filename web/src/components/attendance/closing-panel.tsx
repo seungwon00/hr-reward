@@ -3,6 +3,7 @@ import { AlertTriangle, ChevronLeft, ChevronRight, Lock } from 'lucide-react';
 import { revertRecord } from '@/api/attendance';
 import { cancelClosing, closeMonth, getClosingMonth, type ClosingMonth, type CorrectedRecord } from '@/api/closing';
 import type { ErrorView } from '@/api/errorMessage';
+import type { Swap } from '@/api/swap';
 import { RewardReview } from '@/components/attendance/reward-review';
 import { useCorrectionErrorHandler } from '@/components/attendance/use-correction-error';
 import { StatusBadge } from '@/components/attendance/work-badges';
@@ -14,6 +15,7 @@ import { addMonths, monthLabel, monthOf } from '@/lib/calendar';
 import { dateTimeLabel, totalMissingClockOuts } from '@/lib/closing';
 import { rangeLabel, reasonLabel, ROLE_LABEL } from '@/lib/correction';
 import { dayLabel, hoursLabel, seoulToday, shiftLabel } from '@/lib/schedule';
+import { swapShiftLabel, swapStatusLabel } from '@/lib/swap';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
 /**
@@ -168,6 +170,7 @@ export function ClosingPanel({ storeId, isOwner, tabs, canRevert, onShowPending 
             )}
 
             <SummaryTable data={data} />
+            {data.swaps.length > 0 && <SwapHistoryTable swaps={data.swaps} />}
             {data.corrections.length > 0 && (
               <Corrections records={data.corrections} busy={busy} canRevert={canRevert} onRevert={(r) => void revert(r)} />
             )}
@@ -230,6 +233,8 @@ const COLUMNS: { label: string; value: (s: ClosingMonth['summaries'][number]) =>
   { label: '결근', value: (s) => s.absentCount },
   { label: '미퇴근', value: (s) => s.missingClockOutCount },
   { label: '일정 외', value: (s) => s.unscheduledCount },
+  // 받음 옆 괄호는 그중 퇴근까지 마친 건수 (대타 보상 기준)
+  { label: '대타 보냄 / 받음(완료)', value: (s) => `${s.swapSentCount} / ${s.swapTakenCount}(${s.swapCoveredCount})` },
 ];
 
 function SummaryTable({ data }: { data: ClosingMonth }) {
@@ -238,7 +243,7 @@ function SummaryTable({ data }: { data: ClosingMonth }) {
   }
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[40rem] border-collapse text-sm">
+      <table className="w-full min-w-[48rem] border-collapse text-sm">
         <thead>
           <tr className="text-left text-muted-foreground">
             <th className="p-2 font-medium">직원</th>
@@ -310,6 +315,42 @@ function Corrections({ records, busy, canRevert, onRevert }: {
                     </button>
                   )}
                 </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+/** 대타 내역: 이 달 확정(TAKEN)·되돌린(REVERTED) 대타, 근무 시작순 */
+export function SwapHistoryTable({ swaps }: { swaps: Swap[] }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 data-testid="swaps-title" className="text-sm font-semibold">대타 내역 {swaps.length}건</h3>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[40rem] border-collapse text-sm">
+          <thead>
+            <tr className="text-left text-muted-foreground">
+              <th className="p-2 font-medium">날짜·시간</th>
+              <th className="p-2 font-medium">원래 → 받은 사람</th>
+              <th className="p-2 font-medium">상태</th>
+              <th className="p-2 font-medium">올린 사람</th>
+            </tr>
+          </thead>
+          <tbody>
+            {swaps.map((s) => (
+              <tr key={s.swapId} data-testid="swap-row" className="border-t border-border">
+                <td className="whitespace-nowrap p-2 tabular-nums">{swapShiftLabel(s.shiftStartAt, s.shiftEndAt)}</td>
+                <td className="whitespace-nowrap p-2 font-medium">{s.originalMemberName} → {s.takerMemberName ?? '-'}</td>
+                <td className="whitespace-nowrap p-2">
+                  {swapStatusLabel(s)}
+                  {s.status === 'REVERTED' && s.revertedByName && (
+                    <span className="text-muted-foreground"> · {s.revertedByName}</span>
+                  )}
+                </td>
+                <td className="whitespace-nowrap p-2 text-muted-foreground">{s.requestedByName ?? '-'}</td>
               </tr>
             ))}
           </tbody>
