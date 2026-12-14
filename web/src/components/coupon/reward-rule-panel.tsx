@@ -12,7 +12,8 @@ import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import { MAX_QUANTITY } from '@/lib/coupon';
 import {
-  conditionLabel, couponLabel, DEFAULT_MIN_SCHEDULE_COUNT, DEFAULT_MIN_WORK_HOURS, MAX_MIN_SCHEDULE_COUNT, RULE_TYPE_LABEL,
+  conditionInput, conditionLabel, couponLabel, DEFAULT_MIN_COVER_COUNT, DEFAULT_MIN_SCHEDULE_COUNT, DEFAULT_MIN_WORK_HOURS,
+  DEFAULT_RULE_NAME, MAX_MIN_COVER_COUNT, MAX_MIN_SCHEDULE_COUNT, RULE_TYPE_LABEL,
 } from '@/lib/reward';
 import { useNumberField } from '@/lib/numberField';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
@@ -123,7 +124,7 @@ export function RewardRulePanel({ storeId, isOwner, tabs }: { storeId: number; i
   );
 }
 
-function RuleForm({ storeId, rule, templates, onClose, onSaved }: {
+export function RuleForm({ storeId, rule, templates, onClose, onSaved }: {
   storeId: number;
   rule: RewardRule | null;
   /** 사용 중인 쿠폰 종류만 (중지된 종류는 고를 수 없다) */
@@ -133,10 +134,11 @@ function RuleForm({ storeId, rule, templates, onClose, onSaved }: {
 }) {
   const handleError = useApiErrorHandler();
   const [type, setType] = useState<RewardRuleType>(rule?.type ?? 'PERFECT_ATTENDANCE');
-  const [name, setName] = useState(rule?.name ?? '개근 보상');
+  const [name, setName] = useState(rule?.name ?? DEFAULT_RULE_NAME.PERFECT_ATTENDANCE);
   const minScheduleCount = useNumberField(rule?.minScheduleCount ?? DEFAULT_MIN_SCHEDULE_COUNT, { min: 1, max: MAX_MIN_SCHEDULE_COUNT, unit: '회' });
   const minWorkHours = useNumberField(rule?.minWorkHours ?? DEFAULT_MIN_WORK_HOURS, { min: 1, max: 744, unit: '시간' });
-  const conditionField = type === 'PERFECT_ATTENDANCE' ? minScheduleCount : minWorkHours;
+  const minCoverCount = useNumberField(rule?.minCoverCount ?? DEFAULT_MIN_COVER_COUNT, { min: 1, max: MAX_MIN_COVER_COUNT, unit: '회' });
+  const conditionField = { PERFECT_ATTENDANCE: minScheduleCount, WORK_HOURS: minWorkHours, SHIFT_COVER: minCoverCount }[type];
   const [templateId, setTemplateId] = useState(
     rule && templates.some((t) => t.templateId === rule.couponTemplateId) ? rule.couponTemplateId : templates[0]?.templateId ?? 0,
   );
@@ -146,9 +148,7 @@ function RuleForm({ storeId, rule, templates, onClose, onSaved }: {
 
   const changeType = (next: RewardRuleType) => {
     // 새 규칙에서만 호출된다. 이름을 손대지 않았으면 유형에 맞는 기본 이름으로
-    if (name === '개근 보상' || name === '누적 근무 보상') {
-      setName(next === 'PERFECT_ATTENDANCE' ? '개근 보상' : '누적 근무 보상');
-    }
+    if (Object.values(DEFAULT_RULE_NAME).includes(name)) setName(DEFAULT_RULE_NAME[next]);
     setType(next);
   };
 
@@ -159,9 +159,9 @@ function RuleForm({ storeId, rule, templates, onClose, onSaved }: {
     try {
       const input = {
         type, name, couponTemplateId: templateId, quantity,
-        ...(type === 'PERFECT_ATTENDANCE'
-          ? { minScheduleCount: minScheduleCount.value ?? undefined }
-          : { minWorkHours: minWorkHours.value ?? undefined }),
+        ...conditionInput(type, {
+          minScheduleCount: minScheduleCount.value, minWorkHours: minWorkHours.value, minCoverCount: minCoverCount.value,
+        }),
       };
       await (rule ? updateRewardRule(storeId, rule.ruleId, input) : createRewardRule(storeId, input));
       await onSaved();
@@ -183,7 +183,7 @@ function RuleForm({ storeId, rule, templates, onClose, onSaved }: {
         </p>
       ) : (
         <div role="radiogroup" aria-label="규칙 유형" className="flex gap-2">
-          {(['PERFECT_ATTENDANCE', 'WORK_HOURS'] as const).map((t) => (
+          {(['PERFECT_ATTENDANCE', 'WORK_HOURS', 'SHIFT_COVER'] as const).map((t) => (
             <button key={t} type="button" role="radio" aria-checked={type === t} onClick={() => changeType(t)}
               className={`rounded-xl border px-3 py-1.5 text-sm font-medium ${
                 type === t ? 'border-violet-400 bg-violet-500/10 text-violet-700 dark:text-violet-300' : 'border-border text-muted-foreground'
@@ -197,7 +197,7 @@ function RuleForm({ storeId, rule, templates, onClose, onSaved }: {
         이름 (직원에게 보이고 쿠폰 지급 사유가 돼요: "11월 {name || '개근 보상'}")
         <input required maxLength={30} value={name} onChange={(e) => setName(e.target.value)} className={`${INPUT} text-foreground`} />
       </label>
-      {type === 'PERFECT_ATTENDANCE' ? (
+      {type === 'PERFECT_ATTENDANCE' && (
         <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
           조건: 지각·조퇴·결근·미퇴근 0회 + 이번 달 일정
           <span className="flex items-center gap-2 text-foreground">
@@ -207,7 +207,8 @@ function RuleForm({ storeId, rule, templates, onClose, onSaved }: {
           <NumberFieldError id="rule-min-schedule-count" field={minScheduleCount} />
           <span className="text-xs font-normal">일정이 너무 적은 사람이 개근으로 잡히지 않게 최소 일정 수를 정해요.</span>
         </label>
-      ) : (
+      )}
+      {type === 'WORK_HOURS' && (
         <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
           조건: 이번 달 실근무 (휴게 제외)
           <span className="flex items-center gap-2 text-foreground">
@@ -215,6 +216,17 @@ function RuleForm({ storeId, rule, templates, onClose, onSaved }: {
             시간 이상
           </span>
           <NumberFieldError id="rule-min-work-hours" field={minWorkHours} />
+        </label>
+      )}
+      {type === 'SHIFT_COVER' && (
+        <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+          조건: 이번 달 대타
+          <span className="flex items-center gap-2 text-foreground">
+            <NumberInput id="rule-min-cover-count" field={minCoverCount} className={`${INPUT} w-24 tabular-nums`} />
+            회 이상
+          </span>
+          <NumberFieldError id="rule-min-cover-count" field={minCoverCount} />
+          <span className="text-xs font-normal">받은 대타 근무를 퇴근까지 마친 횟수</span>
         </label>
       )}
       <div className="flex flex-wrap gap-3">

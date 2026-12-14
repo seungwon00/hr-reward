@@ -61,3 +61,24 @@ describe('classifyApiError', () => {
     expect(classifyApiError(new Error('boom'))).toMatchObject({ kind: 'show' });
   });
 });
+
+describe('대타 에러 문구 (W006~W013)', () => {
+  it.each([
+    ['W006', 404, '대타 요청을 찾을 수 없어요.'],
+    ['W007', 409, '이미 대타를 구하고 있는 근무예요.'],
+    ['W008', 409, '이미 처리된 대타 요청이에요.'],
+    ['W009', 409, '이미 시작한 근무예요.'],
+    ['W010', 409, '내 근무는 받을 수 없어요.'],
+    ['W011', 409, '지금 확정된 대타만 되돌릴 수 있어요.'],
+    ['W013', 409, '방금 바뀌었어요. 새로고침할게요.'],
+  ])('%s', (code, status, message) => {
+    expect(toErrorView(new ApiError(status, code, '서버 문구'))).toEqual({ message, details: [] });
+  });
+
+  it('취소 권한 없음(W012)은 403이지만 매장 선택 화면으로 보내지 않고 그 자리에서 안내한다', () => {
+    expect(classifyApiError(new ApiError(403, 'W012', '서버 문구'))).toEqual({
+      kind: 'show',
+      view: { message: '대타를 올린 사람이나 관리자만 취소할 수 있어요.', details: [] },
+    });
+  });
+});

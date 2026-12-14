@@ -4,17 +4,22 @@ import { CalendarDays } from 'lucide-react';
 import { getMyRecords, type WorkItem } from '@/api/attendance';
 import { FORBIDDEN_MESSAGE, type ErrorView } from '@/api/errorMessage';
 import { getMySchedules, type Schedule } from '@/api/schedule';
+import { cancelSwap, openSwap } from '@/api/swap';
 import { RewardProgressCard } from '@/components/attendance/reward-progress-card';
 import { TodayCard } from '@/components/attendance/today-card';
 import { WorkCalendar } from '@/components/attendance/work-calendar';
 import { WorkRecordList } from '@/components/attendance/work-record-list';
+import { MySwapHistory, OpenSwapsBadge } from '@/components/schedule/swap-panels';
 import { StoreNav } from '@/components/store/store-nav';
 import { AppShell, Panel } from '@/components/ui/app-shell';
 import { FormError } from '@/components/ui/auth-shared';
+import { buttonStyles } from '@/components/ui/button-styles';
+import { seoulNow } from '@/lib/attendance';
 import {
   addDays, businessDate, dayLabel, hoursLabel, scheduleLabel, seoulToday, totalWorkMinutes, weekStartOf,
 } from '@/lib/schedule';
 import { canManageStore, canUseWork } from '@/lib/storeRole';
+import { canOpenSwap, swapShiftLabel } from '@/lib/swap';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useMyStore } from '@/lib/useMyStore';
 
@@ -41,20 +46,23 @@ export default function WorkPage() {
   );
 }
 
-// 순서: 오늘 근무 → 보상 진행 상황 → 내 근무 일정 → 내 근무 기록. 출근·퇴근하면 진행 상황·달력·기록을 다시 불러온다.
-// 사장님은 보상 대상이 아니라 진행 상황 카드가 없다
+// 순서: 대타 구해요 배지 → 오늘 근무 → 보상 진행 상황 → 내 근무 일정 → 내 대타 내역 → 내 근무 기록.
+// 출근·퇴근·대타 받기·올리기·취소하면 나머지를 다시 불러온다. 사장님은 보상 대상이 아니라 진행 상황 카드가 없다
 function WorkContent({ storeId, canEditSchedules, showRewards }: {
   storeId: number;
   canEditSchedules: boolean;
   showRewards: boolean;
 }) {
   const [version, setVersion] = useState(0);
+  const changed = () => setVersion((v) => v + 1);
   return (
     <>
-      <TodayCard storeId={storeId} onChanged={() => setVersion((v) => v + 1)} />
+      <OpenSwapsBadge storeId={storeId} refreshKey={version} onChanged={changed} />
+      <TodayCard storeId={storeId} onChanged={changed} />
       {showRewards && <RewardProgressCard storeId={storeId} refreshKey={version} />}
       <MySchedulePanel storeId={storeId} canEditSchedules={canEditSchedules} refreshKey={version}
-        onChanged={() => setVersion((v) => v + 1)} />
+        onChanged={changed} />
+      <MySwapHistory storeId={storeId} refreshKey={version} />
       <MyRecordsPanel key={version} storeId={storeId} />
     </>
   );
@@ -91,7 +99,7 @@ function MySchedulePanel({ storeId, canEditSchedules, refreshKey, onChanged }: {
     <Panel title="내 근무 일정" action={tabs}>
       {view === 'calendar'
         ? <WorkCalendar storeId={storeId} refreshKey={refreshKey} onChanged={onChanged} />
-        : <MyScheduleList key={refreshKey} storeId={storeId} canEditSchedules={canEditSchedules} />}
+        : <MyScheduleList key={refreshKey} storeId={storeId} canEditSchedules={canEditSchedules} onChanged={onChanged} />}
     </Panel>
   );
 }
@@ -131,13 +139,35 @@ function MyRecordsPanel({ storeId }: { storeId: number }) {
   );
 }
 
-// 목록 보기: 이번 주·다음 주 일정과 주별 실근무 합계
-function MyScheduleList({ storeId, canEditSchedules }: { storeId: number; canEditSchedules: boolean }) {
+// 목록 보기: 이번 주·다음 주 일정과 주별 실근무 합계, 근무마다 대타 구하기·취소
+function MyScheduleList({ storeId, canEditSchedules, onChanged }: {
+  storeId: number;
+  canEditSchedules: boolean;
+  /** 대타를 올리거나 취소하면 부른다 (이 목록도 다시 그려진다) */
+  onChanged: () => void;
+}) {
   const handleError = useApiErrorHandler();
   const today = seoulToday();
   const thisWeek = weekStartOf(today);
   const [schedules, setSchedules] = useState<Schedule[] | null>(null);
   const [error, setError] = useState<ErrorView | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
+
+  // 실패하면 그 자리에 안내하고 목록만 다시 불러온다 (이미 받혔거나 시작한 근무일 수 있다)
+  const runSwap = async (scheduleId: number, question: string, action: () => Promise<unknown>) => {
+    if (!window.confirm(question)) return;
+    setError(null);
+    setBusyId(scheduleId);
+    try {
+      await action();
+      onChanged();
+    } catch (e) {
+      setError(handleError(e));
+      getMySchedules(storeId, thisWeek, addDays(thisWeek, 13)).then(setSchedules).catch(() => undefined);
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   useEffect(() => {
     let ignore = false;
@@ -191,13 +221,41 @@ function MyScheduleList({ storeId, canEditSchedules }: { storeId: number; canEdi
                 <ul className="divide-y divide-border">
                   {items.map((s) => {
                     const date = businessDate(s.startAt);
+                    const label = swapShiftLabel(s.startAt, s.endAt);
+                    const swap = s.swap;
                     return (
-                      <li key={s.scheduleId} data-testid="my-schedule" className="flex items-center gap-3 py-3">
+                      <li key={s.scheduleId} data-testid="my-schedule" className="flex flex-wrap items-center gap-3 py-3">
                         <CalendarDays className="h-4 w-4 text-violet-500" />
                         <span className={`w-24 text-sm ${date === today ? 'font-semibold text-violet-600' : ''}`}>
                           {dayLabel(date)}{date === today && ' 오늘'}
                         </span>
                         <span className="tabular-nums">{scheduleLabel(s)}</span>
+                        {swap?.status === 'TAKEN' && (
+                          <span title={`원래 ${swap.originalMemberName}님 근무`}
+                            className="rounded-full bg-violet-500/10 px-2 py-0.5 text-xs font-medium text-violet-700 dark:text-violet-300">
+                            대타
+                          </span>
+                        )}
+                        <span className="ml-auto flex items-center gap-2">
+                          {swap?.status === 'OPEN' && (
+                            <>
+                              <span className="text-xs font-medium text-amber-700 dark:text-amber-400">대타 구하는 중</span>
+                              <button type="button" disabled={busyId !== null} className={buttonStyles.secondary}
+                                onClick={() => void runSwap(s.scheduleId, `${label} 근무의 대타 구하기를 취소할까요?`,
+                                  () => cancelSwap(storeId, swap.swapId))}>
+                                취소
+                              </button>
+                            </>
+                          )}
+                          {canOpenSwap(s, seoulNow()) && (
+                            <button type="button" disabled={busyId !== null} className={buttonStyles.secondary}
+                              onClick={() => void runSwap(s.scheduleId,
+                                `${label} 근무의 대타를 구할까요?\n같은 매장 동료가 먼저 받으면 바로 그분 근무가 돼요.`,
+                                () => openSwap(storeId, s.scheduleId))}>
+                              {busyId === s.scheduleId ? '올리는 중...' : '대타 구하기'}
+                            </button>
+                          )}
+                        </span>
                       </li>
                     );
                   })}

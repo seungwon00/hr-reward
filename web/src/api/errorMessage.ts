@@ -31,6 +31,18 @@ const FIELD_LABELS: Record<string, string> = {
 
 export const FORBIDDEN_MESSAGE = '권한이 없습니다.';
 
+/** 대타 구하기 에러(W006~W013)는 화면 말투로 바꿔 보여 준다 */
+const CODE_MESSAGES: Record<string, string> = {
+  W006: '대타 요청을 찾을 수 없어요.',
+  W007: '이미 대타를 구하고 있는 근무예요.',
+  W008: '이미 처리된 대타 요청이에요.',
+  W009: '이미 시작한 근무예요.',
+  W010: '내 근무는 받을 수 없어요.',
+  W011: '지금 확정된 대타만 되돌릴 수 있어요.',
+  W012: '대타를 올린 사람이나 관리자만 취소할 수 있어요.',
+  W013: '방금 바뀌었어요. 새로고침할게요.',
+};
+
 /**
  * 화면에서 에러를 어떻게 처리할지 정한다.
  * - login: 재발급까지 실패해 토큰이 지워진 상태(401) → 로그인 화면
@@ -42,9 +54,12 @@ export type ApiErrorAction = { kind: 'login' } | { kind: 'forbidden' } | { kind:
 /** 이메일 인증이 필요한 기능(매장 만들기)의 403. 권한이 사라진 게 아니라 그 자리에서 안내한다 */
 export const EMAIL_NOT_VERIFIED = 'A008';
 
+/** 대타 취소 권한(W012) 403도 매장 권한이 사라진 게 아니라 그 자리에서 안내한다 */
+const SHOW_IN_PLACE_403 = new Set([EMAIL_NOT_VERIFIED, 'W012']);
+
 export function classifyApiError(error: unknown): ApiErrorAction {
   if (error instanceof ApiError && error.status === 401) return { kind: 'login' };
-  if (error instanceof ApiError && error.status === 403 && error.code !== EMAIL_NOT_VERIFIED) return { kind: 'forbidden' };
+  if (error instanceof ApiError && error.status === 403 && !SHOW_IN_PLACE_403.has(error.code)) return { kind: 'forbidden' };
   return { kind: 'show', view: toErrorView(error) };
 }
 
@@ -67,7 +82,7 @@ export function toErrorView(error: unknown): ErrorView {
   }
   if (error instanceof ApiError) {
     return {
-      message: error.message,
+      message: CODE_MESSAGES[error.code] ?? error.message,
       details: error.errors.map((e) => `${FIELD_LABELS[e.field] ?? e.field}: ${e.reason}`),
     };
   }

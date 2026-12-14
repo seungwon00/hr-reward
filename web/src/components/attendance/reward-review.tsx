@@ -104,6 +104,7 @@ export function RewardReview({ storeId, month, isOwner, onChanged }: {
                     </label>
                     <span className="text-xs text-muted-foreground tabular-nums">
                       일정 {c.scheduleCount}회 · 출근 {c.workDayCount}일 · 실근무 {hoursLabel(c.workMinutes)}
+                      {g.ruleType === 'SHIFT_COVER' && ` · 대타 ${c.swapCoveredCount}회`}
                       {c.status === 'APPROVED' && <span className="ml-2 font-medium text-emerald-600">지급됨</span>}
                       {c.status === 'EXCLUDED' && (
                         <span className="ml-2 text-muted-foreground">제외{c.excludeReason ? ` · ${c.excludeReason}` : ''}</span>

@@ -1,4 +1,5 @@
 import { apiRequest } from '@/api/client';
+import type { ScheduleSwap } from '@/api/swap';
 
 // 시각은 모두 Asia/Seoul 로컬 시각 문자열 (예: 2030-01-07T22:00:00)
 export interface Schedule {
@@ -11,6 +12,8 @@ export interface Schedule {
   breakMinutes: number;
   /** 실근무 시간(분) = 근무 길이 - 휴게시간 */
   workMinutes: number;
+  /** 대타 구하는 중(OPEN)이거나 대타로 받은(TAKEN) 근무면 그 요청, 아니면 null */
+  swap: ScheduleSwap | null;
 }
 
 export interface ScheduleInput {

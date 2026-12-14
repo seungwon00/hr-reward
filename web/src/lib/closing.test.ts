@@ -9,6 +9,7 @@ const JANUARY: ClosedPeriod = {
 const summary = (missingClockOutCount: number): MemberSummary => ({
   memberId: 1, memberName: '직원', memberStatus: 'ACTIVE', scheduleCount: 0, workDayCount: 0, workMinutes: 0,
   lateCount: 0, earlyLeaveCount: 0, absentCount: 0, missingClockOutCount, unscheduledCount: 0,
+  swapSentCount: 0, swapTakenCount: 0, swapCoveredCount: 0,
 });
 
 describe('isClosedDate', () => {

@@ -9,7 +9,7 @@ import { stubWebStorage } from '@/test/memoryStorage';
 // 2026년 12월: 1일 화요일, 31일 목요일. 월요일은 11/30, 12/7, 12/14, 12/21, 12/28
 
 const schedule = (memberId: number, startAt: string, workMinutes: number): Schedule => ({
-  scheduleId: Math.random(), memberId, memberName: '직원', startAt, endAt: startAt, breakMinutes: 0, workMinutes,
+  scheduleId: Math.random(), memberId, memberName: '직원', startAt, endAt: startAt, breakMinutes: 0, workMinutes, swap: null,
 });
 
 describe('monthOfWeek', () => {

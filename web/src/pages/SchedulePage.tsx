@@ -2,12 +2,14 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { ChevronDown, ChevronLeft, ChevronRight, Copy, Lock, Plus } from 'lucide-react';
 import { Popover } from 'radix-ui';
+import { ApiError } from '@/api/client';
 import { getClosedPeriodsBetween, type ClosedPeriod } from '@/api/closing';
-import { FORBIDDEN_MESSAGE, type ErrorView } from '@/api/errorMessage';
+import { FORBIDDEN_MESSAGE, toErrorView, type ErrorView } from '@/api/errorMessage';
 import {
   copyPreviousWeek, createSchedule, deleteSchedule, getSchedules, updateSchedule, type Schedule,
 } from '@/api/schedule';
 import { getMembers } from '@/api/store';
+import { cancelSwap, openSwap, revertSwap } from '@/api/swap';
 import { StoreNav } from '@/components/store/store-nav';
 import { AppShell, Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
@@ -25,6 +27,8 @@ import {
   readExpandedWeeks, weekWorkMinutes, writeExpandedWeeks,
 } from '@/lib/scheduleExpand';
 import { canManageStore } from '@/lib/storeRole';
+import { seoulNow } from '@/lib/attendance';
+import { canOpenSwap, canRevertSwap, SCHEDULE_CHANGED_CODE, swapChipLabel } from '@/lib/swap';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useMyStore } from '@/lib/useMyStore';
 
@@ -248,7 +252,13 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
       <ScheduleEditor storeId={storeId} editing={target} rows={activeRows} dates={openDates}
         defaultDate={openDates.includes(today) ? today : (openDates[0] ?? weekStart)}
         onClose={() => setEditing(null)}
-        onSaved={async () => { setEditing(null); await reload(); }} />
+        onSaved={async () => { setEditing(null); await reload(); }}
+        onStale={async (message) => {
+          // 다른 사람이 방금 담당자를 바꿨다(W013): 팝오버를 닫고 안내한 뒤 근무표를 다시 불러온다
+          setEditing(null);
+          setError({ message, details: [] });
+          await reload();
+        }} />
     </EditorPopover>
   );
 
@@ -364,7 +374,7 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
 }
 
 /** 한 주(월~일) 근무표. 펼친 모든 주가 같은 표를 쓴다: 마감 자물쇠, 오늘 강조, 칸 클릭으로 추가·수정 */
-function WeekTable({ dates, board, today, isLocked, editorFor }: {
+export function WeekTable({ dates, board, today, isLocked, editorFor }: {
   dates: string[];
   board: Board;
   today: string;
@@ -425,11 +435,12 @@ function WeekTable({ dates, board, today, isLocked, editorFor }: {
                         const { start, end } = shiftTimes(s.startAt, s.endAt);
                         const overnight = businessDate(s.endAt) !== date;
                         const rest = breakLabel(s.breakMinutes);
+                        const swapText = swapChipLabel(s.swap);
                         if (locked) {
                           // 마감된 날: 같은 모양이지만 누를 수 없다
                           return (
-                            <button key={s.scheduleId} type="button" disabled title={`${scheduleLabel(s)} · 근태 마감됨`}
-                              aria-label={`${row.name} ${dayLabel(date)} ${scheduleLabel(s)} 근태 마감됨`}
+                            <button key={s.scheduleId} type="button" disabled title={`${scheduleLabel(s)}${swapText ? ` · ${swapText}` : ''} · 근태 마감됨`}
+                              aria-label={`${row.name} ${dayLabel(date)} ${scheduleLabel(s)}${swapText ? ` ${swapText}` : ''} 근태 마감됨`}
                               className={`flex ${SIZE.cell} w-full items-center gap-1 overflow-hidden rounded-xl bg-foreground/5 px-1.5 text-left ${SIZE.time} font-medium tabular-nums text-muted-foreground`}>
                               <Lock className="h-3 w-3 shrink-0" />
                               <span className="truncate">
@@ -442,16 +453,27 @@ function WeekTable({ dates, board, today, isLocked, editorFor }: {
                           <div key={s.scheduleId}>
                             {editorFor({ mode: 'edit', row, schedule: s }, (
                               // 칩이 칸 너비를 다 쓰고, 칩 자체를 컨테이너로 삼아 좁을수록 시간 글자를 줄인다
-                              <button type="button" title={scheduleLabel(s)}
-                                aria-label={`${row.name} ${dayLabel(date)} ${scheduleLabel(s)} 수정`}
-                                className={`@container flex ${SIZE.cell} w-full flex-col justify-center overflow-hidden rounded-xl bg-violet-500/10 px-1.5 text-left font-medium leading-tight tabular-nums text-violet-700 hover:bg-violet-500/20 data-[state=open]:ring-2 data-[state=open]:ring-violet-400 dark:text-violet-300`}>
+                              <button type="button" title={swapText ? `${scheduleLabel(s)} · ${swapText}` : scheduleLabel(s)}
+                                aria-label={`${row.name} ${dayLabel(date)} ${scheduleLabel(s)}${swapText ? ` ${swapText}` : ''} 수정`}
+                                className={`@container flex ${SIZE.cell} w-full flex-col justify-center overflow-hidden rounded-xl px-1.5 text-left font-medium leading-tight tabular-nums text-violet-700 data-[state=open]:ring-2 data-[state=open]:ring-violet-400 dark:text-violet-300 ${
+                                  s.swap?.status === 'OPEN'
+                                    ? 'bg-amber-500/10 ring-1 ring-inset ring-amber-400/60 hover:bg-amber-500/20'
+                                    : 'bg-violet-500/10 hover:bg-violet-500/20'
+                                }`}>
                                 {/* overflow-hidden: 글자가 칸을 넘쳐 표 전체에 가로 스크롤이 생기지 않게 한다 */}
                                 <span className={`whitespace-nowrap ${SIZE.time}`}>
                                   {start}–{end}
                                   {overnight && <sup className={`ml-0.5 ${SIZE.sub} text-violet-500`}>+1</sup>}
                                 </span>
-                                {/* 휴게시간은 칩 안 둘째 줄. 칩 높이는 그대로라 행 높이가 변하지 않는다 */}
-                                {rest && <span className={`truncate ${SIZE.sub} font-normal text-violet-500`}>{rest}</span>}
+                                {/* 대타 표시·휴게시간은 칩 안 둘째 줄. 칩 높이는 그대로라 행 높이가 변하지 않는다 */}
+                                {swapText && (
+                                  <span data-testid="swap-chip" className={`truncate ${SIZE.sub} font-semibold ${
+                                    s.swap?.status === 'OPEN' ? 'text-amber-700 dark:text-amber-400' : 'text-violet-600'
+                                  }`}>
+                                    {swapText}
+                                  </span>
+                                )}
+                                {!swapText && rest && <span className={`truncate ${SIZE.sub} font-normal text-violet-500`}>{rest}</span>}
                               </button>
                             ))}
                           </div>
@@ -505,7 +527,7 @@ function EditorPopover({ open, onOpenChange, trigger, children }: {
       <Popover.Trigger asChild>{trigger}</Popover.Trigger>
       <Popover.Portal>
         <Popover.Content side="bottom" align="start" sideOffset={6} collisionPadding={16}
-          className="z-50 w-80 max-w-[calc(100vw-2rem)] rounded-3xl border border-border bg-popover p-5 text-popover-foreground shadow-xl">
+          className="z-50 max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-3xl border border-border bg-popover p-5 text-popover-foreground shadow-xl">
           {children}
         </Popover.Content>
       </Popover.Portal>
@@ -513,7 +535,7 @@ function EditorPopover({ open, onOpenChange, trigger, children }: {
   );
 }
 
-function ScheduleEditor({ storeId, editing, rows, dates, defaultDate, onClose, onSaved }: {
+function ScheduleEditor({ storeId, editing, rows, dates, defaultDate, onClose, onSaved, onStale }: {
   storeId: number;
   editing: Editing;
   /** 상단 "근무 추가"에서 고를 수 있는 직원(ACTIVE)과 이번 주 날짜 */
@@ -522,6 +544,8 @@ function ScheduleEditor({ storeId, editing, rows, dates, defaultDate, onClose, o
   defaultDate: string;
   onClose: () => void;
   onSaved: () => Promise<void>;
+  /** 일정이 방금 바뀌었을 때(W013). 안내 문구를 넘긴다 */
+  onStale: (message: string) => Promise<void>;
 }) {
   const handleError = useApiErrorHandler();
   const initial = editing.mode === 'edit'
@@ -561,6 +585,10 @@ function ScheduleEditor({ storeId, editing, rows, dates, defaultDate, onClose, o
       await action();
       await onSaved();
     } catch (e) {
+      if (e instanceof ApiError && e.code === SCHEDULE_CHANGED_CODE) {
+        await onStale(toErrorView(e).message);
+        return;
+      }
       setError(handleError(e));
       setBusy(false);
     }
@@ -630,6 +658,56 @@ function ScheduleEditor({ storeId, editing, rows, dates, defaultDate, onClose, o
           <button type="button" disabled={busy} className={buttonStyles.secondary} onClick={onClose}>취소</button>
         </div>
       </form>
+      {editing.mode === 'edit' && (
+        <SwapActions schedule={editing.schedule} memberName={editing.row.name} busy={busy} run={run}
+          onOpen={() => openSwap(storeId, editing.schedule.scheduleId)}
+          onCancel={(swapId) => cancelSwap(storeId, swapId)}
+          onRevert={(swapId) => revertSwap(storeId, swapId)} />
+      )}
+    </div>
+  );
+}
+
+// 편집 팝오버의 대타 동작. 이 팝오버는 마감 안 된 날에만 열린다
+function SwapActions({ schedule, memberName, busy, run, onOpen, onCancel, onRevert }: {
+  schedule: Schedule;
+  memberName: string;
+  busy: boolean;
+  run: (action: () => Promise<unknown>) => Promise<void>;
+  onOpen: () => Promise<unknown>;
+  onCancel: (swapId: number) => Promise<unknown>;
+  onRevert: (swapId: number) => Promise<unknown>;
+}) {
+  const now = seoulNow();
+  const swap = schedule.swap;
+  const canOpen = canOpenSwap(schedule, now);
+  const canRevert = canRevertSwap(schedule, now, false);
+  if (!swap && !canOpen) return null;
+  return (
+    <div data-testid="swap-actions" className="flex flex-col gap-2 border-t border-border pt-4">
+      <h4 className="text-sm font-medium text-muted-foreground">대타</h4>
+      {swap && <p className="text-sm font-medium">{swapChipLabel(swap)}</p>}
+      <div className="flex flex-wrap gap-2">
+        {canOpen && (
+          <button type="button" disabled={busy} className={buttonStyles.secondary}
+            onClick={() => window.confirm(`${memberName}님 대신 이 근무의 대타를 올릴까요? 동료가 먼저 받으면 바로 그분 근무가 돼요.`)
+              && void run(onOpen)}>
+            대타 올리기(대신)
+          </button>
+        )}
+        {swap?.status === 'OPEN' && (
+          <button type="button" disabled={busy} className={buttonStyles.danger}
+            onClick={() => window.confirm('대타 요청을 취소할까요?') && void run(() => onCancel(swap.swapId))}>
+            요청 취소
+          </button>
+        )}
+        {swap && canRevert && (
+          <button type="button" disabled={busy} className={buttonStyles.secondary}
+            onClick={() => window.confirm(`${swap.originalMemberName}님 근무로 되돌릴까요?`) && void run(() => onRevert(swap.swapId))}>
+            원래 담당자로 되돌리기
+          </button>
+        )}
+      </div>
     </div>
   );
 }

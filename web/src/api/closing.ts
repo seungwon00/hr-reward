@@ -2,6 +2,7 @@ import { apiRequest } from '@/api/client';
 import type { AttendanceSource, CorrectionReason, WorkItem } from '@/api/attendance';
 import type { RewardCounts } from '@/api/reward';
 import type { MemberStatus, StoreRole } from '@/api/store';
+import type { Swap } from '@/api/swap';
 
 /** 활성 근태 마감 (달력 자물쇠 표시용). 월은 "YYYY-MM", 날짜는 "YYYY-MM-DD" (periodEnd 포함) */
 export interface ClosedPeriod {
@@ -34,6 +35,12 @@ export interface MemberSummary {
   absentCount: number;
   missingClockOutCount: number;
   unscheduledCount: number;
+  /** 이 달 확정(TAKEN) 대타 중 원래 담당자였던 건수 */
+  swapSentCount: number;
+  /** 받은 대타 건수 */
+  swapTakenCount: number;
+  /** 받은 대타 중 퇴근까지 마친 건수 (보상 기준) */
+  swapCoveredCount: number;
 }
 
 /** NOT_ENDED: 이번 달·미래 달, OPEN: 끝났지만 마감 전, CLOSED: 마감됨 */
@@ -58,6 +65,8 @@ export interface ClosingMonth {
   corrections: CorrectedRecord[];
   /** 원래 귀속일이나 새 귀속일이 이 달인 승인 대기 요청 수. 1 이상이면 마감할 수 없다 */
   pendingCorrectionCount: number;
+  /** 근무 시작일이 이 달인 확정(TAKEN)·되돌린(REVERTED) 대타 내역, 근무 시작순 */
+  swaps: Swap[];
 }
 
 /** 마감 화면 "수정한 기록" 한 줄. 사유·수정한 사람은 마지막 반영 기준 */

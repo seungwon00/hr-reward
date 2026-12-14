@@ -52,10 +52,11 @@ export const SignInPage: React.FC<SignInPageProps> = ({
             />
 
             <div className="animate-element animate-delay-500 flex items-center justify-between text-sm">
-              <label className="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" name="rememberMe" className="custom-checkbox" />
-                <span className="text-foreground/90">로그인 유지</span>
-              </label>
+              {/* id·htmlFor로 연결해 화면 읽기 프로그램이 "on"이 아니라 "로그인 유지"로 읽는다 */}
+              <div className="flex items-center gap-3">
+                <input id="remember-me" type="checkbox" name="rememberMe" className="custom-checkbox" />
+                <label htmlFor="remember-me" className="cursor-pointer text-foreground/90">로그인 유지</label>
+              </div>
               <a href="#" onClick={(e) => { e.preventDefault(); onResetPassword?.(); }} className="hover:underline text-violet-500 transition-colors">비밀번호 찾기</a>
             </div>
 
