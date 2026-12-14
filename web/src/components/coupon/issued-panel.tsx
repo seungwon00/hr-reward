@@ -14,6 +14,10 @@ import { dateTimeLabel } from '@/lib/closing';
 import { dayLabel } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useConfirm } from '@/lib/useConfirm';
+import { usePrompt } from '@/lib/usePrompt';
+
+/** 서버 CouponCancelRequest.reason @Size(max = 100)와 같게 */
+const CANCEL_REASON_MAX_LENGTH = 100;
 
 const PAGE_SIZE = 20;
 
@@ -37,6 +41,7 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
 }) {
   const handleError = useApiErrorHandler();
   const [confirm, confirmDialog] = useConfirm();
+  const [prompt, promptDialog] = usePrompt();
   const [status, setStatus] = useState<CouponStatus | ''>('');
   const [memberId, setMemberId] = useState<number | ''>('');
   const [page, setPage] = useState(0);
@@ -100,12 +105,16 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
     void run(c.couponId, () => markCouponUsed(storeId, c.couponId), usedNotice);
   };
 
-  const cancel = (c: Coupon) => {
-    // 되돌릴 수 없으니 확인 창은 유지한다. 사유는 선택: 비우고 확인해도 취소, 창의 취소를 누르면 그대로 둔다
-    const reason = window.prompt(
-      `${c.memberName}님의 "${c.name}" 쿠폰 지급을 취소할까요? 되돌릴 수 없어요.
-취소 사유(선택)를 입력하세요.`,
-    );
+  // 되돌릴 수 없으니 빨간 확인 버튼. 사유는 선택: 비우고 확인해도 취소, 닫기면 그대로 둔다
+  const cancel = async (c: Coupon) => {
+    const reason = await prompt({
+      title: `${c.memberName}님의 "${c.name}" 쿠폰 지급을 취소할까요?`,
+      description: '되돌릴 수 없어요.',
+      label: '취소 사유 (선택)',
+      maxLength: CANCEL_REASON_MAX_LENGTH,
+      confirmLabel: '지급 취소',
+      danger: true,
+    });
     if (reason === null) return;
     void run(c.couponId, () => cancelCoupon(storeId, c.couponId, reason), () => '지급을 취소했어요.');
   };
@@ -118,6 +127,7 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
   return (
     <Panel title="지급 내역" action={tabs}>
     {confirmDialog}
+    {promptDialog}
       <div className="flex flex-col gap-5">
         <form className="flex flex-wrap items-end gap-2 rounded-2xl bg-violet-500/5 p-4"
           onSubmit={(e) => { e.preventDefault(); void redeem(); }}>

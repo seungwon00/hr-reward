@@ -11,6 +11,10 @@ import {
   isOwnRequest, PENDING_REASON_LABEL, rangeLabel, reasonLabel, requestChangeLabel,
 } from '@/lib/correction';
 import { dayLabel, shiftLabel } from '@/lib/schedule';
+import { usePrompt } from '@/lib/usePrompt';
+
+/** 서버 CorrectionRejectRequest.note @Size(max = 200)와 같게 */
+const REJECT_NOTE_MAX_LENGTH = 200;
 
 /**
  * 승인 대기 목록 (MANAGER 이상). 매장 설정과 관계없이 들어와 있는 대기 요청을 모두 보여 준다.
@@ -25,6 +29,7 @@ export function PendingCorrectionsPanel({ storeId, isOwner, myMemberId, tabs, on
   onChanged: () => void;
 }) {
   const handleError = useCorrectionErrorHandler();
+  const [prompt, promptDialog] = usePrompt();
   const [requests, setRequests] = useState<CorrectionRequest[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -48,9 +53,15 @@ export function PendingCorrectionsPanel({ storeId, isOwner, myMemberId, tabs, on
   const decide = async (request: CorrectionRequest, approve: boolean) => {
     let note: string | null = null;
     if (!approve) {
-      const input = window.prompt(`${request.memberName}님의 요청을 거절할까요? 거절 사유를 남길 수 있어요 (선택).`, '');
+      const input = await prompt({
+        title: `${request.memberName}님의 요청을 거절할까요?`,
+        label: '거절 사유 (선택)',
+        placeholder: '직원에게 보여요',
+        maxLength: REJECT_NOTE_MAX_LENGTH,
+        confirmLabel: '거절',
+      });
       if (input === null) return;
-      note = input.trim() === '' ? null : input.trim();
+      note = input === '' ? null : input;
     }
     setError(null);
     setNotice(null);
@@ -71,6 +82,7 @@ export function PendingCorrectionsPanel({ storeId, isOwner, myMemberId, tabs, on
   return (
     <Panel title="출퇴근 수정 승인 대기" action={tabs}>
       <div className="flex flex-col gap-4">
+        {promptDialog}
         <FormError message={error} />
         {notice && <p role="status" className="text-sm text-violet-600">{notice}</p>}
         {requests === null && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
