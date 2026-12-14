@@ -222,7 +222,8 @@ public class ScheduleService {
     /**
      * 퇴사(LEFT) 시 아직 시작하지 않은 일정을 지운다. 퇴사 처리와 같은 트랜잭션에서 동기로 실행된다.
      * 시작 60분 전부터 출근을 연결할 수 있어, 시작 전 일정이라도 출근이 연결됐으면 기록이라 남긴다.
-     * 직원 행을 잠가 출근 연결과 동시에 일어나지 않게 한다.
+     * 직원 행을 잠가 출근 연결·대타 확정·일정 추가와 동시에 일어나지 않게 한다. 락 뒤의 조회가 락 대기 중 커밋된 것을
+     * 보도록 퇴사 트랜잭션은 READ COMMITTED다 (StoreMemberLeftEvent).
      * 지우는 일정의 열린 대타 요청은 자동 취소하고, 요청들의 일정 연결을 끊는다 (받은 대타도 지우며 원래 담당자로 되돌리지 않는다)
      */
     @EventListener
@@ -237,7 +238,12 @@ public class ScheduleService {
         List<Long> deletable = notStarted.stream().filter(id -> !linked.contains(id)).toList();
         if (!deletable.isEmpty()) {
             scheduleSwaps.beforeSchedulesDeleted(deletable, true);
-            scheduleRepository.deleteAllByIdIn(deletable);
+            // 이중 방어: 퇴사자 일정만 지운다. 직원 락 뒤 READ COMMITTED 조회라 개수가 다를 수 없지만, 다르면
+            // 다른 사람 일정을 건드렸을 수 있는 대타 정리까지 퇴사 처리 전체를 롤백한다
+            int deleted = scheduleRepository.deleteOfMember(deletable, event.memberId());
+            if (deleted != deletable.size()) {
+                throw new IllegalStateException("퇴사자 일정이 아닌 일정이 삭제 대상에 포함됨: " + deletable);
+            }
         }
     }
 

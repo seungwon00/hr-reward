@@ -22,6 +22,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -124,8 +125,10 @@ public class StoreMemberService {
         return StoreMemberResponse.from(member);
     }
 
-    // 관리자가 직원을 퇴사 처리. 대상 역할 제한은 도메인 규칙(resignBy)에서 확인한다
-    @Transactional
+    // 관리자가 직원을 퇴사 처리. 대상 역할 제한은 도메인 규칙(resignBy)에서 확인한다.
+    // READ COMMITTED: 퇴사 리스너(일정 삭제·열린 출근 정리·쿠폰 취소)가 직원 행 락을 기다리는 동안 커밋된
+    // 대타 확정·일정 추가·출근을 락을 얻은 뒤 보아야 한다. RR이면 락 전 첫 조회의 스냅샷으로 읽어 놓친다 (#50)
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public StoreMemberResponse resign(Long storeId, Long memberId, Long actorUserId) {
         StoreRole actorRole = memberRepository.findRole(storeId, actorUserId, StoreMemberStatus.ACTIVE)
                 .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN));
@@ -135,8 +138,8 @@ public class StoreMemberService {
         return StoreMemberResponse.from(member);
     }
 
-    // 본인이 매장에서 나가기. ACTIVE 소속은 storeAuth가 이미 확인했다
-    @Transactional
+    // 본인이 매장에서 나가기. ACTIVE 소속은 storeAuth가 이미 확인했다. 격리 수준은 resign과 같은 이유로 READ COMMITTED
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void leave(Long storeId, Long userId) {
         StoreMember member = memberRepository.findByStoreIdAndUserId(storeId, userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
