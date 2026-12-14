@@ -53,6 +53,8 @@ public abstract class StoreApiTestSupport {
 
     @AfterEach
     void cleanUpStoreData() {
+        jdbcTemplate.update("DELETE FROM payroll_statement_lines");
+        jdbcTemplate.update("DELETE FROM payroll_statements");
         jdbcTemplate.update("DELETE FROM hourly_wages");
         jdbcTemplate.update("DELETE FROM store_member_pay_profiles");
         jdbcTemplate.update("DELETE FROM store_pay_settings");

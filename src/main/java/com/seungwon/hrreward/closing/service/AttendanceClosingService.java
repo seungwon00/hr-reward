@@ -23,10 +23,12 @@ import com.seungwon.hrreward.shiftswap.dto.response.TakenSwapResponse;
 import com.seungwon.hrreward.shiftswap.service.ShiftSwapService;
 import com.seungwon.hrreward.store.domain.Store;
 import com.seungwon.hrreward.store.domain.StoreMember;
+import com.seungwon.hrreward.store.domain.StoreRole;
 import com.seungwon.hrreward.store.service.StoreMemberService;
 import com.seungwon.hrreward.store.service.StoreService;
 import com.seungwon.hrreward.user.service.UserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -67,6 +69,8 @@ public class AttendanceClosingService {
     private final UserService userService;
     private final ShiftSwapService shiftSwapService;
     private final ClosingRewardChecker rewardChecker;
+    // payroll 구현이 시급 서비스를 거쳐 이 서비스에 의존하므로, 생성 순환을 피하려고 쓸 때 꺼낸다
+    private final ObjectProvider<ClosingPayrollChecker> payrollCheckerProvider;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
@@ -78,7 +82,13 @@ public class AttendanceClosingService {
                 .toList();
     }
 
-    public ClosingMonthResponse getMonth(Long storeId, YearMonth month) {
+    // 급여 경고는 사장님에게만 (시급·인건비는 OWNER 전용, 매니저 화면에는 빈 목록)
+    public ClosingMonthResponse getMonth(Long storeId, Long userId, YearMonth month) {
+        boolean owner = storeMemberService.getActor(storeId, userId).role() == StoreRole.OWNER;
+        return getMonth(storeId, month, owner);
+    }
+
+    private ClosingMonthResponse getMonth(Long storeId, YearMonth month, boolean includePayroll) {
         List<AttendanceClosing> history = closingRepository.findHistory(storeId, month.atDay(1));
         List<SwapResponse> swaps = shiftSwapService.getTakenOrReverted(storeId, month.atDay(1), month.atEndOfMonth());
         List<ClosingResponse> historyResponses = history.stream().map(ClosingResponse::from).toList();
@@ -92,7 +102,8 @@ public class AttendanceClosingService {
             // 보상이 한 건이라도 지급됐으면 취소할 수 없다 (#17)
             ClosingRewardChecker.RewardCounts rewards = rewardChecker.countRewards(active.get().getId());
             return response(month, ClosingMonthResponse.Status.CLOSED, ClosingResponse.from(active.get()),
-                    summaries, List.of(), historyResponses, false, !rewards.hasApproved(), rewards, List.of(), 0, swaps);
+                    summaries, List.of(), historyResponses, false, !rewards.hasApproved(), rewards, List.of(), 0, swaps,
+                    List.of());
         }
 
         boolean ended = month.isBefore(YearMonth.now(clock));
@@ -100,9 +111,15 @@ public class AttendanceClosingService {
         List<WorkItemResponse> blockers = ended ? preview.blockers() : List.of();
         // 승인 대기 요청이 있으면 마감할 수 없다 (원래 귀속일·새 귀속일 어느 쪽이든 이 달이면 센다)
         long pendingCorrections = correctionService.countPending(storeId, month);
+        // 급여 경고 (퇴근 누락 추정·시급 없음·최저임금 미달은 경고만, 5인 이상 여부 미선택은 마감을 막는다)
+        boolean payrollBlocked = ended && payrollChecker().blocksClosing(storeId);
+        List<ClosingPayrollChecker.Warning> payrollWarnings = ended && includePayroll
+                ? payrollChecker().warnings(storeId, month) : List.of();
         return response(month, ended ? ClosingMonthResponse.Status.OPEN : ClosingMonthResponse.Status.NOT_ENDED, null,
-                preview.summaries(), blockers, historyResponses, ended && blockers.isEmpty() && pendingCorrections == 0,
-                false, null, correctionService.getCorrected(preview.items()), pendingCorrections, swaps);
+                preview.summaries(), blockers, historyResponses,
+                ended && blockers.isEmpty() && pendingCorrections == 0 && !payrollBlocked,
+                false, null, correctionService.getCorrected(preview.items()), pendingCorrections, swaps,
+                payrollWarnings);
     }
 
     /**
@@ -125,6 +142,10 @@ public class AttendanceClosingService {
         if (correctionService.countPending(storeId, month) > 0) {
             throw new BusinessException(ErrorCode.CLOSING_HAS_PENDING_CORRECTIONS);
         }
+        // 시급을 쓰는 매장은 5인 이상 여부를 골라야 급여(가산 여부)를 확정할 수 있다 (설계 결정 1)
+        if (payrollChecker().blocksClosing(storeId)) {
+            throw new BusinessException(ErrorCode.WORKFORCE_SIZE_NOT_SET);
+        }
         // 그 기간의 열린 대타 요청은 모두 시작이 지났다 (끝난 달만 마감). 조회 때 EXPIRED로 보이던 것을 DB에 확정
         shiftSwapService.expireOpen(storeId, closing.getPeriodStart(), closing.getPeriodEnd());
 
@@ -137,9 +158,9 @@ public class AttendanceClosingService {
         summaryRepository.saveAll(preview.rows().stream()
                 .map(row -> AttendanceClosingSummary.snapshot(closing, row.member(), row.tally()))
                 .toList());
-        // 같은 트랜잭션에서 보상 후보를 계산한다 (실패하면 마감도 롤백)
+        // 같은 트랜잭션에서 보상 후보 계산·급여 명세서 생성 (실패하면 마감도 롤백)
         eventPublisher.publishEvent(new AttendanceClosedEvent(storeId, closing.getId(), month));
-        return getMonth(storeId, month);
+        return getMonth(storeId, month, true);
     }
 
     // 스냅샷은 지우지 않고 마감 행에 취소 기록만 남긴다. 다시 마감하면 새 마감과 새 스냅샷이 생긴다
@@ -155,7 +176,11 @@ public class AttendanceClosingService {
         closing.cancel(userService.getReference(userId), LocalDateTime.now(clock));
         // 대기·제외 중인 보상 후보를 무효 처리한다
         eventPublisher.publishEvent(new AttendanceClosingCancelledEvent(storeId, closing.getId()));
-        return getMonth(storeId, month);
+        return getMonth(storeId, month, true);
+    }
+
+    private ClosingPayrollChecker payrollChecker() {
+        return payrollCheckerProvider.getObject();
     }
 
     private record Row(StoreMember member, AttendanceTally tally) {
@@ -270,8 +295,10 @@ public class AttendanceClosingService {
                                                  boolean closable, boolean cancelable,
                                                  ClosingRewardChecker.RewardCounts rewards,
                                                  List<CorrectedRecordResponse> corrections, long pendingCorrections,
-                                                 List<SwapResponse> swaps) {
+                                                 List<SwapResponse> swaps,
+                                                 List<ClosingPayrollChecker.Warning> payrollWarnings) {
         return new ClosingMonthResponse(month, month.atDay(1), month.atEndOfMonth(), status, closing, summaries,
-                blockers, history, closable, cancelable, rewards, corrections, pendingCorrections, swaps);
+                blockers, history, closable, cancelable, rewards, corrections, pendingCorrections, swaps,
+                payrollWarnings);
     }
 }

@@ -12,6 +12,8 @@ import com.seungwon.hrreward.global.common.BaseTimeEntity;
 import com.seungwon.hrreward.payroll.domain.HourlyWage;
 import com.seungwon.hrreward.payroll.domain.MemberPayProfile;
 import com.seungwon.hrreward.payroll.domain.MinimumWage;
+import com.seungwon.hrreward.payroll.domain.PayrollStatement;
+import com.seungwon.hrreward.payroll.domain.PayrollStatementLine;
 import com.seungwon.hrreward.payroll.domain.PublicHoliday;
 import com.seungwon.hrreward.payroll.domain.SocialInsuranceRate;
 import com.seungwon.hrreward.payroll.domain.StorePaySettings;
@@ -28,6 +30,7 @@ import com.seungwon.hrreward.user.domain.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -58,7 +61,8 @@ class EntitySchemaTest {
             AttendanceClosing.class, AttendanceClosingSummary.class, CouponTemplate.class,
             Coupon.class, RewardRule.class, RewardCandidate.class, Terms.class, UserTermsAgreement.class,
             ShiftSwapRequest.class, MinimumWage.class, PublicHoliday.class, SocialInsuranceRate.class,
-            StorePaySettings.class, HourlyWage.class, MemberPayProfile.class})
+            StorePaySettings.class, HourlyWage.class, MemberPayProfile.class, PayrollStatement.class,
+            PayrollStatementLine.class})
     void entityColumnsMatchSchema(Class<?> entity) {
         assertThat(entityColumns(entity))
                 .containsExactlyInAnyOrderElementsOf(tableColumns(entity.getAnnotation(Table.class).name()));
@@ -76,6 +80,8 @@ class EntitySchemaTest {
         return Stream.of(entity.getDeclaredFields(), baseFields)
                 .flatMap(Stream::of)
                 .filter(field -> !field.isSynthetic() && !Modifier.isStatic(field.getModifiers()))
+                // 컬렉션 연관(명세서의 줄 목록)은 이 표의 컬럼이 아니다
+                .filter(field -> !field.isAnnotationPresent(OneToMany.class))
                 .map(this::toSpec)
                 .toList();
     }

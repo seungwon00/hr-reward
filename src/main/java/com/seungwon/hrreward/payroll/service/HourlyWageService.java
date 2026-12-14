@@ -86,6 +86,11 @@ public class HourlyWageService {
         wageRepository.delete(wage);
     }
 
+    // 시급 행이 하나라도 있으면 급여 기능을 쓰는 매장
+    boolean usesWages(Long storeId) {
+        return wageRepository.existsByStoreId(storeId);
+    }
+
     List<HourlyWage> findAll(Long storeId) {
         return wageRepository.findAllByStore(storeId);
     }
