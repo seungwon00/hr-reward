@@ -57,14 +57,17 @@ class V14MigrationTest {
                 String.class)).containsExactly("노동절", "제헌절");
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT kind FROM public_holidays WHERE holiday_date = '2026-06-03'", String.class)).isEqualTo("ELECTION");
-        // 2027 대체공휴일 7일, 직접 계산한 2일은 확인 필요 표시
+        // 2027 대체공휴일 7일 (한국천문연구원 2027 월력요항)
         assertThat(jdbcTemplate.queryForList(
                 "SELECT holiday_date FROM public_holidays WHERE kind = 'SUBSTITUTE' AND YEAR(holiday_date) = 2027 ORDER BY 1",
                 String.class)).containsExactly("2027-02-09", "2027-05-03", "2027-07-19", "2027-08-16", "2027-10-04",
                 "2027-10-11", "2027-12-27");
-        assertThat(jdbcTemplate.queryForList(
-                "SELECT holiday_date FROM public_holidays WHERE source_note LIKE '확인 필요%' ORDER BY 1", String.class))
-                .containsExactly("2027-05-03", "2027-07-19");
+        // 확인 필요로 남은 날짜가 없고, 모든 행에 출처가 있다
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM public_holidays WHERE source_note LIKE '%확인 필요%'", Integer.class)).isZero();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT source_note FROM public_holidays WHERE holiday_date = '2027-07-19'", String.class))
+                .isEqualTo("한국천문연구원 2027 월력요항(astro.kasi.re.kr)");
         assertThatThrownBy(() -> jdbcTemplate.update(
                 "INSERT INTO public_holidays VALUES ('2028-01-01', '신정', 'PUBLIC', '테스트')"))
                 .isInstanceOf(DataAccessException.class);
