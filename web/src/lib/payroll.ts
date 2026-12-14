@@ -134,6 +134,15 @@ export function periodLabel(start: string, end: string): string {
   return `${y}년 ${m}월 ${d}일 ~ ${m2}월 ${d2}일`;
 }
 
+/**
+ * 명세서 화면의 문서 제목 = PDF 기본 파일 이름: "임금명세서_김직원_2026-12".
+ * 파일 이름에 쓸 수 없는 글자(\ / : * ? " < > |)는 빼고 공백은 _로
+ */
+export function statementFileTitle(s: { memberName: string; periodStart: string }): string {
+  const name = s.memberName.replace(/[\\/:*?"<>|]/g, '').trim().replace(/\s+/g, '_');
+  return `임금명세서_${name}_${s.periodStart.slice(0, 7)}`;
+}
+
 /** "2027-01-10" → "2027년 1월 10일" */
 export function dateLabel(date: string): string {
   const [y, m, d] = date.split('-').map(Number);
