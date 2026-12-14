@@ -9,6 +9,7 @@ import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import { canChangeRole, canResign } from '@/lib/storeRole';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { useConfirm, type ConfirmOptions } from '@/lib/useConfirm';
 
 const TABS: { status: MemberStatus; label: string }[] = [
   { status: 'PENDING', label: '승인 대기' },
@@ -26,6 +27,7 @@ const loadLists = async (storeId: number): Promise<MemberLists> => {
 
 export function MemberPanel({ storeId, myRole }: { storeId: number; myRole: StoreRole }) {
   const handleError = useApiErrorHandler();
+  const [confirm, confirmDialog] = useConfirm();
   const [tab, setTab] = useState<MemberStatus>('PENDING');
   // 탭에 인원수를 보여 주려고 두 목록을 함께 불러온다. 승인하면 두 목록이 모두 바뀌므로 동작 후에도 함께 다시 불러온다
   const [lists, setLists] = useState<MemberLists | null>(null);
@@ -53,8 +55,8 @@ export function MemberPanel({ storeId, myRole }: { storeId: number; myRole: Stor
 
   const members = lists ? lists[tab as keyof MemberLists] : null;
 
-  const act = async (memberId: number, action: () => Promise<unknown>, confirmMessage?: string) => {
-    if (confirmMessage && !window.confirm(confirmMessage)) return;
+  const act = async (memberId: number, action: () => Promise<unknown>, confirmOptions?: ConfirmOptions) => {
+    if (confirmOptions && !(await confirm(confirmOptions))) return;
     setError(null);
     setBusyId(memberId);
     try {
@@ -84,6 +86,7 @@ export function MemberPanel({ storeId, myRole }: { storeId: number; myRole: Stor
 
   return (
     <Panel title="직원" action={tabs}>
+    {confirmDialog}
       <div className="flex flex-col gap-4">
         <FormError message={error?.message} details={error?.details} />
 
@@ -118,7 +121,7 @@ export function MemberPanel({ storeId, myRole }: { storeId: number; myRole: Stor
                         <button type="button" disabled={busy} className={buttonStyles.primarySmall}
                           onClick={() => act(id, () => approveMember(storeId, id))}>승인</button>
                         <button type="button" disabled={busy} className={buttonStyles.danger}
-                          onClick={() => act(id, () => rejectMember(storeId, id), `${member.name}님의 가입 신청을 거절할까요?`)}>거절</button>
+                          onClick={() => act(id, () => rejectMember(storeId, id), { title: `${member.name}님의 가입 신청을 거절할까요?`, confirmLabel: '거절' })}>거절</button>
                       </>
                     )}
                     {member.status === 'ACTIVE' && canChangeRole(myRole, member.role) && (
@@ -132,7 +135,7 @@ export function MemberPanel({ storeId, myRole }: { storeId: number; myRole: Stor
                     )}
                     {member.status === 'ACTIVE' && canResign(myRole, member.role) && (
                       <button type="button" disabled={busy} className={buttonStyles.danger}
-                        onClick={() => act(id, () => resignMember(storeId, id), `${member.name}님을 퇴사 처리할까요?`)}>퇴사 처리</button>
+                        onClick={() => act(id, () => resignMember(storeId, id), { title: `${member.name}님을 퇴사 처리할까요?`, confirmLabel: '퇴사 처리', danger: true })}>퇴사 처리</button>
                     )}
                   </div>
                 </li>

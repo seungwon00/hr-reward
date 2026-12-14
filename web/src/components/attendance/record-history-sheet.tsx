@@ -6,6 +6,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { useCorrectionErrorHandler } from '@/components/attendance/use-correction-error';
 import { dateTimeLabel } from '@/lib/closing';
 import { ACTION_LABEL, rangeLabel, reasonLabel, ROLE_LABEL } from '@/lib/correction';
+import { useConfirm } from '@/lib/useConfirm';
 
 /**
  * "수정됨"을 누르면 보이는 원본·지금 반영된 시각과 이력.
@@ -38,6 +39,7 @@ function HistoryContent({ storeId, attendanceId, canRevert, onReverted }: {
 }) {
   const handleError = useCorrectionErrorHandler();
   const [history, setHistory] = useState<RecordHistory | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -53,10 +55,14 @@ function HistoryContent({ storeId, attendanceId, canRevert, onReverted }: {
 
   const revert = async () => {
     if (!history) return;
-    const question = history.source === 'MANUAL'
-      ? '나중에 추가한 기록이에요. 되돌리면 무효 처리되고 근무에서 빠져요. 이력은 남아요. 되돌릴까요?'
-      : `처음 찍은 시각(${rangeLabel(history.originalClockInAt, history.originalClockOutAt)})으로 되돌릴까요?`;
-    if (!window.confirm(question)) return;
+    const ok = await confirm(history.source === 'MANUAL'
+      ? { title: '추가한 기록을 되돌릴까요?', description: '되돌리면 무효 처리되고 근무에서 빠져요. 이력은 남아요.', confirmLabel: '무효 처리' }
+      : {
+        title: '처음 찍은 시각으로 되돌릴까요?',
+        description: `처음 찍은 시각: ${rangeLabel(history.originalClockInAt, history.originalClockOutAt)}`,
+        confirmLabel: '되돌리기',
+      });
+    if (!ok) return;
     setError(null);
     setBusy(true);
     try {
@@ -71,6 +77,7 @@ function HistoryContent({ storeId, attendanceId, canRevert, onReverted }: {
 
   return (
     <div className="flex flex-col gap-5">
+    {confirmDialog}
       <SheetHeader className="p-0">
         <SheetTitle>기록 이력</SheetTitle>
         <SheetDescription>{history ? history.memberName : '불러오는 중...'}</SheetDescription>

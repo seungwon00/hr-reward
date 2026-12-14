@@ -10,6 +10,7 @@ import { useCurrentUser } from '@/lib/currentUser';
 import { ROLE_LABEL } from '@/lib/storeRole';
 import { issueBlockers, issueButtonLabel, MAX_QUANTITY } from '@/lib/coupon';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { useConfirm } from '@/lib/useConfirm';
 
 const MAX_RECIPIENTS = 50;
 
@@ -19,6 +20,7 @@ const MAX_RECIPIENTS = 50;
  */
 export function IssuePanel({ storeId, tabs, onIssued }: { storeId: number; tabs: React.ReactNode; onIssued: () => void }) {
   const handleError = useApiErrorHandler();
+  const [confirm, confirmDialog] = useConfirm();
   const me = useCurrentUser();
   const [templates, setTemplates] = useState<CouponTemplate[] | null>(null);
   const [members, setMembers] = useState<StoreMember[]>([]);
@@ -61,7 +63,10 @@ export function IssuePanel({ storeId, tabs, onIssued }: { storeId: number; tabs:
   const submit = async () => {
     const template = templates?.find((t) => t.templateId === templateId);
     if (!template || blockers.length > 0) return;
-    if (!window.confirm(`"${template.name}" 쿠폰을 ${issueButtonLabel(selected.size, quantity)}할까요?`)) return;
+    if (!(await confirm({
+      title: `"${template.name}" 쿠폰을 ${issueButtonLabel(selected.size, quantity)}할까요?`,
+      confirmLabel: issueButtonLabel(selected.size, quantity),
+    }))) return;
     setError(null);
     setNotice(null);
     setBusy(true);
@@ -81,6 +86,7 @@ export function IssuePanel({ storeId, tabs, onIssued }: { storeId: number; tabs:
 
   return (
     <Panel title="쿠폰 지급" action={tabs}>
+    {confirmDialog}
       <form className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <CouponPolicyNotice />
         {notice && <p role="status" className="rounded-2xl bg-violet-500/10 px-4 py-3 text-sm text-violet-600">{notice}</p>}
