@@ -12,6 +12,14 @@ const block = (selectorOrAtRule: string) => {
   return css.slice(start, css.indexOf('}', css.indexOf('{', start)) + 1);
 };
 
+describe('인쇄 (임금명세서 PDF 저장)', () => {
+  it('A4, 여백 12mm', () => {
+    const rule = block('@page');
+    expect(rule).toContain('size: A4');
+    expect(rule).toContain('margin: 12mm');
+  });
+});
+
 describe('꺼진 버튼 스타일', () => {
   it('등장 애니메이션이 끝 상태(opacity 등)를 붙잡지 않는다: disabled:opacity-60이 적용되게', () => {
     const rule = block('  .animate-element');

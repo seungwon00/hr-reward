@@ -376,3 +376,8 @@
   border-width: 0 2px 2px 0;
   transform: translate(-50%, -50%) rotate(45deg);
 }
+/* 임금명세서 인쇄 / PDF 저장: A4 한 장 기준 여백 */
+@page {
+    size: A4;
+    margin: 12mm;
+}
