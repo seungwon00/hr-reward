@@ -3,7 +3,7 @@ import { ApiError } from '@/api/client';
 import type { OpenSwap, TakePreview } from '@/api/swap';
 import {
   canOpenSwap, canRevertSwap, swapChipLabel, swapHistoryRange, swapShiftLabel, swapStatusLabel, takeableCount,
-  takeConfirmMessage, takeWithConfirm,
+  takeConfirmContent, takeWithConfirm,
 } from '@/lib/swap';
 
 // 2026-12-18은 금요일
@@ -31,29 +31,19 @@ describe('배지 건수', () => {
   });
 });
 
-describe('받기 확인 창 문구', () => {
-  it('경고가 없으면 가져올 근무만', () => {
-    expect(takeConfirmMessage(open(), preview([]))).toBe('12/18(금) 18:00–22:00 근무를 가져옵니다');
+describe('받기 확인 다이얼로그 내용', () => {
+  it('경고가 없으면 근무·원래 담당자만', () => {
+    expect(takeConfirmContent(open(), preview([]))).toEqual({
+      shift: '12/18(금) 18:00–22:00', originalMemberName: '김직원', warnings: [],
+    });
   });
 
-  it('주휴 경고', () => {
-    expect(takeConfirmMessage(open(), preview(['NEW_WEEKLY_HOLIDAY']))).toBe(
-      '12/18(금) 18:00–22:00 근무를 가져옵니다\n· 이번 주 15시간을 넘어 주휴수당 대상이 돼요',
-    );
-  });
-
-  it('52시간 경고', () => {
-    expect(takeConfirmMessage(open(), preview(['OVER_52_HOURS']))).toBe(
-      '12/18(금) 18:00–22:00 근무를 가져옵니다\n· 이번 주 52시간을 넘어요',
-    );
-  });
-
-  it('둘 다면 두 줄 모두', () => {
-    expect(takeConfirmMessage(open(), preview(['NEW_WEEKLY_HOLIDAY', 'OVER_52_HOURS'])).split('\n')).toEqual([
-      '12/18(금) 18:00–22:00 근무를 가져옵니다',
-      '· 이번 주 15시간을 넘어 주휴수당 대상이 돼요',
-      '· 이번 주 52시간을 넘어요',
-    ]);
+  it.each([
+    [['NEW_WEEKLY_HOLIDAY'], ['이번 주 15시간을 넘어 주휴수당 대상이 돼요']],
+    [['OVER_52_HOURS'], ['이번 주 52시간을 넘어요']],
+    [['NEW_WEEKLY_HOLIDAY', 'OVER_52_HOURS'], ['이번 주 15시간을 넘어 주휴수당 대상이 돼요', '이번 주 52시간을 넘어요']],
+  ] as const)('경고 %j', (warnings, expected) => {
+    expect(takeConfirmContent(open(), preview([...warnings])).warnings).toEqual(expected);
   });
 
   it('자정을 넘는 근무는 익일 표시', () => {
@@ -64,25 +54,25 @@ describe('받기 확인 창 문구', () => {
 describe('takeWithConfirm', () => {
   const deps = (overrides: Partial<Parameters<typeof takeWithConfirm>[1]> = {}) => ({
     preview: vi.fn(async () => preview(['OVER_52_HOURS'])),
-    confirm: vi.fn(() => true),
+    confirm: vi.fn(async () => true),
     take: vi.fn(async () => undefined),
     reload: vi.fn(async () => undefined),
     ...overrides,
   });
 
-  it('미리보기 경고를 확인 창에 보여 주고, 확인하면 받은 뒤 목록을 새로고침한다', async () => {
+  it('미리보기 경고를 다이얼로그에 넘기고, 확인하면 받은 뒤 목록을 새로고침한다', async () => {
     const d = deps();
 
     await expect(takeWithConfirm(open(), d)).resolves.toEqual({ kind: 'taken' });
 
     expect(d.preview).toHaveBeenCalledWith(7);
-    expect(d.confirm).toHaveBeenCalledWith(expect.stringContaining('이번 주 52시간을 넘어요'));
+    expect(d.confirm).toHaveBeenCalledWith(expect.objectContaining({ warnings: ['이번 주 52시간을 넘어요'] }));
     expect(d.take).toHaveBeenCalledWith(7);
     expect(d.reload).toHaveBeenCalledOnce();
   });
 
-  it('확인 창에서 취소하면 받지 않는다', async () => {
-    const d = deps({ confirm: vi.fn(() => false) });
+  it('다이얼로그에서 닫으면 받지 않는다', async () => {
+    const d = deps({ confirm: vi.fn(async () => false) });
 
     await expect(takeWithConfirm(open(), d)).resolves.toEqual({ kind: 'dismissed' });
 
@@ -110,7 +100,7 @@ describe('takeWithConfirm', () => {
     expect(d.reload).toHaveBeenCalledOnce();
   });
 
-  it('미리보기에서 이미 처리된 요청(W008)이면 확인 창 없이 안내', async () => {
+  it('미리보기에서 이미 처리된 요청(W008)이면 다이얼로그 없이 안내', async () => {
     const d = deps({ preview: vi.fn(async () => { throw new ApiError(409, 'W008', '이미 처리된 대타 요청입니다.'); }) });
 
     await expect(takeWithConfirm(open(), d)).resolves.toMatchObject({ kind: 'failed' });
