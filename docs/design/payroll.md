@@ -41,7 +41,7 @@
 - 승인 대기 요청이 있으면 마감할 수 없다 → 마감 스냅샷은 대기 요청 없는 상태로만 만들어진다
 
 ### 그 밖
-- 매장 설정은 `stores` 컬럼(지각·조퇴 허용, 수정 방식)에 있다. 급여 설정도 같은 방식으로 둔다
+- 매장 설정은 `stores` 컬럼(지각·조퇴 허용, 수정 방식)에 있다. 급여 설정은 **payroll 도메인의 `store_pay_settings` 표**로 따로 둔다 (1b 구현 때 변경: store 도메인이 급여를 몰라도 되게, 급여 컬럼이 늘어도 `stores`를 건드리지 않게)
 - ErrorCode 그룹: A·C·I·K·M·P(쿠폰)·R·S·T·U·W 사용 중 → 급여는 **`Y`**(paY) 새 그룹. 다음 마이그레이션 `V14`
 - 근로자 개인정보는 이름·이메일·휴대폰만 있고 생년월일은 없다 → 명세서의 근로자 특정 정보는 **성명 + 사원번호(`store_member_id`)**로 한다 (5장 명세서)
 
@@ -71,7 +71,7 @@ PR별로 나눈다 (10장). 금액은 모두 **원 단위 정수 `DECIMAL(15,0)`
 | `name` | VARCHAR(50) | 예: 설날, 대체공휴일 |
 | `kind` | VARCHAR(20) | `PUBLIC`(관공서 공휴일, 대체·임시 포함), `LABOR_DAY`(근로자의 날 5/1) |
 
-- 시드: 2026·2027년. 임시공휴일은 지정될 때 마이그레이션 추가
+- 시드: 2026·2027년 (2026-06-03 전국동시지방선거 포함). 임시공휴일·법 개정(예: 제헌절 공휴일 재지정)은 확정될 때 마이그레이션 추가. **머지 전 공식 달력과 대조 (확인 필요)**
 - 근거: 근로기준법 제55조 제2항·시행령 제30조 제2항(관공서 공휴일을 유급휴일로, 5인 이상), 「근로자의날 제정에 관한 법률」
 
 #### `social_insurance_rates` (새 표, 플랫폼 관리) — 4대보험 근로자 부담 **근사치**
@@ -92,16 +92,19 @@ PR별로 나눈다 (10장). 금액은 모두 **원 단위 정수 `DECIMAL(15,0)`
 - 화면·명세서에 그 해 요율이 잠정이면 "잠정 요율" 표시 (표에 `provisional BOOLEAN` 컬럼 추가)
 - 매장 설정이 아니라 연도별 표로 둔다: 법정 요율이라 매장마다 다르지 않고, 연초에 한 번 바꾸면 모든 매장에 적용 (9장 결정 9)
 
-#### `stores` 컬럼 추가 (매장 급여 설정)
+#### `store_pay_settings` (새 표) — 매장 급여 설정
 | 컬럼 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `default_hourly_wage` | — | — | **두지 않는다** → 아래 `hourly_wages`의 매장 기본 이력으로 |
-| `workforce_size` | VARCHAR(20) NULL | NULL | `UNDER_FIVE` / `FIVE_OR_MORE`. **NULL = 아직 안 고름** (9장 결정 1) |
+| `store_id` | BIGINT PK FK | | |
+| `workforce_size` | VARCHAR(20) NULL | NULL | `UNDER_FIVE` / `FIVE_OR_MORE`. **NULL = 아직 안 고름** (9장 결정 1). 한 번 고르면 미선택으로 되돌리지 않음 |
 | `payroll_visible_to_employees` | BOOLEAN | TRUE | 직원 화면 예상 급여 카드 |
-| `pay_day` | INT | 10 | 임금 지급일(1~31, 31은 말일로 처리) |
-| `pay_month_offset` | INT | 1 | 0 = 당월, 1 = 익월 지급 |
+| `created_at`, `updated_at` | | | |
 
-- CHECK: `workforce_size IN (...)`, `pay_day BETWEEN 1 AND 31`, `pay_month_offset IN (0, 1)`
+- 행이 없으면 미선택·공개로 본다 (기존 매장에 행을 미리 만들지 않음, 처음 저장할 때 생성)
+- 매장 기본 시급은 컬럼으로 두지 않는다 → 아래 `hourly_wages`의 매장 기본 이력으로
+- 지급일(`pay_day` 1~31, `pay_month_offset` 0/1)은 명세서에만 쓰므로 PR 2(V15)에서 이 표에 추가한다
+- CHECK: `workforce_size IN (...)`
+- (1b 전 설계는 `stores` 컬럼이었다. 위 1장 "그 밖" 참고)
 
 #### `hourly_wages` (새 표) — 시급과 변경 이력
 | 컬럼 | 타입 | 설명 |
@@ -125,7 +128,7 @@ PR별로 나눈다 (10장). 금액은 모두 **원 단위 정수 `DECIMAL(15,0)`
 |---|---|---|
 | `store_member_id` | BIGINT PK FK | |
 | `deduction_type` | VARCHAR(20) | `NONE` / `BUSINESS_INCOME` (3.3%) / `SOCIAL_INSURANCE` (4대보험 근사) |
-| `weekly_holiday` | VARCHAR(10) NULL | 주휴일 요일 `MON`~`SUN`. NULL = 지정 안 함 (휴일 가산에서 주휴일 근로를 따지지 않음, 9장 결정 5) |
+| `weekly_holiday` | VARCHAR(10) NULL | 주휴일 요일 `MONDAY`~`SUNDAY` (`java.time.DayOfWeek` 이름). NULL = 지정 안 함 (휴일 가산에서 주휴일 근로를 따지지 않음, 9장 결정 5) |
 | `created_at`, `updated_at` | | |
 
 - 행이 없으면 `NONE`·주휴일 미지정으로 본다 (기존 직원에게 행을 미리 만들지 않음)
@@ -396,16 +399,16 @@ PR별로 나눈다 (10장). 금액은 모두 **원 단위 정수 `DECIMAL(15,0)`
 
 | 메서드 | 경로 | 권한 | 요청 | 응답 |
 |---|---|---|---|---|
-| GET | `/pay-settings` | OWNER | - | `PaySettingsResponse(workforceSize, payrollVisibleToEmployees, payDay, payMonthOffset)` |
-| PUT | `/pay-settings` | OWNER | `PaySettingsRequest` (위 4개, 모두 필수) | 같음 |
-| GET | `/hourly-wages` | OWNER | `?memberId` (없으면 매장 기본) | `List<HourlyWageResponse(id, memberId, hourlyWage, effectiveFrom, createdByName, createdAt, editable)>` 최신순 |
-| POST | `/hourly-wages` | OWNER | `HourlyWageRequest(memberId?, hourlyWage?, effectiveFrom)` | `201 HourlyWageResponse` + `minimumWageWarning` |
+| GET | `/pay-settings` | OWNER | - | `PaySettingsResponse(workforceSize, payrollVisibleToEmployees)` (지급일 2개는 PR 2에서 추가) |
+| PUT | `/pay-settings` | OWNER | `PaySettingsRequest` (위 2개, 모두 필수) | 같음 |
+| GET | `/hourly-wages` | OWNER | `?memberId` (없으면 매장 기본) | `List<HourlyWageResponse(wageId, memberId, hourlyWage, effectiveFrom, createdByName, createdAt, editable, minimumWage, belowMinimumWage)>` 최신순 |
+| POST | `/hourly-wages` | OWNER | `HourlyWageCreateRequest(memberId?, hourlyWage?, effectiveFrom)` | `201 HourlyWageResponse` (최저임금 미만은 `belowMinimumWage=true`, 막지 않음) |
 | PUT | `/hourly-wages/{id}` | OWNER | `hourlyWage` | 같음 (마감 영향 행은 `Y003`) |
 | DELETE | `/hourly-wages/{id}` | OWNER | - | `204` (마감 영향 행은 `Y003`) |
-| GET | `/members/{memberId}/pay-profile` | OWNER | - | `PayProfileResponse(deductionType, weeklyHoliday)` |
+| GET | `/members/{memberId}/pay-profile` | OWNER | - | `PayProfileResponse(memberId, deductionType, weeklyHoliday)` |
 | PUT | `/members/{memberId}/pay-profile` | OWNER | 위 2개 | 같음 |
-| GET | `/payroll` | OWNER | `?month=YYYY-MM` | `PayrollMonthResponse(month, status(PREVIEW/CLOSED), totals, rows: List<PayrollRowResponse>, warnings)` |
-| GET | `/payroll/me` | EMPLOYEE (본인) | `?month` | `MyPayrollResponse` (본인 1행 + 줄 상세). 매장 설정이 꺼져 있으면 `Y004` |
+| GET | `/payroll` | OWNER | `?month=YYYY-MM` | `PayrollMonthResponse(month, workforceSize, insuranceRatesProvisional, totals, rows: List<PayrollRowResponse>)` (1b는 미리보기만, `status`는 PR 2에서). 경고는 행마다 |
+| GET | `/payroll/me` | EMPLOYEE (본인) | `?month` | `PayrollRowResponse` (본인 1행 + 줄 상세, 근무가 없어도 빈 행). 매장 설정이 꺼져 있으면 `Y004`. MANAGER도 본인 것은 볼 수 있다 |
 | GET | `/payroll/statements` | OWNER | `?month` | 그 달 활성 마감의 명세서 목록 (+ 취소된 마감 명세서는 `cancelled=true`) |
 | GET | `/payroll/statements/{id}` | OWNER 또는 본인 | - | `PayStatementResponse` (명세서 전체 + 줄). 본인 아님·직원 화면 꺼짐·취소된 명세서(직원)는 `Y005` |
 | GET | `/payroll/statements/me` | EMPLOYEE | `?month` | 본인 명세서 (없으면 `Y005`) |
@@ -529,7 +532,7 @@ PR별로 나눈다 (10장). 금액은 모두 **원 단위 정수 `DECIMAL(15,0)`
 | PR | 브랜치 | 내용 |
 |---|---|---|
 | 1a 계산 엔진 | `feat/payroll-engine` | `payroll/domain`: `PayrollCalculator`(근무 구간·휴게 배치·분 단위 판정·주휴·연장·야간·휴일·연도 경계·반올림), `PayrollDeductions`, `WorkedShift`(퇴근 누락 추정 포함), `ScheduledShift`, `WageTable`, `MinimumWageTable`, `SocialInsuranceRates`, `PayrollInput`/`PayrollResult`/`PayrollLine`, 경고·반영 안 된 항목 enum. **DB·API 없음**. 8장 계산 단위 테스트 전부 |
-| 1b 설정·미리보기 | `feat/payroll-preview` | V14(최저임금·공휴일·보험 요율 표, `stores` 컬럼, `hourly_wages`, `store_member_pay_profiles`), 설정·시급·개인 설정 API, `/payroll`·`/payroll/me` 미리보기, ErrorCode Y001~Y004·Y007, 통합 테스트 |
+| 1b 설정·미리보기 | `feat/payroll-preview` | V14(최저임금·공휴일·보험 요율 표, `store_pay_settings`, `hourly_wages`, `store_member_pay_profiles`), 설정·시급·개인 설정 API, `/payroll`·`/payroll/me` 미리보기, ErrorCode Y001~Y004·Y007, 통합 테스트 |
 | 2 마감·명세서 | `feat/payroll-statements` | V15(`payroll_statements`·줄), 마감 리스너, `Y006` 마감 차단, 명세서 API, Y005, 마감·취소 통합 테스트 |
 | 3 웹 | `feat/payroll-web` | `api/payroll.ts`, 급여 탭(인건비 표·시급·명세서), 매장 급여 설정, 직원 예상 급여 카드, 명세서 인쇄 레이아웃, `errorMessage.ts`, 테스트 |
 

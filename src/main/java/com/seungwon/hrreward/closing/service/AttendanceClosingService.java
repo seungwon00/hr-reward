@@ -191,6 +191,11 @@ public class AttendanceClosingService {
         return summaryRepository.findByClosingIdWithMember(closingId);
     }
 
+    /** 이 날짜 이후(포함)에 끝나는 활성 마감이 있는지 (그 날부터 적용되는 시급이 마감된 급여에 영향을 주는지) */
+    public boolean hasActiveClosingOnOrAfter(Long storeId, LocalDate date) {
+        return closingRepository.existsActiveEndingOnOrAfter(storeId, date);
+    }
+
     // 승인 등에서 쓰는 그 달의 활성 마감. 없으면 404 K005
     public AttendanceClosing getActiveClosing(Long storeId, YearMonth month) {
         return closingRepository.findActive(storeId, month.atDay(1))
