@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.YearMonth;
 import java.util.List;
 
-// 임금명세서: 목록은 OWNER만, 상세는 OWNER 또는 본인(매니저도 본인 것만), 본인 명세서는 예상 급여 공개 설정과 무관
+// 임금명세서: 목록은 OWNER만, 상세는 OWNER 또는 본인(매니저·퇴사자도 본인 것만), 본인 명세서는 예상 급여 공개 설정과 무관
 @RestController
 @RequestMapping("/api/v1/stores/{storeId}/payroll/statements")
 @RequiredArgsConstructor
@@ -36,8 +36,17 @@ public class PayStatementController {
         return payStatementService.getMine(storeId, userId, month);
     }
 
+    // 본인 명세서 목록 (퇴사한 직원도)
+    @GetMapping("/mine")
+    @PreAuthorize("@storeAuth.isCurrentOrFormerMember(#storeId)")
+    public List<PayStatementSummaryResponse> getMyStatements(@PathVariable Long storeId,
+                                                             @AuthenticationPrincipal Long userId) {
+        return payStatementService.getMyStatements(storeId, userId);
+    }
+
+    // 사장님은 전 직원, 그 밖에는 본인 것만 (퇴사한 직원도)
     @GetMapping("/{statementId}")
-    @PreAuthorize("@storeAuth.hasRole(#storeId, 'EMPLOYEE')")
+    @PreAuthorize("@storeAuth.isCurrentOrFormerMember(#storeId)")
     public PayStatementResponse get(@PathVariable Long storeId, @PathVariable Long statementId,
                                     @AuthenticationPrincipal Long userId) {
         return payStatementService.get(storeId, userId, statementId);

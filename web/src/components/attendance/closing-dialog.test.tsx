@@ -10,7 +10,7 @@ vi.mock('@/api/closing', async (original) => ({ ...(await original<typeof import
 const MONTH: ClosingMonth = {
   yearMonth: '2029-12', periodStart: '2029-12-01', periodEnd: '2029-12-31', status: 'OPEN', closing: null,
   summaries: [], blockers: [], history: [], closable: true, cancelable: false, rewards: null, corrections: [],
-  pendingCorrectionCount: 0, swaps: [],
+  pendingCorrectionCount: 0, swaps: [], payrollWarnings: [],
 };
 
 beforeEach(() => {
@@ -52,5 +52,18 @@ describe('근태 마감 다이얼로그 (jsdom)', () => {
     await waitFor(() => !dialog());
 
     expect(api.closeMonth).not.toHaveBeenCalled();
+  });
+
+  it('매장 규모를 고르지 않아 급여를 확정할 수 없으면 마감 버튼을 막고 설정 바로가기를 보인다', async () => {
+    api.getClosingMonth.mockResolvedValue({
+      ...MONTH, closable: false,
+      payrollWarnings: [{ code: 'WORKFORCE_SIZE_NOT_SET', memberId: null, memberName: null, count: null, blocking: true }],
+    });
+    await renderPanel();
+
+    const close = await waitFor(() => button('마감하기'));
+    expect(close.hasAttribute('disabled')).toBe(true);
+    const link = [...document.querySelectorAll('a')].find((a) => textOf(a) === '매장 급여 설정으로 가기');
+    expect(link?.getAttribute('href')).toBe('/stores/1/manage#pay-settings');
   });
 });

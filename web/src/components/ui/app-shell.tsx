@@ -52,7 +52,8 @@ export function AppShell({ title, description, wide = false, children }: {
   return (
     <div className="min-h-[100dvh] font-geist">
       {confirmDialog}
-      <header className="border-b border-border">
+      {/* 인쇄(임금명세서)에는 머리글·제목을 빼고 본문만 */}
+      <header className="border-b border-border print:hidden">
         <div className={`mx-auto flex ${width} items-center justify-between px-6 py-4`}>
           <Link to="/stores" className="flex items-center gap-2 font-semibold">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-sky-400 text-white">
@@ -70,8 +71,8 @@ export function AppShell({ title, description, wide = false, children }: {
         </div>
       </header>
       <EmailVerificationBanner me={me} width={width} />
-      <main className={`mx-auto flex ${width} flex-col gap-8 px-6 py-10`}>
-        <div className="flex flex-col gap-2">
+      <main className={`mx-auto flex ${width} flex-col gap-8 px-6 py-10 print:py-0`}>
+        <div className="flex flex-col gap-2 print:hidden">
           <h1 className="text-4xl font-light tracking-tighter">{title}</h1>
           {description && <p className="text-muted-foreground">{description}</p>}
         </div>

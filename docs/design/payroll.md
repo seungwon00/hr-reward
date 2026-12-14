@@ -423,8 +423,10 @@ PR별로 나눈다 (10장). 금액은 모두 **원 단위 정수 `DECIMAL(15,0)`
 | GET | `/payroll` | OWNER | `?month=YYYY-MM` | `PayrollMonthResponse(month, workforceSize, insuranceRatesProvisional, totals, rows: List<PayrollRowResponse>)` (1b는 미리보기만, `status`는 PR 2에서). 경고는 행마다 |
 | GET | `/payroll/me` | EMPLOYEE (본인) | `?month` | `PayrollRowResponse` (본인 1행 + 줄 상세, 근무가 없어도 빈 행). 매장 설정이 꺼져 있으면 `Y004`. MANAGER도 본인 것은 볼 수 있다 |
 | GET | `/payroll/statements` | OWNER | `?month` | `List<PayStatementSummaryResponse>`: 그 달 명세서 전부, 최근 마감 먼저 (취소된 마감의 명세서는 `cancelled=true`) |
-| GET | `/payroll/statements/{id}` | OWNER 또는 본인 | - | `PayStatementResponse` (명세서 전체 + 줄). 본인 아님·취소된 명세서(직원)는 `Y005`. **예상 급여 공개 설정과 무관** (법정 교부, PR 2 결정) |
+| GET | `/payroll/statements/{id}` | OWNER 또는 본인 (퇴사자 포함) | - | `PayStatementResponse` (명세서 전체 + 줄). 본인 아님·취소된 명세서(직원)는 `Y005`. **예상 급여 공개 설정과 무관** (법정 교부, PR 2 결정) |
 | GET | `/payroll/statements/me` | 구성원 본인 | `?month` | 본인의 활성 마감 명세서 (없으면 `Y005`). 공개 설정과 무관 |
+| GET | `/payroll/statements/mine` | 본인 (**ACTIVE 또는 퇴사 LEFT**) | - | 본인 명세서 전부(활성 마감), 최근 달 먼저 |
+| GET | `/api/v1/me/former-stores` | 로그인 | - | 퇴사한 매장 중 본인 명세서가 있는 곳 `(storeId, name, statementCount)` (매장 선택 화면 "명세서 보기") |
 | GET | `/api/v1/minimum-wages` | 로그인 | `?year` | `MinimumWageResponse(year, hourlyWage)` (시급 입력 화면 안내용) |
 
 - `PayrollRowResponse(memberId, memberName, memberStatus, deductionType, workMinutes, estimatedMinutes, overtimeMinutes, nightMinutes, holidayMinutes, weeklyHolidayMinutes, basePay, weeklyHolidayPay, overtimePay, nightPay, holidayPay, grossPay, totalDeduction, netPay, warnings[])` — 시급 미설정이면 금액 `null`
@@ -458,7 +460,7 @@ PR별로 나눈다 (10장). 금액은 모두 **원 단위 정수 `DECIMAL(15,0)`
 - 그 밖에 표시: `estimated`·`hours.estimatedMinutes`("퇴근 기록이 없는 근무는 일정대로 계산"), `excludedItems`(반영 안 된 항목), `insuranceRatesProvisional`, `cancelled`(사장님 화면)
 - 5인 미만 사업장에도 제48조가 적용되는지 **(확인 필요: 시행령 별표 1)** → 매장 규모와 상관없이 만든다
 - **교부 시점**: 마감 = 확정. 직원은 "예상 급여 공개"가 꺼져 있어도 확정 명세서를 본다 (공개 설정은 미리보기에만)
-- 퇴사(LEFT)한 직원은 지금 매장 API에 접근할 수 없어 앱에서 명세서를 볼 수 없다 → 사장님이 인쇄해 교부 (다음 단계 후보)
+- 퇴사(LEFT)한 직원도 **본인 명세서 목록·상세만** 볼 수 있다 (`@storeAuth.isCurrentOrFormerMember`, PR 3). 알바는 퇴사 후 마지막 달 급여를 받는 경우가 많아서. 그 밖의 매장 API는 지금처럼 403, 다른 직원 명세서는 `Y005`
 
 ---
 
@@ -481,6 +483,7 @@ PR별로 나눈다 (10장). 금액은 모두 **원 단위 정수 `DECIMAL(15,0)`
   - 직원별: 표(이름 · 적용 시급 · 기본/개별 · 공제 방식 · 주휴일), 행 편집에서 개별 시급 지정·해제(이력), 공제 방식, 주휴일 요일
   - 이력 목록: 날짜순, 마감 영향 행은 자물쇠
 - **매장 급여 설정** (매장 관리 > 급여 설정, OWNER): 상시 근로자 5인 이상 여부(설명: 5인 미만이면 연장·야간·휴일 가산 미적용, 근거 조항), 직원에게 예상 급여 보여 주기, 지급일(익월 N일)
+- **메뉴** (PR 3): 매장 메뉴에 사장님은 "급여"(인건비 · 시급·직원 설정 · 명세서 탭), 매니저·직원은 "내 명세서". 매장 선택 화면의 "퇴사한 매장" 카드는 "명세서 보기"만. 예상 급여 숨김(Y004)은 카드만 숨기고 다른 화면으로 보내지 않는다
 - **임금명세서 보기** (급여 탭 > 명세서 / 직원은 근무 화면 링크)
   - 법정 기재사항(시행령 제27조의2): ① 성명·사원번호 ② 임금 지급일 ③ 임금 총액 ④ 항목별 금액(기본급·주휴·연장·야간·휴일) ⑤ 계산 방법(시간 수 × 시급 × 배율, 주휴 계산식) ⑥ 공제 항목별 금액과 총액
   - 매장명·사업자번호(있으면)·기간·발행일(마감 시각), "인쇄" 버튼(브라우저 인쇄용 레이아웃). PDF 파일 생성은 범위 밖

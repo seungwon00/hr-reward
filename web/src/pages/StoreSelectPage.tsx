@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { Briefcase, CalendarDays, ChevronRight, Gift, KeyRound, Plus, Settings, Users } from 'lucide-react';
+import { Briefcase, CalendarDays, ChevronRight, FileText, Gift, KeyRound, Plus, Settings, Users, Wallet } from 'lucide-react';
 import type { ErrorView } from '@/api/errorMessage';
+import { getFormerStores, type FormerStore } from '@/api/payroll';
 import { getMyStores, type MyStore } from '@/api/store';
 import { AppShell, PendingBadge, RoleBadge } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
@@ -14,6 +15,7 @@ export default function StoreSelectPage() {
   // notice: 가입 신청 완료 등 안내, alert: 다른 화면에서 403으로 돌아온 경우
   const { notice, alert } = (useLocation().state as { notice?: string; alert?: string } | null) ?? {};
   const [stores, setStores] = useState<MyStore[] | null>(null);
+  const [formerStores, setFormerStores] = useState<FormerStore[]>([]);
   const [error, setError] = useState<ErrorView | null>(null);
 
   useEffect(() => {
@@ -21,6 +23,10 @@ export default function StoreSelectPage() {
     getMyStores()
       .then((result) => !ignore && setStores(result))
       .catch((e: unknown) => !ignore && setError(handleError(e)));
+    // 퇴사한 매장의 명세서 (부가 정보라 실패해도 화면은 그린다)
+    getFormerStores()
+      .then((result) => !ignore && setFormerStores(result))
+      .catch(() => undefined);
     return () => {
       ignore = true;
     };
@@ -55,7 +61,36 @@ export default function StoreSelectPage() {
           </div>
         </>
       )}
+
+      {formerStores.length > 0 && <FormerStores stores={formerStores} />}
     </AppShell>
+  );
+}
+
+// 퇴사한 매장: 본인 확정 임금명세서만 볼 수 있다 (퇴사 후 마지막 달 급여를 받는 경우)
+export function FormerStores({ stores }: { stores: FormerStore[] }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-sm font-medium text-muted-foreground">퇴사한 매장</h2>
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {stores.map((store) => (
+          <li key={store.storeId} data-testid="former-store" className={`${CARD} opacity-90`}>
+            <div className="flex items-start justify-between gap-3">
+              <p className="text-lg font-semibold">{store.name}</p>
+              <span className="rounded-full bg-foreground/5 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">퇴사</span>
+            </div>
+            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <FileText className="h-4 w-4" /> 확정 명세서 {store.statementCount}건
+            </p>
+            <nav aria-label={`${store.name} 메뉴`} className="mt-auto flex flex-wrap gap-1 -mx-2">
+              <Link to={`/stores/${store.storeId}/payroll`} className={CARD_LINK}>
+                <FileText className="h-4 w-4" /> 명세서 보기 <ChevronRight className="h-4 w-4" />
+              </Link>
+            </nav>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -105,6 +140,9 @@ function StoreCard({ store }: { store: MyStore }) {
           </Link>
           <Link to={`${base}/coupons`} className={CARD_LINK}>
             <Gift className="h-4 w-4" /> {manageable ? '쿠폰 관리' : '내 쿠폰'} <ChevronRight className="h-4 w-4" />
+          </Link>
+          <Link to={`${base}/payroll`} className={CARD_LINK}>
+            <Wallet className="h-4 w-4" /> {store.role === 'OWNER' ? '급여' : '내 명세서'} <ChevronRight className="h-4 w-4" />
           </Link>
           {manageable && (
             <>

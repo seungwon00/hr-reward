@@ -67,6 +67,20 @@ export interface ClosingMonth {
   pendingCorrectionCount: number;
   /** 근무 시작일이 이 달인 확정(TAKEN)·되돌린(REVERTED) 대타 내역, 근무 시작순 */
   swaps: Swap[];
+  /** 마감하면 확정될 급여의 경고 (끝난 달의 마감 전, 사장님에게만). blocking이 있으면 마감할 수 없다 */
+  payrollWarnings: ClosingPayrollWarning[];
+}
+
+/**
+ * 마감 화면 급여 경고. code: WORKFORCE_SIZE_NOT_SET(매장 단위, blocking), MISSING_CLOCK_OUT_ESTIMATED·
+ * UNSCHEDULED_MISSING_CLOCK_OUT(count = 건수), WAGE_NOT_SET(명세서 생략), BELOW_MINIMUM_WAGE
+ */
+export interface ClosingPayrollWarning {
+  code: string;
+  memberId: number | null;
+  memberName: string | null;
+  count: number | null;
+  blocking: boolean;
 }
 
 /** 마감 화면 "수정한 기록" 한 줄. 사유·수정한 사람은 마지막 반영 기준 */

@@ -122,11 +122,14 @@ export function IssuePanel({ storeId, tabs, onIssued }: { storeId: number; tabs:
                 <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                   {recipients.map((m) => (
                     <li key={m.memberId}>
-                      <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm has-[:checked]:border-violet-400 has-[:checked]:bg-violet-500/5">
-                        <input type="checkbox" checked={selected.has(m.memberId)} onChange={() => toggle(m.memberId)}
+                      {/* 카드 전체를 눌러 고르고(htmlFor), 이름은 직원 이름, 역할은 설명으로 읽힌다 */}
+                      <label htmlFor={`recipient-${m.memberId}`} className="flex cursor-pointer items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm has-[:checked]:border-violet-400 has-[:checked]:bg-violet-500/5">
+                        <input type="checkbox" id={`recipient-${m.memberId}`} checked={selected.has(m.memberId)}
+                          onChange={() => toggle(m.memberId)} aria-labelledby={`recipient-${m.memberId}-name`}
+                          aria-describedby={`recipient-${m.memberId}-role`}
                           disabled={!selected.has(m.memberId) && selected.size >= MAX_RECIPIENTS} className="accent-violet-600" />
-                        <span className="font-medium">{m.name}</span>
-                        <span className="text-xs text-muted-foreground">{ROLE_LABEL[m.role]}</span>
+                        <span id={`recipient-${m.memberId}-name`} className="font-medium">{m.name}</span>
+                        <span id={`recipient-${m.memberId}-role`} className="text-xs text-muted-foreground">{ROLE_LABEL[m.role]}</span>
                       </label>
                     </li>
                   ))}

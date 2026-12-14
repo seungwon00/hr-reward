@@ -102,8 +102,8 @@ export function RewardReview({ storeId, month, isOwner, onChanged }: {
               <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
                 {g.candidates.map((c) => (
                   <li key={c.candidateId} data-testid="reward-candidate" className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
-                    <label className="flex items-center gap-2">
-                      <input type="checkbox" className="accent-violet-600"
+                    <label htmlFor={`reward-candidate-${c.candidateId}`} className="flex cursor-pointer items-center gap-2">
+                      <input type="checkbox" id={`reward-candidate-${c.candidateId}`} className="accent-violet-600"
                         checked={c.status !== 'EXCLUDED'}
                         disabled={!isOwner || busy || c.status === 'APPROVED'}
                         onChange={(e) => void run(() => setRewardCandidateExcluded(storeId, c.candidateId, !e.target.checked))} />

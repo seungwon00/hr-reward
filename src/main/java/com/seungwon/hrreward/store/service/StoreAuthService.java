@@ -32,6 +32,19 @@ public class StoreAuthService {
                 .orElse(false);
     }
 
+    /**
+     * 본인 임금명세서 조회 전용: 지금 ACTIVE 직원이거나 퇴사(LEFT)한 직원. 퇴사 후에 마지막 달 급여를 받는 경우가 많아
+     * 법정 명세서를 계속 볼 수 있게 한다. 다른 매장 API에는 쓰지 않는다 (퇴사자는 hasRole이 false)
+     */
+    public boolean isCurrentOrFormerMember(Long storeId) {
+        Long userId = currentUserId();
+        if (userId == null || storeId == null) {
+            return false;
+        }
+        return storeMemberRepository.findRole(storeId, userId, StoreMemberStatus.ACTIVE).isPresent()
+                || storeMemberRepository.findRole(storeId, userId, StoreMemberStatus.LEFT).isPresent();
+    }
+
     private static Long currentUserId() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         return authentication != null && authentication.getPrincipal() instanceof Long userId ? userId : null;

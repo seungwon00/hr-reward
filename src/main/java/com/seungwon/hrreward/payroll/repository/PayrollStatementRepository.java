@@ -26,6 +26,33 @@ public interface PayrollStatementRepository extends JpaRepository<PayrollStateme
             """)
     Optional<PayrollStatement> findInStore(@Param("id") Long id, @Param("storeId") Long storeId);
 
+    // 직원 본인의 명세서 전부: 활성 마감의 것만, 최근 달 먼저
+    @Query("""
+            select s from PayrollStatement s join fetch s.closing c
+            where s.member.id = :memberId and c.cancelledAt is null
+            order by s.periodStart desc
+            """)
+    List<PayrollStatement> findActiveOfMember(@Param("memberId") Long memberId);
+
+    // 퇴사한 매장 중 본인 확정 명세서가 있는 곳 (매장 선택 화면의 "명세서 보기")
+    @Query("""
+            select s.store.id as storeId, s.store.name as storeName, count(s) as statementCount
+            from PayrollStatement s join s.closing c join s.member m
+            where m.user.id = :userId and m.status = com.seungwon.hrreward.store.domain.StoreMemberStatus.LEFT
+              and c.cancelledAt is null
+            group by s.store.id, s.store.name
+            order by s.store.name
+            """)
+    List<FormerStore> findFormerStoresWithStatements(@Param("userId") Long userId);
+
+    interface FormerStore {
+        Long getStoreId();
+
+        String getStoreName();
+
+        Long getStatementCount();
+    }
+
     // 직원 본인의 그 달 명세서: 활성 마감의 것만 (취소된 마감의 명세서는 직원에게 보이지 않는다)
     @Query("""
             select s from PayrollStatement s join fetch s.closing c join fetch s.store
