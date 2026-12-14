@@ -5,9 +5,11 @@ import {
 } from '@/api/attendance';
 import { getClosedPeriodsBetween, type ClosedPeriod } from '@/api/closing';
 import type { ErrorView } from '@/api/errorMessage';
+import { getMySchedules, type Schedule } from '@/api/schedule';
 import { CorrectionSheet, type CorrectionTarget } from '@/components/attendance/correction-sheet';
 import { RecordHistorySheet } from '@/components/attendance/record-history-sheet';
 import { useCorrectionErrorHandler } from '@/components/attendance/use-correction-error';
+import { MyShiftSwapActions } from '@/components/schedule/swap-panels';
 import { FlagBadges, StatusBadge } from '@/components/attendance/work-badges';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
@@ -52,7 +54,8 @@ const scheduleText = (i: WorkItem) =>
  * - 출퇴근 기록이 있거나 결근이면: 근태 결과 색 (날짜와 무관, 오늘 퇴근한 근무도)
  * - 출근 전이고 일정 종료 전이면: 근무 시간 칩 (야간은 +1)
  * - 모바일(sm 미만): 칸에는 색 점만, 내용은 아래 상세에서
- * - 날짜를 고르면 아래 상세에서 기록 수정·추가, 승인 대기 요청 취소 (마감된 날은 안 된다)
+ * - 날짜를 고르면 아래 상세에서 기록 수정·추가, 승인 대기 요청 취소 (마감된 날은 안 된다),
+ *   시작 전 근무는 대타 구하기·취소 (대타 정보는 같은 기간의 내 일정 API로 불러와 일정 id로 붙인다)
  * refreshKey가 바뀌면(출근·퇴근 후) 다시 불러온다. 기록을 고치면 onChanged로 알린다
  */
 export function WorkCalendar({ storeId, refreshKey, onChanged }: {
@@ -68,6 +71,7 @@ export function WorkCalendar({ storeId, refreshKey, onChanged }: {
   const [items, setItems] = useState<WorkItem[] | null>(null);
   const [closed, setClosed] = useState<ClosedPeriod[]>([]);
   const [requests, setRequests] = useState<CorrectionRequest[]>([]);
+  const [schedules, setSchedules] = useState<Map<number, Schedule>>(new Map());
   const [error, setError] = useState<ErrorView | null>(null);
   const [target, setTarget] = useState<CorrectionTarget | null>(null);
   const [historyId, setHistoryId] = useState<number | null>(null);
@@ -83,13 +87,14 @@ export function WorkCalendar({ storeId, refreshKey, onChanged }: {
     const [from, to] = [days[0], days[days.length - 1]];
     Promise.all([
       getMyRecords(storeId, from, to), getClosedPeriodsBetween(storeId, from, to),
-      getMyCorrectionRequests(storeId, from, to),
+      getMyCorrectionRequests(storeId, from, to), getMySchedules(storeId, from, to),
     ])
-      .then(([records, periods, myRequests]) => {
+      .then(([records, periods, myRequests, mySchedules]) => {
         if (ignore) return;
         setItems(records);
         setClosed(periods);
         setRequests(myRequests);
+        setSchedules(new Map(mySchedules.map((sc) => [sc.scheduleId, sc])));
       })
       .catch((e: unknown) => {
         if (ignore) return;
@@ -108,6 +113,16 @@ export function WorkCalendar({ storeId, refreshKey, onChanged }: {
     setNotice(message);
     if (onChanged) onChanged();
     else setReloadKey((k) => k + 1);
+  };
+
+  // 대타를 올리거나 취소하면 근무 화면 전체(배지·내역·목록)를 다시 불러온다. 실패하면 안내하고 달력만 다시 불러온다
+  const swapChanged = () => {
+    if (onChanged) onChanged();
+    else setReloadKey((k) => k + 1);
+  };
+  const swapFailed = (view: ErrorView | null) => {
+    setError(view);
+    if (view) setReloadKey((k) => k + 1);
   };
 
   const cancelRequest = async (requestId: number) => {
@@ -216,9 +231,13 @@ export function WorkCalendar({ storeId, refreshKey, onChanged }: {
                     if (!i.scheduledStartAt || !i.scheduledEndAt) return null;
                     const { start, end } = shiftTimes(i.scheduledStartAt, i.scheduledEndAt);
                     const overnight = i.scheduledEndAt.slice(0, 10) !== date;
+                    // 대타 구하는 중인 근무는 주황 칩
+                    const seeking = i.scheduleId !== null && schedules.get(i.scheduleId)?.swap?.status === 'OPEN';
                     return (
-                      <span key={`${i.scheduleId}-${i.attendanceId}`}
-                        className={`truncate rounded-md bg-violet-500/10 px-1 ${size.chip} font-medium tabular-nums text-violet-700 dark:text-violet-300`}>
+                      <span key={`${i.scheduleId}-${i.attendanceId}`} title={seeking ? '대타 구하는 중' : undefined}
+                        className={`truncate rounded-md px-1 ${size.chip} font-medium tabular-nums ${
+                          seeking ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300' : 'bg-violet-500/10 text-violet-700 dark:text-violet-300'
+                        }`}>
                         {start}–{end}{overnight && <sup className="ml-0.5 text-violet-500">+1</sup>}
                       </span>
                     );
@@ -255,12 +274,25 @@ export function WorkCalendar({ storeId, refreshKey, onChanged }: {
           </div>
         ) : (
           <ul className="flex flex-col divide-y divide-border">
-            {selectedItems.map((i) => (
-              <li key={`${i.scheduleId}-${i.attendanceId}`} className="flex flex-col gap-1.5 py-2.5 text-sm first:pt-0 last:pb-0">
+            {selectedItems.map((i) => {
+              const schedule = i.scheduleId !== null ? schedules.get(i.scheduleId) : undefined;
+              return (
+              <li key={`${i.scheduleId}-${i.attendanceId}`} data-testid="calendar-item" className="flex flex-col gap-1.5 py-2.5 text-sm first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="font-medium tabular-nums">{scheduleText(i)}</span>
                   <StatusBadge status={i.status} />
                   <FlagBadges item={i} />
+                  {schedule?.swap?.status === 'TAKEN' && (
+                    <span title={`원래 ${schedule.swap.originalMemberName}님 근무`}
+                      className="rounded-full bg-violet-500/10 px-2 py-0.5 text-xs font-medium text-violet-700 dark:text-violet-300">
+                      대타
+                    </span>
+                  )}
+                  {schedule && !selectedLocked && (
+                    <span className="ml-auto">
+                      <MyShiftSwapActions storeId={storeId} schedule={schedule} onChanged={swapChanged} onError={swapFailed} />
+                    </span>
+                  )}
                 </div>
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-muted-foreground">
                   <dt>출근</dt><dd className="tabular-nums text-foreground">{i.clockInAt ? clockTime(i.clockInAt) : '-'}</dd>
@@ -295,7 +327,8 @@ export function WorkCalendar({ storeId, refreshKey, onChanged }: {
                   )}
                 </div>
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
         {pendingAdds.map((r) => (

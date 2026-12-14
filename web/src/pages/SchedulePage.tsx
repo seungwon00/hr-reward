@@ -10,6 +10,7 @@ import {
 } from '@/api/schedule';
 import { getMembers } from '@/api/store';
 import { cancelSwap, openSwap, revertSwap } from '@/api/swap';
+import { ShiftDescription } from '@/components/schedule/swap-panels';
 import { StoreNav } from '@/components/store/store-nav';
 import { AppShell, Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
@@ -28,7 +29,8 @@ import {
 } from '@/lib/scheduleExpand';
 import { canManageStore } from '@/lib/storeRole';
 import { seoulNow } from '@/lib/attendance';
-import { canOpenSwap, canRevertSwap, SCHEDULE_CHANGED_CODE, swapChipLabel } from '@/lib/swap';
+import { canOpenSwap, canRevertSwap, SCHEDULE_CHANGED_CODE, swapChipLabel, swapShiftLabel } from '@/lib/swap';
+import { useConfirm } from '@/lib/useConfirm';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useMyStore } from '@/lib/useMyStore';
 
@@ -678,32 +680,52 @@ function SwapActions({ schedule, memberName, busy, run, onOpen, onCancel, onReve
   onCancel: (swapId: number) => Promise<unknown>;
   onRevert: (swapId: number) => Promise<unknown>;
 }) {
+  const [confirm, confirmDialog] = useConfirm();
   const now = seoulNow();
   const swap = schedule.swap;
   const canOpen = canOpenSwap(schedule, now);
   const canRevert = canRevertSwap(schedule, now, false);
   if (!swap && !canOpen) return null;
+  const shift = swapShiftLabel(schedule.startAt, schedule.endAt);
+
+  const ask = async (options: Parameters<typeof confirm>[0], action: () => Promise<unknown>) => {
+    if (await confirm(options)) await run(action);
+  };
+
   return (
     <div data-testid="swap-actions" className="flex flex-col gap-2 border-t border-border pt-4">
+      {confirmDialog}
       <h4 className="text-sm font-medium text-muted-foreground">대타</h4>
       {swap && <p className="text-sm font-medium">{swapChipLabel(swap)}</p>}
       <div className="flex flex-wrap gap-2">
         {canOpen && (
           <button type="button" disabled={busy} className={buttonStyles.secondary}
-            onClick={() => window.confirm(`${memberName}님 대신 이 근무의 대타를 올릴까요? 동료가 먼저 받으면 바로 그분 근무가 돼요.`)
-              && void run(onOpen)}>
+            onClick={() => void ask({
+              title: `${memberName}님 대신 대타를 올릴까요?`,
+              description: <ShiftDescription shift={shift} note="동료가 먼저 받으면 바로 그분 근무가 돼요." />,
+              confirmLabel: '대타 올리기',
+            }, onOpen)}>
             대타 올리기(대신)
           </button>
         )}
         {swap?.status === 'OPEN' && (
           <button type="button" disabled={busy} className={buttonStyles.danger}
-            onClick={() => window.confirm('대타 요청을 취소할까요?') && void run(() => onCancel(swap.swapId))}>
+            onClick={() => void ask({
+              title: '대타 요청을 취소할까요?',
+              description: <ShiftDescription shift={shift} note={`${swap.originalMemberName}님 근무로 그대로 남아요.`} />,
+              confirmLabel: '요청 취소',
+              danger: true,
+            }, () => onCancel(swap.swapId))}>
             요청 취소
           </button>
         )}
         {swap && canRevert && (
           <button type="button" disabled={busy} className={buttonStyles.secondary}
-            onClick={() => window.confirm(`${swap.originalMemberName}님 근무로 되돌릴까요?`) && void run(() => onRevert(swap.swapId))}>
+            onClick={() => void ask({
+              title: `${swap.originalMemberName}님 근무로 되돌릴까요?`,
+              description: <ShiftDescription shift={shift} note={`${memberName}님에게서 빠지고 ${swap.originalMemberName}님 근무가 돼요.`} />,
+              confirmLabel: '되돌리기',
+            }, () => onRevert(swap.swapId))}>
             원래 담당자로 되돌리기
           </button>
         )}

@@ -25,12 +25,21 @@ export const WARNING_MESSAGE: Record<TakeWarning, string> = {
   OVER_52_HOURS: '이번 주 52시간을 넘어요',
 };
 
-/** 받기 확인 창 문구: 첫 줄은 가져올 근무, 경고가 있으면 한 줄씩 덧붙인다 */
-export function takeConfirmMessage(swap: Pick<OpenSwap, 'shiftStartAt' | 'shiftEndAt'>, preview: TakePreview): string {
-  return [
-    `${swapShiftLabel(swap.shiftStartAt, swap.shiftEndAt)} 근무를 가져옵니다`,
-    ...preview.warnings.map((w) => `· ${WARNING_MESSAGE[w]}`),
-  ].join('\n');
+/** 받기 확인 창 내용: 가져올 근무(크게), 원래 담당자, 주휴·52시간 경고(있을 때만) */
+export interface TakeConfirmContent {
+  shift: string;
+  originalMemberName: string;
+  warnings: string[];
+}
+
+export function takeConfirmContent(
+  swap: Pick<OpenSwap, 'shiftStartAt' | 'shiftEndAt' | 'originalMemberName'>, preview: TakePreview,
+): TakeConfirmContent {
+  return {
+    shift: swapShiftLabel(swap.shiftStartAt, swap.shiftEndAt),
+    originalMemberName: swap.originalMemberName,
+    warnings: preview.warnings.map((w) => WARNING_MESSAGE[w]),
+  };
 }
 
 // 받기에서 자주 나는 에러는 상황에 맞는 문구로 (그 외 W 코드는 errorMessage.ts 문구)
@@ -58,13 +67,14 @@ export type TakeOutcome =
  */
 export async function takeWithConfirm(swap: OpenSwap, deps: {
   preview: (swapId: number) => Promise<TakePreview>;
-  confirm: (message: string) => boolean;
+  /** 확인 다이얼로그. 확인이면 true */
+  confirm: (content: TakeConfirmContent) => Promise<boolean>;
   take: (swapId: number) => Promise<unknown>;
   reload: () => Promise<unknown> | void;
 }): Promise<TakeOutcome> {
   try {
     const preview = await deps.preview(swap.swapId);
-    if (!deps.confirm(takeConfirmMessage(swap, preview))) return { kind: 'dismissed' };
+    if (!(await deps.confirm(takeConfirmContent(swap, preview)))) return { kind: 'dismissed' };
     await deps.take(swap.swapId);
     await deps.reload();
     return { kind: 'taken' };
