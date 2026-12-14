@@ -8,6 +8,7 @@ import type { MemberStatus, StoreRole } from '@/api/store';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { EmailVerificationBanner } from '@/components/ui/email-verification';
 import { useCurrentUser } from '@/lib/currentUser';
+import { useConfirm } from '@/lib/useConfirm';
 import { ROLE_LABEL } from '@/lib/storeRole';
 
 // 로그인 이후 화면 공통 레이아웃과 작은 UI 조각. 로그인 화면과 같은 톤(rounded-2xl, violet 포인트)을 쓴다
@@ -23,6 +24,7 @@ export function AppShell({ title, description, wide = false, children }: {
   const navigate = useNavigate();
   const me = useCurrentUser();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
 
   const handleLogout = async () => {
     setLoggingOut(true);
@@ -31,19 +33,25 @@ export function AppShell({ title, description, wide = false, children }: {
   };
 
   const handleLogoutAll = async () => {
-    if (!window.confirm('이 계정으로 로그인한 모든 기기(이 기기 포함)에서 로그아웃할까요?')) return;
+    if (!(await confirm({
+      title: '모든 기기에서 로그아웃할까요?',
+      description: '이 계정으로 로그인한 모든 기기(이 기기 포함)에서 로그아웃돼요.',
+      confirmLabel: '모두 로그아웃',
+    }))) return;
     setLoggingOut(true);
     try {
       await logoutAll();
       navigate('/login', { replace: true });
     } catch (error) {
       setLoggingOut(false);
-      window.alert(toErrorView(error).message);
+      // 확인 버튼 하나짜리 알림
+      await confirm({ title: '로그아웃하지 못했어요', description: toErrorView(error).message, confirmLabel: '확인', cancelLabel: null });
     }
   };
 
   return (
     <div className="min-h-[100dvh] font-geist">
+      {confirmDialog}
       <header className="border-b border-border">
         <div className={`mx-auto flex ${width} items-center justify-between px-6 py-4`}>
           <Link to="/stores" className="flex items-center gap-2 font-semibold">

@@ -123,6 +123,7 @@ const SNAP_MS = 200;
 
 function WeeklyBoard({ storeId }: { storeId: number }) {
   const handleError = useApiErrorHandler();
+  const [confirm, confirmDialog] = useConfirm();
   const today = seoulToday();
   const [weekStart, setWeekStart] = useState(() => weekStartOf(today));
   const [board, setBoard] = useState<Board | null>(null);
@@ -162,7 +163,11 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
   };
 
   const copy = async () => {
-    if (!window.confirm('지난주 근무를 이번 주로 복사할까요? 이미 있는 근무와 겹치는 일정은 건너뜁니다.')) return;
+    if (!(await confirm({
+      title: '지난주 근무를 이번 주로 복사할까요?',
+      description: '이미 있는 근무와 겹치는 일정은 건너뜁니다.',
+      confirmLabel: '복사하기',
+    }))) return;
     setError(null);
     setNotice(null);
     setCopying(true);
@@ -299,6 +304,7 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
   return (
     <Panel title="근무표" action={toolbar}>
       <div className="flex flex-col gap-4">
+        {confirmDialog}
         {notice && <p role="status" className="rounded-2xl bg-violet-500/10 px-4 py-3 text-sm text-violet-600">{notice}</p>}
         <FormError message={error?.message} details={error?.details} />
         {board === null && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
@@ -550,6 +556,7 @@ function ScheduleEditor({ storeId, editing, rows, dates, defaultDate, onClose, o
   onStale: (message: string) => Promise<void>;
 }) {
   const handleError = useApiErrorHandler();
+  const [confirm, confirmDialog] = useConfirm();
   const initial = editing.mode === 'edit'
     ? shiftTimes(editing.schedule.startAt, editing.schedule.endAt)
     : { start: '09:00', end: '18:00' };
@@ -604,13 +611,20 @@ function ScheduleEditor({ storeId, editing, rows, dates, defaultDate, onClose, o
       : createSchedule(storeId, memberId, input));
   };
 
-  const remove = () => {
-    if (editing.mode !== 'edit' || !window.confirm('이 근무를 삭제할까요?')) return;
+  const remove = async () => {
+    if (editing.mode !== 'edit') return;
+    if (!(await confirm({
+      title: '이 근무를 삭제할까요?',
+      description: `${editing.row.name} · ${scheduleLabel(editing.schedule)}`,
+      confirmLabel: '삭제',
+      danger: true,
+    }))) return;
     return run(() => deleteSchedule(storeId, editing.schedule.scheduleId));
   };
 
   return (
     <div className="flex flex-col gap-4">
+      {confirmDialog}
       <h3 className="font-semibold">
         {editing.mode === 'new'
           ? '근무 추가'

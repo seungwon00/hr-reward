@@ -11,12 +11,14 @@ import { FormError } from '@/components/ui/auth-shared';
 import { NumberFieldError, NumberInput } from '@/components/ui/number-input';
 import { useNumberField } from '@/lib/numberField';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { useConfirm } from '@/lib/useConfirm';
 
 const DEFAULT_VALID_DAYS = 30;
 
 // 쿠폰 종류 목록·만들기·수정·중지 (MANAGER 이상). 고치거나 중지해도 이미 지급된 쿠폰은 그대로다
 export function TemplatePanel({ storeId, tabs }: { storeId: number; tabs: React.ReactNode }) {
   const handleError = useApiErrorHandler();
+  const [confirm, confirmDialog] = useConfirm();
   const [templates, setTemplates] = useState<CouponTemplate[] | null>(null);
   const [editing, setEditing] = useState<CouponTemplate | 'new' | null>(null);
   const [error, setError] = useState<ErrorView | null>(null);
@@ -34,7 +36,12 @@ export function TemplatePanel({ storeId, tabs }: { storeId: number; tabs: React.
   }, [handleError, storeId]);
 
   const toggle = async (t: CouponTemplate) => {
-    if (t.active && !window.confirm(`"${t.name}" 지급을 중지할까요? 이미 지급된 쿠폰은 그대로 쓸 수 있어요.`)) return;
+    if (t.active && !(await confirm({
+      title: `"${t.name}" 지급을 중지할까요?`,
+      description: '이미 지급된 쿠폰은 그대로 쓸 수 있어요.',
+      confirmLabel: '지급 중지',
+      danger: true,
+    }))) return;
     setError(null);
     try {
       await setCouponTemplateActive(storeId, t.templateId, !t.active);
@@ -55,6 +62,7 @@ export function TemplatePanel({ storeId, tabs }: { storeId: number; tabs: React.
 
   return (
     <Panel title="쿠폰 종류" action={action}>
+    {confirmDialog}
       <div className="flex flex-col gap-4">
         <FormError message={error?.message} details={error?.details} />
         {editing && (

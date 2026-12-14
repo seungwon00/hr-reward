@@ -8,6 +8,7 @@ import { monthLabel } from '@/lib/calendar';
 import { conditionLabel, couponLabel } from '@/lib/reward';
 import { hoursLabel } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { useConfirm } from '@/lib/useConfirm';
 
 /**
  * 마감된 달의 보상 검토: "보상 대상 N명 · 검토하기" → 규칙별 대상자(체크 해제 = 제외) → 사장님이 전체 승인.
@@ -21,6 +22,7 @@ export function RewardReview({ storeId, month, isOwner, onChanged }: {
   onChanged: () => void;
 }) {
   const handleError = useApiErrorHandler();
+  const [confirm, confirmDialog] = useConfirm();
   const [rewards, setRewards] = useState<ClosingRewards | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -57,13 +59,18 @@ export function RewardReview({ storeId, month, isOwner, onChanged }: {
   const people = (status: 'PENDING' | 'APPROVED') => new Set(rewards.groups.flatMap((g) =>
     g.candidates.filter((c) => c.status === status).map((c) => c.memberId))).size;
 
-  const approve = () => {
-    if (!window.confirm(`${monthLabel(month)} 보상을 ${people('PENDING')}명에게 지급할까요? 지급하면 이 달의 마감을 취소할 수 없어요.`)) return;
+  const approve = async () => {
+    if (!(await confirm({
+      title: `${monthLabel(month)} 보상을 ${people('PENDING')}명에게 지급할까요?`,
+      description: '지급하면 이 달의 마감을 취소할 수 없어요.',
+      confirmLabel: '지급하기',
+    }))) return;
     void run(() => approveRewards(storeId, month), onChanged);
   };
 
   return (
     <section data-testid="reward-review" className="flex flex-col gap-3 rounded-2xl border border-violet-300 p-4 dark:border-violet-800">
+    {confirmDialog}
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
         className="flex flex-wrap items-center justify-between gap-2 text-left">
         <span className="flex items-center gap-2 font-semibold">

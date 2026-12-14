@@ -11,8 +11,7 @@ import {
 } from '@/lib/attendance';
 import { dayLabel, hoursLabel, scheduleLabel } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
-
-const UNSCHEDULED_CONFIRM = '지금 시간에 해당하는 근무 일정이 없어요. 일정 외 근무로 기록됩니다. 출근할까요?';
+import { useConfirm } from '@/lib/useConfirm';
 
 const scheduleOf = (item: WorkItem) =>
   item.scheduledStartAt && item.scheduledEndAt
@@ -27,6 +26,7 @@ export function TodayCard({ storeId, onChanged }: { storeId: number; onChanged: 
   const [busy, setBusy] = useState(false);
   // 버튼이 비활성화되기 전(다시 그리기 전)에 연달아 눌린 클릭도 막는다
   const busyRef = useRef(false);
+  const [confirm, confirmDialog] = useConfirm();
 
   const load = useCallback(async () => setItems(await getMyToday(storeId)), [storeId]);
 
@@ -62,18 +62,24 @@ export function TodayCard({ storeId, onChanged }: { storeId: number; onChanged: 
     }
   };
 
-  const onClockIn = () => {
-    if (items && !willLinkSchedule(items, seoulNow()) && !window.confirm(UNSCHEDULED_CONFIRM)) return;
+  // 출근·퇴근 확인: 기록될 시각(지금)을 크게 보여 준다
+  const confirmClock = (title: string, note: string, confirmLabel: string) => confirm({
+    title, confirmLabel, description: <ClockConfirmBody time={clockTime(seoulNow())} note={note} />,
+  });
+
+  const onClockIn = async () => {
+    if (items && !willLinkSchedule(items, seoulNow())
+      && !(await confirmClock('일정 외 근무로 출근할까요?', '지금 시간에 해당하는 근무 일정이 없어요. 일정 외 근무로 기록돼요.', '출근하기'))) return;
     void run(() => clockIn(storeId));
   };
 
-  const onStartUnscheduled = () => {
-    if (!window.confirm('오늘 남은 근무 일정이 없어요. 일정 외 근무로 출근할까요?')) return;
+  const onStartUnscheduled = async () => {
+    if (!(await confirmClock('일정 외 근무로 출근할까요?', '오늘 남은 근무 일정이 없어요. 일정 외 근무로 기록돼요.', '출근하기'))) return;
     void run(() => clockIn(storeId));
   };
 
-  const onClockOut = () => {
-    if (!window.confirm('퇴근할까요?')) return;
+  const onClockOut = async () => {
+    if (!(await confirmClock('퇴근할까요?', '지금 시각으로 퇴근이 기록돼요.', '퇴근하기'))) return;
     void run(() => clockOut(storeId));
   };
 
@@ -88,6 +94,7 @@ export function TodayCard({ storeId, onChanged }: { storeId: number; onChanged: 
   return (
     <Panel title="오늘 근무">
       <div className="flex flex-col gap-5">
+        {confirmDialog}
         {missed.map((m) => (
           <p key={m.attendanceId} role="alert" data-testid="missed-clock-out"
             className="rounded-2xl bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-400">
@@ -171,5 +178,15 @@ export function TodayCard({ storeId, onChanged }: { storeId: number; onChanged: 
         <FormError message={error?.message} details={error?.details} />
       </div>
     </Panel>
+  );
+}
+
+/** 출근·퇴근 확인 다이얼로그 본문: 기록될 시각을 크게 */
+function ClockConfirmBody({ time, note }: { time: string; note: string }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <p data-testid="clock-time" className="text-4xl font-semibold tabular-nums text-foreground">{time}</p>
+      <p>{note}</p>
+    </div>
   );
 }

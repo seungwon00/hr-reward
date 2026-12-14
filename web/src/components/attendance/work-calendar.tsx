@@ -23,6 +23,7 @@ import { isClosedDate } from '@/lib/closing';
 import { canAddOnDate, canAddToSchedule, canEditRecord, rangeLabel } from '@/lib/correction';
 import { dayLabel, hoursLabel, scheduleLabel, seoulToday, shiftTimes } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { useConfirm } from '@/lib/useConfirm';
 import { useViewSize, VIEW_SIZE_KEYS, type ViewSize } from '@/lib/viewSize';
 
 const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'];
@@ -65,6 +66,7 @@ export function WorkCalendar({ storeId, refreshKey, onChanged }: {
 }) {
   const handleError = useApiErrorHandler();
   const handleCorrectionError = useCorrectionErrorHandler();
+  const [confirm, confirmDialog] = useConfirm();
   const today = seoulToday();
   const [month, setMonth] = useState(() => monthOf(today));
   const [selected, setSelected] = useState(today);
@@ -126,7 +128,7 @@ export function WorkCalendar({ storeId, refreshKey, onChanged }: {
   };
 
   const cancelRequest = async (requestId: number) => {
-    if (!window.confirm('승인 대기 중인 요청을 취소할까요?')) return;
+    if (!(await confirm({ title: '승인 대기 중인 요청을 취소할까요?', confirmLabel: '요청 취소' }))) return;
     setError(null);
     try {
       await cancelCorrectionRequest(storeId, requestId);
@@ -339,6 +341,7 @@ export function WorkCalendar({ storeId, refreshKey, onChanged }: {
         ))}
       </section>
 
+      {confirmDialog}
       <CorrectionSheet storeId={storeId} target={target} own onClose={() => setTarget(null)} onSaved={changed} />
       <RecordHistorySheet storeId={storeId} attendanceId={historyId} canRevert={false} onClose={() => setHistoryId(null)}
         onReverted={changed} />

@@ -9,13 +9,14 @@ export interface ConfirmOptions {
   /** 제목 아래 설명 (문장 또는 화면 요소) */
   description?: ReactNode;
   confirmLabel: string;
-  cancelLabel?: string;
+  /** 기본 "닫기". null이면 확인 버튼 하나짜리 알림 (결과는 항상 확인으로 본다) */
+  cancelLabel?: string | null;
   /** 되돌리기 어려운 동작이면 빨간 확인 버튼 */
   danger?: boolean;
 }
 
 /**
- * window.confirm 대신 쓰는 확인 다이얼로그. confirm(...)이 확인이면 true, 취소·Esc면 false로 끝난다.
+ * 브라우저 기본 확인 창 대신 쓰는 확인 다이얼로그. confirm(...)이 확인이면 true, 취소·Esc면 false로 끝난다.
  * 돌려받은 dialog 요소를 화면 어딘가에 그려 둔다:
  *   const [confirm, dialog] = useConfirm();
  *   if (!(await confirm({ title: '취소할까요?', confirmLabel: '취소하기' }))) return;
@@ -49,7 +50,7 @@ export function useConfirm() {
             )}
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{options.cancelLabel ?? '닫기'}</AlertDialogCancel>
+            {options.cancelLabel !== null && <AlertDialogCancel>{options.cancelLabel ?? '닫기'}</AlertDialogCancel>}
             <AlertDialogAction danger={options.danger} onClick={() => finish(true)}>{options.confirmLabel}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

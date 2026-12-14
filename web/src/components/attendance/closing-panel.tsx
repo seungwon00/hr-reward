@@ -17,6 +17,7 @@ import { rangeLabel, reasonLabel, ROLE_LABEL } from '@/lib/correction';
 import { dayLabel, hoursLabel, seoulToday, shiftLabel } from '@/lib/schedule';
 import { swapShiftLabel, swapStatusLabel } from '@/lib/swap';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { useConfirm } from '@/lib/useConfirm';
 
 /**
  * 근태 마감: 월 선택 → 직원별 요약 미리보기 → 확인 후 마감.
@@ -38,6 +39,7 @@ export function ClosingPanel({ storeId, isOwner, tabs, canRevert, onShowPending 
   const [data, setData] = useState<ClosingMonth | null>(null);
   const [error, setError] = useState<ErrorView | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
 
   useEffect(() => {
     let ignore = false;
@@ -57,10 +59,14 @@ export function ClosingPanel({ storeId, isOwner, tabs, canRevert, onShowPending 
   };
 
   const revert = async (record: CorrectedRecord) => {
-    const question = record.source === 'MANUAL'
-      ? `${record.memberName}님이 나중에 추가한 기록을 무효 처리할까요? 이력은 남아요.`
-      : `${record.memberName}님 기록을 처음 찍은 시각(${rangeLabel(record.originalClockInAt, record.originalClockOutAt)})으로 되돌릴까요?`;
-    if (!window.confirm(question)) return;
+    const ok = await confirm(record.source === 'MANUAL'
+      ? { title: `${record.memberName}님이 나중에 추가한 기록을 무효 처리할까요?`, description: '이력은 남아요.', confirmLabel: '무효 처리' }
+      : {
+        title: `${record.memberName}님 기록을 처음 찍은 시각으로 되돌릴까요?`,
+        description: `처음 찍은 시각: ${rangeLabel(record.originalClockInAt, record.originalClockOutAt)}`,
+        confirmLabel: '되돌리기',
+      });
+    if (!ok) return;
     setError(null);
     setNotice(null);
     setBusy(true);
@@ -90,13 +96,24 @@ export function ClosingPanel({ storeId, isOwner, tabs, canRevert, onShowPending 
     }
   }, [handleError, storeId, month]);
 
-  const close = () => {
-    if (!window.confirm(`${monthLabel(month)} 근태를 마감할까요?\n마감하면 이 달의 일정을 등록·수정·삭제할 수 없고, 지금 요약이 보상 판정 기준으로 저장돼요.`)) return;
+  // 마감·마감 취소는 되돌리기 어려운 큰 동작이라 빨간 확인 버튼
+  const close = async () => {
+    if (!(await confirm({
+      title: `${monthLabel(month)} 근태를 마감할까요?`,
+      description: '마감하면 이 달의 일정을 등록·수정·삭제할 수 없고, 지금 요약이 보상 판정 기준으로 저장돼요.',
+      confirmLabel: '마감하기',
+      danger: true,
+    }))) return;
     void run(() => closeMonth(storeId, month));
   };
 
-  const cancel = () => {
-    if (!window.confirm(`${monthLabel(month)} 마감을 취소할까요? 취소 이력은 남아요.`)) return;
+  const cancel = async () => {
+    if (!(await confirm({
+      title: `${monthLabel(month)} 마감을 취소할까요?`,
+      description: '취소 이력은 남아요.',
+      confirmLabel: '마감 취소',
+      danger: true,
+    }))) return;
     void run(() => cancelClosing(storeId, month));
   };
 
@@ -120,6 +137,7 @@ export function ClosingPanel({ storeId, isOwner, tabs, canRevert, onShowPending 
   return (
     <Panel title="근태 마감" action={action}>
       <div className="flex flex-col gap-5">
+        {confirmDialog}
         <FormError message={error?.message} details={error?.details} />
         {notice && <p role="status" className="text-sm text-violet-600">{notice}</p>}
         {data === null && !error && <p className="text-sm text-muted-foreground">불러오는 중...</p>}

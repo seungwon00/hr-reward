@@ -13,6 +13,7 @@ import { cancelledByLabel, COUPON_STATUS_LABEL, formatCouponCode } from '@/lib/c
 import { dateTimeLabel } from '@/lib/closing';
 import { dayLabel } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { useConfirm } from '@/lib/useConfirm';
 
 const PAGE_SIZE = 20;
 
@@ -35,6 +36,7 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
   refreshKey: number;
 }) {
   const handleError = useApiErrorHandler();
+  const [confirm, confirmDialog] = useConfirm();
   const [status, setStatus] = useState<CouponStatus | ''>('');
   const [memberId, setMemberId] = useState<number | ''>('');
   const [page, setPage] = useState(0);
@@ -93,8 +95,8 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
     if (ok) setCode('');
   };
 
-  const use = (c: Coupon) => {
-    if (!window.confirm(`${c.memberName}님의 "${c.name}" 쿠폰을 사용 처리할까요?`)) return;
+  const use = async (c: Coupon) => {
+    if (!(await confirm({ title: `${c.memberName}님의 "${c.name}" 쿠폰을 사용 처리할까요?`, confirmLabel: '사용 처리' }))) return;
     void run(c.couponId, () => markCouponUsed(storeId, c.couponId), usedNotice);
   };
 
@@ -115,6 +117,7 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
 
   return (
     <Panel title="지급 내역" action={tabs}>
+    {confirmDialog}
       <div className="flex flex-col gap-5">
         <form className="flex flex-wrap items-end gap-2 rounded-2xl bg-violet-500/5 p-4"
           onSubmit={(e) => { e.preventDefault(); void redeem(); }}>

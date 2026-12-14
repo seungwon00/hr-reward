@@ -12,16 +12,16 @@ import { NumberFieldError, NumberInput } from '@/components/ui/number-input';
 import { useNumberField } from '@/lib/numberField';
 import { remainingLabel } from '@/lib/time';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { useConfirm } from '@/lib/useConfirm';
 
 const DEFAULT_EXPIRES_IN_DAYS = 7;
-const REISSUE_CONFIRM = '기존 코드는 더 이상 사용할 수 없어요. 새 코드로 재발급할까요?';
-const REVOKE_CONFIRM = '초대 코드를 폐기할까요? 기존 코드는 더 이상 사용할 수 없어요.';
 
 const formatDateTime = (value: string) =>
   new Date(value).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
 
 export function InvitationPanel({ storeId }: { storeId: number }) {
   const handleError = useApiErrorHandler();
+  const [confirm, confirmDialog] = useConfirm();
   // undefined: 불러오는 중, null: 활성 코드 없음
   const [invitation, setInvitation] = useState<Invitation | null | undefined>(undefined);
   const [error, setError] = useState<ErrorView | null>(null);
@@ -59,8 +59,10 @@ export function InvitationPanel({ storeId }: { storeId: number }) {
   };
 
   // 활성 코드가 있으면 재발급이므로 확인을 받는다
-  const issue = (request: InvitationIssueRequest) => {
-    if (invitation && !window.confirm(REISSUE_CONFIRM)) return;
+  const issue = async (request: InvitationIssueRequest) => {
+    if (invitation && !(await confirm({
+      title: '새 코드로 재발급할까요?', description: '기존 코드는 더 이상 사용할 수 없어요.', confirmLabel: '재발급',
+    }))) return;
     void run(async () => {
       setInvitation(await issueInvitation(storeId, request));
       setShowSettings(false);
@@ -71,8 +73,10 @@ export function InvitationPanel({ storeId }: { storeId: number }) {
   const handleQuickIssue = () =>
     issue({ maxUses: invitation?.maxUses ?? null, expiresInDays: DEFAULT_EXPIRES_IN_DAYS });
 
-  const handleRevoke = () => {
-    if (!window.confirm(REVOKE_CONFIRM)) return;
+  const handleRevoke = async () => {
+    if (!(await confirm({
+      title: '초대 코드를 폐기할까요?', description: '기존 코드는 더 이상 사용할 수 없어요.', confirmLabel: '폐기', danger: true,
+    }))) return;
     void run(async () => {
       await revokeInvitation(storeId);
       setInvitation(null);
@@ -91,6 +95,7 @@ export function InvitationPanel({ storeId }: { storeId: number }) {
 
   return (
     <Panel title="초대 코드">
+    {confirmDialog}
       <div className="flex flex-col gap-5">
         {invitation === undefined && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
         {invitation === null && (
