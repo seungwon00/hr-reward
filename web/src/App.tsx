@@ -7,6 +7,8 @@ import CouponPage from '@/pages/CouponPage';
 import ForgotPasswordPage from '@/pages/ForgotPasswordPage';
 import LandingPage from '@/pages/LandingPage';
 import LoginPage from '@/pages/LoginPage';
+import PayrollPage from '@/pages/PayrollPage';
+import PayStatementPage from '@/pages/PayStatementPage';
 import PrivacyPage from '@/pages/PrivacyPage';
 import ResetPasswordPage from '@/pages/ResetPasswordPage';
 import SignUpPage from '@/pages/SignUpPage';
@@ -47,6 +49,8 @@ export default function App() {
         <Route path="/stores/:storeId/schedules" element={<RequireAuth><SchedulePage /></RequireAuth>} />
         <Route path="/stores/:storeId/attendance" element={<RequireAuth><AttendancePage /></RequireAuth>} />
         <Route path="/stores/:storeId/coupons" element={<RequireAuth><CouponPage /></RequireAuth>} />
+        <Route path="/stores/:storeId/payroll" element={<RequireAuth><PayrollPage /></RequireAuth>} />
+        <Route path="/stores/:storeId/payroll/statements/:statementId" element={<RequireAuth><PayStatementPage /></RequireAuth>} />
         {/* 이전 임시 홈 주소 */}
         <Route path="/home" element={<Navigate to="/stores" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />

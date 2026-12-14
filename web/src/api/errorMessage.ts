@@ -27,6 +27,14 @@ const FIELD_LABELS: Record<string, string> = {
   lateGraceMinutes: '지각 허용 시간',
   earlyLeaveGraceMinutes: '조퇴 허용 시간',
   yearMonth: '마감 월',
+  workforceSize: '매장 규모',
+  payrollVisibleToEmployees: '직원에게 예상 급여 보여 주기',
+  payDay: '지급일',
+  payMonthOffset: '지급 달',
+  hourlyWage: '시급',
+  effectiveFrom: '적용 시작일',
+  deductionType: '공제 방식',
+  weeklyHoliday: '주휴일',
 };
 
 export const FORBIDDEN_MESSAGE = '권한이 없습니다.';
@@ -41,6 +49,11 @@ const CODE_MESSAGES: Record<string, string> = {
   W011: '지금 확정된 대타만 되돌릴 수 있어요.',
   W012: '대타를 올린 사람이나 관리자만 취소할 수 있어요.',
   W013: '방금 바뀌었어요. 새로고침할게요.',
+  Y002: '같은 날짜에 적용되는 시급이 이미 있어요.',
+  Y003: '근태가 마감된 기간에 적용되는 시급은 바꿀 수 없어요.',
+  Y004: '이 매장은 예상 급여를 보여 주지 않아요.',
+  Y005: '임금명세서를 찾을 수 없어요.',
+  Y006: '급여를 확정하려면 매장 규모(5인 이상 여부)를 먼저 골라 주세요.',
 };
 
 /**
@@ -54,8 +67,11 @@ export type ApiErrorAction = { kind: 'login' } | { kind: 'forbidden' } | { kind:
 /** 이메일 인증이 필요한 기능(매장 만들기)의 403. 권한이 사라진 게 아니라 그 자리에서 안내한다 */
 export const EMAIL_NOT_VERIFIED = 'A008';
 
-/** 대타 취소 권한(W012) 403도 매장 권한이 사라진 게 아니라 그 자리에서 안내한다 */
-const SHOW_IN_PLACE_403 = new Set([EMAIL_NOT_VERIFIED, 'W012']);
+/** 매장이 예상 급여를 숨긴 403. 매장 권한이 사라진 게 아니라 예상 급여 카드만 그리지 않는다 */
+export const PAYROLL_HIDDEN = 'Y004';
+
+/** 대타 취소 권한(W012)·예상 급여 숨김(Y004) 403도 매장 권한이 사라진 게 아니라 그 자리에서 안내한다 */
+const SHOW_IN_PLACE_403 = new Set([EMAIL_NOT_VERIFIED, 'W012', PAYROLL_HIDDEN]);
 
 export function classifyApiError(error: unknown): ApiErrorAction {
   if (error instanceof ApiError && error.status === 401) return { kind: 'login' };

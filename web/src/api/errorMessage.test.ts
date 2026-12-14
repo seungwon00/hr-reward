@@ -81,4 +81,18 @@ describe('대타 에러 문구 (W006~W013)', () => {
       view: { message: '대타를 올린 사람이나 관리자만 취소할 수 있어요.', details: [] },
     });
   });
+
+  it('예상 급여 숨김(Y004)도 403이지만 그 자리에서 처리한다 (매장 권한은 그대로)', () => {
+    expect(classifyApiError(new ApiError(403, 'Y004', '서버 문구'))).toEqual({
+      kind: 'show',
+      view: { message: '이 매장은 예상 급여를 보여 주지 않아요.', details: [] },
+    });
+  });
+
+  it('급여 에러는 화면 말투로', () => {
+    expect(toErrorView(new ApiError(409, 'Y006', '서버 문구')).message)
+      .toBe('급여를 확정하려면 매장 규모(5인 이상 여부)를 먼저 골라 주세요.');
+    expect(toErrorView(new ApiError(409, 'Y003', '서버 문구')).message)
+      .toBe('근태가 마감된 기간에 적용되는 시급은 바꿀 수 없어요.');
+  });
 });

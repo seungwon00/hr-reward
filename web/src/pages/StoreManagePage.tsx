@@ -5,6 +5,7 @@ import { getMyStores, type MyStore } from '@/api/store';
 import { AttendanceSettingsPanel } from '@/components/store/attendance-settings-panel';
 import { InvitationPanel } from '@/components/store/invitation-panel';
 import { MemberPanel } from '@/components/store/member-panel';
+import { PaySettingsPanel } from '@/components/store/pay-settings-panel';
 import { StoreNav } from '@/components/store/store-nav';
 import { AppShell } from '@/components/ui/app-shell';
 import { FormError } from '@/components/ui/auth-shared';
@@ -48,6 +49,7 @@ export default function StoreManagePage() {
       <InvitationPanel storeId={storeId} />
       <MemberPanel storeId={storeId} myRole={store.role} />
       {store.role === 'OWNER' && <AttendanceSettingsPanel storeId={storeId} />}
+      {store.role === 'OWNER' && <PaySettingsPanel storeId={storeId} />}
     </AppShell>
   );
 }

@@ -5,6 +5,7 @@ import { getMyRecords, type WorkItem } from '@/api/attendance';
 import { FORBIDDEN_MESSAGE, type ErrorView } from '@/api/errorMessage';
 import { getMySchedules, type Schedule } from '@/api/schedule';
 import { RewardProgressCard } from '@/components/attendance/reward-progress-card';
+import { MyPayrollCard } from '@/components/payroll/my-payroll-card';
 import { TodayCard } from '@/components/attendance/today-card';
 import { WorkCalendar } from '@/components/attendance/work-calendar';
 import { WorkRecordList } from '@/components/attendance/work-record-list';
@@ -42,8 +43,9 @@ export default function WorkPage() {
   );
 }
 
-// 순서: 대타 구해요 배지 → 오늘 근무 → 보상 진행 상황 → 내 근무 일정 → 내 대타 내역 → 내 근무 기록.
-// 출근·퇴근·대타 받기·올리기·취소하면 나머지를 다시 불러온다. 사장님은 보상 대상이 아니라 진행 상황 카드가 없다
+// 순서: 대타 구해요 배지 → 오늘 근무 → 보상 진행 상황 → 이번 달 예상 급여 → 내 근무 일정 → 내 대타 내역 → 내 근무 기록.
+// 출근·퇴근·대타 받기·올리기·취소하면 나머지를 다시 불러온다. 사장님은 보상 대상이 아니라 진행 상황 카드가 없고,
+// 인건비는 급여 화면에서 보므로 예상 급여 카드도 없다
 function WorkContent({ storeId, canEditSchedules, showRewards }: {
   storeId: number;
   canEditSchedules: boolean;
@@ -56,6 +58,7 @@ function WorkContent({ storeId, canEditSchedules, showRewards }: {
       <OpenSwapsBadge storeId={storeId} refreshKey={version} onChanged={changed} />
       <TodayCard storeId={storeId} onChanged={changed} />
       {showRewards && <RewardProgressCard storeId={storeId} refreshKey={version} />}
+      {showRewards && <MyPayrollCard storeId={storeId} refreshKey={version} />}
       <MySchedulePanel storeId={storeId} canEditSchedules={canEditSchedules} refreshKey={version}
         onChanged={changed} />
       <MySwapHistory storeId={storeId} refreshKey={version} />

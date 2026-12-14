@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, ChevronLeft, ChevronRight, Lock } from 'lucide-react';
+import { Link } from 'react-router';
+import { AlertTriangle, ChevronLeft, ChevronRight, Lock, Wallet } from 'lucide-react';
 import { revertRecord } from '@/api/attendance';
-import { cancelClosing, closeMonth, getClosingMonth, type ClosingMonth, type CorrectedRecord } from '@/api/closing';
+import {
+  cancelClosing, closeMonth, getClosingMonth, type ClosingMonth, type ClosingPayrollWarning, type CorrectedRecord,
+} from '@/api/closing';
 import type { ErrorView } from '@/api/errorMessage';
 import type { Swap } from '@/api/swap';
 import { RewardReview } from '@/components/attendance/reward-review';
@@ -13,6 +16,7 @@ import { FormError } from '@/components/ui/auth-shared';
 import { clockTime } from '@/lib/attendance';
 import { addMonths, monthLabel, monthOf } from '@/lib/calendar';
 import { dateTimeLabel, totalMissingClockOuts } from '@/lib/closing';
+import { closingWarningMessage } from '@/lib/payroll';
 import { rangeLabel, reasonLabel, ROLE_LABEL } from '@/lib/correction';
 import { dayLabel, hoursLabel, seoulToday, shiftLabel } from '@/lib/schedule';
 import { swapShiftLabel, swapStatusLabel } from '@/lib/swap';
@@ -100,7 +104,8 @@ export function ClosingPanel({ storeId, isOwner, tabs, canRevert, onShowPending 
   const close = async () => {
     if (!(await confirm({
       title: `${monthLabel(month)} 근태를 마감할까요?`,
-      description: '마감하면 이 달의 일정을 등록·수정·삭제할 수 없고, 지금 요약이 보상 판정 기준으로 저장돼요.',
+      description: '마감하면 이 달의 일정을 등록·수정·삭제할 수 없고, 지금 요약이 보상 판정 기준으로 저장돼요. '
+        + '시급을 정한 직원은 이 달 급여가 확정되고 임금명세서가 만들어져요.',
       confirmLabel: '마감하기',
       danger: true,
     }))) return;
@@ -110,7 +115,7 @@ export function ClosingPanel({ storeId, isOwner, tabs, canRevert, onShowPending 
   const cancel = async () => {
     if (!(await confirm({
       title: `${monthLabel(month)} 마감을 취소할까요?`,
-      description: '취소 이력은 남아요.',
+      description: '취소 이력은 남아요. 이 달 임금명세서도 취소돼 직원에게 보이지 않아요.',
       confirmLabel: '마감 취소',
       danger: true,
     }))) return;
@@ -181,6 +186,10 @@ export function ClosingPanel({ storeId, isOwner, tabs, canRevert, onShowPending 
               </div>
             )}
 
+            {data.status !== 'CLOSED' && data.payrollWarnings.length > 0 && (
+              <PayrollWarnings storeId={storeId} warnings={data.payrollWarnings} />
+            )}
+
             {data.status !== 'CLOSED' && missing > 0 && (
               <p data-testid="missing-warning" className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
                 미퇴근 기록 {missing}건이 있어요. 미퇴근은 실근무 0분으로 집계되고, 마감 후에는 바뀌지 않아요.
@@ -197,6 +206,35 @@ export function ClosingPanel({ storeId, isOwner, tabs, canRevert, onShowPending 
         )}
       </div>
     </Panel>
+  );
+}
+
+/**
+ * 마감하면 확정될 급여의 경고 (사장님에게만 온다). 매장 규모 미선택(blocking)이면 마감할 수 없어 설정 바로가기를,
+ * 나머지(퇴근 누락 추정·시급 없음·최저임금 미달)는 막지 않고 알려만 준다
+ */
+export function PayrollWarnings({ storeId, warnings }: { storeId: number; warnings: ClosingPayrollWarning[] }) {
+  const blocking = warnings.filter((w) => w.blocking);
+  const others = warnings.filter((w) => !w.blocking);
+  return (
+    <div data-testid="payroll-warnings" className="flex flex-col gap-2">
+      {blocking.length > 0 && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          <span className="flex items-center gap-1.5 font-medium">
+            <AlertTriangle className="h-4 w-4" /> {closingWarningMessage(blocking[0])}
+          </span>
+          <Link to={`/stores/${storeId}/manage#pay-settings`} className="font-medium underline">매장 급여 설정으로 가기</Link>
+        </div>
+      )}
+      {others.length > 0 && (
+        <div className="flex flex-col gap-1.5 rounded-2xl bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
+          <p className="flex items-center gap-1.5 font-medium"><Wallet className="h-4 w-4" /> 급여 확인 (마감은 할 수 있어요)</p>
+          <ul className="flex list-disc flex-col gap-0.5 pl-5">
+            {others.map((w) => <li key={`${w.code}-${w.memberId ?? 'store'}`}>{closingWarningMessage(w)}</li>)}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
 
