@@ -91,7 +91,7 @@ class PayrollControllerTest extends AttendanceApiTestSupport {
     @Test
     void employeeGetsForbiddenWhenStoreHidesPayroll() throws Exception {
         putAs(owner, "/api/v1/stores/" + storeId + "/pay-settings",
-                "{\"workforceSize\":\"UNDER_FIVE\",\"payrollVisibleToEmployees\":false}").andExpect(status().isOk());
+                "{\"workforceSize\":\"UNDER_FIVE\",\"payrollVisibleToEmployees\":false,\"payDay\":10,\"payMonthOffset\":1}").andExpect(status().isOk());
 
         mine(employee)
                 .andExpect(status().isForbidden())
@@ -110,7 +110,7 @@ class PayrollControllerTest extends AttendanceApiTestSupport {
         forbidden(postAs(manager, store + "/hourly-wages", "{\"hourlyWage\":10320,\"effectiveFrom\":\"2026-01-01\"}"));
         forbidden(getAs(manager, store + "/pay-settings"));
         forbidden(putAs(manager, store + "/pay-settings",
-                "{\"workforceSize\":\"UNDER_FIVE\",\"payrollVisibleToEmployees\":true}"));
+                "{\"workforceSize\":\"UNDER_FIVE\",\"payrollVisibleToEmployees\":true,\"payDay\":10,\"payMonthOffset\":1}"));
         forbidden(getAs(manager, store + "/members/" + memberId + "/pay-profile"));
         forbidden(putAs(manager, store + "/members/" + memberId + "/pay-profile", "{\"deductionType\":\"NONE\"}"));
     }

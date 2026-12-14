@@ -11,6 +11,9 @@ import java.util.Optional;
 
 public interface HourlyWageRepository extends JpaRepository<HourlyWage, Long> {
 
+    // 시급 행이 하나도 없으면 급여 기능을 쓰지 않는 매장 (마감 때 명세서를 만들지 않는다)
+    boolean existsByStoreId(Long storeId);
+
     // 매장의 모든 시급 행 (매장 기본 + 직원별). 미리보기 계산용
     @Query("select w from HourlyWage w left join fetch w.member where w.store.id = :storeId")
     List<HourlyWage> findAllByStore(@Param("storeId") Long storeId);

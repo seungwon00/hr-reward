@@ -110,7 +110,7 @@ PR별로 나눈다 (10장). 금액은 모두 **원 단위 정수 `DECIMAL(15,0)`
 
 - 행이 없으면 미선택·공개로 본다 (기존 매장에 행을 미리 만들지 않음, 처음 저장할 때 생성)
 - 매장 기본 시급은 컬럼으로 두지 않는다 → 아래 `hourly_wages`의 매장 기본 이력으로
-- 지급일(`pay_day` 1~31, `pay_month_offset` 0/1)은 명세서에만 쓰므로 PR 2(V15)에서 이 표에 추가한다
+- 지급일(`pay_day` 1~31 기본 10, `pay_month_offset` 0/1 기본 1 = 다음 달 10일)은 명세서용이라 **V15에서 이 표에 추가** (`ALTER`, V14는 그대로). 그 달에 없는 날이면 말일
 - CHECK: `workforce_size IN (...)`
 - (1b 전 설계는 `stores` 컬럼이었다. 위 1장 "그 밖" 참고)
 
@@ -142,51 +142,57 @@ PR별로 나눈다 (10장). 금액은 모두 **원 단위 정수 `DECIMAL(15,0)`
 - 행이 없으면 `NONE`·주휴일 미지정으로 본다 (기존 직원에게 행을 미리 만들지 않음)
 - 공제 방식 변경은 이력 없이 **계산 시점의 값**을 쓰고, 마감 스냅샷에 그 달 값을 저장한다
 
-### V15__payroll_snapshots.sql
+### V15__payroll_statements.sql
+
+- `store_pay_settings`에 `pay_day`, `pay_month_offset` 추가 (위)
 
 #### `payroll_statements` (새 표) — 마감 시 직원별 급여 확정 = 임금명세서
 | 컬럼 | 타입 | 설명 |
 |---|---|---|
 | `id` | BIGINT PK | |
+| `store_id` | BIGINT FK | 매장별 조회용 |
 | `closing_id` | BIGINT FK attendance_closings | 이 마감에서 확정 |
-| `store_member_id` | BIGINT FK | |
+| `store_member_id` | BIGINT FK | **사원번호로도 표시** (생년월일이 없어서) |
 | `member_name` | VARCHAR(50) | 명세서 표기용 스냅샷 (이름이 바뀌어도 명세서 그대로) |
 | `period_start`, `period_end` | DATE | 임금 계산 기간 |
 | `pay_date` | DATE | 지급 예정일 (`pay_day`·`pay_month_offset`로 계산) |
+| `issued_at` | DATETIME(6) | 발행 시각 = 마감 시각 |
 | `workforce_size` | VARCHAR(20) | 계산에 쓴 매장 규모 |
 | `deduction_type` | VARCHAR(20) | 계산에 쓴 공제 방식 |
-| `work_minutes` | INT | 실근무 합 (추정 포함) |
+| `work_minutes`, `estimated_minutes` | INT | 실근무 합 (추정 포함), 그중 퇴근 누락 추정분 (4장) |
 | `overtime_minutes`, `night_minutes`, `holiday_minutes`, `holiday_over8_minutes` | INT | 가산 대상 시간 |
-| `weekly_holiday_minutes` | INT | 주휴 인정 시간 합 |
+| `weekly_holiday_minutes` | DECIMAL(9,2) | 주휴 인정 시간 합 (소정 ÷ 5라 소수 분 가능) |
 | `base_pay`, `weekly_holiday_pay`, `overtime_pay`, `night_pay`, `holiday_pay` | DECIMAL(15,0) | 지급 항목 (가산 수당은 **가산분만**, 3장) |
 | `gross_pay` | DECIMAL(15,0) | 지급 총액 |
 | `income_tax`, `local_income_tax`, `national_pension`, `health_insurance`, `long_term_care`, `employment_insurance` | DECIMAL(15,0) | 공제 (해당 없으면 0) |
 | `total_deduction`, `net_pay` | DECIMAL(15,0) | |
-| `estimated_minutes` | INT | 미퇴근이라 일정으로 추정한 실근무 (4장) |
+| `insurance_rates_provisional` | BOOLEAN | 잠정 4대보험 요율로 계산 |
+| `excluded_items` | VARCHAR(200) | "반영 안 된 항목" (`ExcludedItem` 이름 쉼표 목록, 없으면 빈 문자열) |
 | `created_at`, `updated_at` | | |
 
-- UNIQUE `(closing_id, store_member_id)`, CHECK 금액 ≥ 0, `gross_pay = 지급 항목 합`, `net_pay = gross_pay - total_deduction`
-- **INSERT만** (마감 요약 스냅샷과 같은 규칙). 마감이 취소되면 행은 남고, 그 마감이 취소됐는지로 "취소된 명세서"를 판단한다 (별도 상태 컬럼 없음)
+- UNIQUE `(closing_id, store_member_id)`, CHECK 시간·금액 ≥ 0, `estimated_minutes ≤ work_minutes`, `gross_pay = 지급 항목 합`, `total_deduction = 공제 합`, `net_pay = gross_pay - total_deduction`
+- **INSERT만** (마감 요약 스냅샷과 같은 규칙). 마감이 취소되면 행은 남고, 그 마감이 취소됐는지로 "취소된 명세서"를 판단한다 (별도 상태 컬럼 없음). 3년 보존(제42조)이라 지우지 않는다
 
 #### `payroll_statement_lines` (새 표) — 명세서 "계산 방법" 줄
 | 컬럼 | 타입 | 설명 |
 |---|---|---|
 | `id` | BIGINT PK | |
 | `statement_id` | BIGINT FK | |
-| `line_order` | INT | 표시 순서 |
+| `line_order` | INT | 표시 순서 (UNIQUE `(statement_id, line_order)`) |
 | `item` | VARCHAR(30) | `BASE`, `WEEKLY_HOLIDAY`, `OVERTIME`, `NIGHT`, `HOLIDAY`, `HOLIDAY_OVER8`, 공제 항목들 |
-| `minutes` | INT NULL | 시간 수 (공제는 NULL) |
+| `minutes` | DECIMAL(9,2) NULL | 시간 수 (분, 공제는 NULL) |
 | `hourly_wage` | DECIMAL(10,0) NULL | 적용 시급 (시급이 여러 개면 시급별로 줄을 나눔) |
 | `multiplier` | DECIMAL(4,2) NULL | 1.00 / 0.50 / 1.00(휴일 8시간 초과 가산) |
-| `rate` | DECIMAL(7,5) NULL | 공제 요율 |
-| `amount` | DECIMAL(15,0) | |
-| `note` | VARCHAR(200) | 예: "주 20시간 ÷ 40 × 8시간 = 4시간 (12/1~12/7)" |
+| `base_amount`, `rate` | DECIMAL(15,0) / DECIMAL(7,5) NULL | 공제 기준 금액·요율 |
+| `amount` | DECIMAL(15,0) | 같은 항목 줄의 합 = 명세서 항목 금액 |
+| `note` | VARCHAR(200) | 예: "14시간 × 10,320원", "12/1~12/7 주 20시간 ÷ 40시간 × 8시간 = 4시간 × 10,320원" |
 
-- 근로기준법 시행령 제27조의2 제5호("출근일수·시간 등에 따라 달라지는 경우 그 계산방법, 연장·야간·휴일근로의 시간 수")를 이 줄로 채운다
+- CHECK: 지급 줄(시간·시급·배율) 또는 공제 줄(기준 금액·요율) 중 하나의 모양
+- 근로기준법 시행령 제27조의2 제5호("계산방법", 연장·야간·휴일근로 시간 수)를 이 줄로 채운다 (5.1)
 
 ### 마이그레이션 테스트
 - `V14MigrationTest`(Testcontainers MySQL): 시드 행, `hourly_wages` 같은 날 중복(매장 기본 포함 NULL 대상) 거부, CHECK
-- `V15MigrationTest`: V14까지 올린 DB에 마감 행을 넣고 V15 적용, 금액 CHECK
+- `V15MigrationTest`: 지급일 기본값·CHECK, 명세서 금액 정합성 CHECK, 마감 × 직원 유니크, 줄 모양 CHECK
 
 ---
 
@@ -406,8 +412,8 @@ PR별로 나눈다 (10장). 금액은 모두 **원 단위 정수 `DECIMAL(15,0)`
 
 | 메서드 | 경로 | 권한 | 요청 | 응답 |
 |---|---|---|---|---|
-| GET | `/pay-settings` | OWNER | - | `PaySettingsResponse(workforceSize, payrollVisibleToEmployees)` (지급일 2개는 PR 2에서 추가) |
-| PUT | `/pay-settings` | OWNER | `PaySettingsRequest` (위 2개, 모두 필수) | 같음 |
+| GET | `/pay-settings` | OWNER | - | `PaySettingsResponse(workforceSize, payrollVisibleToEmployees, payDay, payMonthOffset)` |
+| PUT | `/pay-settings` | OWNER | `PaySettingsRequest` (위 4개, 모두 필수. payDay 1~31, payMonthOffset 0/1) | 같음 |
 | GET | `/hourly-wages` | OWNER | `?memberId` (없으면 매장 기본) | `List<HourlyWageResponse(wageId, memberId, hourlyWage, effectiveFrom, createdByName, createdAt, editable, minimumWage, belowMinimumWage)>` 최신순 |
 | POST | `/hourly-wages` | OWNER | `HourlyWageCreateRequest(memberId?, hourlyWage?, effectiveFrom)` | `201 HourlyWageResponse` (최저임금 미만은 `belowMinimumWage=true`, 막지 않음) |
 | PUT | `/hourly-wages/{id}` | OWNER | `hourlyWage` | 같음 (마감 영향 행은 `Y003`) |
@@ -416,9 +422,9 @@ PR별로 나눈다 (10장). 금액은 모두 **원 단위 정수 `DECIMAL(15,0)`
 | PUT | `/members/{memberId}/pay-profile` | OWNER | 위 2개 | 같음 |
 | GET | `/payroll` | OWNER | `?month=YYYY-MM` | `PayrollMonthResponse(month, workforceSize, insuranceRatesProvisional, totals, rows: List<PayrollRowResponse>)` (1b는 미리보기만, `status`는 PR 2에서). 경고는 행마다 |
 | GET | `/payroll/me` | EMPLOYEE (본인) | `?month` | `PayrollRowResponse` (본인 1행 + 줄 상세, 근무가 없어도 빈 행). 매장 설정이 꺼져 있으면 `Y004`. MANAGER도 본인 것은 볼 수 있다 |
-| GET | `/payroll/statements` | OWNER | `?month` | 그 달 활성 마감의 명세서 목록 (+ 취소된 마감 명세서는 `cancelled=true`) |
-| GET | `/payroll/statements/{id}` | OWNER 또는 본인 | - | `PayStatementResponse` (명세서 전체 + 줄). 본인 아님·직원 화면 꺼짐·취소된 명세서(직원)는 `Y005` |
-| GET | `/payroll/statements/me` | EMPLOYEE | `?month` | 본인 명세서 (없으면 `Y005`) |
+| GET | `/payroll/statements` | OWNER | `?month` | `List<PayStatementSummaryResponse>`: 그 달 명세서 전부, 최근 마감 먼저 (취소된 마감의 명세서는 `cancelled=true`) |
+| GET | `/payroll/statements/{id}` | OWNER 또는 본인 | - | `PayStatementResponse` (명세서 전체 + 줄). 본인 아님·취소된 명세서(직원)는 `Y005`. **예상 급여 공개 설정과 무관** (법정 교부, PR 2 결정) |
+| GET | `/payroll/statements/me` | 구성원 본인 | `?month` | 본인의 활성 마감 명세서 (없으면 `Y005`). 공개 설정과 무관 |
 | GET | `/api/v1/minimum-wages` | 로그인 | `?year` | `MinimumWageResponse(year, hourlyWage)` (시급 입력 화면 안내용) |
 
 - `PayrollRowResponse(memberId, memberName, memberStatus, deductionType, workMinutes, estimatedMinutes, overtimeMinutes, nightMinutes, holidayMinutes, weeklyHolidayMinutes, basePay, weeklyHolidayPay, overtimePay, nightPay, holidayPay, grossPay, totalDeduction, netPay, warnings[])` — 시급 미설정이면 금액 `null`
@@ -428,7 +434,31 @@ PR별로 나눈다 (10장). 금액은 모두 **원 단위 정수 `DECIMAL(15,0)`
 - 미리보기 계산은 마감 미리보기처럼 **조회 시 계산**(저장 안 함). `PREVIEW`면 `now` 기준(진행 중 근무는 빠지고, 주휴는 개근 예정 포함)
 - **PayrollCalculator**는 순수 도메인 클래스(입력: 근무 구간·시급 표·휴일 표·설정 / 출력: 분·금액·줄). 서비스는 `AttendanceService.getRecords`(다른 도메인은 Service로) + 시급·휴일 조회 후 계산만 위임
 
-**마감 연결**: `payroll` 도메인의 `PayrollClosingListener`가 `AttendanceClosedEvent`를 받아(같은 트랜잭션, 실패하면 마감 롤백) 직원별 `payroll_statements`·줄을 저장. 대상은 마감 요약과 같은 직원 + 그 달 주휴만 있는 직원(4장 월 걸침). **매장에 시급 행이 하나도 없으면 건너뛴다**(급여 기능을 안 쓰는 매장). `AttendanceClosingCancelledEvent`는 할 일 없음(취소 여부는 마감 행으로 판단).
+**마감 연결** (`PayrollClosingService`)
+- closing 도메인 포트 `ClosingPayrollChecker`(보상의 `ClosingRewardChecker`와 같은 방식, payroll → closing 방향만 의존)를 payroll이 구현한다. `AttendanceClosingService`는 생성 순환(시급 서비스 → 마감 서비스)을 피하려고 `ObjectProvider`로 쓸 때 꺼낸다
+- 마감 전: `blocksClosing` = 시급 행이 있는 매장인데 5인 이상 여부 미선택 → 마감 미리보기 `closable=false`, 마감 요청은 `Y006`. `warnings` = `MISSING_CLOCK_OUT_ESTIMATED`(건수), `UNSCHEDULED_MISSING_CLOCK_OUT`(건수), `WAGE_NOT_SET`(그 직원은 명세서 생략), `BELOW_MINIMUM_WAGE` → 마감 응답 `payrollWarnings` (막지 않음). **급여 경고는 사장님에게만**(마감 미리보기는 매니저도 보므로 매니저에게는 빈 목록)
+- 마감 때: `AttendanceClosedEvent`를 같은 트랜잭션에서 받아(실패하면 마감 롤백) 미리보기와 같은 계산으로 근무나 주휴가 있고 금액이 계산된 직원마다 명세서·줄 저장. **매장에 시급 행이 하나도 없으면 건너뛴다**(급여 기능을 안 쓰는 매장)
+- 마감 취소: 할 일 없음(명세서는 남고 마감 행으로 취소 판단, 직원에게 숨김). 재마감하면 새 마감의 새 명세서
+
+---
+
+### 5.1 임금명세서 기재사항 (근거)
+- 근로기준법 제48조 제2항: 사용자는 임금을 지급할 때 임금의 구성항목·계산방법, 공제 내역 등 대통령령으로 정하는 사항을 적은 임금명세서를 **서면(전자문서 포함)으로 교부**해야 한다 **(조문 문구는 법제처 원문과 대조: 확인 필요)**
+- 시행령 제27조의2 기재사항과 응답 필드 (각 호 문구는 요지, **원문 대조 확인 필요**)
+
+| 호 | 기재사항 (요지) | `PayStatementResponse` |
+|---|---|---|
+| 1 | 근로자를 특정할 수 있는 정보 (성명, 생년월일, 사원번호 등) | `memberName` + `employeeNumber`(= `store_member_id`, 생년월일은 수집하지 않음) |
+| 2 | 임금지급일 | `payDate` |
+| 3 | 임금 총액 | `grossPay` |
+| 4 | 기본급·각종 수당 등 임금의 구성항목별 금액 | `payItems` (기본급·주휴·연장·야간·휴일, 가산분만) |
+| 5 | 구성항목별 금액이 출근일수·시간 등에 따라 달라지면 그 계산방법 (연장·야간·휴일근로는 시간 수 포함) | `lines` (시간 수 × 시급 × 배율, 주휴 계산식) + `hours` (근로·연장·야간·휴일 시간 수) |
+| 6 | 임금 일부를 공제한 경우 공제 항목별 금액과 총액 등 공제내역 | `deductions`, `totalDeduction`, `netPay` |
+
+- 그 밖에 표시: `estimated`·`hours.estimatedMinutes`("퇴근 기록이 없는 근무는 일정대로 계산"), `excludedItems`(반영 안 된 항목), `insuranceRatesProvisional`, `cancelled`(사장님 화면)
+- 5인 미만 사업장에도 제48조가 적용되는지 **(확인 필요: 시행령 별표 1)** → 매장 규모와 상관없이 만든다
+- **교부 시점**: 마감 = 확정. 직원은 "예상 급여 공개"가 꺼져 있어도 확정 명세서를 본다 (공개 설정은 미리보기에만)
+- 퇴사(LEFT)한 직원은 지금 매장 API에 접근할 수 없어 앱에서 명세서를 볼 수 없다 → 사장님이 인쇄해 교부 (다음 단계 후보)
 
 ---
 
@@ -496,7 +526,7 @@ PR별로 나눈다 (10장). 금액은 모두 **원 단위 정수 `DECIMAL(15,0)`
 - 마감 → 명세서 행·줄 생성, 마감 요약 직원과 같은 대상 + 주휴만 있는 직원, 시급 없는 매장은 건너뜀, 규모 미선택이면 `Y006`으로 마감 롤백
 - 마감 취소 → 직원 조회 `Y005`, 사장님 목록에서 `cancelled`, 재마감 시 새 행
 - 시급: 같은 날 중복 `Y002`(매장 기본 NULL 대상 포함), 마감 영향 행 수정·삭제 `Y003`, 시급 쓰기 ↔ 마감 동시 실행 시 한쪽만(매장 행 락)
-- 권한: 매니저·직원의 시급·인건비 접근 403, 직원 본인 외 명세서 `Y005`, 설정 꺼짐 `Y004`
+- 권한: 매니저·직원의 시급·인건비·명세서 목록 403, 직원 본인 외 명세서 `Y005`, 미리보기 설정 꺼짐 `Y004`(명세서는 보임)
 - 마이그레이션: `V14MigrationTest`, `V15MigrationTest`
 
 ### 웹 (vitest, 다이얼로그·폼은 jsdom)
@@ -533,6 +563,7 @@ PR별로 나눈다 (10장). 금액은 모두 **원 단위 정수 `DECIMAL(15,0)`
 - 주 15시간은 매주 근무표 기준 + "법은 4주 평균" 안내 (3.2)
 - 퇴근 누락 추정 금액에 "추정" 플래그, 마감 시 건수 경고 (4장)
 - 3.3% 안내 문구 (3.6), 반영 안 된 항목 표시 (범위), 시급·인건비 OWNER만 (7장)
+- 확정 명세서는 "예상 급여 공개" 설정과 무관하게 본인에게 보인다 (법정 교부, PR 2)
 
 ## 10. PR 나누기
 
@@ -540,7 +571,7 @@ PR별로 나눈다 (10장). 금액은 모두 **원 단위 정수 `DECIMAL(15,0)`
 |---|---|---|
 | 1a 계산 엔진 | `feat/payroll-engine` | `payroll/domain`: `PayrollCalculator`(근무 구간·휴게 배치·분 단위 판정·주휴·연장·야간·휴일·연도 경계·반올림), `PayrollDeductions`, `WorkedShift`(퇴근 누락 추정 포함), `ScheduledShift`, `WageTable`, `MinimumWageTable`, `SocialInsuranceRates`, `PayrollInput`/`PayrollResult`/`PayrollLine`, 경고·반영 안 된 항목 enum. **DB·API 없음**. 8장 계산 단위 테스트 전부 |
 | 1b 설정·미리보기 | `feat/payroll-preview` | V14(최저임금·공휴일·보험 요율 표, `store_pay_settings`, `hourly_wages`, `store_member_pay_profiles`), 설정·시급·개인 설정 API, `/payroll`·`/payroll/me` 미리보기, ErrorCode Y001~Y004·Y007, 통합 테스트 |
-| 2 마감·명세서 | `feat/payroll-statements` | V15(`payroll_statements`·줄), 마감 리스너, `Y006` 마감 차단, 명세서 API, Y005, 마감·취소 통합 테스트 |
+| 2 마감·명세서 | `feat/payroll-closing` | V15(`payroll_statements`·줄, 지급일), 마감 포트·리스너, `Y006` 마감 차단, 마감 응답 급여 경고, 명세서 API, Y005, 마감·취소 통합 테스트 |
 | 3 웹 | `feat/payroll-web` | `api/payroll.ts`, 급여 탭(인건비 표·시급·명세서), 매장 급여 설정, 직원 예상 급여 카드, 명세서 인쇄 레이아웃, `errorMessage.ts`, 테스트 |
 
 - 1a는 순수 계산이라 법 해석을 숫자로 먼저 검토하기 좋다 (9장 결정이 바뀌어도 여기만 고치면 됨)

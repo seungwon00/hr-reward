@@ -29,13 +29,27 @@ class PaySettingsControllerTest extends StoreApiTestSupport {
         getAs(owner, settingsUrl())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.workforceSize").value(nullValue()))
-                .andExpect(jsonPath("$.payrollVisibleToEmployees").value(true));
+                .andExpect(jsonPath("$.payrollVisibleToEmployees").value(true))
+                .andExpect(jsonPath("$.payDay").value(10))
+                .andExpect(jsonPath("$.payMonthOffset").value(1));
 
-        putAs(owner, settingsUrl(), "{\"workforceSize\":\"FIVE_OR_MORE\",\"payrollVisibleToEmployees\":false}")
+        putAs(owner, settingsUrl(), "{\"workforceSize\":\"FIVE_OR_MORE\",\"payrollVisibleToEmployees\":false,"
+                + "\"payDay\":25,\"payMonthOffset\":0}")
                 .andExpect(status().isOk());
         getAs(owner, settingsUrl())
                 .andExpect(jsonPath("$.workforceSize").value("FIVE_OR_MORE"))
-                .andExpect(jsonPath("$.payrollVisibleToEmployees").value(false));
+                .andExpect(jsonPath("$.payrollVisibleToEmployees").value(false))
+                .andExpect(jsonPath("$.payDay").value(25))
+                .andExpect(jsonPath("$.payMonthOffset").value(0));
+
+        // 지급일은 1~31일, 지급 달은 0(그 달)·1(다음 달)만
+        putAs(owner, settingsUrl(), "{\"workforceSize\":\"FIVE_OR_MORE\",\"payrollVisibleToEmployees\":true,"
+                + "\"payDay\":32,\"payMonthOffset\":1}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("C001"));
+        putAs(owner, settingsUrl(), "{\"workforceSize\":\"FIVE_OR_MORE\",\"payrollVisibleToEmployees\":true,"
+                + "\"payDay\":10,\"payMonthOffset\":2}")
+                .andExpect(status().isBadRequest());
 
         // 한 번 고른 뒤에는 미선택으로 되돌릴 수 없다
         putAs(owner, settingsUrl(), "{\"payrollVisibleToEmployees\":true}")

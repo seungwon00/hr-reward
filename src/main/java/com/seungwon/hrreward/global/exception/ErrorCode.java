@@ -120,6 +120,8 @@ public enum ErrorCode {
     HOURLY_WAGE_DUPLICATE_DATE(HttpStatus.CONFLICT, "Y002", "같은 날짜에 적용되는 시급이 이미 있습니다."),
     HOURLY_WAGE_IN_CLOSED_PERIOD(HttpStatus.CONFLICT, "Y003", "근태가 마감된 기간에 적용되는 시급은 바꿀 수 없습니다."),
     PAYROLL_HIDDEN(HttpStatus.FORBIDDEN, "Y004", "이 매장은 예상 급여를 보여 주지 않습니다."),
+    PAY_STATEMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "Y005", "임금명세서를 찾을 수 없습니다."),
+    WORKFORCE_SIZE_NOT_SET(HttpStatus.CONFLICT, "Y006", "급여를 확정하려면 상시 근로자 5인 이상 여부를 먼저 선택해 주세요."),
     MEMBER_WAGE_CLEAR_INVALID(HttpStatus.BAD_REQUEST, "Y007", "매장 기본 시급은 비워 둘 수 없습니다.");
 
     private final HttpStatus status;

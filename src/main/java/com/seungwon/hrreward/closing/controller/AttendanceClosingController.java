@@ -37,8 +37,9 @@ public class AttendanceClosingController {
 
     @GetMapping("/{yearMonth}")
     @PreAuthorize("@storeAuth.hasRole(#storeId, 'MANAGER')")
-    public ClosingMonthResponse getMonth(@PathVariable Long storeId, @PathVariable YearMonth yearMonth) {
-        return closingService.getMonth(storeId, yearMonth);
+    public ClosingMonthResponse getMonth(@PathVariable Long storeId, @AuthenticationPrincipal Long userId,
+                                         @PathVariable YearMonth yearMonth) {
+        return closingService.getMonth(storeId, userId, yearMonth);
     }
 
     @PostMapping

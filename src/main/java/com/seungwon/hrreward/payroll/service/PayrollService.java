@@ -59,18 +59,27 @@ public class PayrollService {
 
     // 사장님: 그 달에 근무나 주휴가 있는 직원 전부
     public PayrollMonthResponse getMonth(Long storeId, YearMonth month) {
+        MonthPayroll payroll = calculateMonth(storeId, month);
+        List<PayrollRowResponse> rows = payroll.members().stream()
+                .filter(MemberPayroll::hasPay)
+                .map(MemberPayroll::toResponse)
+                .toList();
+        return new PayrollMonthResponse(month, payroll.settings().getWorkforceSize(),
+                payroll.insuranceProvisional(), PayrollMonthResponse.Totals.of(rows), rows);
+    }
+
+    /** 그 달 근무 항목이 있는 직원 전부의 계산 결과 (직원 id 순). 미리보기와 마감 명세서가 같은 계산을 쓴다 */
+    MonthPayroll calculateMonth(Long storeId, YearMonth month) {
         Context context = context(storeId, month);
         Map<Long, List<WorkItemResponse>> byMember = attendanceService
                 .getRecords(storeId, null, context.from(), context.to()).stream()
                 .collect(Collectors.groupingBy(WorkItemResponse::memberId));
         Map<Long, MemberPayProfile> profiles = paySettingsService.findProfiles(byMember.keySet());
-        List<PayrollRowResponse> rows = storeMemberService.findMembers(storeId, byMember.keySet()).stream()
+        List<MemberPayroll> members = storeMemberService.findMembers(storeId, byMember.keySet()).stream()
                 .sorted(Comparator.comparing(StoreMember::getId))
-                .map(member -> row(context, member, profiles.get(member.getId()), byMember.get(member.getId())))
-                .filter(PayrollService::hasPay)
+                .map(member -> calculate(context, member, profiles.get(member.getId()), byMember.get(member.getId())))
                 .toList();
-        return new PayrollMonthResponse(month, context.settings().getWorkforceSize(), context.insuranceProvisional(),
-                PayrollMonthResponse.Totals.of(rows), rows);
+        return new MonthPayroll(context.settings(), context.insuranceProvisional(), members);
     }
 
     // 직원 본인 (매장이 공개를 끄면 403 Y004). 근무가 없어도 빈 행을 돌려준다
@@ -81,18 +90,20 @@ public class PayrollService {
         }
         StoreMember member = storeMemberService.getActiveMemberOfUser(storeId, userId);
         List<WorkItemResponse> items = attendanceService.getRecords(storeId, member.getId(), context.from(), context.to());
-        return row(context, member, paySettingsService.findProfile(member.getId()), items);
+        return calculate(context, member, paySettingsService.findProfile(member.getId()), items).toResponse();
     }
 
-    private PayrollRowResponse row(Context context, StoreMember member, MemberPayProfile profile,
-                                   List<WorkItemResponse> items) {
+    private MemberPayroll calculate(Context context, StoreMember member, MemberPayProfile profile,
+                                    List<WorkItemResponse> items) {
         PayrollInputs.Converted converted = PayrollInputs.from(items, context.month());
         PayrollResult result = PayrollCalculator.calculate(new PayrollInput(context.month(), converted.worked(),
                 converted.scheduled(), context.wagesOf(member.getId()), context.minimumWages(), context.holidays(),
                 profile.getWeeklyHoliday(), context.settings().getWorkforceSize(), profile.getDeductionType(),
                 context.insuranceRates(), employedUntil(member), converted.unscheduledMissingClockOuts()));
-        return PayrollRowResponse.of(member.getId(), member.getUser().getName(), member.getStatus(),
-                profile.getDeductionType(), result);
+        int estimatedShifts = (int) converted.worked().stream()
+                .filter(w -> w.estimated() && YearMonth.from(w.attributedDate()).equals(context.month()))
+                .count();
+        return new MemberPayroll(member, profile, result, estimatedShifts, converted.unscheduledMissingClockOuts());
     }
 
     private Context context(Long storeId, YearMonth month) {
@@ -117,8 +128,23 @@ public class PayrollService {
         return member.getStatus() == StoreMemberStatus.LEFT ? member.getUpdatedAt().toLocalDate() : null;
     }
 
-    private static boolean hasPay(PayrollRowResponse row) {
-        return row.workMinutes() > 0 || row.weeklyHolidayMinutes().signum() > 0;
+    /** 한 달 계산: 계산에 쓴 매장 설정, 4대보험 요율이 잠정인지, 직원별 결과 */
+    record MonthPayroll(StorePaySettings settings, boolean insuranceProvisional, List<MemberPayroll> members) {
+    }
+
+    /** 직원 한 명의 결과. estimatedShifts: 일정대로 추정한 퇴근 누락 건수, unscheduledMissing: 일정 외 퇴근 누락 건수 */
+    record MemberPayroll(StoreMember member, MemberPayProfile profile, PayrollResult result, int estimatedShifts,
+                         int unscheduledMissing) {
+
+        // 근무나 주휴가 있는 직원만 표·명세서 대상
+        boolean hasPay() {
+            return result.workMinutes() > 0 || result.weeklyHolidayMinutes().signum() > 0;
+        }
+
+        PayrollRowResponse toResponse() {
+            return PayrollRowResponse.of(member.getId(), member.getUser().getName(), member.getStatus(),
+                    profile.getDeductionType(), result);
+        }
     }
 
     private record Context(YearMonth month, LocalDate from, LocalDate to, StorePaySettings settings,

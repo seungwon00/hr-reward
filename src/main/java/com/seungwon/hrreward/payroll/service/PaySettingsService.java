@@ -36,7 +36,8 @@ public class PaySettingsService {
     public PaySettingsResponse changeSettings(Long storeId, PaySettingsRequest request) {
         StorePaySettings settings = settingsRepository.findById(storeId)
                 .orElseGet(() -> settingsRepository.save(StorePaySettings.defaults(storeId)));
-        settings.change(request.workforceSize(), request.payrollVisibleToEmployees());
+        settings.change(request.workforceSize(), request.payrollVisibleToEmployees(), request.payDay(),
+                request.payMonthOffset());
         return PaySettingsResponse.from(settings);
     }
 
