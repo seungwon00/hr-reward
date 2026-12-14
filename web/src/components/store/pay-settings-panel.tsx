@@ -90,23 +90,27 @@ export function PaySettingsForm({ storeId, initial }: { storeId: number; initial
             아직 고르지 않았어요. 시급을 쓰는 매장은 골라야 근태 마감(급여 확정)을 할 수 있어요.
           </p>
         )}
+        {/* 이름은 label(htmlFor), 설명은 aria-describedby로 따로 읽힌다 */}
         {SIZES.map((s) => (
-          <label key={s.value} className="flex items-start gap-2 text-sm">
-            <input type="radio" name="workforce-size" value={s.value} checked={size === s.value} className="mt-1"
-              onChange={() => { setSize(s.value); edit(); }} />
-            <span><span className="font-medium">{s.label}</span><span className="block text-muted-foreground">{s.description}</span></span>
-          </label>
+          <div key={s.value} className="flex items-start gap-2 text-sm">
+            <input type="radio" id={`workforce-${s.value}`} name="workforce-size" value={s.value} checked={size === s.value}
+              aria-describedby={`workforce-${s.value}-desc`} className="mt-1" onChange={() => { setSize(s.value); edit(); }} />
+            <div>
+              <label htmlFor={`workforce-${s.value}`} className="cursor-pointer font-medium">{s.label}</label>
+              <p id={`workforce-${s.value}-desc`} className="text-muted-foreground">{s.description}</p>
+            </div>
+          </div>
         ))}
       </fieldset>
 
-      <label className="flex items-start gap-2 text-sm">
-        <input id="payroll-visible" type="checkbox" checked={visible} className="mt-1"
+      <div className="flex items-start gap-2 text-sm">
+        <input id="payroll-visible" type="checkbox" checked={visible} aria-describedby="payroll-visible-desc" className="mt-1"
           onChange={(e) => { setVisible(e.target.checked); edit(); }} />
-        <span>
-          <span className="font-medium">직원에게 이번 달 예상 급여 보여 주기</span>
-          <span className="block text-muted-foreground">꺼도 마감 후 확정된 임금명세서는 직원에게 보여요 (법정 교부).</span>
-        </span>
-      </label>
+        <div>
+          <label htmlFor="payroll-visible" className="cursor-pointer font-medium">직원에게 이번 달 예상 급여 보여 주기</label>
+          <p id="payroll-visible-desc" className="text-muted-foreground">꺼도 마감 후 확정된 임금명세서는 직원에게 보여요 (법정 교부).</p>
+        </div>
+      </div>
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="font-medium">임금 지급일</span>

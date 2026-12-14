@@ -2,7 +2,7 @@ import type { PayItem, PayStatement } from '@/api/payroll';
 import { dateTimeLabel } from '@/lib/closing';
 import {
   DEDUCTION_LABEL, EXCLUDED_ITEM_LABEL, NOTES, PAY_ITEM_LABEL, WORKFORCE_LABEL, dateLabel, deductionNote,
-  isDeductionItem, lineFormula, minutesLabel, periodLabel, wonLabel,
+  isDeductionItem, lineFormula, lineNote, minutesLabel, periodLabel, wonLabel,
 } from '@/lib/payroll';
 
 const PAY_ROWS: { item: PayItem | 'HOLIDAY_ALL'; label: string; amount: (s: PayStatement) => number }[] = [
@@ -126,7 +126,7 @@ export function PayStatementView({ statement: s }: { statement: PayStatement }) 
                 <td className={TD}>{PAY_ITEM_LABEL[l.item]}</td>
                 <td className={`${TD} tabular-nums`}>{lineFormula(l)}</td>
                 <td className={TD_NUM}>{wonLabel(l.amount)}</td>
-                <td className={`${TD} text-muted-foreground print:text-foreground`}>{l.note}</td>
+                <td className={`${TD} text-muted-foreground print:text-foreground`}>{lineNote(l)}</td>
               </tr>
             ))}
           </tbody>

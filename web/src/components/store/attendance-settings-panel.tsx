@@ -126,15 +126,17 @@ function SettingsForm({ storeId, initial }: { storeId: number; initial: Attendan
         <legend className="mb-1 text-sm font-medium text-muted-foreground">
           직원이 자기 출퇴근 기록을 고칠 때 <span className="font-normal">· 누르면 바로 저장돼요</span>
         </legend>
+        {/* 카드 어디를 눌러도 고르도록 label이 감싸고(htmlFor), 이름은 제목만(aria-labelledby), 설명은 aria-describedby */}
         {MODES.map((m) => (
-          <label key={m.value} className={`flex items-start gap-3 rounded-2xl border p-3 text-sm transition-colors ${
+          <label key={m.value} htmlFor={`correction-mode-${m.value}`} className={`flex items-start gap-3 rounded-2xl border p-3 text-sm transition-colors ${
             mode === m.value ? 'border-violet-500 bg-violet-500/5' : 'border-border hover:bg-foreground/5'
           } ${busy !== null ? 'cursor-wait opacity-70' : 'cursor-pointer'}`}>
-            <input type="radio" name="correction-mode" value={m.value} checked={mode === m.value}
+            <input type="radio" id={`correction-mode-${m.value}`} name="correction-mode" value={m.value} checked={mode === m.value}
+              aria-labelledby={`correction-mode-${m.value}-name`} aria-describedby={`correction-mode-${m.value}-desc`}
               onChange={() => void changeMode(m.value)} className="mt-0.5 accent-violet-600" />
             <span className="flex flex-col gap-0.5">
-              <span className="font-medium">{m.label}</span>
-              <span className="text-muted-foreground">{m.description}</span>
+              <span id={`correction-mode-${m.value}-name`} className="font-medium">{m.label}</span>
+              <span id={`correction-mode-${m.value}-desc`} className="text-muted-foreground">{m.description}</span>
             </span>
           </label>
         ))}

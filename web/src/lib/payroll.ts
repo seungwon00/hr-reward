@@ -117,6 +117,9 @@ export function lineFormula(line: PayLine): string {
   return '';
 }
 
+/** 계산 방법 줄의 근거 칸: 계산 칸과 같은 말이면 비운다 (주휴 계산식·공제 기준처럼 더 알려 주는 줄만) */
+export const lineNote = (line: PayLine) => (line.note.trim() === lineFormula(line) ? '' : line.note);
+
 /** 0.0475 → "4.75%", 0.1 → "10%" */
 export const percentLabel = (rate: number) => `${Number((rate * 100).toFixed(3))}%`;
 

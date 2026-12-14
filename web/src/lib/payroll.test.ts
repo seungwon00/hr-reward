@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PayLine } from '@/api/payroll';
 import {
-  closingWarningMessage, deductionNote, lineFormula, minutesLabel, NOTES, payDayLabel, percentLabel, periodLabel,
+  closingWarningMessage, deductionNote, lineFormula, lineNote, minutesLabel, NOTES, payDayLabel, percentLabel, periodLabel,
   sumLines, wonLabel,
 } from '@/lib/payroll';
 
@@ -42,6 +42,11 @@ describe('계산 방법 줄', () => {
     expect(lineFormula(line({ item: 'NIGHT', minutes: 120, hourlyWage: 10320, multiplier: 0.5 })))
       .toBe('2시간 × 10,320원 × 0.5');
     expect(lineFormula(line({ item: 'INCOME_TAX', base: 154800, rate: 0.03 }))).toBe('154,800원 × 3%');
+  });
+
+  it('근거가 계산과 같으면 빈 칸', () => {
+    expect(lineNote(line({ minutes: 840, hourlyWage: 10320, multiplier: 1, note: '14시간 × 10,320원' }))).toBe('');
+    expect(lineNote(line({ item: 'INCOME_TAX', base: 154800, rate: 0.03, note: '지급 총액 × 3%' }))).toBe('지급 총액 × 3%');
   });
 
   it('같은 항목 줄 금액을 더한다 (시급이 바뀐 달은 줄이 둘)', () => {

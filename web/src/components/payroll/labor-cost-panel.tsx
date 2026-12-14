@@ -7,7 +7,7 @@ import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import { addMonths, monthLabel, monthOf } from '@/lib/calendar';
 import {
-  DEDUCTION_LABEL, EXCLUDED_ITEM_LABEL, NOTES, PAY_ITEM_LABEL, WARNING_LABEL, WORKFORCE_LABEL, lineFormula,
+  DEDUCTION_LABEL, EXCLUDED_ITEM_LABEL, NOTES, PAY_ITEM_LABEL, WARNING_LABEL, WORKFORCE_LABEL, lineFormula, lineNote,
   minutesLabel, wonLabel,
 } from '@/lib/payroll';
 import { seoulToday } from '@/lib/schedule';
@@ -158,7 +158,10 @@ function RowDetail({ row }: { row: PayrollRow }) {
       </p>
       <ul className="flex flex-col gap-0.5 tabular-nums">
         {row.lines.map((l, i) => (
-          <li key={i}>{PAY_ITEM_LABEL[l.item]}: {lineFormula(l)} = {wonLabel(l.amount)} <span className="text-muted-foreground">({l.note})</span></li>
+          <li key={i}>
+            {PAY_ITEM_LABEL[l.item]}: {lineFormula(l)} = {wonLabel(l.amount)}
+            {lineNote(l) && <span className="text-muted-foreground"> ({lineNote(l)})</span>}
+          </li>
         ))}
       </ul>
       {row.warnings.length > 0 && (

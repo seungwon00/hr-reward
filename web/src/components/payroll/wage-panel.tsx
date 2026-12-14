@@ -230,12 +230,13 @@ export function ProfileForm({ storeId, memberId }: { storeId: number; memberId: 
     <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
       <fieldset className="flex flex-col gap-1.5">
         <legend className="mb-1 text-sm font-medium">공제 방식</legend>
+        {/* id·htmlFor로 연결해 글자를 눌러도 고르고, 화면 읽기 프로그램이 화면 문구로 읽는다 */}
         {DEDUCTIONS.map((d) => (
-          <label key={d} className="flex items-center gap-2 text-sm">
-            <input type="radio" name={`deduction-${memberId}`} value={d} checked={deduction === d}
-              onChange={() => { setDeduction(d); setStatus({ saved: false, error: null }); }} />
-            {DEDUCTION_LABEL[d]}
-          </label>
+          <div key={d} className="flex items-center gap-2 text-sm">
+            <input type="radio" id={`deduction-${memberId}-${d}`} name={`deduction-${memberId}`} value={d}
+              checked={deduction === d} onChange={() => { setDeduction(d); setStatus({ saved: false, error: null }); }} />
+            <label htmlFor={`deduction-${memberId}-${d}`} className="cursor-pointer">{DEDUCTION_LABEL[d]}</label>
+          </div>
         ))}
         {note && <p data-testid="deduction-note" className="text-xs text-muted-foreground">{note}</p>}
       </fieldset>
