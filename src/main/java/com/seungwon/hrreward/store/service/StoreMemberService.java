@@ -193,6 +193,19 @@ public class StoreMemberService {
     public record Actor(Long memberId, StoreRole role) {
     }
 
+    // 요청한 사람의 ACTIVE 직원 id와 역할. 없으면 빈 값
+    public Optional<Actor> findActor(Long storeId, Long userId) {
+        return memberRepository.findIdAndRole(storeId, userId, StoreMemberStatus.ACTIVE)
+                .map(m -> new Actor(m.getId(), m.getRole()));
+    }
+
+    // 퇴사(LEFT)한 본인의 직원 id (본인 임금명세서 조회용). 없으면 404
+    public Long getFormerMemberId(Long storeId, Long userId) {
+        return memberRepository.findIdAndRole(storeId, userId, StoreMemberStatus.LEFT)
+                .map(StoreMemberRepository.IdAndRole::getId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+    }
+
     // 이 매장 소속 직원(상태 무관). 다른 매장의 memberId면 404
     public StoreMember getMember(Long storeId, Long memberId) {
         return findMember(storeId, memberId);

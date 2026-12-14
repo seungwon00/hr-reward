@@ -211,6 +211,56 @@ class PayStatementControllerTest extends AttendanceApiTestSupport {
     }
 
     @Test
+    void formerEmployeeCanReadOnlyOwnStatements() throws Exception {
+        // 다른 직원도 12/18에 일해 명세서가 생긴다
+        Long other = createUser();
+        Long otherMember = addActiveEmployee(storeId, owner, other);
+        now("2026-12-17T00:00:00");
+        createSchedule(owner, storeId, otherMember, "2026-12-18T09:00:00", "2026-12-18T13:00:00");
+        now("2026-12-18T09:00:00");
+        clockInOk(other, storeId);
+        now("2026-12-18T13:00:00");
+        clockOut(other, storeId).andExpect(status().isOk());
+        now("2027-01-05T10:00:00");
+        usePayroll(true);
+        close().andExpect(status().isCreated());
+        Long otherStatement = statementIdOf(getAs(other, statementsUrl() + "/me?month=2026-12"));
+
+        postAs(employee, store() + "/leave").andExpect(status().isNoContent());
+
+        // 퇴사해도 본인 확정 명세서 목록·상세는 볼 수 있다
+        String list = getAs(employee, statementsUrl() + "/mine")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].memberId").value(memberId))
+                .andReturn().getResponse().getContentAsString();
+        Long own = ((Number) JsonPath.read(list, "$[0].statementId")).longValue();
+        getAs(employee, statementsUrl() + "/" + own)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.netPay").value(154800));
+        getAs(employee, "/api/v1/me/former-stores")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].storeId").value(storeId))
+                .andExpect(jsonPath("$[0].statementCount").value(1));
+
+        // 다른 직원 명세서는 없는 것으로, 그 밖의 매장 API는 지금처럼 403
+        getAs(employee, statementsUrl() + "/" + otherStatement)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("Y005"));
+        getAs(employee, statementsUrl() + "/me?month=2026-12").andExpect(status().isForbidden());
+        getAs(employee, statementsUrl() + "?month=2026-12").andExpect(status().isForbidden());
+        getAs(employee, store() + "/payroll/me?month=2026-12").andExpect(status().isForbidden());
+        getAs(employee, store() + "/schedules?from=2026-12-01&to=2026-12-31").andExpect(status().isForbidden());
+        postAs(employee, store() + "/attendances/clock-in").andExpect(status().isForbidden());
+
+        // 지금 직원은 퇴사 매장 목록이 비어 있고, 소속이 없던 사람은 명세서 목록도 403
+        getAs(other, "/api/v1/me/former-stores").andExpect(jsonPath("$.length()").value(0));
+        Long outsider = createUser();
+        getAs(outsider, statementsUrl() + "/mine").andExpect(status().isForbidden());
+    }
+
+    @Test
     void workforceSizeNotChosenBlocksClosing() throws Exception {
         setStoreWage("2026-01-01");
 

@@ -423,8 +423,10 @@ PR별로 나눈다 (10장). 금액은 모두 **원 단위 정수 `DECIMAL(15,0)`
 | GET | `/payroll` | OWNER | `?month=YYYY-MM` | `PayrollMonthResponse(month, workforceSize, insuranceRatesProvisional, totals, rows: List<PayrollRowResponse>)` (1b는 미리보기만, `status`는 PR 2에서). 경고는 행마다 |
 | GET | `/payroll/me` | EMPLOYEE (본인) | `?month` | `PayrollRowResponse` (본인 1행 + 줄 상세, 근무가 없어도 빈 행). 매장 설정이 꺼져 있으면 `Y004`. MANAGER도 본인 것은 볼 수 있다 |
 | GET | `/payroll/statements` | OWNER | `?month` | `List<PayStatementSummaryResponse>`: 그 달 명세서 전부, 최근 마감 먼저 (취소된 마감의 명세서는 `cancelled=true`) |
-| GET | `/payroll/statements/{id}` | OWNER 또는 본인 | - | `PayStatementResponse` (명세서 전체 + 줄). 본인 아님·취소된 명세서(직원)는 `Y005`. **예상 급여 공개 설정과 무관** (법정 교부, PR 2 결정) |
+| GET | `/payroll/statements/{id}` | OWNER 또는 본인 (퇴사자 포함) | - | `PayStatementResponse` (명세서 전체 + 줄). 본인 아님·취소된 명세서(직원)는 `Y005`. **예상 급여 공개 설정과 무관** (법정 교부, PR 2 결정) |
 | GET | `/payroll/statements/me` | 구성원 본인 | `?month` | 본인의 활성 마감 명세서 (없으면 `Y005`). 공개 설정과 무관 |
+| GET | `/payroll/statements/mine` | 본인 (**ACTIVE 또는 퇴사 LEFT**) | - | 본인 명세서 전부(활성 마감), 최근 달 먼저 |
+| GET | `/api/v1/me/former-stores` | 로그인 | - | 퇴사한 매장 중 본인 명세서가 있는 곳 `(storeId, name, statementCount)` (매장 선택 화면 "명세서 보기") |
 | GET | `/api/v1/minimum-wages` | 로그인 | `?year` | `MinimumWageResponse(year, hourlyWage)` (시급 입력 화면 안내용) |
 
 - `PayrollRowResponse(memberId, memberName, memberStatus, deductionType, workMinutes, estimatedMinutes, overtimeMinutes, nightMinutes, holidayMinutes, weeklyHolidayMinutes, basePay, weeklyHolidayPay, overtimePay, nightPay, holidayPay, grossPay, totalDeduction, netPay, warnings[])` — 시급 미설정이면 금액 `null`
@@ -458,7 +460,7 @@ PR별로 나눈다 (10장). 금액은 모두 **원 단위 정수 `DECIMAL(15,0)`
 - 그 밖에 표시: `estimated`·`hours.estimatedMinutes`("퇴근 기록이 없는 근무는 일정대로 계산"), `excludedItems`(반영 안 된 항목), `insuranceRatesProvisional`, `cancelled`(사장님 화면)
 - 5인 미만 사업장에도 제48조가 적용되는지 **(확인 필요: 시행령 별표 1)** → 매장 규모와 상관없이 만든다
 - **교부 시점**: 마감 = 확정. 직원은 "예상 급여 공개"가 꺼져 있어도 확정 명세서를 본다 (공개 설정은 미리보기에만)
-- 퇴사(LEFT)한 직원은 지금 매장 API에 접근할 수 없어 앱에서 명세서를 볼 수 없다 → 사장님이 인쇄해 교부 (다음 단계 후보)
+- 퇴사(LEFT)한 직원도 **본인 명세서 목록·상세만** 볼 수 있다 (`@storeAuth.isCurrentOrFormerMember`, PR 3). 알바는 퇴사 후 마지막 달 급여를 받는 경우가 많아서. 그 밖의 매장 API는 지금처럼 403, 다른 직원 명세서는 `Y005`
 
 ---
 
