@@ -218,9 +218,10 @@ public final class PayrollCalculator {
 
         /**
          * 휴게 배치 (결정 3): 실제 휴게 시각이 없으므로 가산이 적게 붙는 분부터 쉰 것으로 본다.
-         * 단계: 0 = 가산 없음(주간·평일), 1 = 야간 또는 휴일, 2 = 야간이면서 휴일. 같은 단계에서는 근무 구간 가운데에
-         * 가까운 분부터(같으면 이른 분). 가산 시간대밖에 없으면 그 안에서 같은 규칙으로 배치한다.
-         * 시급 차이(연도·시급 변경일)는 따지지 않는다
+         * 단계: 0 = 가산 없음(주간·평일), 1 = 야간 또는 휴일, 2 = 야간이면서 휴일. 같은 단계에서는 그 분의 시급이
+         * 낮은 분부터(연도·시급 변경일이 걸친 근무), 그다음 근무 구간 가운데에 가까운 분부터(같으면 이른 분).
+         * 가산 시간대밖에 없으면 그 안에서 같은 규칙으로 배치한다. 시급이 없는 날의 분은 맨 나중에 쉰다
+         * (시급 미설정 경고가 휴게 배치로 가려지지 않게)
          */
         private List<LocalDateTime> workedMinutes(WorkedShift shift) {
             List<LocalDateTime> all = shift.minuteStarts();
@@ -232,7 +233,11 @@ public final class PayrollCalculator {
             for (int i = 0; i < all.size(); i++) {
                 order.add(i);
             }
+            Map<LocalDate, BigDecimal> wageByDate = new HashMap<>();
             order.sort(Comparator.<Integer>comparingInt(i -> premiumTier(all.get(i)))
+                    .thenComparing(i -> wageByDate.computeIfAbsent(all.get(i).toLocalDate(),
+                                    d -> in.wages().rateOn(d).orElse(null)),
+                            Comparator.nullsLast(Comparator.naturalOrder()))
                     .thenComparingDouble(i -> Math.abs(i + 0.5 - middle))
                     .thenComparingInt(i -> i));
             Set<Integer> rest = new HashSet<>(order.subList(0, (int) shift.breakMinutes()));
@@ -252,7 +257,7 @@ public final class PayrollCalculator {
 
         /**
          * 휴일 가산 대상인 휴일인가: 5인 이상 AND 그 주 소정근로 15시간 이상(초단시간은 제55조 휴일 미적용, 제18조 제3항)
-         * AND (관공서 공휴일·근로자의 날 OR 그 직원의 주휴일)
+         * AND (관공서 공휴일(노동절·대체·선거·임시 포함) OR 그 직원의 주휴일)
          */
         private boolean isPremiumHoliday(LocalDate day) {
             if (!premiums || isUltraShortWeek(weekStartOf(day))) {

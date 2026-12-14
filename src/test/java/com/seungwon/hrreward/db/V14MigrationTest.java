@@ -51,10 +51,23 @@ class V14MigrationTest {
                 .isEqualByComparingTo("10320");
         assertThat(jdbcTemplate.queryForObject("SELECT hourly_wage FROM minimum_wages WHERE year = 2027", BigDecimal.class))
                 .isEqualByComparingTo("10700");
+        // 2026 법 개정: 노동절·제헌절이 관공서 공휴일
+        assertThat(jdbcTemplate.queryForList(
+                "SELECT name FROM public_holidays WHERE holiday_date IN ('2026-05-01', '2026-07-17') ORDER BY holiday_date",
+                String.class)).containsExactly("노동절", "제헌절");
         assertThat(jdbcTemplate.queryForObject(
-                "SELECT kind FROM public_holidays WHERE holiday_date = '2026-05-01'", String.class)).isEqualTo("LABOR_DAY");
-        assertThat(jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM public_holidays WHERE holiday_date = '2026-12-25'", Integer.class)).isOne();
+                "SELECT kind FROM public_holidays WHERE holiday_date = '2026-06-03'", String.class)).isEqualTo("ELECTION");
+        // 2027 대체공휴일 7일, 직접 계산한 2일은 확인 필요 표시
+        assertThat(jdbcTemplate.queryForList(
+                "SELECT holiday_date FROM public_holidays WHERE kind = 'SUBSTITUTE' AND YEAR(holiday_date) = 2027 ORDER BY 1",
+                String.class)).containsExactly("2027-02-09", "2027-05-03", "2027-07-19", "2027-08-16", "2027-10-04",
+                "2027-10-11", "2027-12-27");
+        assertThat(jdbcTemplate.queryForList(
+                "SELECT holiday_date FROM public_holidays WHERE source_note LIKE '확인 필요%' ORDER BY 1", String.class))
+                .containsExactly("2027-05-03", "2027-07-19");
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "INSERT INTO public_holidays VALUES ('2028-01-01', '신정', 'PUBLIC', '테스트')"))
+                .isInstanceOf(DataAccessException.class);
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT provisional FROM social_insurance_rates WHERE year = 2027", Boolean.class)).isTrue();
     }

@@ -355,12 +355,24 @@ class PayrollCalculatorTest {
         }
 
         @Test
-        @DisplayName("5인 미만은 가산 시간대가 없어 휴게는 근무 구간 가운데 (12/31 22:00~1/1 03:00 → 00:15~00:45, 120분 × 10,320 + 150분 × 10,700 = 47,390원)")
-        void underFiveBreakInTheMiddle() {
+        @DisplayName("가산이 같으면 시급이 낮은 시간에 쉼: 5인 미만 12/31 22:00~1/1 03:00 → 12/31 중 가운데에 가까운 23:30~24:00, 90분 × 10,320 + 180분 × 10,700 = 47,580원")
+        void underFiveBreakAtLowerWage() {
             PayrollResult r = input().workforce(WorkforceSize.UNDER_FIVE)
                     .worked(overnight(day(31), "22:00", "03:00", 30)).calculate();
 
-            assertWon(r.amounts().base(), 47_390);
+            assertWon(r.amounts().base(), 47_580);
+        }
+
+        @Test
+        @DisplayName("월 중 시급 인상일에 걸친 근무도 시급이 낮은 날에 쉼: 12/15 22:00~12/16 03:00 휴게 60분, 12/16부터 11,000원 → 60분 × 10,320 + 180분 × 11,000 = 43,320원")
+        void breakAtLowerWageAcrossRaise() {
+            PayrollResult r = input().workforce(WorkforceSize.UNDER_FIVE)
+                    .wages(new WageTable(List.of(
+                            new WageTable.Entry(LocalDate.of(2020, 1, 1), bd(10_320)),
+                            new WageTable.Entry(day(16), bd(11_000))), List.of()))
+                    .worked(overnight(day(15), "22:00", "03:00", 60)).calculate();
+
+            assertWon(r.amounts().base(), 43_320);
         }
 
         @Test
@@ -529,15 +541,15 @@ class PayrollCalculatorTest {
         }
 
         @Test
-        @DisplayName("㉯ 초단시간(그 주 소정 4시간 30분): 휴일 가산 0원(제18조 제3항). 전부 야간만이라 휴게는 가운데 00:15~00:45 → 기본급 47,390원, 야간 23,695원")
+        @DisplayName("㉯ 초단시간(그 주 소정 4시간 30분): 휴일 가산 0원(제18조 제3항). 전부 야간만(같은 단계)이라 시급이 낮은 12/31 23:30~24:00에 쉼 → 기본급 47,580원, 야간 23,790원")
         void noHolidayWhenUltraShort() {
             PayrollResult r = input()
                     .scheduled(new ScheduledShift(day(31), 270, Attendance.ATTENDED))
                     .worked(yearEnd()).calculate();
 
             assertWon(r.amounts().holiday(), 0);
-            assertWon(r.amounts().base(), 47_390);
-            assertWon(r.amounts().night(), 23_695);
+            assertWon(r.amounts().base(), 47_580);
+            assertWon(r.amounts().night(), 23_790);
         }
 
         @Test
