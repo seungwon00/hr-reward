@@ -14,7 +14,7 @@ import java.util.Optional;
  * - attributedDate: 근무 귀속일 (일정 시작일, 일정 외 근무는 출근일). 어느 달 급여인지, 1일 8시간의 "하루"를 정한다
  * - breakMinutes: 차감한 휴게. 실근무 = 길이 - 휴게가 WorkStatusPolicy.workMinutes와 같도록 넘긴다
  * - estimated: 퇴근 누락을 일정 종료까지 일한 것으로 추정한 근무
- * 휴게를 언제 쉬었는지는 기록이 없어서 근무 구간의 정가운데에 있다고 본다 (설계 3.0, 결정 3)
+ * 휴게를 언제 쉬었는지는 기록이 없어서 계산기가 가산이 붙지 않는 시간부터 배치한다 (설계 3.0, 결정 3)
  */
 public record WorkedShift(LocalDate attributedDate, LocalDateTime start, LocalDateTime end, long breakMinutes,
                           boolean estimated) {
@@ -54,16 +54,11 @@ public record WorkedShift(LocalDate attributedDate, LocalDateTime start, LocalDa
         return lengthMinutes(start, end) - breakMinutes;
     }
 
-    /** 일한 1분마다 그 분의 시작 시각 (휴게는 가운데에서 뺀다) */
-    List<LocalDateTime> workedMinuteStarts() {
-        long length = lengthMinutes(start, end);
-        LocalDateTime breakStart = start.plusMinutes((length - breakMinutes) / 2);
-        LocalDateTime breakEnd = breakStart.plusMinutes(breakMinutes);
-        List<LocalDateTime> minutes = new ArrayList<>((int) workMinutes());
+    /** 근무 구간의 1분마다 그 분의 시작 시각 (휴게 포함, 시간순) */
+    List<LocalDateTime> minuteStarts() {
+        List<LocalDateTime> minutes = new ArrayList<>((int) lengthMinutes(start, end));
         for (LocalDateTime t = start; t.isBefore(end); t = t.plusMinutes(1)) {
-            if (t.isBefore(breakStart) || !t.isBefore(breakEnd)) {
-                minutes.add(t);
-            }
+            minutes.add(t);
         }
         return minutes;
     }

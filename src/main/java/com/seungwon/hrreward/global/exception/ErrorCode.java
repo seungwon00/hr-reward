@@ -113,7 +113,14 @@ public enum ErrorCode {
     REWARD_CANDIDATE_NOT_FOUND(HttpStatus.NOT_FOUND, "R002", "보상 대상을 찾을 수 없습니다."),
     REWARD_CANDIDATE_DECIDED(HttpStatus.CONFLICT, "R003", "이미 지급되었거나 무효가 된 보상 대상입니다."),
     REWARD_RULE_INVALID(HttpStatus.BAD_REQUEST, "R004", "보상 규칙 조건이 올바르지 않습니다."),
-    REWARD_RULE_TYPE_NOT_CHANGEABLE(HttpStatus.CONFLICT, "R005", "보상 규칙의 유형은 바꿀 수 없습니다. 다른 유형은 새 규칙으로 만들어 주세요.");
+    REWARD_RULE_TYPE_NOT_CHANGEABLE(HttpStatus.CONFLICT, "R005", "보상 규칙의 유형은 바꿀 수 없습니다. 다른 유형은 새 규칙으로 만들어 주세요."),
+
+    // Y: 급여 (Y005·Y006은 마감·명세서 PR에서)
+    HOURLY_WAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "Y001", "시급 기록을 찾을 수 없습니다."),
+    HOURLY_WAGE_DUPLICATE_DATE(HttpStatus.CONFLICT, "Y002", "같은 날짜에 적용되는 시급이 이미 있습니다."),
+    HOURLY_WAGE_IN_CLOSED_PERIOD(HttpStatus.CONFLICT, "Y003", "근태가 마감된 기간에 적용되는 시급은 바꿀 수 없습니다."),
+    PAYROLL_HIDDEN(HttpStatus.FORBIDDEN, "Y004", "이 매장은 예상 급여를 보여 주지 않습니다."),
+    MEMBER_WAGE_CLEAR_INVALID(HttpStatus.BAD_REQUEST, "Y007", "매장 기본 시급은 비워 둘 수 없습니다.");
 
     private final HttpStatus status;
     private final String code;

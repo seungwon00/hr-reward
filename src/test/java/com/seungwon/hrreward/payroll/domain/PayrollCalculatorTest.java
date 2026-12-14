@@ -331,14 +331,48 @@ class PayrollCalculatorTest {
     class Night {
 
         @Test
-        @DisplayName("설계 3.4: 18:00~02:00 휴게 30분(가운데 21:45~22:15로 봄) → 야간 225분 → 19,350원")
+        @DisplayName("설계 3.4: 18:00~02:00 휴게 30분 → 휴게는 가산 없는 21:30~22:00에 쉰 것으로 봄(결정 3) → 야간 240분 → 20,640원")
         void designExample() {
             PayrollResult r = input().worked(overnight(day(7), "18:00", "02:00", 30)).calculate();
 
             assertThat(r.workMinutes()).isEqualTo(450);
-            assertThat(r.nightMinutes()).isEqualTo(225);
-            assertWon(r.amounts().night(), 19_350);
+            assertThat(r.nightMinutes()).isEqualTo(240);
+            assertWon(r.amounts().night(), 20_640);
             assertThat(r.overtimeMinutes()).isZero();
+        }
+
+        @Test
+        @DisplayName("휴게 배치: 가산 없는 시간이 없으면 가산이 적게 붙는 시간부터 (공휴일 18:00~24:00 휴게 30분 → 휴일만인 18~22시에 쉼, 야간+휴일 2시간은 그대로)")
+        void breakGoesToFewerPremiums() {
+            Input in = input();
+            for (int d = 21; d <= 23; d++) {
+                in.scheduled(new ScheduledShift(day(d), 300, Attendance.ATTENDED));
+            }
+            PayrollResult r = in.worked(overnight(XMAS, "18:00", "00:00", 30)).calculate();
+
+            assertThat(r.nightMinutes()).isEqualTo(120);
+            assertThat(r.holidayMinutes()).isEqualTo(330);
+        }
+
+        @Test
+        @DisplayName("가산이 같으면 시급이 낮은 시간에 쉼: 5인 미만 12/31 22:00~1/1 03:00 → 12/31 중 가운데에 가까운 23:30~24:00, 90분 × 10,320 + 180분 × 10,700 = 47,580원")
+        void underFiveBreakAtLowerWage() {
+            PayrollResult r = input().workforce(WorkforceSize.UNDER_FIVE)
+                    .worked(overnight(day(31), "22:00", "03:00", 30)).calculate();
+
+            assertWon(r.amounts().base(), 47_580);
+        }
+
+        @Test
+        @DisplayName("월 중 시급 인상일에 걸친 근무도 시급이 낮은 날에 쉼: 12/15 22:00~12/16 03:00 휴게 60분, 12/16부터 11,000원 → 60분 × 10,320 + 180분 × 11,000 = 43,320원")
+        void breakAtLowerWageAcrossRaise() {
+            PayrollResult r = input().workforce(WorkforceSize.UNDER_FIVE)
+                    .wages(new WageTable(List.of(
+                            new WageTable.Entry(LocalDate.of(2020, 1, 1), bd(10_320)),
+                            new WageTable.Entry(day(16), bd(11_000))), List.of()))
+                    .worked(overnight(day(15), "22:00", "03:00", 60)).calculate();
+
+            assertWon(r.amounts().base(), 43_320);
         }
 
         @Test
@@ -471,7 +505,7 @@ class PayrollCalculatorTest {
     // ---------- 연도 경계 ----------
 
     @Nested
-    @DisplayName("연도 넘는 근무 (설계 4장): 12/31 22:00~1/1 03:00 휴게 30분(가운데 00:15~00:45)")
+    @DisplayName("연도 넘는 근무 (설계 4장): 12/31 22:00~1/1 03:00 휴게 30분, 휴게는 가산이 적게 붙는 시간에")
     class YearBoundary {
 
         WorkedShift yearEnd() {
@@ -488,34 +522,34 @@ class PayrollCalculatorTest {
         }
 
         @Test
-        @DisplayName("시급은 0시에서 나눔: 120분 × 10,320 + 150분 × 10,700 = 20,640 + 26,750 = 47,390원, 야간 23,695원")
+        @DisplayName("㉮ 주 15시간 이상: 12/31은 야간만, 1/1은 야간+휴일 → 휴게는 12/31 23:30~24:00. 시급은 0시에서 나눔: 90분 × 10,320 + 180분 × 10,700 = 15,480 + 32,100 = 47,580원, 야간 7,740 + 16,050 = 23,790원")
         void splitsWageAtMidnight() {
             PayrollResult r = regularWeek(DEC).calculate();
 
             assertThat(r.workMinutes()).isEqualTo(270);
-            assertWon(r.amounts().base(), 47_390);
-            assertWon(r.amounts().night(), 23_695);
+            assertWon(r.amounts().base(), 47_580);
+            assertWon(r.amounts().night(), 23_790);
         }
 
         @Test
-        @DisplayName("주 15시간 이상: 1/1 00:00 이후 150분이 휴일근로 → 150 × 10,700 × 50% = 13,375원")
+        @DisplayName("㉮ 주 15시간 이상: 1/1 00:00~03:00 180분이 휴일근로 → 180 × 10,700 × 50% = 16,050원")
         void holidayWhenRegular() {
             PayrollResult r = regularWeek(DEC).calculate();
 
-            assertThat(r.holidayMinutes()).isEqualTo(150);
-            assertWon(r.amounts().holiday(), 13_375);
+            assertThat(r.holidayMinutes()).isEqualTo(180);
+            assertWon(r.amounts().holiday(), 16_050);
         }
 
         @Test
-        @DisplayName("초단시간(그 주 소정 4시간 30분)이면 휴일 가산 0원, 기본급·야간은 같다 (제18조 제3항)")
+        @DisplayName("㉯ 초단시간(그 주 소정 4시간 30분): 휴일 가산 0원(제18조 제3항). 전부 야간만(같은 단계)이라 시급이 낮은 12/31 23:30~24:00에 쉼 → 기본급 47,580원, 야간 23,790원")
         void noHolidayWhenUltraShort() {
             PayrollResult r = input()
                     .scheduled(new ScheduledShift(day(31), 270, Attendance.ATTENDED))
                     .worked(yearEnd()).calculate();
 
             assertWon(r.amounts().holiday(), 0);
-            assertWon(r.amounts().base(), 47_390);
-            assertWon(r.amounts().night(), 23_695);
+            assertWon(r.amounts().base(), 47_580);
+            assertWon(r.amounts().night(), 23_790);
         }
 
         @Test

@@ -9,6 +9,12 @@ import com.seungwon.hrreward.closing.domain.AttendanceClosingSummary;
 import com.seungwon.hrreward.coupon.domain.Coupon;
 import com.seungwon.hrreward.coupon.domain.CouponTemplate;
 import com.seungwon.hrreward.global.common.BaseTimeEntity;
+import com.seungwon.hrreward.payroll.domain.HourlyWage;
+import com.seungwon.hrreward.payroll.domain.MemberPayProfile;
+import com.seungwon.hrreward.payroll.domain.MinimumWage;
+import com.seungwon.hrreward.payroll.domain.PublicHoliday;
+import com.seungwon.hrreward.payroll.domain.SocialInsuranceRate;
+import com.seungwon.hrreward.payroll.domain.StorePaySettings;
 import com.seungwon.hrreward.reward.domain.RewardCandidate;
 import com.seungwon.hrreward.reward.domain.RewardRule;
 import com.seungwon.hrreward.schedule.domain.WorkSchedule;
@@ -51,7 +57,8 @@ class EntitySchemaTest {
             AttendanceRecord.class, AttendanceCorrectionRequest.class, AttendanceRecordHistory.class,
             AttendanceClosing.class, AttendanceClosingSummary.class, CouponTemplate.class,
             Coupon.class, RewardRule.class, RewardCandidate.class, Terms.class, UserTermsAgreement.class,
-            ShiftSwapRequest.class})
+            ShiftSwapRequest.class, MinimumWage.class, PublicHoliday.class, SocialInsuranceRate.class,
+            StorePaySettings.class, HourlyWage.class, MemberPayProfile.class})
     void entityColumnsMatchSchema(Class<?> entity) {
         assertThat(entityColumns(entity))
                 .containsExactlyInAnyOrderElementsOf(tableColumns(entity.getAnnotation(Table.class).name()));
@@ -75,7 +82,9 @@ class EntitySchemaTest {
 
     private ColumnSpec toSpec(Field field) {
         if (field.isAnnotationPresent(Id.class)) {
-            return new ColumnSpec("id", false, null, false);
+            // 기본키 이름이 id가 아닌 표(연도·날짜·매장·직원이 키)는 @Column 이름
+            Column idColumn = field.getAnnotation(Column.class);
+            return new ColumnSpec(idColumn != null ? idColumn.name() : "id", false, null, false);
         }
         JoinColumn join = field.getAnnotation(JoinColumn.class);
         if (join != null) {
