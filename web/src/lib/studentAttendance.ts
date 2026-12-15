@@ -1,6 +1,6 @@
 import { ApiError } from '@/api/client';
 import type { KioskLookup, VisitResult } from '@/api/kiosk';
-import type { BoardSession, SessionAttendance, SessionStatus } from '@/api/studentAttendance';
+import type { BoardSession, DayPresence, SessionAttendance, SessionStatus } from '@/api/studentAttendance';
 
 // 학생 출석 화면 공통: 판정 이름·색, 보드 요약, 태블릿 화면 상태
 
@@ -45,17 +45,25 @@ export function attendanceLabel(a: SessionAttendance): string {
   return parts.join(' · ');
 }
 
-const ARRIVED: SessionStatus[] = ['IN_CLASS', 'PRESENT', 'LATE', 'EARLY_LEAVE', 'PRESENT_OVERRIDE'];
-const NOT_YET: SessionStatus[] = ['UPCOMING', 'NOT_ARRIVED', 'ABSENT'];
-
-/** 보드의 반 하나 요약: 등원 / 미등원(결석 포함) / 지각 */
+/**
+ * 보드의 반 하나 요약.
+ * 등원 = 오늘 방문이 있는 학생, 아직 안 옴 = 오늘 방문이 없는 학생 (수업과 상관없이),
+ * 미등원 = 수업이 시작됐는데 이 수업에 연결된 방문이 없는 학생(NOT_ARRIVED), 지각 = 이 수업 지각
+ */
 export function sessionSummary(session: BoardSession) {
-  const statuses = session.students.map((s) => s.attendance);
   return {
-    arrived: statuses.filter((a) => ARRIVED.includes(a.status)).length,
-    notArrived: statuses.filter((a) => NOT_YET.includes(a.status)).length,
-    late: statuses.filter((a) => a.late).length,
+    arrived: session.students.filter((s) => s.presence.state !== 'NOT_YET').length,
+    notYet: session.students.filter((s) => s.presence.state === 'NOT_YET').length,
+    notArrived: session.students.filter((s) => s.attendance.status === 'NOT_ARRIVED').length,
+    late: session.students.filter((s) => s.attendance.late).length,
   };
+}
+
+/** 지금 상태: "학원에 있음 00:07" / "하원함 17:05" / "아직 안 옴" */
+export function presenceLabel(p: DayPresence): string {
+  if (p.state === 'IN_ACADEMY') return `학원에 있음 ${clockOf(p.checkInAt)}`;
+  if (p.state === 'LEFT') return p.checkOutAt ? `하원함 ${clockOf(p.checkOutAt)}` : '하원함 (하원 기록 없음)';
+  return '아직 안 옴';
 }
 
 /** "2027-03-02T15:08:00" → "15:08" */
@@ -83,7 +91,7 @@ export function pressDigit(pin: string, digit: string): string {
 export type KioskView =
   | { kind: 'loading' }
   | { kind: 'pairing'; message?: string }
-  | { kind: 'keypad'; message?: string }
+  | { kind: 'keypad'; message?: string; tone?: 'error' | 'info' }
   | { kind: 'confirm'; lookup: KioskLookup }
   | { kind: 'result'; result: VisitResult }
   | { kind: 'locked' }
@@ -101,9 +109,10 @@ export function kioskErrorView(error: unknown): KioskView {
   if (error.status === 423) return { kind: 'locked' };
   if (error.status === 429) {
     const wait = error.retryAfterSeconds;
-    return { kind: 'keypad', message: wait ? `잠시 후 다시 눌러 주세요 (${wait}초)` : '잠시 후 다시 눌러 주세요' };
+    return { kind: 'keypad', message: wait ? `잠시 후 다시 눌러 주세요 (${wait}초)` : '잠시 후 다시 눌러 주세요', tone: 'error' };
   }
-  return { kind: 'keypad', message: error.message };
+  // "방금 등원했어요"는 잘못이 아니라 안내
+  return { kind: 'keypad', message: error.message, tone: error.code === 'D007' ? 'info' : 'error' };
 }
 
 export const actionLabel = (action: VisitResult['action']) => (action === 'CHECK_IN' ? '등원' : '하원');

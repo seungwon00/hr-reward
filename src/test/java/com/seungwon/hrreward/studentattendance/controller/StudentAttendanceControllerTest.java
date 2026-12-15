@@ -72,6 +72,34 @@ class StudentAttendanceControllerTest extends KioskApiTestSupport {
     }
 
     @Test
+    void boardShowsWhoIsInTheAcademyApartFromTheClassJudgement() throws Exception {
+        // 수업(15:00)보다 60분 넘게 일찍 와서 아직 회차에 연결되지 않아도 "학원에 있음"
+        now(TODAY + "T00:07:00");
+        tap(tablet, minjun.pin()).andExpect(status().isOk());
+        now(TODAY + "T13:30:00");
+        tap(tablet, seoyeon.pin()).andExpect(status().isOk());
+        now(TODAY + "T13:45:00");
+        tap(tablet, seoyeon.pin()).andExpect(status().isOk());
+
+        now(TODAY + "T13:50:00");
+        for (Long viewer : new Long[]{owner, teacher}) {
+            getAs(viewer, boardUrl())
+                    .andExpect(jsonPath("$.sessions[0].students[0].presence.state").value("IN_ACADEMY"))
+                    .andExpect(jsonPath("$.sessions[0].students[0].presence.checkInAt").value(TODAY + "T00:07:00"))
+                    .andExpect(jsonPath("$.sessions[0].students[0].attendance.status").value("UPCOMING"))
+                    .andExpect(jsonPath("$.sessions[0].students[1].presence.state").value("LEFT"))
+                    .andExpect(jsonPath("$.sessions[0].students[1].presence.checkOutAt").value(TODAY + "T13:45:00"));
+        }
+    }
+
+    @Test
+    void studentWithoutVisitIsNotYet() throws Exception {
+        getAs(owner, boardUrl())
+                .andExpect(jsonPath("$.sessions[0].students[0].presence.state").value("NOT_YET"))
+                .andExpect(jsonPath("$.sessions[0].students[0].presence.checkInAt").value(nullValue()));
+    }
+
+    @Test
     void teacherSeesOnlyTheirClasses() throws Exception {
         getAs(teacher, boardUrl())
                 .andExpect(status().isOk())

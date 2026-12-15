@@ -12,6 +12,7 @@ import com.seungwon.hrreward.student.domain.Student;
 import com.seungwon.hrreward.student.service.AcademySettingsService;
 import com.seungwon.hrreward.student.service.SessionPlanService;
 import com.seungwon.hrreward.student.service.StudentService;
+import com.seungwon.hrreward.studentattendance.domain.DayPresence;
 import com.seungwon.hrreward.studentattendance.domain.SessionOutcome;
 import com.seungwon.hrreward.studentattendance.domain.StudentSessionMark;
 import com.seungwon.hrreward.studentattendance.domain.StudentSessionPolicy;
@@ -76,6 +77,7 @@ public class StudentAttendanceQueryService {
                         r.teacherName(), r.session().startTime(), r.session().endTime(),
                         r.students().stream()
                                 .map(s -> new BoardStudent(s.studentId(), s.name(), s.grade(),
+                                        DayPresence.of(spans(records, s.studentId()), now),
                                         attendance(r.session(), s.studentId(), records, settings, now)))
                                 .toList()))
                 .toList();
@@ -140,15 +142,20 @@ public class StudentAttendanceQueryService {
 
     private static SessionAttendance attendance(PlannedSession session, Long studentId, Records records,
                                                 AcademySettings settings, LocalDateTime now) {
-        List<VisitSpan> spans = records.visits().getOrDefault(studentId, List.of()).stream()
-                .filter(v -> !v.isVoided())
-                .map(StudentVisit::toSpan)
-                .toList();
+        List<VisitSpan> spans = spans(records, studentId);
         StudentSessionMark mark = records.marks().get(new MarkKey(studentId, session.scheduleId(), session.date()));
         SessionOutcome outcome = StudentSessionPolicy.evaluate(session.startAt(), session.endAt(), spans,
                 mark == null ? null : mark.getType(), settings.getStudentLateGraceMinutes(),
                 settings.getStudentEarlyLeaveGraceMinutes(), now);
         return SessionAttendance.of(outcome, mark);
+    }
+
+    // 판정·지금 상태에 쓰는 방문 (무효 제외)
+    private static List<VisitSpan> spans(Records records, Long studentId) {
+        return records.visits().getOrDefault(studentId, List.of()).stream()
+                .filter(v -> !v.isVoided())
+                .map(StudentVisit::toSpan)
+                .toList();
     }
 
     private record Records(Map<Long, List<StudentVisit>> visits, Map<MarkKey, StudentSessionMark> marks) {

@@ -60,7 +60,10 @@ export function KioskDevicesPanel({ storeId }: { storeId: number }) {
 
   const add = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    void run(async () => setIssued(await addKioskDevice(storeId, name.trim())));
+    void run(async () => {
+      setIssued(await addKioskDevice(storeId, name.trim()));
+      setName('');
+    });
   };
 
   const revoke = async (device: KioskDevice) => {

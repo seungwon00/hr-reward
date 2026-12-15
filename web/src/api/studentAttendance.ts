@@ -22,10 +22,23 @@ export interface SessionAttendance {
   markMemo: string | null;
 }
 
+export type PresenceState = 'IN_ACADEMY' | 'LEFT' | 'NOT_YET';
+
+/** 수업과 상관없이 그날 방문 기준 지금 상태 */
+export interface DayPresence {
+  state: PresenceState;
+  /** IN_ACADEMY: 지금 방문의 등원 시각 */
+  checkInAt: string | null;
+  /** LEFT: 마지막 하원 시각 (하원 기록 없이 닫혔으면 null) */
+  checkOutAt: string | null;
+}
+
 export interface BoardStudent {
   studentId: number;
   name: string;
   grade: Grade;
+  presence: DayPresence;
+  /** 이 수업의 판정 */
   attendance: SessionAttendance;
 }
 

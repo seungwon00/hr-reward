@@ -8,13 +8,14 @@ import { FormError } from '@/components/ui/auth-shared';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { gradeLabel, hhmm } from '@/lib/academy';
 import { dayLabel } from '@/lib/schedule';
-import { clockOf, sessionSummary } from '@/lib/studentAttendance';
+import { presenceLabel, sessionSummary } from '@/lib/studentAttendance';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
 const REFRESH_MS = 30_000;
 
 /**
- * 오늘 출석 보드: 수업(반·시간)마다 등원 / 미등원 / 지각 수와 학생별 판정. 강사는 담당 반만 온다 (서버).
+ * 오늘 출석 보드: 수업(반·시간)마다 학생별 지금 상태(학원에 있음·하원함·아직 안 옴)와 그 수업 판정 배지.
+ * 위 숫자: 등원(오늘 방문 있음) / 아직 안 옴 / 미등원(수업 시작 후 미연결) / 지각. 강사는 담당 반만 온다 (서버).
  * 태블릿 입력이 바로 보이게 30초마다 다시 불러온다
  */
 export function TodayBoardPanel({ storeId }: { storeId: number }) {
@@ -68,7 +69,8 @@ export function TodayBoardView({ board }: { board: TodayBoard }) {
               </span>
               <span className="ml-auto flex gap-2 text-xs font-medium" data-testid="board-summary">
                 <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-emerald-700 dark:text-emerald-300">등원 {summary.arrived}</span>
-                <span className="rounded-full bg-foreground/5 px-2 py-0.5 text-muted-foreground">미등원 {summary.notArrived}</span>
+                <span className="rounded-full bg-foreground/5 px-2 py-0.5 text-muted-foreground">아직 안 옴 {summary.notYet}</span>
+                {summary.notArrived > 0 && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-amber-700 dark:text-amber-300">미등원 {summary.notArrived}</span>}
                 {summary.late > 0 && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-amber-700 dark:text-amber-300">지각 {summary.late}</span>}
               </span>
             </header>
@@ -78,9 +80,9 @@ export function TodayBoardView({ board }: { board: TodayBoard }) {
                 <li key={s.studentId} className="flex items-center gap-2 rounded-xl bg-foreground/[0.03] px-3 py-2 text-sm">
                   <span className="font-medium">{s.name}</span>
                   <span className="text-xs text-muted-foreground">{gradeLabel(s.grade)}</span>
-                  <span className="ml-auto text-xs tabular-nums text-muted-foreground">
-                    {s.attendance.checkInAt && clockOf(s.attendance.checkInAt)}
-                    {s.attendance.checkOutAt && `–${clockOf(s.attendance.checkOutAt)}`}
+                  <span className={`ml-auto text-xs tabular-nums ${s.presence.state === 'IN_ACADEMY'
+                    ? 'font-medium text-emerald-700 dark:text-emerald-300' : 'text-muted-foreground'}`} data-testid="presence">
+                    {presenceLabel(s.presence)}
                   </span>
                   <AttendanceChip attendance={s.attendance} />
                 </li>

@@ -103,7 +103,7 @@ export default function KioskPage() {
           }} />
         )}
         {view.kind === 'keypad' && (
-          <KioskKeypad pin={pin} message={view.message} busy={busy}
+          <KioskKeypad pin={pin} message={view.message} tone={view.tone} busy={busy}
             onDigit={(d) => setPin((p) => pressDigit(p, d))}
             onBackspace={() => setPin((p) => p.slice(0, -1))}
             onSubmit={() => submitPin(pin)} />
@@ -133,9 +133,11 @@ export default function KioskPage() {
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 const BIG_BUTTON = 'flex items-center justify-center rounded-3xl border border-border bg-card text-4xl font-semibold tabular-nums shadow-sm active:scale-95 active:bg-foreground/5 transition disabled:opacity-40';
 
-export function KioskKeypad({ pin, message, busy, onDigit, onBackspace, onSubmit }: {
+export function KioskKeypad({ pin, message, tone = 'error', busy, onDigit, onBackspace, onSubmit }: {
   pin: string;
   message?: string;
+  /** error: 번호 틀림 등(빨강) / info: "방금 등원했어요" 같은 안내 */
+  tone?: 'error' | 'info';
   busy: boolean;
   onDigit: (digit: string) => void;
   onBackspace: () => void;
@@ -151,7 +153,9 @@ export function KioskKeypad({ pin, message, busy, onDigit, onBackspace, onSubmit
             <span key={i} className={`h-5 w-5 rounded-full ${i < pin.length ? 'bg-violet-600' : 'bg-foreground/15'}`} />
           ))}
         </output>
-        <p role="alert" className="min-h-7 text-center text-lg font-medium text-destructive">{message ?? ''}</p>
+        {tone === 'info'
+          ? <p role="status" className="min-h-7 text-center text-lg font-medium text-violet-600">{message ?? ''}</p>
+          : <p role="alert" className="min-h-7 text-center text-lg font-medium text-destructive">{message ?? ''}</p>}
       </div>
       <div className="grid grid-cols-3 gap-3 landscape:w-[26rem] landscape:shrink-0">
         {KEYS.map((key) => (
