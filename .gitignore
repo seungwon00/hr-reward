@@ -53,3 +53,5 @@ Thumbs.db
 ### Logs ###
 *.log
 logs/
+docs/pr/
+web/.vitest/
