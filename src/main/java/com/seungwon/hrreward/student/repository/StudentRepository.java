@@ -22,6 +22,11 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
 
     boolean existsByStoreIdAndPinHmac(Long storeId, String pinHmac);
 
+    // 학생 월 마감: 학원의 학생 행을 id 순으로 잠가 그 사이 출석 수정·적립과 직렬화한다
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from Student s where s.store.id = :storeId and s.id in :ids order by s.id")
+    List<Student> findAllForUpdate(@Param("storeId") Long storeId, @Param("ids") Collection<Long> ids);
+
     Optional<Student> findByStoreIdAndPinHmacAndStatus(Long storeId, String pinHmac, StudentStatus status);
 
     long countByStoreIdAndStatus(Long storeId, StudentStatus status);

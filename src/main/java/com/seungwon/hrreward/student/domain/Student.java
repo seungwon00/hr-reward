@@ -61,7 +61,7 @@ public class Student extends BaseTimeEntity {
     @Column(name = "pin_issued_at")
     private LocalDateTime pinIssuedAt;
 
-    // 포인트 원장 합계 캐시 (포인트는 후속 PR)
+    // 포인트 원장 합계 캐시. 원장 행을 넣을 때 학생 행 락 안에서 함께 바꾼다 (음수일 수 있다: 적립 취소)
     @Column(name = "point_balance", nullable = false)
     private int pointBalance;
 
@@ -129,6 +129,11 @@ public class Student extends BaseTimeEntity {
         this.status = StudentStatus.CONSENT_WITHDRAWN;
         this.purgeAfter = now.toLocalDate();
         clearPin();
+    }
+
+    /** 포인트 원장에 행을 더할 때 잔액 캐시도 함께 (학생 행을 잠근 상태에서) */
+    public void addPoints(int amount) {
+        this.pointBalance += amount;
     }
 
     public boolean isActive() {

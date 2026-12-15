@@ -6,11 +6,11 @@ import com.seungwon.hrreward.global.web.ClientIpResolver;
 import com.seungwon.hrreward.kiosk.dto.request.KioskConfirmRequest;
 import com.seungwon.hrreward.kiosk.dto.request.KioskPairRequest;
 import com.seungwon.hrreward.kiosk.dto.request.KioskPinRequest;
+import com.seungwon.hrreward.kiosk.dto.response.KioskConfirmResponse;
 import com.seungwon.hrreward.kiosk.dto.response.KioskLookupResponse;
 import com.seungwon.hrreward.kiosk.dto.response.KioskMeResponse;
 import com.seungwon.hrreward.kiosk.service.KioskAttendanceService;
 import com.seungwon.hrreward.kiosk.service.KioskDeviceService;
-import com.seungwon.hrreward.studentattendance.dto.response.VisitResultResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -61,7 +61,7 @@ public class KioskController {
     }
 
     @PostMapping("/confirm")
-    public ResponseEntity<VisitResultResponse> confirm(@AuthenticationPrincipal KioskPrincipal device,
+    public ResponseEntity<KioskConfirmResponse> confirm(@AuthenticationPrincipal KioskPrincipal device,
                                                        @Valid @RequestBody KioskConfirmRequest request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(attendanceService.confirm(device, request.confirmId()));

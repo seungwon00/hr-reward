@@ -276,6 +276,13 @@
 - closing: id, store_id, period_start, period_end, closed_by/at, cancelled_by/at, `active_store_id` 생성 컬럼 UNIQUE(store, period) — 직원 마감(V5)과 같은 모양
 - summary: closing_id, student_id, session_count, present, late, early_leave, absent, excused, missing_check_out (스냅샷, 삽입만)
 
+PR 5 구현 메모 (V20):
+- 원장에 `period_key`(2027-03 / ALL)·`award_seq`(몇 번째 적립) 컬럼을 더해 규칙·기간별 적립을 바로 찾는다. 같은 적립이 취소된 뒤 다시 채워지면 키에 `#2`, `#3`을 붙인다(유니크 키를 지키면서 다시 적립)
+- 수동 지급은 `EARN_MANUAL`(+), 수동 차감은 `ADJUST`(−), 둘 다 사유 필수(CHECK). 교환 차감 행의 출처는 `EXCHANGE_ITEM`(교환 상품), 쿠폰은 `ledger_id`로 그 행을 가리키고 행 하나에 쿠폰 하나(UNIQUE)
+- 취소 행 유니크는 생성 컬럼 `reversed_ledger_id`(REVERSAL일 때 ref_id)
+- 규칙의 지표·횟수·기간은 만든 뒤 바꾸지 않는다(이름·점수만). 개근 규칙은 횟수 1·달마다로 고정(CHECK)
+- summary 컬럼 이름은 `attended_count`(출석·지각·조퇴·출석 인정), `attendance_days`, `perfect`를 더했다
+
 ### 3.6 V21 `guardians.sql`
 **guardian_links**
 | 컬럼 | 타입 | 설명 |
@@ -414,6 +421,16 @@
 
 ### 5.6 확장(숙제 등)
 - `metric`별로 횟수를 세는 인터페이스 `StudentMetricSource { int count(studentId, period) ; boolean isFinalOnClosing(); }`. ATTENDANCE_DAYS·PERFECT_MONTH 구현만 이번에. 숙제가 생기면 `HOMEWORK_DONE` 구현과 enum 값만 추가하고 적립·멱등·취소 로직은 그대로 쓴다
+
+### 5.7 PR 5 구현 메모
+- **적립·취소는 "맞추기" 하나로**: 출석이 바뀔 때마다(태블릿 확정, 방문 추가·수정·무효, 사유 결석·출석 인정) 그 날짜가 속한 기간의 횟수를 다시 세서 `받아야 할 적립 수 = floor(횟수/N)`에 맞춘다. 모자라면 다음 seq를 적립, 많으면 가장 큰 seq부터 `REVERSAL`. 같은 상태에서 몇 번 불러도 결과가 같다(멱등). 학생 행 락 안에서 실행
+- 출석 → 포인트는 이벤트(`StudentAttendanceChangedEvent`, 동기·같은 트랜잭션)로 잇는다. 출석 패키지가 포인트를 모르게 하려고. 월 마감·마감 취소도 이벤트(`StudentMonthClosedEvent`, `StudentMonthClosingCancelledEvent`)
+- "그날 첫 출석" 판정은 회차 판정 그대로: 등원해서 회차에 연결되면(`IN_CLASS` 포함) 그 순간 센다. 수업 60분보다 일찍 와서 아직 연결되지 않았으면 하원·다음 입력 때 센다
+- 누적(ALL) 규칙은 학생 등록일부터 오늘까지 센다
+- 태블릿 결과의 "+N점"은 확정 전후 잔액 차이(양수일 때만), "다음 보상까지"는 켜진 규칙 중 남은 횟수가 가장 적은 것. 개근 규칙은 월 마감에서만 판정해 여기엔 안 나온다. 학원 설정 `kiosk_show_points`가 꺼져 있으면 포인트를 통째로 숨긴다
+- 학생 월 마감은 그달 수강한 학생 행을 모두 잠그고 READ COMMITTED로 판정한다(잠금을 기다리는 동안 커밋된 수정까지 반영). "진행 중 방문"은 끝난 달이라 판정상 모두 하원 누락이고, 마감 때 DB에서도 닫는다. 이미 마감 `K003`, 마감 없음 `K005`(직원 마감 코드 재사용)
+- 출석 수정의 E010 확인은 학생 행 락 뒤 잠금 읽기(`FOR SHARE`)로 해서 마감과 직렬화한다
+- 직원 쿠폰 화면(지급 내역·취소)은 학생 교환 쿠폰을 보지도 취소하지도 않는다(환불 없이 취소되면 안 되므로). 사용 처리(코드 입력)는 직원 쿠폰과 같다
 
 ---
 
@@ -611,7 +628,7 @@ GET `/attendance?month`, `/points`, `/coupons`. 쓰기 없음.
 | E008 | ACADEMY_ONLY | 404 | 학원에서만 쓸 수 있는 기능입니다. |
 | E009 | STUDENT_VISIT_NOT_FOUND | 404 | 출석 기록을 찾을 수 없습니다. |
 | E010 | STUDENT_PERIOD_CLOSED | 409 | 마감된 달의 학생 출석은 바꿀 수 없습니다. |
-| E011 | STUDENT_CLOSING_NOT_ALLOWED | 409 | 아직 마감할 수 없는 달입니다. |
+| E011 | STUDENT_CLOSING_NOT_ALLOWED | 409 | 아직 마감할 수 없는 달입니다. 끝난 달만 마감할 수 있습니다. |
 | E012 | CLASS_NAME_DUPLICATE | 409 | 같은 이름의 반이 이미 있습니다. (PR 3에서 추가) |
 | E013 | ENROLLMENT_NOT_FOUND | 404 | 이 반에 등록된 학생이 아닙니다. (PR 3) |
 | E014 | ACADEMY_HOLIDAY_DUPLICATE | 409 | 같은 날 같은 대상의 휴원·휴강이 이미 있습니다. (PR 3) |
@@ -627,7 +644,8 @@ GET `/attendance?month`, `/points`, `/coupons`. 쓰기 없음.
 | G004 | GUARDIAN_LIMIT_EXCEEDED | 409 | 보호자는 4명까지 연결할 수 있습니다. |
 | B001 | INSUFFICIENT_POINTS | 409 | 포인트가 부족합니다. |
 | B002 | STUDENT_REWARD_RULE_NOT_FOUND | 404 | 보상 규칙을 찾을 수 없습니다. |
-| B003 | EXCHANGE_ITEM_UNAVAILABLE | 409 | 지금 교환할 수 없는 상품입니다. |
+| B003 | EXCHANGE_ITEM_UNAVAILABLE | 409 | 지금 교환할 수 없는 상품입니다. (꺼진 상품 또는 꺼진 쿠폰 종류) |
+| B004 | EXCHANGE_ITEM_NOT_FOUND | 404 | 교환 상품을 찾을 수 없습니다. (PR 5) |
 | N001 | CONSENT_ALREADY_GRANTED | 409 | 이미 동의가 기록되어 있습니다. |
 | N002 | CONSENT_NOT_GRANTED | 409 | 철회할 동의가 없습니다. |
 | (위치) | 기존 C001 INVALID_INPUT | 400 | 반경 범위 밖·좌표 누락 |
@@ -698,6 +716,7 @@ GET `/attendance?month`, `/points`, `/coupons`. 쓰기 없음.
 
 ## 13. 새 파일·수정 파일 (예상)
 - 새 패키지: `student`(학생·동의·학원 설정·반·시간표·수강·휴원일 — 학생과 반이 서로를 참조해 한 도메인으로 묶음, PR 3), 포인트 원장은 후속 PR, `kiosk`(단말·인증 필터·PIN), `studentattendance`(방문·판정·마감), `guardian`(연결·조회) — 각 controller/service/repository/domain/dto
+- PR 5 구현 메모: 포인트는 `studentpoint` 패키지(규칙·원장·교환 상품·지표 구현). 학생 월 마감은 출석 판정과 붙어 있어 `studentattendance`에 둔다. 쿠폰의 학생 받는 사람은 `Coupon.student`(학생 엔티티 연관)
 - PR 4 구현 메모: 태블릿 인증 필터는 `global/auth/KioskAuthenticationFilter`이고, 단말 확인은 `KioskDeviceAuthenticator` 인터페이스로 `kiosk` 도메인(`KioskDeviceService`)에 맡긴다(global이 도메인에 직접 기대지 않게). 회차 계산(수강 × 시간표 − 휴원)은 `student`의 `SessionPlanService`, 판정은 `studentattendance`. `PresenceMethod`는 GPS(PR 2)가 같은 개념을 쓸 때 공통 패키지로 옮긴다. **새 환경변수 없음**: `hr_kiosk` 쿠키의 Secure는 리프레시 토큰 쿠키 설정(`app.auth.refresh-cookie.secure`)을 따른다
 - `global/presence/PresenceMethod`, `PresenceResult` enum (직원·학생 공통 "그 자리에 왔나")
 - 수정: `SecurityConfig`, `JwtAuthenticationFilter`(ROLE_USER), `AuthCsrfFilter`(kiosk 경로), `RateLimitPolicy`, `ErrorCode`, `Store`(type·geofence), `AttendanceService.clockIn`(presence), `Coupon`·`CouponService`(학생 받는 사람)

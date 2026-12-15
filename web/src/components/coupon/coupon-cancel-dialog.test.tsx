@@ -9,7 +9,7 @@ vi.mock('@/api/coupon', async (original) => ({ ...(await original<typeof import(
 vi.mock('@/api/store', async (original) => ({ ...(await original<typeof import('@/api/store')>()), getMembers: api.getMembers }));
 
 const COUPON: Coupon = {
-  couponId: 42, memberId: 2, memberName: '박직원', templateId: 1, code: 'ABCDE12345', name: '음료 1잔 무료', description: null,
+  couponId: 42, memberId: 2, memberName: '박직원', studentId: null, studentName: null, templateId: 1, code: 'ABCDE12345', name: '음료 1잔 무료', description: null,
   source: 'MANUAL', reason: '수고했어요', status: 'AVAILABLE', issuedAt: '2030-01-05T10:00:00', expiresAt: '2030-02-05T00:00:00',
   lastValidDate: '2030-02-04', daysLeft: 20, issuedByName: '김사장', usedAt: null, usedByName: null, cancelledAt: null,
   cancelledByName: null, cancelReason: null,

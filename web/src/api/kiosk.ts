@@ -19,11 +19,21 @@ export interface KioskLookup {
   expiresInSeconds: number;
 }
 
-/** 결과 화면. 포인트·다음 보상까지 남은 횟수는 포인트 업데이트에서 붙는다 */
+export interface KioskPoints {
+  /** 이번 등원·하원으로 받은 포인트 (없으면 0) */
+  earned: number;
+  balance: number;
+  /** 다음 보상까지 가장 가까운 규칙 (규칙이 없으면 null) */
+  nextReward: { ruleName: string; remaining: number } | null;
+}
+
+/** 결과 화면 */
 export interface VisitResult {
   studentName: string;
   action: VisitAction;
   at: string;
+  /** 학원 설정 "태블릿에 포인트 보여 주기"가 꺼져 있으면 null */
+  points: KioskPoints | null;
 }
 
 const KIOSK = '/api/v1/kiosk';

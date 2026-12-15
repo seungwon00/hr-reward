@@ -68,6 +68,20 @@ public interface CouponRepository extends JpaRepository<Coupon, Long> {
             """)
     Optional<Coupon> findMineById(@Param("id") Long id, @Param("storeId") Long storeId, @Param("userId") Long userId);
 
+    // 학원 학생이 포인트로 바꾼 쿠폰 (최신순)
+    @Query("""
+            select c from Coupon c join fetch c.student join fetch c.issuedBy
+              left join fetch c.usedBy left join fetch c.cancelledBy
+            where c.store.id = :storeId and c.student.id = :studentId
+            order by c.issuedAt desc, c.id desc
+            """)
+    List<Coupon> findByStudent(@Param("storeId") Long storeId, @Param("studentId") Long studentId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Coupon c where c.id = :id and c.store.id = :storeId and c.student.id = :studentId")
+    Optional<Coupon> findStudentCouponForUpdate(@Param("id") Long id, @Param("storeId") Long storeId,
+                                                @Param("studentId") Long studentId);
+
     // 퇴사 시 자동 취소할 사용 가능 쿠폰. 잠가서 동시에 들어온 사용 처리와 직렬화한다
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""

@@ -7,12 +7,14 @@ import com.seungwon.hrreward.global.exception.ErrorCode;
 import com.seungwon.hrreward.global.ratelimit.FailureAttempt;
 import com.seungwon.hrreward.global.ratelimit.RateLimitExceededException;
 import com.seungwon.hrreward.global.ratelimit.RateLimiter;
+import com.seungwon.hrreward.kiosk.dto.response.KioskConfirmResponse;
 import com.seungwon.hrreward.kiosk.dto.response.KioskLookupResponse;
 import com.seungwon.hrreward.student.domain.Student;
 import com.seungwon.hrreward.student.service.StudentService;
 import com.seungwon.hrreward.studentattendance.domain.VisitAction;
 import com.seungwon.hrreward.studentattendance.dto.response.VisitResultResponse;
 import com.seungwon.hrreward.studentattendance.service.StudentVisitService;
+import com.seungwon.hrreward.studentpoint.service.StudentPointService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
@@ -48,6 +50,7 @@ public class KioskAttendanceService {
     private final KioskDeviceService deviceService;
     private final StudentService studentService;
     private final StudentVisitService visitService;
+    private final StudentPointService pointService;
 
     public KioskLookupResponse lookup(KioskPrincipal device, String pin) {
         FailureAttempt daily;
@@ -81,9 +84,14 @@ public class KioskAttendanceService {
         return new KioskLookupResponse(confirmId, student.getName(), action, (int) CONFIRM_TTL.toSeconds());
     }
 
-    public VisitResultResponse confirm(KioskPrincipal device, String confirmId) {
+    /** 등원·하원을 기록하고(그날 첫 출석이면 같은 트랜잭션에서 포인트 적립), 결과 화면용 포인트를 붙인다 */
+    public KioskConfirmResponse confirm(KioskPrincipal device, String confirmId) {
         Pending pending = take(device, confirmId);
-        return visitService.confirmAtKiosk(device.storeId(), device.deviceId(), pending.studentId(), pending.action());
+        int balanceBefore = pointService.balanceOf(device.storeId(), pending.studentId());
+        VisitResultResponse result = visitService.confirmAtKiosk(device.storeId(), device.deviceId(),
+                pending.studentId(), pending.action());
+        return new KioskConfirmResponse(result.studentName(), result.action(), result.at(),
+                pointService.kioskPoints(device.storeId(), pending.studentId(), balanceBefore));
     }
 
     /** "아니에요": 기록하지 않고 그 학생 거절 횟수를 센다 */

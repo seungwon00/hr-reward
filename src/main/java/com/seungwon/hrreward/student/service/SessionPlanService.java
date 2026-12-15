@@ -112,6 +112,11 @@ public class SessionPlanService {
                 .toList();
     }
 
+    /** [from, to] 중 하루라도 수강한 학생 (월 마감 대상 후보) */
+    public List<Long> studentIdsEnrolledBetween(Long storeId, LocalDate from, LocalDate to) {
+        return enrollmentRepository.findStudentIdsBetween(storeId, from, to);
+    }
+
     /** 그 학생의 그 회차가 실제로 있는지 (사유 결석·출석 인정 표시 전 확인) */
     public Optional<PlannedSession> findSession(Long storeId, Long studentId, Long scheduleId, LocalDate date) {
         return sessionsOf(storeId, studentId, date, date, null).stream()

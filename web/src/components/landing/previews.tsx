@@ -332,7 +332,7 @@ export function RewardProgressPreview() {
 }
 
 const coupon = (couponId: number, code: string, name: string, issuedByName: string): Coupon => ({
-  couponId, memberId: 1, memberName: '김민지', templateId: 1, code, name, description: null,
+  couponId, memberId: 1, memberName: '김민지', studentId: null, studentName: null, templateId: 1, code, name, description: null,
   source: 'RULE', reason: '11월 개근 보상', status: 'AVAILABLE', issuedAt: '2026-12-01T10:00:00',
   expiresAt: '2026-12-31T00:00:00', lastValidDate: '2026-12-30', daysLeft: 26, issuedByName,
   usedAt: null, usedByName: null, cancelledAt: null, cancelledByName: null, cancelReason: null,

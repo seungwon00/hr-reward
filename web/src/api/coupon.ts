@@ -25,14 +25,17 @@ export type MyCouponTab = 'AVAILABLE' | 'USED' | 'EXPIRED';
 
 export interface Coupon {
   couponId: number;
-  memberId: number;
-  memberName: string;
+  /** 직원 쿠폰이면 member*, 학원 학생의 포인트 교환 쿠폰이면 student* (나머지는 null) */
+  memberId: number | null;
+  memberName: string | null;
+  studentId: number | null;
+  studentName: string | null;
   templateId: number;
   /** 10자. 화면에는 5자씩 끊어 보여 준다 */
   code: string;
   name: string;
   description: string | null;
-  source: 'MANUAL' | 'RULE';
+  source: 'MANUAL' | 'RULE' | 'EXCHANGE';
   reason: string | null;
   status: CouponStatus;
   issuedAt: string;

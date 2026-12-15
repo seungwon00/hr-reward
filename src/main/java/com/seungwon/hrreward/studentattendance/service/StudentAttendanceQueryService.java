@@ -13,6 +13,7 @@ import com.seungwon.hrreward.student.service.AcademySettingsService;
 import com.seungwon.hrreward.student.service.SessionPlanService;
 import com.seungwon.hrreward.student.service.StudentService;
 import com.seungwon.hrreward.studentattendance.domain.DayPresence;
+import com.seungwon.hrreward.studentattendance.domain.JudgedSession;
 import com.seungwon.hrreward.studentattendance.domain.SessionOutcome;
 import com.seungwon.hrreward.studentattendance.domain.StudentSessionMark;
 import com.seungwon.hrreward.studentattendance.domain.StudentSessionPolicy;
@@ -120,6 +121,22 @@ public class StudentAttendanceQueryService {
         return new StudentAttendanceResponse(student.getId(), student.getName(), month, calendar, visits, holidays);
     }
 
+    /**
+     * 한 학생의 [from, to] 회차와 판정 (포인트 출석 횟수·월 마감). 학원 여부·권한 확인은 부르는 쪽이 한다
+     */
+    public List<JudgedSession> judge(Long storeId, Long studentId, LocalDate from, LocalDate to) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        List<PlannedSession> sessions = sessionPlanService.sessionsOf(storeId, studentId, from, to, null);
+        if (sessions.isEmpty()) {
+            return List.of();
+        }
+        Records records = records(List.of(studentId), from, to);
+        AcademySettings settings = settingsService.getOrDefault(storeId);
+        return sessions.stream()
+                .map(s -> new JudgedSession(s, outcome(s, studentId, records, settings, now)))
+                .toList();
+    }
+
     // 강사면 그 강사의 직원 id (담당 반만), 실장 이상이면 null (전체)
     private Long teacherFilter(Long storeId, Long userId) {
         StoreMemberService.Actor actor = storeMemberService.getActor(storeId, userId);
@@ -142,12 +159,16 @@ public class StudentAttendanceQueryService {
 
     private static SessionAttendance attendance(PlannedSession session, Long studentId, Records records,
                                                 AcademySettings settings, LocalDateTime now) {
-        List<VisitSpan> spans = spans(records, studentId);
         StudentSessionMark mark = records.marks().get(new MarkKey(studentId, session.scheduleId(), session.date()));
-        SessionOutcome outcome = StudentSessionPolicy.evaluate(session.startAt(), session.endAt(), spans,
+        return SessionAttendance.of(outcome(session, studentId, records, settings, now), mark);
+    }
+
+    private static SessionOutcome outcome(PlannedSession session, Long studentId, Records records,
+                                          AcademySettings settings, LocalDateTime now) {
+        StudentSessionMark mark = records.marks().get(new MarkKey(studentId, session.scheduleId(), session.date()));
+        return StudentSessionPolicy.evaluate(session.startAt(), session.endAt(), spans(records, studentId),
                 mark == null ? null : mark.getType(), settings.getStudentLateGraceMinutes(),
                 settings.getStudentEarlyLeaveGraceMinutes(), now);
-        return SessionAttendance.of(outcome, mark);
     }
 
     // 판정·지금 상태에 쓰는 방문 (무효 제외)
