@@ -15,11 +15,18 @@ public abstract class StudentPointApiTestSupport extends KioskApiTestSupport {
 
     /** 오늘부터 그 요일들(1 = 월) 15:00~16:00 수업 */
     protected Long createClassOn(Long storeId, Long managerId, String name, int... days) throws Exception {
+        return createClassAt(storeId, managerId, name, "15:00", "16:00", days);
+    }
+
+    /** 오늘부터 그 요일들(1 = 월) start~end 수업 */
+    protected Long createClassAt(Long storeId, Long managerId, String name, String start, String end, int... days)
+            throws Exception {
         Long classId = createClass(storeId, managerId, name);
         StringBuilder slots = new StringBuilder();
         for (int day : days) {
             slots.append(slots.isEmpty() ? "" : ",")
-                    .append("{\"dayOfWeek\":").append(day).append(",\"startTime\":\"15:00\",\"endTime\":\"16:00\"}");
+                    .append("{\"dayOfWeek\":").append(day).append(",\"startTime\":\"").append(start)
+                    .append("\",\"endTime\":\"").append(end).append("\"}");
         }
         putAs(managerId, classesUrl(storeId) + "/" + classId + "/schedules",
                 "{\"effectiveFrom\":\"" + clock.instant().atZone(clock.getZone()).toLocalDate()

@@ -137,6 +137,14 @@ public class StudentAttendanceQueryService {
                 .toList();
     }
 
+    /** 지금 학원 안에 있나: 오늘 등원해서 아직 하원하지 않은 방문이 있다 (하원 누락으로 본 방문 제외) */
+    public boolean isInAcademyNow(Long studentId) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        return visitRepository.findOpen(studentId)
+                .filter(v -> !StudentSessionPolicy.isMissedCheckOut(v.toSpan(), now))
+                .isPresent();
+    }
+
     // 강사면 그 강사의 직원 id (담당 반만), 실장 이상이면 null (전체)
     private Long teacherFilter(Long storeId, Long userId) {
         StoreMemberService.Actor actor = storeMemberService.getActor(storeId, userId);
