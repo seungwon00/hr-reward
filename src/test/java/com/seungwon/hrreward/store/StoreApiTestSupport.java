@@ -53,6 +53,13 @@ public abstract class StoreApiTestSupport {
 
     @AfterEach
     void cleanUpStoreData() {
+        jdbcTemplate.update("DELETE FROM academy_holidays");
+        jdbcTemplate.update("DELETE FROM class_enrollments");
+        jdbcTemplate.update("DELETE FROM class_schedules");
+        jdbcTemplate.update("DELETE FROM classes");
+        jdbcTemplate.update("DELETE FROM student_consents");
+        jdbcTemplate.update("DELETE FROM students");
+        jdbcTemplate.update("DELETE FROM academy_settings");
         jdbcTemplate.update("DELETE FROM payroll_statement_lines");
         jdbcTemplate.update("DELETE FROM payroll_statements");
         jdbcTemplate.update("DELETE FROM hourly_wages");

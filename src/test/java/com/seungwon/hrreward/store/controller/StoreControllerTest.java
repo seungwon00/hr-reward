@@ -99,13 +99,13 @@ class StoreControllerTest extends StoreApiTestSupport {
         Long rejected = join(createUser(), issueCode(storeId, owner));
         postAs(owner, membersUrl(storeId) + "/" + rejected + "/reject").andExpect(status().isOk());
 
-        // ACTIVE: owner, manager, employee = 3 / PENDING: 2 (거절은 제외)
+        // ACTIVE: owner, manager, employee 중 본인 뺀 2 / PENDING: 2 (거절은 제외)
         getAs(owner, "/api/v1/me/stores")
                 .andExpect(jsonPath("$[0].pendingCount").value(2))
-                .andExpect(jsonPath("$[0].memberCount").value(3));
+                .andExpect(jsonPath("$[0].memberCount").value(2));
         getAs(manager, "/api/v1/me/stores")
                 .andExpect(jsonPath("$[0].pendingCount").value(2))
-                .andExpect(jsonPath("$[0].memberCount").value(3));
+                .andExpect(jsonPath("$[0].memberCount").value(2));
         getAs(employee, "/api/v1/me/stores")
                 .andExpect(jsonPath("$[0].pendingCount").doesNotExist())
                 .andExpect(jsonPath("$[0].memberCount").doesNotExist());
@@ -118,7 +118,7 @@ class StoreControllerTest extends StoreApiTestSupport {
 
         getAs(owner, "/api/v1/me/stores")
                 .andExpect(jsonPath("$[0].pendingCount").value(0))
-                .andExpect(jsonPath("$[0].memberCount").value(1));
+                .andExpect(jsonPath("$[0].memberCount").value(0));
     }
 
     @Test

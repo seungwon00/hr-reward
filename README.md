@@ -19,12 +19,13 @@
 cp .env.example .env
 ```
 
-`.env`는 Git에 올라가지 않는다. 아래 두 비밀값은 기본값이 없어서 비어 있으면 백엔드가 기동하지 않는다.
+`.env`는 Git에 올라가지 않는다. 아래 세 비밀값은 기본값이 없어서 비어 있으면 백엔드가 기동하지 않는다.
 각각 따로 생성해서 넣는다 (같은 값을 쓰지 않는다).
 
 ```bash
 openssl rand -base64 32   # → JWT_SECRET
 openssl rand -base64 32   # → VERIFICATION_CODE_SECRET (이메일 인증 코드 HMAC 키)
+openssl rand -base64 32   # → STUDENT_PIN_SECRET (학원 학생 PIN HMAC 키)
 ```
 
 ### 2. MySQL·Redis·Mailpit

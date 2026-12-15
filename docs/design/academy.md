@@ -96,7 +96,7 @@
 
 ## 3. 테이블 (Flyway)
 
-다음 번호는 **V16**. PR 순서(12장)대로 번호를 붙인다. 모든 표는 InnoDB·utf8mb4, 시각은 `DATETIME(6)`(Asia/Seoul 로컬), 기존처럼 마이그레이션마다 `V{n}MigrationTest`.
+다음 번호는 **V16**. PR 순서(12장)대로 번호를 붙인다. PR 3(학생)이 PR 2(GPS)보다 먼저 들어가 V18을 썼으므로, PR 2의 마이그레이션은 V17이 아니라 **그다음 빈 번호**로 만든다(Flyway는 이미 적용된 번호보다 작은 새 버전을 거부한다). 모든 표는 InnoDB·utf8mb4, 시각은 `DATETIME(6)`(Asia/Seoul 로컬), 기존처럼 마이그레이션마다 `V{n}MigrationTest`.
 
 ### 3.1 V16 `store_type.sql`
 | 테이블.컬럼 | 타입 | 설명 |
@@ -498,6 +498,7 @@ GET `/attendance?month`, `/points`, `/coupons`. 쓰기 없음.
 
 ### 7.1 PIN 무차별 대입
 - 저장: **HMAC-SHA256(pepper, storeId:PIN)**. 왜 bcrypt가 아닌가: PIN이 학생을 식별하는 키라 "어느 학생의 PIN인지"를 찾아야 한다. bcrypt는 학생 수만큼 비교해야 해서(200명 × 100ms) 불가능하고, 해시 없이 평문은 DB 유출 시 바로 노출된다. pepper는 환경변수(`KIOSK_PIN_PEPPER`, DB와 분리)라 DB만 유출되면 4~6자리도 오프라인 대입 불가. `pin_key_version`으로 교체 가능
+- PIN 키: 환경변수 `STUDENT_PIN_SECRET`(Base64, 32바이트 이상, 다른 키와 다른 값). 없으면 기동 실패
 - PIN은 **서버가 무작위 생성**(원장이 고르지 않음). 원장이 고르게 하면 "이미 사용 중" 응답이 다른 학생 PIN을 알려 준다. 쉬운 번호(0000, 1234, 같은 숫자 반복, 연속) 제외
 - 시도 제한(`RateLimitPolicy` 추가, 실패만 계수):
   - `KIOSK_PIN_FAILURE_DEVICE_SHORT`: 단말당 5회/1분 → 1분 대기
@@ -606,6 +607,11 @@ GET `/attendance?month`, `/points`, `/coupons`. 쓰기 없음.
 | E009 | STUDENT_VISIT_NOT_FOUND | 404 | 출석 기록을 찾을 수 없습니다. |
 | E010 | STUDENT_PERIOD_CLOSED | 409 | 마감된 달의 학생 출석은 바꿀 수 없습니다. |
 | E011 | STUDENT_CLOSING_NOT_ALLOWED | 409 | 아직 마감할 수 없는 달입니다. |
+| E012 | CLASS_NAME_DUPLICATE | 409 | 같은 이름의 반이 이미 있습니다. (PR 3에서 추가) |
+| E013 | ENROLLMENT_NOT_FOUND | 404 | 이 반에 등록된 학생이 아닙니다. (PR 3) |
+| E014 | ACADEMY_HOLIDAY_DUPLICATE | 409 | 같은 날 같은 대상의 휴원·휴강이 이미 있습니다. (PR 3) |
+| E015 | ACADEMY_HOLIDAY_NOT_FOUND | 404 | 휴원·휴강 기록을 찾을 수 없습니다. (PR 3) |
+| E016 | CLASS_INACTIVE | 409 | 운영을 멈춘 반입니다. (PR 3) |
 | G001 | LINK_CODE_INVALID | 400 | 연결 코드가 맞지 않거나 만료되었습니다. |
 | G002 | ALREADY_LINKED | 409 | 이미 연결된 자녀입니다. |
 | G003 | CHILD_NOT_FOUND | 404 | 자녀 정보를 찾을 수 없습니다. |
@@ -682,7 +688,7 @@ GET `/attendance?month`, `/points`, `/coupons`. 쓰기 없음.
 ---
 
 ## 13. 새 파일·수정 파일 (예상)
-- 새 패키지: `student`(학생·동의·포인트 원장), `classroom`(반·시간표·수강·휴원일), `kiosk`(단말·인증 필터·PIN), `studentattendance`(방문·판정·마감), `guardian`(연결·조회) — 각 controller/service/repository/domain/dto
+- 새 패키지: `student`(학생·동의·학원 설정·반·시간표·수강·휴원일 — 학생과 반이 서로를 참조해 한 도메인으로 묶음, PR 3), 포인트 원장은 후속 PR, `kiosk`(단말·인증 필터·PIN), `studentattendance`(방문·판정·마감), `guardian`(연결·조회) — 각 controller/service/repository/domain/dto
 - `global/presence/PresenceMethod`, `PresenceResult` enum (직원·학생 공통 "그 자리에 왔나")
 - 수정: `SecurityConfig`, `JwtAuthenticationFilter`(ROLE_USER), `AuthCsrfFilter`(kiosk 경로), `RateLimitPolicy`, `ErrorCode`, `Store`(type·geofence), `AttendanceService.clockIn`(presence), `Coupon`·`CouponService`(학생 받는 사람)
 - 웹: `lib/orgTerms.ts`, `lib/useOrgTerms.ts`, `components/ui/org-terms-provider.tsx`, `lib/storeRole.ts`, `lib/landing.ts`, `pages/LandingPage.tsx`, `components/attendance/today-card.tsx`, 새 `pages/kiosk/*`, `pages/academy/*`, `pages/guardian/*`

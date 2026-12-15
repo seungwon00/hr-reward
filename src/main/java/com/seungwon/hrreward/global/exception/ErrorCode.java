@@ -122,7 +122,24 @@ public enum ErrorCode {
     PAYROLL_HIDDEN(HttpStatus.FORBIDDEN, "Y004", "이곳은 예상 급여를 보여 주지 않습니다."),
     PAY_STATEMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "Y005", "임금명세서를 찾을 수 없습니다."),
     WORKFORCE_SIZE_NOT_SET(HttpStatus.CONFLICT, "Y006", "급여를 확정하려면 상시 근로자 5인 이상 여부를 먼저 선택해 주세요."),
-    MEMBER_WAGE_CLEAR_INVALID(HttpStatus.BAD_REQUEST, "Y007", "기본 시급은 비워 둘 수 없습니다.");
+    MEMBER_WAGE_CLEAR_INVALID(HttpStatus.BAD_REQUEST, "Y007", "기본 시급은 비워 둘 수 없습니다."),
+
+    // Student / Class (학원). E009~E011은 학생 출석·마감(후속 PR) 자리
+    STUDENT_NOT_FOUND(HttpStatus.NOT_FOUND, "E001", "학생을 찾을 수 없습니다."),
+    STUDENT_NOT_ACTIVE(HttpStatus.CONFLICT, "E003", "수강 중인 학생이 아닙니다."),
+    PIN_GENERATION_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "E004", "PIN을 만들지 못했습니다. 다시 시도해 주세요."),
+    CLASS_NOT_FOUND(HttpStatus.NOT_FOUND, "E005", "반을 찾을 수 없습니다."),
+    CLASS_SCHEDULE_OVERLAP(HttpStatus.CONFLICT, "E006", "같은 반의 수업 시간이 겹칩니다."),
+    ENROLLMENT_DUPLICATE(HttpStatus.CONFLICT, "E007", "이미 이 반에 등록된 학생입니다."),
+    ACADEMY_ONLY(HttpStatus.NOT_FOUND, "E008", "학원에서만 쓸 수 있는 기능입니다."),
+    CLASS_NAME_DUPLICATE(HttpStatus.CONFLICT, "E012", "같은 이름의 반이 이미 있습니다."),
+    ENROLLMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "E013", "이 반에 등록된 학생이 아닙니다."),
+    ACADEMY_HOLIDAY_DUPLICATE(HttpStatus.CONFLICT, "E014", "같은 날 같은 대상의 휴원·휴강이 이미 있습니다."),
+    ACADEMY_HOLIDAY_NOT_FOUND(HttpStatus.NOT_FOUND, "E015", "휴원·휴강 기록을 찾을 수 없습니다."),
+    CLASS_INACTIVE(HttpStatus.CONFLICT, "E016", "운영을 멈춘 반입니다."),
+
+    // Consent (보호자 동의)
+    CONSENT_NOT_GRANTED(HttpStatus.CONFLICT, "N002", "철회할 동의가 없습니다.");
 
     private final HttpStatus status;
     private final String code;

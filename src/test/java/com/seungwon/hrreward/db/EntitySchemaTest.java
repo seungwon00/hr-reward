@@ -24,6 +24,13 @@ import com.seungwon.hrreward.shiftswap.domain.ShiftSwapRequest;
 import com.seungwon.hrreward.store.domain.Store;
 import com.seungwon.hrreward.store.domain.StoreInvitation;
 import com.seungwon.hrreward.store.domain.StoreMember;
+import com.seungwon.hrreward.student.domain.AcademyClass;
+import com.seungwon.hrreward.student.domain.AcademyHoliday;
+import com.seungwon.hrreward.student.domain.AcademySettings;
+import com.seungwon.hrreward.student.domain.ClassEnrollment;
+import com.seungwon.hrreward.student.domain.ClassSchedule;
+import com.seungwon.hrreward.student.domain.Student;
+import com.seungwon.hrreward.student.domain.StudentConsent;
 import com.seungwon.hrreward.terms.domain.Terms;
 import com.seungwon.hrreward.terms.domain.UserTermsAgreement;
 import com.seungwon.hrreward.user.domain.User;
@@ -62,7 +69,8 @@ class EntitySchemaTest {
             Coupon.class, RewardRule.class, RewardCandidate.class, Terms.class, UserTermsAgreement.class,
             ShiftSwapRequest.class, MinimumWage.class, PublicHoliday.class, SocialInsuranceRate.class,
             StorePaySettings.class, HourlyWage.class, MemberPayProfile.class, PayrollStatement.class,
-            PayrollStatementLine.class})
+            PayrollStatementLine.class, AcademySettings.class, Student.class, StudentConsent.class,
+            AcademyClass.class, ClassSchedule.class, ClassEnrollment.class, AcademyHoliday.class})
     void entityColumnsMatchSchema(Class<?> entity) {
         assertThat(entityColumns(entity))
                 .containsExactlyInAnyOrderElementsOf(tableColumns(entity.getAnnotation(Table.class).name()));

@@ -1,0 +1,172 @@
+import { useEffect, useState } from 'react';
+import {
+  getStudent, leaveStudent, reissuePin, updateStudent, withdrawConsent, type Grade, type StudentDetail, type StudentPin,
+} from '@/api/academy';
+import type { ErrorView } from '@/api/errorMessage';
+import { INPUT } from '@/components/coupon/coupon-shared';
+import { FormError } from '@/components/ui/auth-shared';
+import { Panel } from '@/components/ui/app-shell';
+import { buttonStyles } from '@/components/ui/button-styles';
+import { GRADES, STUDENT_STATUS_LABEL } from '@/lib/academy';
+import { dayLabel } from '@/lib/schedule';
+import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { useConfirm } from '@/lib/useConfirm';
+import { usePrompt } from '@/lib/usePrompt';
+
+const dateTime = (value: string) => `${dayLabel(value.slice(0, 10))} ${value.slice(11, 16)}`;
+
+// 학생 상세: 이름·학년 수정, PIN 재발급, 퇴원, 보호자 동의 철회, 동의 기록
+export function StudentDetailPanel({ storeId, studentId, onChanged, onPinIssued, onClose }: {
+  storeId: number;
+  studentId: number;
+  onChanged: () => void;
+  onPinIssued: (issued: StudentPin) => void;
+  onClose: () => void;
+}) {
+  const handleError = useApiErrorHandler();
+  const [confirm, confirmDialog] = useConfirm();
+  const [prompt, promptDialog] = usePrompt();
+  const [detail, setDetail] = useState<StudentDetail | null>(null);
+  const [name, setName] = useState('');
+  const [grade, setGrade] = useState<Grade>('E1');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ErrorView | null>(null);
+
+  useEffect(() => {
+    let ignore = false;
+    getStudent(storeId, studentId)
+      .then((result) => {
+        if (ignore) return;
+        setDetail(result);
+        setName(result.student.name);
+        setGrade(result.student.grade);
+      })
+      .catch((e: unknown) => !ignore && setError(handleError(e)));
+    return () => {
+      ignore = true;
+    };
+  }, [handleError, storeId, studentId]);
+
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      onChanged();
+    } catch (e) {
+      setError(handleError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!detail) {
+    return <Panel title="학생"><FormError message={error?.message} details={error?.details} />
+      {!error && <p className="text-sm text-muted-foreground">불러오는 중...</p>}</Panel>;
+  }
+
+  const s = detail.student;
+  const active = s.status === 'ACTIVE';
+  const withdrawn = s.status === 'CONSENT_WITHDRAWN';
+
+  const save = () => run(async () => {
+    const updated = await updateStudent(storeId, studentId, { name: name.trim(), grade });
+    setDetail({ ...detail, student: updated });
+  });
+
+  const reissue = async () => {
+    if (!(await confirm({
+      title: 'PIN을 새로 발급할까요?', description: '지금 쓰던 PIN은 바로 못 쓰게 돼요.', confirmLabel: '재발급',
+    }))) return;
+    void run(async () => {
+      const issued = await reissuePin(storeId, studentId);
+      setDetail({ ...detail, student: issued.student });
+      onPinIssued(issued);
+    });
+  };
+
+  const leave = async () => {
+    if (!(await confirm({
+      title: `${s.name} 학생을 퇴원 처리할까요?`,
+      description: 'PIN을 지우고 모든 반 수강을 오늘로 끝내요. 기록은 보관 기간이 지나면 파기돼요.',
+      confirmLabel: '퇴원', danger: true,
+    }))) return;
+    void run(async () => {
+      const updated = await leaveStudent(storeId, studentId);
+      setDetail({ ...detail, student: updated });
+    });
+  };
+
+  const withdraw = async () => {
+    const guardianName = await prompt({
+      title: '보호자 동의 철회를 기록할까요?',
+      description: '바로 PIN을 지우고 수강을 끝내요. 학생 정보는 파기 대상이 돼요.',
+      label: '철회를 요청한 보호자 이름', maxLength: 50, required: true, confirmLabel: '철회 기록', danger: true,
+    });
+    if (guardianName === null) return;
+    void run(async () => setDetail(await withdrawConsent(storeId, studentId, { guardianName })));
+  };
+
+  return (
+    <Panel title={`${s.name} · ${STUDENT_STATUS_LABEL[s.status]}`}
+      action={<button type="button" className={buttonStyles.secondary} onClick={onClose}>닫기</button>}>
+      {confirmDialog}
+      {promptDialog}
+      <div className="flex flex-col gap-5">
+        {!withdrawn && (
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+              <label htmlFor="student-edit-name">이름</label>
+              <input id="student-edit-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={50} className={`${INPUT} text-foreground`} />
+            </div>
+            <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+              <label htmlFor="student-edit-grade">학년</label>
+              <select id="student-edit-grade" value={grade} onChange={(e) => setGrade(e.target.value as Grade)} className={`${INPUT} text-foreground`}>
+                {GRADES.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+              </select>
+            </div>
+            <button type="button" disabled={busy || name.trim() === ''} className={buttonStyles.secondary} onClick={() => void save()}>
+              저장
+            </button>
+          </div>
+        )}
+        <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
+          <dt className="text-muted-foreground">반</dt>
+          <dd>{s.classes.length > 0 ? s.classes.map((c) => c.name).join(', ') : '없음'}</dd>
+          <dt className="text-muted-foreground">PIN</dt>
+          <dd>{s.pinIssuedAt ? `${dateTime(s.pinIssuedAt)} 발급 (번호는 다시 볼 수 없어요)` : '없음'}</dd>
+          {s.purgeAfter && <>
+            <dt className="text-muted-foreground">파기 예정</dt>
+            <dd>{dayLabel(s.purgeAfter)} 이후</dd>
+          </>}
+        </dl>
+        {active && (
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={busy} className={buttonStyles.secondary} onClick={() => void reissue()}>PIN 재발급</button>
+            <button type="button" disabled={busy} className={buttonStyles.danger} onClick={() => void leave()}>퇴원</button>
+          </div>
+        )}
+        <FormError message={error?.message} details={error?.details} />
+        <section className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold">보호자 동의 기록</h3>
+            {!withdrawn && (
+              <button type="button" disabled={busy} className={buttonStyles.danger} onClick={() => void withdraw()}>동의 철회 기록</button>
+            )}
+          </div>
+          <ul className="flex flex-col gap-1.5 text-sm">
+            {detail.consents.map((c) => (
+              <li key={c.consentId} className="rounded-2xl bg-foreground/5 px-3 py-2" data-testid="consent-row">
+                <span className="font-medium">{c.kind === 'GRANT' ? '동의' : '철회'}</span>
+                {' · '}{c.method === 'PAPER' ? '서면' : '앱'} · 보호자 {c.guardianName ?? '-'} · {dateTime(c.occurredAt)}
+                <span className="block text-xs text-muted-foreground">
+                  문안 {c.consentVersion}{c.recordedByName && ` · 기록 ${c.recordedByName}`}{c.evidenceNote && ` · ${c.evidenceNote}`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    </Panel>
+  );
+}

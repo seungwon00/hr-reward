@@ -1,0 +1,36 @@
+package com.seungwon.hrreward.student.repository;
+
+import com.seungwon.hrreward.student.domain.Student;
+import com.seungwon.hrreward.student.domain.StudentStatus;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+
+public interface StudentRepository extends JpaRepository<Student, Long> {
+
+    Optional<Student> findByIdAndStoreId(Long id, Long storeId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from Student s where s.id = :id and s.store.id = :storeId")
+    Optional<Student> findByIdAndStoreIdForUpdate(@Param("id") Long id, @Param("storeId") Long storeId);
+
+    boolean existsByStoreIdAndPinHmac(Long storeId, String pinHmac);
+
+    long countByStoreIdAndStatus(Long storeId, StudentStatus status);
+
+    // 이름 순. q가 있으면 이름에 포함된 학생만
+    @Query("""
+            select s from Student s
+            where s.store.id = :storeId and s.status in :statuses
+              and (:q is null or s.name like concat('%', :q, '%'))
+            order by s.name, s.id
+            """)
+    List<Student> search(@Param("storeId") Long storeId, @Param("statuses") Collection<StudentStatus> statuses,
+                         @Param("q") String q);
+}

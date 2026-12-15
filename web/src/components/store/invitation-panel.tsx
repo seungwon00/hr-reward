@@ -178,22 +178,22 @@ function IssueSettingsForm({ initialMaxUses, verb, busy, onIssue, onCancel }: {
   return (
     <form onSubmit={submit} className="flex flex-col gap-4 rounded-2xl border border-border p-4">
       <div className="flex flex-wrap gap-3">
-        <label className="flex flex-col gap-1 text-sm text-muted-foreground">
-          최대 사용 횟수
+        <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+          <label htmlFor="invitation-max-uses">최대 사용 횟수</label>
           <GlassInputWrapper>
             <NumberInput id="invitation-max-uses" name="maxUses" field={maxUses} placeholder="무제한"
               className="w-32 bg-transparent p-3 text-sm text-foreground rounded-2xl focus:outline-none" />
           </GlassInputWrapper>
           <NumberFieldError id="invitation-max-uses" field={maxUses} />
-        </label>
-        <label className="flex flex-col gap-1 text-sm text-muted-foreground">
-          유효 기간(일)
+        </div>
+        <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+          <label htmlFor="invitation-expires-in-days">유효 기간(일)</label>
           <GlassInputWrapper>
             <NumberInput id="invitation-expires-in-days" name="expiresInDays" field={expiresInDays}
               className="w-24 bg-transparent p-3 text-sm text-foreground rounded-2xl focus:outline-none" />
           </GlassInputWrapper>
           <NumberFieldError id="invitation-expires-in-days" field={expiresInDays} />
-        </label>
+        </div>
       </div>
       <div className="flex gap-2">
         <button type="submit" disabled={busy || invalid} className={`${buttonStyles.primary} text-sm`}>이 설정으로 {verb}</button>
