@@ -57,7 +57,7 @@ export const issueButtonLabel = (people: number, quantity: number) =>
 /** 지급 버튼을 누를 수 없는 이유 (없으면 빈 배열). 버튼 옆에 안내한다. 지급 사유는 선택이라 조건이 아니다 */
 export function issueBlockers({ people, quantity }: { people: number; quantity: number }): string[] {
   const blockers: string[] = [];
-  if (people === 0) blockers.push('받을 직원을 한 명 이상 골라 주세요.');
+  if (people === 0) blockers.push('받을 사람을 한 명 이상 골라 주세요.');
   if (people * quantity > MAX_TOTAL_PER_ISSUE) {
     blockers.push(`한 번에 최대 ${MAX_TOTAL_PER_ISSUE}장까지 지급할 수 있어요. 인원이나 1인당 장수를 줄여 주세요.`);
   }

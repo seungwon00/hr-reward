@@ -31,7 +31,7 @@ interface SignUpPageProps extends TermsSectionProps {
 
 export const SignUpPage: React.FC<SignUpPageProps> = ({
   title = <span className="font-light text-foreground tracking-tighter">회원가입</span>,
-  description = '계정을 만들고 매장 관리를 시작하세요',
+  description = '계정을 만들고 매장·학원 관리를 시작하세요',
   errorMessage,
   errorDetails,
   submitting = false,

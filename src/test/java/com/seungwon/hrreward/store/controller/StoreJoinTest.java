@@ -18,6 +18,7 @@ class StoreJoinTest extends StoreApiTestSupport {
         postAs(createUser(), "/api/v1/stores/join", "{\"code\":\"" + code + "\"}")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.storeId").value(storeId))
+                .andExpect(jsonPath("$.storeType").value("STORE"))
                 .andExpect(jsonPath("$.role").value("EMPLOYEE"))
                 .andExpect(jsonPath("$.status").value("PENDING"));
 

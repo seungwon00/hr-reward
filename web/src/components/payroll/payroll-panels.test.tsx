@@ -60,7 +60,7 @@ describe('마감 화면 급여 경고', () => {
       { code: 'MISSING_CLOCK_OUT_ESTIMATED', memberId: 7, memberName: '김직원', count: 1, blocking: false },
       { code: 'WAGE_NOT_SET', memberId: 8, memberName: '이직원', count: null, blocking: false },
     ]} />);
-    expect(textOf(html)).toContain('매장 규모(5인 이상 여부)를 골라야 급여를 확정하고 마감할 수 있어요.');
+    expect(textOf(html)).toContain('사업장 규모(5인 이상 여부)를 골라야 급여를 확정하고 마감할 수 있어요.');
     expect(hrefs(html)).toEqual(['/stores/1/manage#pay-settings']);
     expect(textOf(html)).toContain('급여 확인 (마감은 할 수 있어요)');
     expect(textOf(html)).toContain('김직원님: 퇴근 누락 1건은 일정대로 추정해 확정돼요.');
@@ -99,7 +99,7 @@ describe('시급 이력', () => {
 
 describe('급여 메뉴와 퇴사한 매장', () => {
   const store = (role: MyStore['role']): MyStore => ({
-    storeId: 1, name: '카페', role, status: 'ACTIVE', pendingCount: null, memberCount: null, availableCouponCount: null,
+    storeId: 1, name: '카페', type: 'STORE', role, status: 'ACTIVE', pendingCount: null, memberCount: null, availableCouponCount: null,
   });
 
   it('사장님에게는 "급여", 매니저·직원에게는 "내 명세서"', () => {

@@ -4,20 +4,23 @@ import { ChevronDown, LogOut, MonitorSmartphone, Store, UserRound } from 'lucide
 import { DropdownMenu } from 'radix-ui';
 import { logout, logoutAll } from '@/api/auth';
 import { toErrorView } from '@/api/errorMessage';
-import type { MemberStatus, StoreRole } from '@/api/store';
+import type { MemberStatus, StoreRole, StoreType } from '@/api/store';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { EmailVerificationBanner } from '@/components/ui/email-verification';
 import { useCurrentUser } from '@/lib/currentUser';
 import { useConfirm } from '@/lib/useConfirm';
-import { ROLE_LABEL } from '@/lib/storeRole';
+import { OrgTermsProvider } from '@/components/ui/org-terms-provider';
+import { useOrgTerms } from '@/lib/useOrgTerms';
 
 // 로그인 이후 화면 공통 레이아웃과 작은 UI 조각. 로그인 화면과 같은 톤(rounded-2xl, violet 포인트)을 쓴다
 
-export function AppShell({ title, description, wide = false, children }: {
+export function AppShell({ title, description, wide = false, storeType, children }: {
   title: React.ReactNode;
   description?: React.ReactNode;
   /** 카드 그리드처럼 넓게 쓰는 화면 */
   wide?: boolean;
+  /** 매장 하위 화면이면 그 조직 종류. 아래 컴포넌트의 화면 용어(매장/학원, 직원/강사)를 정한다 */
+  storeType?: StoreType;
   children: React.ReactNode;
 }) {
   const width = wide ? 'max-w-6xl' : 'max-w-4xl';
@@ -50,6 +53,7 @@ export function AppShell({ title, description, wide = false, children }: {
   };
 
   return (
+    <OrgTermsProvider type={storeType}>
     <div className="min-h-[100dvh] font-geist">
       {confirmDialog}
       {/* 인쇄(임금명세서)에는 머리글·제목을 빼고 본문만 */}
@@ -79,6 +83,7 @@ export function AppShell({ title, description, wide = false, children }: {
         {children}
       </main>
     </div>
+    </OrgTermsProvider>
   );
 }
 
@@ -122,13 +127,16 @@ function UserMenu({ onLogout, onLogoutAll, loggingOut }: {
   );
 }
 
-export const RoleBadge =({ role }: { role: StoreRole }) => (
-  <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-    role === 'EMPLOYEE' ? 'bg-foreground/5 text-muted-foreground' : 'bg-violet-500/10 text-violet-600'
-  }`}>
-    {ROLE_LABEL[role]}
-  </span>
-);
+export function RoleBadge({ role }: { role: StoreRole }) {
+  const terms = useOrgTerms();
+  return (
+    <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+      role === 'EMPLOYEE' ? 'bg-foreground/5 text-muted-foreground' : 'bg-violet-500/10 text-violet-600'
+    }`}>
+      {terms.role[role]}
+    </span>
+  );
+}
 
 export const PendingBadge = ({ status }: { status: MemberStatus }) =>
   status === 'PENDING' ? (

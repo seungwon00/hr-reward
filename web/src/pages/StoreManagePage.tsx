@@ -32,10 +32,10 @@ export default function StoreManagePage() {
   }, [handleError, storeId]);
 
   if (error) {
-    return <AppShell title="매장 관리"><FormError message={error.message} details={error.details} /></AppShell>;
+    return <AppShell title="관리"><FormError message={error.message} details={error.details} /></AppShell>;
   }
   if (store === undefined) {
-    return <AppShell title="매장 관리"><p className="text-muted-foreground">불러오는 중...</p></AppShell>;
+    return <AppShell title="관리"><p className="text-muted-foreground">불러오는 중...</p></AppShell>;
   }
   if (store === null || !canManageStore(store.role, store.status)) {
     return <Navigate to="/stores" replace state={{ alert: FORBIDDEN_MESSAGE }} />;
@@ -45,6 +45,7 @@ export default function StoreManagePage() {
     <AppShell
       title={store.name}
       description={<StoreNav store={store} current="manage" />}
+      storeType={store.type}
     >
       <InvitationPanel storeId={storeId} />
       <MemberPanel storeId={storeId} myRole={store.role} />

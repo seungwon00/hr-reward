@@ -24,7 +24,7 @@ describe('매장 만들기 인증 안내', () => {
   it('인증을 마치면 매장 만들기로 돌아오도록 next를 붙인다', () => {
     const html = markup(<EmailVerificationRequired next="/stores/new" />);
 
-    expect(textOf(html)).toContain('매장을 만들려면 이메일 인증이 필요해요');
+    expect(textOf(html)).toContain('매장이나 학원을 만들려면 이메일 인증이 필요해요');
     expect(hrefs(html)).toEqual(['/verify-email?next=%2Fstores%2Fnew']);
   });
 });

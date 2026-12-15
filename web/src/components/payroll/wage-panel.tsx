@@ -12,16 +12,19 @@ import { DAYS_OF_WEEK, DAY_OF_WEEK_LABEL, DEDUCTION_LABEL, NOTES, dateLabel, ded
 import { addDays, seoulToday } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useConfirm } from '@/lib/useConfirm';
+import { josa } from '@/lib/orgTerms';
+import { useOrgTerms } from '@/lib/useOrgTerms';
 
 const INPUT = 'rounded-xl border border-border bg-background px-3 py-2 text-sm';
 
 /** 시급 설정: 매장 기본 시급 이력 + 직원별 개별 시급·공제 방식·주휴일 */
 export function WagePanel({ storeId }: { storeId: number }) {
+  const terms = useOrgTerms();
   return (
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-3">
-        <h3 className="font-semibold">매장 기본 시급</h3>
-        <p className="text-sm text-muted-foreground">개별 시급을 정하지 않은 직원에게 적용돼요. 바꾸면 적용 시작일 0시부터 새 시급으로 계산해요.</p>
+        <h3 className="font-semibold">{terms.org} 기본 시급</h3>
+        <p className="text-sm text-muted-foreground">개별 시급을 정하지 않은 {terms.member}에게 적용돼요. 바꾸면 적용 시작일 0시부터 새 시급으로 계산해요.</p>
         <WageHistory storeId={storeId} memberId={null} />
       </section>
       <MemberSettings storeId={storeId} />
@@ -34,6 +37,7 @@ export function WagePanel({ storeId }: { storeId: number }) {
  * (직원 행은 금액을 비우면 그날부터 매장 기본을 따른다). 마감된 기간에 영향을 주는 행은 자물쇠로 막는다
  */
 export function WageHistory({ storeId, memberId }: { storeId: number; memberId: number | null }) {
+  const terms = useOrgTerms();
   const handleError = useApiErrorHandler();
   const [wages, setWages] = useState<HourlyWage[] | null>(null);
   const [error, setError] = useState<ErrorView | null>(null);
@@ -54,7 +58,7 @@ export function WageHistory({ storeId, memberId }: { storeId: number; memberId: 
   const add = async () => {
     const wage = amount.trim() === '' ? null : Number(amount);
     if (memberId === null && wage === null) {
-      setError({ message: '매장 기본 시급을 입력해 주세요.', details: [] });
+      setError({ message: `${terms.org} 기본 시급을 입력해 주세요.`, details: [] });
       return;
     }
     setError(null);
@@ -92,7 +96,7 @@ export function WageHistory({ storeId, memberId }: { storeId: number; memberId: 
       <FormError message={error?.message} details={error?.details} />
       <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); void add(); }}>
         <label className="flex flex-col gap-1 text-sm">
-          <span>{memberId === null ? '시급 (원)' : '개별 시급 (원, 비우면 매장 기본)'}</span>
+          <span>{memberId === null ? '시급 (원)' : `개별 시급 (원, 비우면 ${terms.org} 기본)`}</span>
           <input type="number" min={1} max={1000000} inputMode="numeric" value={amount}
             onChange={(e) => setAmount(e.target.value)} className={`${INPUT} w-40`} aria-label="시급" />
         </label>
@@ -114,13 +118,14 @@ export function WageHistory({ storeId, memberId }: { storeId: number; memberId: 
 
 /** 이력 행 (테스트용으로 분리) */
 export function WageRows({ wages, onDelete }: { wages: HourlyWage[]; onDelete: (w: HourlyWage) => void }) {
+  const terms = useOrgTerms();
   if (wages.length === 0) return <p className="text-sm text-muted-foreground">아직 정한 시급이 없어요.</p>;
   return (
     <ul className="divide-y divide-border">
       {wages.map((w) => (
         <li key={w.wageId} data-testid="wage-row" className="flex flex-wrap items-center gap-3 py-2 text-sm">
           <span className="w-36 tabular-nums">{dateLabel(w.effectiveFrom)}부터</span>
-          <span className="font-semibold tabular-nums">{w.hourlyWage === null ? '매장 기본 따름' : wonLabel(w.hourlyWage)}</span>
+          <span className="font-semibold tabular-nums">{w.hourlyWage === null ? `${terms.org} 기본 따름` : wonLabel(w.hourlyWage)}</span>
           {w.belowMinimumWage && w.minimumWage !== null && (
             <span data-testid="below-minimum" className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">
               {w.effectiveFrom.slice(0, 4)}년 최저임금 {wonLabel(w.minimumWage)}보다 낮아요
@@ -147,6 +152,7 @@ export function WageRows({ wages, onDelete }: { wages: HourlyWage[]; onDelete: (
 
 /** 직원을 골라 개별 시급·공제 방식·주휴일을 정한다 */
 function MemberSettings({ storeId }: { storeId: number }) {
+  const terms = useOrgTerms();
   const handleError = useApiErrorHandler();
   const [members, setMembers] = useState<StoreMember[] | null>(null);
   const [memberId, setMemberId] = useState<number | null>(null);
@@ -168,14 +174,14 @@ function MemberSettings({ storeId }: { storeId: number }) {
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
-        <h3 className="font-semibold">직원별 설정</h3>
+        <h3 className="font-semibold">{terms.member}별 설정</h3>
         {members && members.length > 0 && (
-          <select aria-label="직원" value={memberId ?? ''} onChange={(e) => setMemberId(Number(e.target.value))} className={INPUT}>
+          <select aria-label={terms.member} value={memberId ?? ''} onChange={(e) => setMemberId(Number(e.target.value))} className={INPUT}>
             {members.map((m) => <option key={m.memberId} value={m.memberId}>{m.name}</option>)}
           </select>
         )}
       </div>
-      {members?.length === 0 && <p className="text-sm text-muted-foreground">직원이 없어요.</p>}
+      {members?.length === 0 && <p className="text-sm text-muted-foreground">{josa(terms.member, '이')} 없어요.</p>}
       {memberId !== null && (
         <div key={memberId} className="flex flex-col gap-5">
           <ProfileForm storeId={storeId} memberId={memberId} />
@@ -193,6 +199,7 @@ const DEDUCTIONS: DeductionType[] = ['NONE', 'BUSINESS_INCOME', 'SOCIAL_INSURANC
 
 /** 공제 방식·주휴일 (저장 버튼). 3.3%·4대보험을 고르면 안내 문구 */
 export function ProfileForm({ storeId, memberId }: { storeId: number; memberId: number }) {
+  const terms = useOrgTerms();
   const handleError = useApiErrorHandler();
   const [profile, setProfile] = useState<PayProfile | null>(null);
   const [deduction, setDeduction] = useState<DeductionType>('NONE');
@@ -247,7 +254,7 @@ export function ProfileForm({ storeId, memberId }: { storeId: number; memberId: 
           <option value="">지정 안 함</option>
           {DAYS_OF_WEEK.map((d) => <option key={d} value={d}>{DAY_OF_WEEK_LABEL[d]}</option>)}
         </select>
-        <span className="text-xs text-muted-foreground">5인 이상 매장에서 주휴일에 일하면 휴일근로 가산을 붙여요.</span>
+        <span className="text-xs text-muted-foreground">5인 이상 {terms.org}에서 주휴일에 일하면 휴일근로 가산을 붙여요.</span>
       </label>
       <p className="text-xs text-muted-foreground">{NOTES.weekly15Hours}</p>
       <div className="flex items-center gap-3">

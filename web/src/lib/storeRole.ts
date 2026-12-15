@@ -5,12 +5,6 @@ import type { MemberStatus, StoreRole } from '@/api/store';
 
 const LEVEL: Record<StoreRole, number> = { OWNER: 3, MANAGER: 2, EMPLOYEE: 1 };
 
-export const ROLE_LABEL: Record<StoreRole, string> = {
-  OWNER: '사장님',
-  MANAGER: '매니저',
-  EMPLOYEE: '직원',
-};
-
 const isAtLeast = (role: StoreRole, required: StoreRole) => LEVEL[role] >= LEVEL[required];
 
 /** 매장 관리 화면(초대 코드, 직원 승인·거절·퇴사) 접근: 승인된 MANAGER 이상 */

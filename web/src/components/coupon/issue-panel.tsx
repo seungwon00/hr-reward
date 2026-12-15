@@ -7,10 +7,11 @@ import { Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import { useCurrentUser } from '@/lib/currentUser';
-import { ROLE_LABEL } from '@/lib/storeRole';
 import { issueBlockers, issueButtonLabel, MAX_QUANTITY } from '@/lib/coupon';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useConfirm } from '@/lib/useConfirm';
+import { josa } from '@/lib/orgTerms';
+import { useOrgTerms } from '@/lib/useOrgTerms';
 
 const MAX_RECIPIENTS = 50;
 
@@ -19,6 +20,7 @@ const MAX_RECIPIENTS = 50;
  * 받을 수 있는 사람은 근무 중인 직원·매니저 중 본인을 뺀 사람 (사장님 제외, 서버도 같은 규칙으로 확인)
  */
 export function IssuePanel({ storeId, tabs, onIssued }: { storeId: number; tabs: React.ReactNode; onIssued: () => void }) {
+  const terms = useOrgTerms();
   const handleError = useApiErrorHandler();
   const [confirm, confirmDialog] = useConfirm();
   const me = useCurrentUser();
@@ -108,7 +110,7 @@ export function IssuePanel({ storeId, tabs, onIssued }: { storeId: number; tabs:
 
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-1 flex w-full items-center justify-between text-sm font-medium text-muted-foreground">
-                <span>받을 직원 <span className="tabular-nums text-foreground">{selected.size}</span>명</span>
+                <span>받을 {terms.member} <span className="tabular-nums text-foreground">{selected.size}</span>명</span>
                 {recipients.length > 0 && (
                   <button type="button" className="text-xs font-medium text-violet-600 hover:underline"
                     onClick={() => setSelected(allSelected ? new Set() : new Set(recipients.slice(0, MAX_RECIPIENTS).map((m) => m.memberId)))}>
@@ -117,7 +119,7 @@ export function IssuePanel({ storeId, tabs, onIssued }: { storeId: number; tabs:
                 )}
               </legend>
               {recipients.length === 0 ? (
-                <p className="text-sm text-muted-foreground">쿠폰을 받을 수 있는 직원이 없어요. (사장님과 본인은 받을 수 없어요)</p>
+                <p className="text-sm text-muted-foreground">쿠폰을 받을 수 있는 {josa(terms.member, '이')} 없어요. ({josa(terms.owner, '과')} 본인은 받을 수 없어요)</p>
               ) : (
                 <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                   {recipients.map((m) => (
@@ -129,7 +131,7 @@ export function IssuePanel({ storeId, tabs, onIssued }: { storeId: number; tabs:
                           aria-describedby={`recipient-${m.memberId}-role`}
                           disabled={!selected.has(m.memberId) && selected.size >= MAX_RECIPIENTS} className="accent-violet-600" />
                         <span id={`recipient-${m.memberId}-name`} className="font-medium">{m.name}</span>
-                        <span id={`recipient-${m.memberId}-role`} className="text-xs text-muted-foreground">{ROLE_LABEL[m.role]}</span>
+                        <span id={`recipient-${m.memberId}-role`} className="text-xs text-muted-foreground">{terms.role[m.role]}</span>
                       </label>
                     </li>
                   ))}

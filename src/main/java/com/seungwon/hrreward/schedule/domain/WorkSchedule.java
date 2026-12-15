@@ -90,7 +90,7 @@ public class WorkSchedule extends BaseTimeEntity {
 
     private void requireSameStore(StoreMember assignee) {
         if (!Objects.equals(assignee.getStore().getId(), store.getId())) {
-            throw new IllegalArgumentException("다른 매장 직원에게 일정을 줄 수 없습니다.");
+            throw new IllegalArgumentException("다른 곳 소속 직원에게 일정을 줄 수 없습니다.");
         }
     }
 

@@ -12,11 +12,13 @@ import { NumberFieldError, NumberInput } from '@/components/ui/number-input';
 import { useNumberField } from '@/lib/numberField';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useConfirm } from '@/lib/useConfirm';
+import { useOrgTerms } from '@/lib/useOrgTerms';
 
 const DEFAULT_VALID_DAYS = 30;
 
 // 쿠폰 종류 목록·만들기·수정·중지 (MANAGER 이상). 고치거나 중지해도 이미 지급된 쿠폰은 그대로다
 export function TemplatePanel({ storeId, tabs }: { storeId: number; tabs: React.ReactNode }) {
+  const terms = useOrgTerms();
   const handleError = useApiErrorHandler();
   const [confirm, confirmDialog] = useConfirm();
   const [templates, setTemplates] = useState<CouponTemplate[] | null>(null);
@@ -72,7 +74,7 @@ export function TemplatePanel({ storeId, tabs }: { storeId: number; tabs: React.
         )}
         {templates === null && !error && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
         {templates?.length === 0 && !editing && (
-          <p className="text-sm text-muted-foreground">아직 쿠폰 종류가 없어요. "음료 1잔 무료" 같은 매장 혜택을 만들어 보세요.</p>
+          <p className="text-sm text-muted-foreground">아직 쿠폰 종류가 없어요. "음료 1잔 무료" 같은 {terms.org} 혜택을 만들어 보세요.</p>
         )}
         {templates && templates.length > 0 && (
           <ul className="grid gap-3 sm:grid-cols-2">

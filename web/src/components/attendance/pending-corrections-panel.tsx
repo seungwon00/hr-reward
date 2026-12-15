@@ -8,10 +8,11 @@ import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import { dateTimeLabel } from '@/lib/closing';
 import {
-  isOwnRequest, PENDING_REASON_LABEL, rangeLabel, reasonLabel, requestChangeLabel,
+  isOwnRequest, pendingReasonLabel, rangeLabel, reasonLabel, requestChangeLabel,
 } from '@/lib/correction';
 import { dayLabel, shiftLabel } from '@/lib/schedule';
 import { usePrompt } from '@/lib/usePrompt';
+import { useOrgTerms } from '@/lib/useOrgTerms';
 
 /** 서버 CorrectionRejectRequest.note @Size(max = 200)와 같게 */
 const REJECT_NOTE_MAX_LENGTH = 200;
@@ -28,6 +29,7 @@ export function PendingCorrectionsPanel({ storeId, isOwner, myMemberId, tabs, on
   tabs: React.ReactNode;
   onChanged: () => void;
 }) {
+  const terms = useOrgTerms();
   const handleError = useCorrectionErrorHandler();
   const [prompt, promptDialog] = usePrompt();
   const [requests, setRequests] = useState<CorrectionRequest[] | null>(null);
@@ -56,7 +58,7 @@ export function PendingCorrectionsPanel({ storeId, isOwner, myMemberId, tabs, on
       const input = await prompt({
         title: `${request.memberName}님의 요청을 거절할까요?`,
         label: '거절 사유 (선택)',
-        placeholder: '직원에게 보여요',
+        placeholder: `${terms.member}에게 보여요`,
         maxLength: REJECT_NOTE_MAX_LENGTH,
         confirmLabel: '거절',
       });
@@ -100,7 +102,7 @@ export function PendingCorrectionsPanel({ storeId, isOwner, myMemberId, tabs, on
                       {r.scheduledStartAt && r.scheduledEndAt ? `일정 ${shiftLabel(r.scheduledStartAt, r.scheduledEndAt)}` : '일정 외 근무'}
                     </span>
                     <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300">
-                      {PENDING_REASON_LABEL[r.pendingReason]}
+                      {pendingReasonLabel(r.pendingReason, terms)}
                     </span>
                   </div>
                   <p className="tabular-nums text-sm">{requestChangeLabel(r)}</p>
@@ -114,7 +116,7 @@ export function PendingCorrectionsPanel({ storeId, isOwner, myMemberId, tabs, on
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
                     {own && !isOwner ? (
-                      <span className="text-xs text-muted-foreground">본인 요청은 사장님만 승인할 수 있어요.</span>
+                      <span className="text-xs text-muted-foreground">본인 요청은 {terms.owner}만 승인할 수 있어요.</span>
                     ) : (
                       <button type="button" disabled={busyId !== null} className={buttonStyles.primarySmall}
                         onClick={() => void decide(r, true)}>

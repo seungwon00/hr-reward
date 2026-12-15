@@ -33,6 +33,8 @@ import { canOpenSwap, canRevertSwap, SCHEDULE_CHANGED_CODE, swapChipLabel, swapS
 import { useConfirm } from '@/lib/useConfirm';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useMyStore } from '@/lib/useMyStore';
+import { josa } from '@/lib/orgTerms';
+import { useOrgTerms } from '@/lib/useOrgTerms';
 
 // 근무표 (MANAGER 이상): 주간 보기를 아래로 끌어 그 달 마지막 주까지 여러 주 펼친다
 export default function SchedulePage() {
@@ -50,7 +52,7 @@ export default function SchedulePage() {
   }
 
   return (
-    <AppShell title={store.name} description={<StoreNav store={store} current="schedules" />} wide>
+    <AppShell title={store.name} description={<StoreNav store={store} current="schedules" />} storeType={store.type} wide>
       <WeeklyBoard storeId={storeId} />
     </AppShell>
   );
@@ -122,6 +124,7 @@ interface Drag {
 const SNAP_MS = 200;
 
 function WeeklyBoard({ storeId }: { storeId: number }) {
+  const terms = useOrgTerms();
   const handleError = useApiErrorHandler();
   const [confirm, confirmDialog] = useConfirm();
   const today = seoulToday();
@@ -173,7 +176,7 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
     setCopying(true);
     try {
       const result = await copyPreviousWeek(storeId, weekStart);
-      setNotice(`${result.createdCount}건 복사했어요.${result.skippedCount > 0 ? ` (겹치거나 퇴사한 직원의 일정 ${result.skippedCount}건 제외)` : ''}`);
+      setNotice(`${result.createdCount}건 복사했어요.${result.skippedCount > 0 ? ` (겹치거나 퇴사한 ${terms.member}의 일정 ${result.skippedCount}건 제외)` : ''}`);
       await reload();
     } catch (e) {
       setError(handleError(e));
@@ -308,7 +311,7 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
         {notice && <p role="status" className="rounded-2xl bg-violet-500/10 px-4 py-3 text-sm text-violet-600">{notice}</p>}
         <FormError message={error?.message} details={error?.details} />
         {board === null && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
-        {board?.rows.length === 0 && <p className="text-sm text-muted-foreground">근무 중인 직원이 없어요.</p>}
+        {board?.rows.length === 0 && <p className="text-sm text-muted-foreground">근무 중인 {josa(terms.member, '이')} 없어요.</p>}
         {board && board.rows.length > 0 && (
           <>
             {/* 가로 스크롤은 모든 주가 함께. 높이 자르기는 overflow-y-clip이라 스크롤 컨테이너가 생기지 않아 sticky 열이 그대로 동작한다 */}
@@ -389,6 +392,7 @@ export function WeekTable({ dates, board, today, isLocked, editorFor }: {
   isLocked: (date: string) => boolean;
   editorFor: (target: Editing, trigger: React.ReactElement) => React.ReactElement;
 }) {
+  const terms = useOrgTerms();
   const weekStart = dates[0];
   return (
     // 모바일은 기존처럼 넓게 두고 가로 스크롤, 데스크톱은 1440px 화면(패널 약 1050px)에 스크롤 없이 들어가는 폭.
@@ -396,7 +400,7 @@ export function WeekTable({ dates, board, today, isLocked, editorFor }: {
     <table className="w-full min-w-[64rem] table-fixed border-collapse text-sm sm:min-w-[50rem]">
       <thead>
         <tr>
-          <th className={`w-24 p-2 text-left font-medium text-muted-foreground ${STICKY_LEFT}`}>직원</th>
+          <th className={`w-24 p-2 text-left font-medium text-muted-foreground ${STICKY_LEFT}`}>{terms.member}</th>
           {dates.map((date) => (
             <th key={date} className={`p-2 text-left font-medium ${date === today ? 'text-violet-600' : 'text-muted-foreground'}`}>
               <span className="flex items-center gap-1">
@@ -555,6 +559,7 @@ function ScheduleEditor({ storeId, editing, rows, dates, defaultDate, onClose, o
   /** 일정이 방금 바뀌었을 때(W013). 안내 문구를 넘긴다 */
   onStale: (message: string) => Promise<void>;
 }) {
+  const terms = useOrgTerms();
   const handleError = useApiErrorHandler();
   const [confirm, confirmDialog] = useConfirm();
   const initial = editing.mode === 'edit'
@@ -632,7 +637,7 @@ function ScheduleEditor({ storeId, editing, rows, dates, defaultDate, onClose, o
       </h3>
       {editing.mode === 'new' && (
         <div className="grid grid-cols-2 gap-3">
-          <SelectField id="shift-member" label="직원" value={String(memberId)} onChange={(v) => setMemberId(Number(v))}
+          <SelectField id="shift-member" label={terms.member} value={String(memberId)} onChange={(v) => setMemberId(Number(v))}
             options={rows.map((r) => ({ value: String(r.memberId), label: r.name }))} />
           <SelectField id="shift-date" label="날짜" value={date} onChange={setDate}
             options={dates.map((d) => ({ value: d, label: dayLabel(d) }))} />

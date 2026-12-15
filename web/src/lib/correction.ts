@@ -2,9 +2,9 @@ import { ApiError } from '@/api/client';
 import type {
   CorrectionAction, CorrectionPendingReason, CorrectionReason, CorrectionRequest, CorrectionResult, WorkItem,
 } from '@/api/attendance';
-import type { StoreRole } from '@/api/store';
 import { clockTime } from '@/lib/attendance';
 import { dayLabel } from '@/lib/schedule';
+import { josa, type OrgTerms, termsFor } from '@/lib/orgTerms';
 
 // 출퇴근 기록 수정 화면 계산. 시각은 서버와 같은 Asia/Seoul 로컬 시각 문자열("YYYY-MM-DDTHH:mm:ss")로 다룬다
 
@@ -22,8 +22,6 @@ export const reasonLabel = (code: CorrectionReason | null, text: string | null) 
   return label ?? text ?? '사유 없음';
 };
 
-export const ROLE_LABEL: Record<StoreRole, string> = { OWNER: '사장님', MANAGER: '매니저', EMPLOYEE: '직원' };
-
 export const ACTION_LABEL: Record<CorrectionAction, string> = {
   EDITED: '수정',
   ADDED: '기록 추가',
@@ -35,10 +33,8 @@ export const ACTION_LABEL: Record<CorrectionAction, string> = {
   VOIDED: '무효 처리',
 };
 
-export const PENDING_REASON_LABEL: Record<CorrectionPendingReason, string> = {
-  APPROVAL_MODE: '승인 후 반영 매장',
-  MANAGER_REVIEWED: '사장님이 확인한 기록',
-};
+export const pendingReasonLabel = (reason: CorrectionPendingReason, terms: OrgTerms = termsFor('STORE')) =>
+  reason === 'APPROVAL_MODE' ? `승인 후 반영 ${terms.org}` : `${terms.owner}이 확인한 기록`;
 
 /** "YYYY-MM-DDTHH:mm:ss" → datetime-local 입력값 "YYYY-MM-DDTHH:mm" */
 export const toInputValue = (dateTime: string | null) => (dateTime ? dateTime.slice(0, 16) : '');
@@ -79,16 +75,16 @@ export function addDefaults(date: string, item?: WorkItem): { clockIn: string; c
 }
 
 /** 저장 결과 안내 */
-export function resultMessage(result: CorrectionResult): string {
+export function resultMessage(result: CorrectionResult, terms: OrgTerms = termsFor('STORE')): string {
   if (result.result === 'APPLIED') return '반영했어요.';
   return result.pendingReason === 'MANAGER_REVIEWED'
-    ? '사장님이 확인한 기록이라 승인이 필요해요. 승인되면 반영돼요.'
-    : '승인 요청을 보냈어요. 사장님이나 매니저가 승인하면 반영돼요.';
+    ? `${terms.owner}이 확인한 기록이라 승인이 필요해요. 승인되면 반영돼요.`
+    : `승인 요청을 보냈어요. ${terms.owner}이나 ${josa(terms.manager, '이')} 승인하면 반영돼요.`;
 }
 
 /** 기록을 수정하기 전에 미리 알려 줄 안내 (직원·매니저 본인 기록) */
-export const reviewedNotice = (item: WorkItem, own: boolean) =>
-  own && item.managerReviewed ? '사장님이 확인한 기록이라 고치면 승인이 필요해요.' : null;
+export const reviewedNotice = (item: WorkItem, own: boolean, terms: OrgTerms = termsFor('STORE')) =>
+  own && item.managerReviewed ? `${terms.owner}이 확인한 기록이라 고치면 승인이 필요해요.` : null;
 
 /** "09:00 ~ 18:00", 퇴근이 없으면 "09:00 ~ (퇴근 없음)". 날짜가 바뀌면 퇴근에 날짜를 붙인다 */
 export function rangeLabel(clockIn: string | null, clockOut: string | null): string {
@@ -111,9 +107,9 @@ export const isOwnRequest = (r: CorrectionRequest, myMemberId: number | null) =>
  * 수정 화면의 API 에러 문구. 403은 공통 처리(매장 선택 화면으로 이동)로 보내지 않고 그 자리에서 알려 준다
  * (매니저가 사장님 기록을 고치려 했거나 본인 요청을 승인하려 한 경우라 권한이 사라진 게 아니다)
  */
-export function inlineForbiddenMessage(error: unknown): string | null {
+export function inlineForbiddenMessage(error: unknown, terms: OrgTerms = termsFor('STORE')): string | null {
   if (!(error instanceof ApiError) || error.status !== 403) return null;
-  if (error.code === 'T013') return '본인 요청은 사장님만 승인할 수 있어요.';
-  if (error.code === 'C005') return '권한이 없어요. 매니저는 사장님 기록을 고칠 수 없어요.';
+  if (error.code === 'T013') return `본인 요청은 ${terms.owner}만 승인할 수 있어요.`;
+  if (error.code === 'C005') return `권한이 없어요. ${josa(terms.manager, '은')} ${terms.owner} 기록을 고칠 수 없어요.`;
   return null;
 }

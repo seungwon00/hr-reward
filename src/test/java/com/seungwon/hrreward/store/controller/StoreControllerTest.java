@@ -20,11 +20,31 @@ class StoreControllerTest extends StoreApiTestSupport {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.storeId").isNumber())
                 .andExpect(jsonPath("$.name").value("카페 A"))
+                .andExpect(jsonPath("$.type").value("STORE"))
                 .andExpect(jsonPath("$.role").value("OWNER"));
 
         getAs(ownerId, "/api/v1/me/stores")
+                .andExpect(jsonPath("$[0].type").value("STORE"))
                 .andExpect(jsonPath("$[0].role").value("OWNER"))
                 .andExpect(jsonPath("$[0].status").value("ACTIVE"));
+    }
+
+    @Test
+    void academyTypeIsChosenAtCreation() throws Exception {
+        Long ownerId = createUser();
+
+        postAs(ownerId, "/api/v1/stores", "{\"name\":\"수학학원\",\"type\":\"ACADEMY\"}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.type").value("ACADEMY"));
+
+        getAs(ownerId, "/api/v1/me/stores")
+                .andExpect(jsonPath("$[0].type").value("ACADEMY"));
+    }
+
+    @Test
+    void unknownTypeIsRejected() throws Exception {
+        postAs(createUser(), "/api/v1/stores", "{\"name\":\"매장\",\"type\":\"SCHOOL\"}")
+                .andExpect(status().isBadRequest());
     }
 
     @Test

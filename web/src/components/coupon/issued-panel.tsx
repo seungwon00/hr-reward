@@ -15,6 +15,8 @@ import { dayLabel } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useConfirm } from '@/lib/useConfirm';
 import { usePrompt } from '@/lib/usePrompt';
+import { josa } from '@/lib/orgTerms';
+import { useOrgTerms } from '@/lib/useOrgTerms';
 
 /** 서버 CouponCancelRequest.reason @Size(max = 100)와 같게 */
 const CANCEL_REASON_MAX_LENGTH = 100;
@@ -39,6 +41,7 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
   tabs: React.ReactNode;
   refreshKey: number;
 }) {
+  const terms = useOrgTerms();
   const handleError = useApiErrorHandler();
   const [confirm, confirmDialog] = useConfirm();
   const [prompt, promptDialog] = usePrompt();
@@ -132,7 +135,7 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
         <form className="flex flex-wrap items-end gap-2 rounded-2xl bg-violet-500/5 p-4"
           onSubmit={(e) => { e.preventDefault(); void redeem(); }}>
           <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-            직원이 보여 준 쿠폰 코드
+            {josa(terms.member, '이')} 보여 준 쿠폰 코드
             <input required value={code} onChange={(e) => setCode(e.target.value)} maxLength={20}
               placeholder="ABCDE-23456" autoComplete="off"
               className={`${INPUT} w-48 font-mono uppercase tracking-wider text-foreground`} />
@@ -154,9 +157,9 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
               </button>
             ))}
           </div>
-          <select aria-label="직원" value={memberId} onChange={(e) => filter(() => setMemberId(e.target.value === '' ? '' : Number(e.target.value)))}
+          <select aria-label={terms.member} value={memberId} onChange={(e) => filter(() => setMemberId(e.target.value === '' ? '' : Number(e.target.value)))}
             className={`${INPUT} py-2`}>
-            <option value="">모든 직원</option>
+            <option value="">모든 {terms.member}</option>
             {members.map((m) => <option key={m.memberId} value={m.memberId}>{m.name}{m.status === 'LEFT' ? ' (퇴사)' : ''}</option>)}
           </select>
         </div>

@@ -10,6 +10,8 @@ import { FormError } from '@/components/ui/auth-shared';
 import { canChangeRole, canResign } from '@/lib/storeRole';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useConfirm, type ConfirmOptions } from '@/lib/useConfirm';
+import { josa } from '@/lib/orgTerms';
+import { useOrgTerms } from '@/lib/useOrgTerms';
 
 const TABS: { status: MemberStatus; label: string }[] = [
   { status: 'PENDING', label: '승인 대기' },
@@ -26,6 +28,7 @@ const loadLists = async (storeId: number): Promise<MemberLists> => {
 };
 
 export function MemberPanel({ storeId, myRole }: { storeId: number; myRole: StoreRole }) {
+  const terms = useOrgTerms();
   const handleError = useApiErrorHandler();
   const [confirm, confirmDialog] = useConfirm();
   const [tab, setTab] = useState<MemberStatus>('PENDING');
@@ -85,7 +88,7 @@ export function MemberPanel({ storeId, myRole }: { storeId: number; myRole: Stor
   );
 
   return (
-    <Panel title="직원" action={tabs}>
+    <Panel title={terms.member} action={tabs}>
     {confirmDialog}
       <div className="flex flex-col gap-4">
         <FormError message={error?.message} details={error?.details} />
@@ -93,7 +96,7 @@ export function MemberPanel({ storeId, myRole }: { storeId: number; myRole: Stor
         {members === null && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
         {members?.length === 0 && (
           <p className="text-sm text-muted-foreground">
-            {tab === 'PENDING' ? '승인을 기다리는 신청이 없어요.' : '근무 중인 직원이 없어요.'}
+            {tab === 'PENDING' ? '승인을 기다리는 신청이 없어요.' : `근무 중인 ${josa(terms.member, '이')} 없어요.`}
           </p>
         )}
 

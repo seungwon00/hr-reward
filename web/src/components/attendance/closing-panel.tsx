@@ -17,11 +17,13 @@ import { clockTime } from '@/lib/attendance';
 import { addMonths, monthLabel, monthOf } from '@/lib/calendar';
 import { dateTimeLabel, totalMissingClockOuts } from '@/lib/closing';
 import { closingWarningMessage } from '@/lib/payroll';
-import { rangeLabel, reasonLabel, ROLE_LABEL } from '@/lib/correction';
+import { rangeLabel, reasonLabel } from '@/lib/correction';
 import { dayLabel, hoursLabel, seoulToday, shiftLabel } from '@/lib/schedule';
 import { swapShiftLabel, swapStatusLabel } from '@/lib/swap';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useConfirm } from '@/lib/useConfirm';
+import { josa } from '@/lib/orgTerms';
+import { useOrgTerms } from '@/lib/useOrgTerms';
 
 /**
  * 근태 마감: 월 선택 → 직원별 요약 미리보기 → 확인 후 마감.
@@ -36,6 +38,7 @@ export function ClosingPanel({ storeId, isOwner, tabs, canRevert, onShowPending 
   canRevert: (memberId: number) => boolean;
   onShowPending: () => void;
 }) {
+  const terms = useOrgTerms();
   const handleError = useApiErrorHandler();
   const handleCorrectionError = useCorrectionErrorHandler();
   const [notice, setNotice] = useState<string | null>(null);
@@ -105,7 +108,7 @@ export function ClosingPanel({ storeId, isOwner, tabs, canRevert, onShowPending 
     if (!(await confirm({
       title: `${monthLabel(month)} 근태를 마감할까요?`,
       description: '마감하면 이 달의 일정을 등록·수정·삭제할 수 없고, 지금 요약이 보상 판정 기준으로 저장돼요. '
-        + '시급을 정한 직원은 이 달 급여가 확정되고 임금명세서가 만들어져요.',
+        + `시급을 정한 ${josa(terms.member, '은')} 이 달 급여가 확정되고 임금명세서가 만들어져요.`,
       confirmLabel: '마감하기',
       danger: true,
     }))) return;
@@ -115,7 +118,7 @@ export function ClosingPanel({ storeId, isOwner, tabs, canRevert, onShowPending 
   const cancel = async () => {
     if (!(await confirm({
       title: `${monthLabel(month)} 마감을 취소할까요?`,
-      description: '취소 이력은 남아요. 이 달 임금명세서도 취소돼 직원에게 보이지 않아요.',
+      description: `취소 이력은 남아요. 이 달 임금명세서도 취소돼 ${terms.member}에게 보이지 않아요.`,
       confirmLabel: '마감 취소',
       danger: true,
     }))) return;
@@ -214,6 +217,7 @@ export function ClosingPanel({ storeId, isOwner, tabs, canRevert, onShowPending 
  * 나머지(퇴근 누락 추정·시급 없음·최저임금 미달)는 막지 않고 알려만 준다
  */
 export function PayrollWarnings({ storeId, warnings }: { storeId: number; warnings: ClosingPayrollWarning[] }) {
+  const terms = useOrgTerms();
   const blocking = warnings.filter((w) => w.blocking);
   const others = warnings.filter((w) => !w.blocking);
   return (
@@ -223,7 +227,7 @@ export function PayrollWarnings({ storeId, warnings }: { storeId: number; warnin
           <span className="flex items-center gap-1.5 font-medium">
             <AlertTriangle className="h-4 w-4" /> {closingWarningMessage(blocking[0])}
           </span>
-          <Link to={`/stores/${storeId}/manage#pay-settings`} className="font-medium underline">매장 급여 설정으로 가기</Link>
+          <Link to={`/stores/${storeId}/manage#pay-settings`} className="font-medium underline">{terms.org} 급여 설정으로 가기</Link>
         </div>
       )}
       {others.length > 0 && (
@@ -294,6 +298,7 @@ const COLUMNS: { label: string; value: (s: ClosingMonth['summaries'][number]) =>
 ];
 
 function SummaryTable({ data }: { data: ClosingMonth }) {
+  const terms = useOrgTerms();
   if (data.summaries.length === 0) {
     return <p className="text-sm text-muted-foreground">이 달에 근무 일정이나 출근 기록이 없어요.</p>;
   }
@@ -302,7 +307,7 @@ function SummaryTable({ data }: { data: ClosingMonth }) {
       <table className="w-full min-w-[48rem] border-collapse text-sm">
         <thead>
           <tr className="text-left text-muted-foreground">
-            <th className="p-2 font-medium">직원</th>
+            <th className="p-2 font-medium">{terms.member}</th>
             {COLUMNS.map((c) => <th key={c.label} className="p-2 text-right font-medium">{c.label}</th>)}
           </tr>
         </thead>
@@ -335,6 +340,7 @@ function Corrections({ records, busy, canRevert, onRevert }: {
   canRevert: (memberId: number) => boolean;
   onRevert: (record: CorrectedRecord) => void;
 }) {
+  const terms = useOrgTerms();
   return (
     <section className="flex flex-col gap-2">
       <h3 data-testid="corrections-title" className="text-sm font-semibold">수정한 기록 {records.length}건</h3>
@@ -343,7 +349,7 @@ function Corrections({ records, busy, canRevert, onRevert }: {
           <thead>
             <tr className="text-left text-muted-foreground">
               <th className="p-2 font-medium">날짜</th>
-              <th className="p-2 font-medium">직원</th>
+              <th className="p-2 font-medium">{terms.member}</th>
               <th className="p-2 font-medium">처음 찍은 시각</th>
               <th className="p-2 font-medium">수정된 시각</th>
               <th className="p-2 font-medium">사유</th>
@@ -362,7 +368,7 @@ function Corrections({ records, busy, canRevert, onRevert }: {
                 <td className="whitespace-nowrap p-2 tabular-nums font-medium">{rangeLabel(r.clockInAt, r.clockOutAt)}</td>
                 <td className="p-2 text-muted-foreground">{reasonLabel(r.reasonCode, r.reasonText)}</td>
                 <td className="whitespace-nowrap p-2 text-muted-foreground">
-                  {r.correctedByName ? `${r.correctedByName} (${ROLE_LABEL[r.correctedByRole!]})` : '-'}
+                  {r.correctedByName ? `${r.correctedByName} (${terms.role[r.correctedByRole!]})` : '-'}
                 </td>
                 <td className="whitespace-nowrap p-2 text-right">
                   {canRevert(r.memberId) && (

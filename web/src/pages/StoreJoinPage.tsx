@@ -29,7 +29,7 @@ export default function StoreJoinPage() {
   };
 
   return (
-    <FormLayout title="초대 코드로 가입하기" description="사장님께 받은 8자리 초대 코드를 입력하세요">
+    <FormLayout title="초대 코드로 가입하기" description="초대해 준 분께 받은 8자리 초대 코드를 입력하세요">
       <form className="space-y-4" onSubmit={handleSubmit}>
         <Field className="animate-element animate-delay-300" id="code" name="code" label="초대 코드"
           placeholder="예: K7M2Q9XA" autoComplete="off" maxLength={16} required
@@ -42,7 +42,7 @@ export default function StoreJoinPage() {
         </button>
       </form>
       <p className="animate-element animate-delay-500 text-center text-sm text-muted-foreground">
-        <Link to="/stores" className="text-violet-500 hover:underline">매장 선택으로 돌아가기</Link>
+        <Link to="/stores" className="text-violet-500 hover:underline">내 일터로 돌아가기</Link>
       </p>
     </FormLayout>
   );

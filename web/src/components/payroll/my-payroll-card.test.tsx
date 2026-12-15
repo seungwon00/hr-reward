@@ -40,7 +40,7 @@ describe('이번 달 예상 급여 카드 (jsdom)', () => {
     expect(api.getMyPayroll).toHaveBeenCalledWith(1, '2026-12');
     expect(textOf(document.body)).toContain('2026년 12월 예상 급여');
     expect(textOf(card.querySelector('[data-testid="my-payroll-amount"]')!)).toContain('82,560원');
-    expect(textOf(card)).toContain('근태 기록 기준 예상 금액이에요. 실제 지급액은 사장님이 확정한 명세서를 확인하세요.');
+    expect(textOf(card)).toContain('근태 기록 기준 예상 금액이에요. 실제 지급액은 마감 후 확정된 명세서를 확인하세요.');
     expect(textOf(card.querySelector('[data-testid="my-payroll-estimated"]')!)).toContain('추정 4시간');
     expect(textOf(card.querySelector('[data-testid="my-payroll-excluded"]')!)).toContain('쉬는 공휴일의 유급휴일 임금');
     expect(textOf(card)).toContain('휴게는 가산 없는 시간에 쉰 것으로 계산해요.');
@@ -55,7 +55,7 @@ describe('이번 달 예상 급여 카드 (jsdom)', () => {
 
     const card = await waitFor(() => document.querySelector('[data-testid="my-payroll"]'));
     expect(textOf(card.querySelector('[data-testid="my-payroll-amount"]')!)).toContain('79,850원');
-    expect(textOf(card)).toContain('근로계약을 맺은 직원은 보통 근로소득(4대보험)이 맞아요.');
+    expect(textOf(card)).toContain('근로계약을 맺고 일하면 보통 근로소득(4대보험)이 맞아요.');
   });
 
   it('매장이 공개를 끄면(Y004) 카드를 그리지 않고 다른 화면으로 보내지도 않는다', async () => {
