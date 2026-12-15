@@ -4,6 +4,7 @@ import type { StoreRole, StoreType } from '@/api/store';
 // (약관 동의는 termsAgreement.ts — 이름이 비슷하지만 다른 것)
 
 export interface OrgTerms {
+  type: StoreType;
   /** 매장 / 학원 */
   org: string;
   /** 사장님 / 원장님 */
@@ -16,6 +17,7 @@ export interface OrgTerms {
 }
 
 const STORE_TERMS: OrgTerms = {
+  type: 'STORE',
   org: '매장',
   owner: '사장님',
   manager: '매니저',
@@ -24,6 +26,7 @@ const STORE_TERMS: OrgTerms = {
 };
 
 const ACADEMY_TERMS: OrgTerms = {
+  type: 'ACADEMY',
   org: '학원',
   owner: '원장님',
   manager: '실장님',

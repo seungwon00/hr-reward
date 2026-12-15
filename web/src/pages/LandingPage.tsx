@@ -8,7 +8,8 @@ import { isLoggedIn } from '@/api/auth';
 import type { StoreType } from '@/api/store';
 import { LandingHeader, StartButton } from '@/components/landing/landing-header';
 import {
-  AttendancePreview, ClockInPreview, ClosingPreview, CouponPreview, RewardPreview, RewardProgressPreview, SchedulePreview,
+  AttendancePreview, ClockInPreview, ClosingPreview, CouponPreview, PayrollPreview, RewardPreview, RewardProgressPreview,
+  SchedulePreview,
 } from '@/components/landing/previews';
 import { Reveal } from '@/components/landing/reveal';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -161,7 +162,7 @@ const CONTENT: Record<StoreType, LandingContent> = {
         title: '강사 급여',
         body: '근태 기록으로 강사별 예상 급여를 계산하고, 월 마감하면 임금명세서가 만들어져요.',
         points: ['강사별 시급·공제 방식(4대보험 / 3.3%) 설정', '주휴·야간·연장 가산 자동 계산', '임금명세서 PDF 저장'],
-        preview: <ClosingPreview />,
+        preview: <PayrollPreview />,
       },
     ],
     upcoming: [
@@ -226,7 +227,7 @@ const proFeatures = (t: OrgTerms): PlanFeature[] => [
   { label: '근태 기록 **기간 제한 없이** 보기' },
   { label: `**${t.manager} 권한** 지정` },
   { label: `**${t.org} 여러 개** 관리` },
-  { label: '출퇴근 수정 요청·승인', soon: true },
+  { label: '출퇴근 수정 요청·승인' },
   { label: `${t.org} 출근 인증`, soon: true },
   { label: '근태 엑셀 내보내기', soon: true },
 ];
