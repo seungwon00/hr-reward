@@ -60,16 +60,16 @@ export function StudentRegisterForm({ storeId, classes, onRegistered }: {
     <Panel title="학생 등록">
       <form className="flex flex-col gap-4" onSubmit={submit}>
         <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-          <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-            학생 이름
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={50} required className={`${INPUT} text-foreground`} />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-            학년
-            <select value={grade} onChange={(e) => setGrade(e.target.value as Grade)} className={`${INPUT} text-foreground`}>
+          <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+            <label htmlFor="register-name">학생 이름</label>
+            <input id="register-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={50} required className={`${INPUT} text-foreground`} />
+          </div>
+          <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+            <label htmlFor="register-grade">학년</label>
+            <select id="register-grade" value={grade} onChange={(e) => setGrade(e.target.value as Grade)} className={`${INPUT} text-foreground`}>
               {GRADES.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
             </select>
-          </label>
+          </div>
         </div>
         {classes.length > 0 && (
           <fieldset className="flex flex-col gap-2">
@@ -92,16 +92,16 @@ export function StudentRegisterForm({ storeId, classes, onRegistered }: {
             · <Link to={`/stores/${storeId}/consent-form`} target="_blank" className="text-violet-600 hover:underline">동의서 인쇄</Link>
           </span></p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-              동의한 보호자 이름
-              <input value={guardianName} onChange={(e) => setGuardianName(e.target.value)} maxLength={50} required
+            <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+              <label htmlFor="register-guardian-name">동의한 보호자 이름</label>
+              <input id="register-guardian-name" value={guardianName} onChange={(e) => setGuardianName(e.target.value)} maxLength={50} required
                 className={`${INPUT} bg-background text-foreground`} />
-            </label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-              동의서 보관 위치 (선택)
-              <input value={evidenceNote} onChange={(e) => setEvidenceNote(e.target.value)} maxLength={200}
+            </div>
+            <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+              <label htmlFor="register-evidence-note">동의서 보관 위치 (선택)</label>
+              <input id="register-evidence-note" value={evidenceNote} onChange={(e) => setEvidenceNote(e.target.value)} maxLength={200}
                 placeholder="예: 3월 수강신청서 철" className={`${INPUT} bg-background text-foreground`} />
-            </label>
+            </div>
           </div>
           <label htmlFor="consent-received" className="flex cursor-pointer items-start gap-2 text-sm">
             <input id="consent-received" type="checkbox" checked={received} onChange={(e) => setReceived(e.target.checked)}

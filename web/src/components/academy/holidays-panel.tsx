@@ -52,23 +52,23 @@ export function HolidaysPanel({ storeId, classes, today }: { storeId: number; cl
       <div className="flex flex-col gap-4">
         <p className="text-sm text-muted-foreground">휴원·휴강한 날은 학생 출석에서 결석으로 보지 않아요.</p>
         <form className="flex flex-wrap items-end gap-3" onSubmit={add}>
-          <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-            날짜
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required className={`${INPUT} text-foreground`} />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-            대상
-            <select value={classId} onChange={(e) => setClassId(e.target.value === '' ? '' : Number(e.target.value))}
+          <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+            <label htmlFor="holiday-date">날짜</label>
+            <input id="holiday-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required className={`${INPUT} text-foreground`} />
+          </div>
+          <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+            <label htmlFor="holiday-class">대상</label>
+            <select id="holiday-class" value={classId} onChange={(e) => setClassId(e.target.value === '' ? '' : Number(e.target.value))}
               className={`${INPUT} text-foreground`}>
               <option value="">학원 전체 (휴원)</option>
               {classes.map((c) => <option key={c.classId} value={c.classId}>{c.name} (휴강)</option>)}
             </select>
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-            사유 (선택)
-            <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={50} placeholder="예: 추석 연휴"
+          </div>
+          <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+            <label htmlFor="holiday-reason">사유 (선택)</label>
+            <input id="holiday-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={50} placeholder="예: 추석 연휴"
               className={`${INPUT} text-foreground`} />
-          </label>
+          </div>
           <button type="submit" disabled={busy} className={buttonStyles.primarySmall}>추가</button>
         </form>
         <FormError message={error?.message} details={error?.details} />

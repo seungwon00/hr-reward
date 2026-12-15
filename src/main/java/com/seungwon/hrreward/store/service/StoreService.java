@@ -87,7 +87,8 @@ public class StoreService {
                     Map<StoreMemberStatus, Long> byStatus = counts.getOrDefault(m.getStore().getId(), Map.of());
                     return MyStoreResponse.of(m,
                             byStatus.getOrDefault(StoreMemberStatus.PENDING, 0L).intValue(),
-                            byStatus.getOrDefault(StoreMemberStatus.ACTIVE, 0L).intValue(),
+                            // 본인(관리자, ACTIVE)은 빼고 센다
+                            (int) Math.max(0, byStatus.getOrDefault(StoreMemberStatus.ACTIVE, 0L) - 1),
                             couponCount);
                 })
                 .toList();

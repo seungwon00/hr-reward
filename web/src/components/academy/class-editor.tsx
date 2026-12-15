@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   activateClass, deactivateClass, enrollStudent, replaceSchedules, unenrollStudent, updateClass, type AcademyClass,
   type ClassSlotInput, type Student,
@@ -22,6 +22,7 @@ export function ClassEditor({ storeId, academyClass, teachers, students, today, 
   today: string;
   onChanged: (updated: AcademyClass) => void;
 }) {
+  const fieldId = useId();
   const c = academyClass;
   const handleError = useApiErrorHandler();
   const [confirm, confirmDialog] = useConfirm();
@@ -81,18 +82,18 @@ export function ClassEditor({ storeId, academyClass, teachers, students, today, 
       {open && (
         <div className="flex flex-col gap-5 border-t border-border pt-4">
           <div className="flex flex-wrap items-end gap-3">
-            <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-              반 이름
-              <input value={name} onChange={(e) => setName(e.target.value)} maxLength={50} className={`${INPUT} text-foreground`} />
-            </label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-              담당 강사
-              <select value={teacherId} onChange={(e) => setTeacherId(e.target.value === '' ? '' : Number(e.target.value))}
+            <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+              <label htmlFor={`${fieldId}-name`}>반 이름</label>
+              <input id={`${fieldId}-name`} value={name} onChange={(e) => setName(e.target.value)} maxLength={50} className={`${INPUT} text-foreground`} />
+            </div>
+            <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+              <label htmlFor={`${fieldId}-teacher`}>담당 강사</label>
+              <select id={`${fieldId}-teacher`} value={teacherId} onChange={(e) => setTeacherId(e.target.value === '' ? '' : Number(e.target.value))}
                 className={`${INPUT} text-foreground`}>
                 <option value="">담당 없음</option>
                 {teachers.map((t) => <option key={t.memberId} value={t.memberId}>{t.name}</option>)}
               </select>
-            </label>
+            </div>
             <button type="button" disabled={busy || name.trim() === ''} className={buttonStyles.secondary}
               onClick={() => void run(() => updateClass(storeId, c.classId, {
                 name: name.trim(), teacherMemberId: teacherId === '' ? null : teacherId,
@@ -107,14 +108,16 @@ export function ClassEditor({ storeId, academyClass, teachers, students, today, 
               <p className="text-xs text-muted-foreground">적용 시작일 전날까지는 지금 시간표 그대로예요. 지난 날짜 기록은 바뀌지 않아요.</p>
               {slots.map((s, i) => (
                 <div key={i} className="flex flex-wrap items-center gap-2" data-testid="slot-row">
-                  <select aria-label="요일" value={s.dayOfWeek} onChange={(e) => setSlot(i, { dayOfWeek: Number(e.target.value) })}
+                  <label htmlFor={`${fieldId}-slot-${i}-day`} className="text-xs text-muted-foreground">요일</label>
+                  <select id={`${fieldId}-slot-${i}-day`} value={s.dayOfWeek} onChange={(e) => setSlot(i, { dayOfWeek: Number(e.target.value) })}
                     className={`${INPUT} text-foreground`}>
                     {WEEKDAYS.map((d, j) => <option key={d} value={j + 1}>{d}요일</option>)}
                   </select>
-                  <input aria-label="시작" type="time" value={s.startTime} onChange={(e) => setSlot(i, { startTime: e.target.value })}
+                  <label htmlFor={`${fieldId}-slot-${i}-start`} className="text-xs text-muted-foreground">시작</label>
+                  <input id={`${fieldId}-slot-${i}-start`} type="time" value={s.startTime} onChange={(e) => setSlot(i, { startTime: e.target.value })}
                     className={`${INPUT} text-foreground`} />
-                  <span>–</span>
-                  <input aria-label="종료" type="time" value={s.endTime} onChange={(e) => setSlot(i, { endTime: e.target.value })}
+                  <label htmlFor={`${fieldId}-slot-${i}-end`} className="text-xs text-muted-foreground">종료</label>
+                  <input id={`${fieldId}-slot-${i}-end`} type="time" value={s.endTime} onChange={(e) => setSlot(i, { endTime: e.target.value })}
                     className={`${INPUT} text-foreground`} />
                   <button type="button" className={buttonStyles.secondary} onClick={() => setSlots((all) => all.filter((_, j) => j !== i))}>
                     빼기
@@ -126,11 +129,11 @@ export function ClassEditor({ storeId, academyClass, teachers, students, today, 
                   onClick={() => setSlots((all) => [...all, { dayOfWeek: 1, startTime: '15:00', endTime: '16:00' }])}>
                   + 수업 추가
                 </button>
-                <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-                  적용 시작일
-                  <input type="date" min={today} value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)}
+                <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+                  <label htmlFor={`${fieldId}-effective-from`}>적용 시작일</label>
+                  <input id={`${fieldId}-effective-from`} type="date" min={today} value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)}
                     className={`${INPUT} text-foreground`} />
-                </label>
+                </div>
                 <button type="button" disabled={busy || slotProblem !== null} className={buttonStyles.primarySmall}
                   onClick={() => void run(() => replaceSchedules(storeId, c.classId, effectiveFrom, slots))}>
                   시간표 저장
@@ -156,8 +159,9 @@ export function ClassEditor({ storeId, academyClass, teachers, students, today, 
               ))}
             </ul>
             {c.active && candidates.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                <select aria-label="넣을 학생" value={addStudentId}
+              <div className="flex flex-wrap items-center gap-2">
+                <label htmlFor={`${fieldId}-add-student`} className="text-xs text-muted-foreground">넣을 학생</label>
+                <select id={`${fieldId}-add-student`} value={addStudentId}
                   onChange={(e) => setAddStudentId(e.target.value === '' ? '' : Number(e.target.value))}
                   className={`${INPUT} text-foreground`}>
                   <option value="">학생 고르기</option>

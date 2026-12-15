@@ -146,14 +146,14 @@ function TemplateForm({ storeId, template, onClose, onSaved }: {
         <input maxLength={200} value={description} onChange={(e) => setDescription(e.target.value)}
           placeholder="예: 식사 1회 제공 · 메뉴 자유" className={`${INPUT} text-foreground`} />
       </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-        유효 기간 (발급일 포함 일수)
+      <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+        <label htmlFor="template-valid-days">유효 기간 (발급일 포함 일수)</label>
         <span className="flex items-center gap-2">
           <NumberInput id="template-valid-days" field={validDays} className={`${INPUT} w-28 tabular-nums text-foreground`} />
           <span className="text-foreground">일</span>
         </span>
         <NumberFieldError id="template-valid-days" field={validDays} />
-      </label>
+      </div>
       {template && <p className="text-xs text-muted-foreground">수정 내용은 앞으로 지급하는 쿠폰에만 적용돼요.</p>}
       <FormError message={error?.message} details={error?.details} />
       <div className="flex gap-2">

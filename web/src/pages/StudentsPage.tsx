@@ -97,13 +97,13 @@ function Students({ store }: { store: MyStore }) {
           }>
             <div className="flex flex-col gap-4">
               <div className="flex flex-wrap gap-2">
-                <label className="relative flex-1">
-                  <span className="sr-only">이름 검색</span>
-                  <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름 검색"
+                <div className="relative flex-1">
+                  <Search aria-hidden className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <input id="student-search" aria-label="이름 검색" value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름 검색"
                     className={`${INPUT} w-full pl-9 text-foreground`} />
-                </label>
-                <select aria-label="반" value={classId} onChange={(e) => setClassId(e.target.value === '' ? '' : Number(e.target.value))}
+                </div>
+                <label htmlFor="student-class-filter" className="self-center text-xs text-muted-foreground">반</label>
+                <select id="student-class-filter" value={classId} onChange={(e) => setClassId(e.target.value === '' ? '' : Number(e.target.value))}
                   className={`${INPUT} text-foreground`}>
                   <option value="">모든 반</option>
                   {classes.map((c) => <option key={c.classId} value={c.classId}>{c.name}</option>)}

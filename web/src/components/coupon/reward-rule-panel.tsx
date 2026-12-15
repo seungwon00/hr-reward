@@ -201,36 +201,36 @@ export function RuleForm({ storeId, rule, templates, onClose, onSaved }: {
         <input required maxLength={30} value={name} onChange={(e) => setName(e.target.value)} className={`${INPUT} text-foreground`} />
       </label>
       {type === 'PERFECT_ATTENDANCE' && (
-        <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-          조건: 지각·조퇴·결근·미퇴근 0회 + 이번 달 일정
+        <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+          <label htmlFor="rule-min-schedule-count">조건: 지각·조퇴·결근·미퇴근 0회 + 이번 달 일정</label>
           <span className="flex items-center gap-2 text-foreground">
             <NumberInput id="rule-min-schedule-count" field={minScheduleCount} className={`${INPUT} w-24 tabular-nums`} />
             회 이상
           </span>
           <NumberFieldError id="rule-min-schedule-count" field={minScheduleCount} />
           <span className="text-xs font-normal">일정이 너무 적은 사람이 개근으로 잡히지 않게 최소 일정 수를 정해요.</span>
-        </label>
+        </div>
       )}
       {type === 'WORK_HOURS' && (
-        <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-          조건: 이번 달 실근무 (휴게 제외)
+        <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+          <label htmlFor="rule-min-work-hours">조건: 이번 달 실근무 (휴게 제외)</label>
           <span className="flex items-center gap-2 text-foreground">
             <NumberInput id="rule-min-work-hours" field={minWorkHours} className={`${INPUT} w-24 tabular-nums`} />
             시간 이상
           </span>
           <NumberFieldError id="rule-min-work-hours" field={minWorkHours} />
-        </label>
+        </div>
       )}
       {type === 'SHIFT_COVER' && (
-        <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-          조건: 이번 달 대타
+        <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+          <label htmlFor="rule-min-cover-count">조건: 이번 달 대타</label>
           <span className="flex items-center gap-2 text-foreground">
             <NumberInput id="rule-min-cover-count" field={minCoverCount} className={`${INPUT} w-24 tabular-nums`} />
             회 이상
           </span>
           <NumberFieldError id="rule-min-cover-count" field={minCoverCount} />
           <span className="text-xs font-normal">받은 대타 근무를 퇴근까지 마친 횟수</span>
-        </label>
+        </div>
       )}
       <div className="flex flex-wrap gap-3">
         <label className="flex min-w-48 flex-1 flex-col gap-1 text-sm font-medium text-muted-foreground">

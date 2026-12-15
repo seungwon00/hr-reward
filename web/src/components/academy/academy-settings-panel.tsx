@@ -77,21 +77,21 @@ export function AcademySettingsPanel({ storeId }: { storeId: number }) {
             <p className="text-xs text-muted-foreground">바꾸면 새로 발급하는 PIN부터 적용돼요. 기존 학생은 PIN을 재발급하세요.</p>
           </fieldset>
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-              학생 지각 허용 (분)
-              <input type="number" min={0} max={30} value={form.studentLateGraceMinutes}
+            <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+              <label htmlFor="academy-late-grace">학생 지각 허용 (분)</label>
+              <input id="academy-late-grace" type="number" min={0} max={30} value={form.studentLateGraceMinutes}
                 onChange={(e) => num('studentLateGraceMinutes', e.target.value)} className={`${INPUT} text-foreground`} />
-            </label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-              학생 조퇴 허용 (분)
-              <input type="number" min={0} max={30} value={form.studentEarlyLeaveGraceMinutes}
+            </div>
+            <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+              <label htmlFor="academy-early-leave-grace">학생 조퇴 허용 (분)</label>
+              <input id="academy-early-leave-grace" type="number" min={0} max={30} value={form.studentEarlyLeaveGraceMinutes}
                 onChange={(e) => num('studentEarlyLeaveGraceMinutes', e.target.value)} className={`${INPUT} text-foreground`} />
-            </label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-              퇴원 후 보관 (일)
-              <input type="number" min={30} max={1825} value={form.retentionDaysAfterLeave}
+            </div>
+            <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+              <label htmlFor="academy-retention-days">퇴원 후 보관 (일)</label>
+              <input id="academy-retention-days" type="number" min={30} max={1825} value={form.retentionDaysAfterLeave}
                 onChange={(e) => num('retentionDaysAfterLeave', e.target.value)} className={`${INPUT} text-foreground`} />
-            </label>
+            </div>
           </div>
           <label htmlFor="kiosk-show-points" className="flex cursor-pointer items-center gap-2 text-sm">
             <input id="kiosk-show-points" type="checkbox" checked={form.kioskShowPoints}

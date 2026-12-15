@@ -115,16 +115,16 @@ export function StudentDetailPanel({ storeId, studentId, onChanged, onPinIssued,
       <div className="flex flex-col gap-5">
         {!withdrawn && (
           <div className="flex flex-wrap items-end gap-3">
-            <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-              이름
-              <input value={name} onChange={(e) => setName(e.target.value)} maxLength={50} className={`${INPUT} text-foreground`} />
-            </label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-              학년
-              <select value={grade} onChange={(e) => setGrade(e.target.value as Grade)} className={`${INPUT} text-foreground`}>
+            <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+              <label htmlFor="student-edit-name">이름</label>
+              <input id="student-edit-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={50} className={`${INPUT} text-foreground`} />
+            </div>
+            <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+              <label htmlFor="student-edit-grade">학년</label>
+              <select id="student-edit-grade" value={grade} onChange={(e) => setGrade(e.target.value as Grade)} className={`${INPUT} text-foreground`}>
                 {GRADES.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
               </select>
-            </label>
+            </div>
             <button type="button" disabled={busy || name.trim() === ''} className={buttonStyles.secondary} onClick={() => void save()}>
               저장
             </button>

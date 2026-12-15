@@ -78,19 +78,19 @@ function Classes({ storeId }: { storeId: number }) {
       }>
         <div className="flex flex-col gap-5">
           <form className="flex flex-wrap items-end gap-3" onSubmit={create}>
-            <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-              새 반 이름
-              <input value={name} onChange={(e) => setName(e.target.value)} maxLength={50} placeholder="예: 초등 수학 A"
+            <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+              <label htmlFor="new-class-name">새 반 이름</label>
+              <input id="new-class-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={50} placeholder="예: 초등 수학 A"
                 className={`${INPUT} text-foreground`} />
-            </label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-              담당 강사
-              <select value={teacherId} onChange={(e) => setTeacherId(e.target.value === '' ? '' : Number(e.target.value))}
+            </div>
+            <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+              <label htmlFor="new-class-teacher">담당 강사</label>
+              <select id="new-class-teacher" value={teacherId} onChange={(e) => setTeacherId(e.target.value === '' ? '' : Number(e.target.value))}
                 className={`${INPUT} text-foreground`}>
                 <option value="">담당 없음</option>
                 {teachers.map((t) => <option key={t.memberId} value={t.memberId}>{t.name}</option>)}
               </select>
-            </label>
+            </div>
             <button type="submit" disabled={busy || name.trim() === ''} className={buttonStyles.primarySmall}>반 만들기</button>
           </form>
           <FormError message={error?.message} details={error?.details} />
