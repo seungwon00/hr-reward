@@ -1,0 +1,166 @@
+package com.seungwon.hrreward.studentattendance.service;
+
+import com.seungwon.hrreward.global.exception.BusinessException;
+import com.seungwon.hrreward.global.exception.ErrorCode;
+import com.seungwon.hrreward.store.domain.StoreRole;
+import com.seungwon.hrreward.store.service.StoreMemberService;
+import com.seungwon.hrreward.store.service.StoreService;
+import com.seungwon.hrreward.student.domain.AcademySettings;
+import com.seungwon.hrreward.student.domain.PlannedSession;
+import com.seungwon.hrreward.student.domain.SessionRoster;
+import com.seungwon.hrreward.student.domain.Student;
+import com.seungwon.hrreward.student.service.AcademySettingsService;
+import com.seungwon.hrreward.student.service.SessionPlanService;
+import com.seungwon.hrreward.student.service.StudentService;
+import com.seungwon.hrreward.studentattendance.domain.DayPresence;
+import com.seungwon.hrreward.studentattendance.domain.SessionOutcome;
+import com.seungwon.hrreward.studentattendance.domain.StudentSessionMark;
+import com.seungwon.hrreward.studentattendance.domain.StudentSessionPolicy;
+import com.seungwon.hrreward.studentattendance.domain.StudentVisit;
+import com.seungwon.hrreward.studentattendance.domain.VisitSpan;
+import com.seungwon.hrreward.studentattendance.dto.response.SessionAttendance;
+import com.seungwon.hrreward.studentattendance.dto.response.StudentAttendanceResponse;
+import com.seungwon.hrreward.studentattendance.dto.response.StudentAttendanceResponse.CalendarSession;
+import com.seungwon.hrreward.studentattendance.dto.response.StudentAttendanceResponse.HolidayRef;
+import com.seungwon.hrreward.studentattendance.dto.response.StudentVisitResponse;
+import com.seungwon.hrreward.studentattendance.dto.response.TodayBoardResponse;
+import com.seungwon.hrreward.studentattendance.dto.response.TodayBoardResponse.BoardSession;
+import com.seungwon.hrreward.studentattendance.dto.response.TodayBoardResponse.BoardStudent;
+import com.seungwon.hrreward.studentattendance.repository.StudentSessionMarkRepository;
+import com.seungwon.hrreward.studentattendance.repository.StudentVisitRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * 학생 출석 조회: 오늘 출석 보드와 학생별 달력 (설계 academy.md 6.1). 판정은 StudentSessionPolicy로 조회할 때 계산한다.
+ * 강사(EMPLOYEE)는 담당 반만 본다 (설계 4.5)
+ */
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
+public class StudentAttendanceQueryService {
+
+    private final StudentVisitRepository visitRepository;
+    private final StudentSessionMarkRepository markRepository;
+    private final SessionPlanService sessionPlanService;
+    private final StudentService studentService;
+    private final AcademySettingsService settingsService;
+    private final StoreService storeService;
+    private final StoreMemberService storeMemberService;
+    private final Clock clock;
+
+    /** @param date 비우면 오늘 */
+    public TodayBoardResponse getBoard(Long storeId, Long userId, LocalDate date) {
+        storeService.requireAcademy(storeId);
+        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDate day = date == null ? now.toLocalDate() : date;
+        List<SessionRoster> rosters = sessionPlanService.rostersOn(storeId, day, teacherFilter(storeId, userId));
+
+        Set<Long> studentIds = rosters.stream().flatMap(r -> r.students().stream())
+                .map(SessionRoster.RosterStudent::studentId).collect(Collectors.toSet());
+        Records records = records(studentIds, day, day);
+        AcademySettings settings = settingsService.getOrDefault(storeId);
+
+        List<BoardSession> sessions = rosters.stream()
+                .map(r -> new BoardSession(r.session().scheduleId(), r.session().classId(), r.session().className(),
+                        r.teacherName(), r.session().startTime(), r.session().endTime(),
+                        r.students().stream()
+                                .map(s -> new BoardStudent(s.studentId(), s.name(), s.grade(),
+                                        DayPresence.of(spans(records, s.studentId()), now),
+                                        attendance(r.session(), s.studentId(), records, settings, now)))
+                                .toList()))
+                .toList();
+        return new TodayBoardResponse(day, sessions);
+    }
+
+    /**
+     * 학생 한 명의 한 달. 강사는 담당 반 회차만 보고 방문 원본은 받지 않는다.
+     * 강사가 그달 담당 반에서 가르치지 않은 학생이면 존재를 드러내지 않도록 404
+     */
+    public StudentAttendanceResponse getMonth(Long storeId, Long userId, Long studentId, YearMonth month) {
+        storeService.requireAcademy(storeId);
+        Long teacher = teacherFilter(storeId, userId);
+        Student student = studentService.getStudentEntity(storeId, studentId);
+        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDate from = month.atDay(1);
+        LocalDate to = month.atEndOfMonth();
+
+        List<PlannedSession> sessions = sessionPlanService.sessionsOf(storeId, studentId, from, to, teacher);
+        if (teacher != null && sessions.isEmpty()) {
+            throw new BusinessException(ErrorCode.STUDENT_NOT_FOUND);
+        }
+        Records records = records(List.of(studentId), from, to);
+        AcademySettings settings = settingsService.getOrDefault(storeId);
+
+        List<CalendarSession> calendar = sessions.stream()
+                .map(s -> new CalendarSession(s.date(), s.scheduleId(), s.classId(), s.className(), s.startTime(),
+                        s.endTime(), attendance(s, studentId, records, settings, now)))
+                .toList();
+        List<StudentVisitResponse> visits = teacher != null ? null
+                : records.visits().getOrDefault(studentId, List.of()).stream()
+                .map(v -> StudentVisitResponse.of(v, now)).toList();
+        Set<Long> classIds = sessions.stream().map(PlannedSession::classId).collect(Collectors.toSet());
+        List<HolidayRef> holidays = sessionPlanService.holidaysBetween(storeId, from, to).stream()
+                .filter(h -> h.getAcademyClass() == null || classIds.contains(h.getAcademyClass().getId()))
+                .map(h -> new HolidayRef(h.getHolidayDate(),
+                        h.getAcademyClass() == null ? null : h.getAcademyClass().getId(),
+                        h.getAcademyClass() == null ? null : h.getAcademyClass().getName(), h.getReason()))
+                .toList();
+        return new StudentAttendanceResponse(student.getId(), student.getName(), month, calendar, visits, holidays);
+    }
+
+    // 강사면 그 강사의 직원 id (담당 반만), 실장 이상이면 null (전체)
+    private Long teacherFilter(Long storeId, Long userId) {
+        StoreMemberService.Actor actor = storeMemberService.getActor(storeId, userId);
+        return actor.role().isAtLeast(StoreRole.MANAGER) ? null : actor.memberId();
+    }
+
+    private Records records(Collection<Long> studentIds, LocalDate from, LocalDate to) {
+        if (studentIds.isEmpty()) {
+            return new Records(Map.of(), Map.of());
+        }
+        Map<Long, List<StudentVisit>> visits = visitRepository
+                .findByStudentsBetween(studentIds, from.atStartOfDay(), to.plusDays(1).atStartOfDay()).stream()
+                .collect(Collectors.groupingBy(v -> v.getStudent().getId()));
+        Map<MarkKey, StudentSessionMark> marks = markRepository.findByStudentsBetween(studentIds, from, to).stream()
+                .collect(Collectors.toMap(
+                        m -> new MarkKey(m.getStudent().getId(), m.getClassSchedule().getId(), m.getSessionDate()),
+                        m -> m));
+        return new Records(visits, marks);
+    }
+
+    private static SessionAttendance attendance(PlannedSession session, Long studentId, Records records,
+                                                AcademySettings settings, LocalDateTime now) {
+        List<VisitSpan> spans = spans(records, studentId);
+        StudentSessionMark mark = records.marks().get(new MarkKey(studentId, session.scheduleId(), session.date()));
+        SessionOutcome outcome = StudentSessionPolicy.evaluate(session.startAt(), session.endAt(), spans,
+                mark == null ? null : mark.getType(), settings.getStudentLateGraceMinutes(),
+                settings.getStudentEarlyLeaveGraceMinutes(), now);
+        return SessionAttendance.of(outcome, mark);
+    }
+
+    // 판정·지금 상태에 쓰는 방문 (무효 제외)
+    private static List<VisitSpan> spans(Records records, Long studentId) {
+        return records.visits().getOrDefault(studentId, List.of()).stream()
+                .filter(v -> !v.isVoided())
+                .map(StudentVisit::toSpan)
+                .toList();
+    }
+
+    private record Records(Map<Long, List<StudentVisit>> visits, Map<MarkKey, StudentSessionMark> marks) {
+    }
+
+    private record MarkKey(Long studentId, Long scheduleId, LocalDate date) {
+    }
+}

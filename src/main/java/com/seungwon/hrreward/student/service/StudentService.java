@@ -34,6 +34,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -51,6 +52,7 @@ public class StudentService {
     private final AcademyClassRepository classRepository;
     private final AcademySettingsService settingsService;
     private final StudentPinIssuer pinIssuer;
+    private final StudentPinHasher pinHasher;
     private final StoreService storeService;
     private final UserService userService;
     private final Clock clock;
@@ -137,6 +139,23 @@ public class StudentService {
                 userService.getReference(userId), request.evidenceNote(), now));
         endEnrollments(student, now.toLocalDate());
         return toDetail(student);
+    }
+
+    /** 태블릿 PIN 조회: 그 학원의 수강 중(ACTIVE) 학생만. PIN은 HMAC으로만 비교한다 */
+    public Optional<Student> findActiveByPin(Long storeId, String pin) {
+        return studentRepository.findByStoreIdAndPinHmacAndStatus(storeId, pinHasher.hash(storeId, pin),
+                StudentStatus.ACTIVE);
+    }
+
+    /** 다른 도메인(학생 출석)에서 학생 확인. 다른 학원 학생이면 404 */
+    public Student getStudentEntity(Long storeId, Long studentId) {
+        return getStudentOf(storeId, studentId);
+    }
+
+    /** 등원·하원·출석 수정을 학생 단위로 직렬화하는 학생 행 락. 다른 학원 학생이면 404 */
+    @Transactional
+    public Student lockStudentEntity(Long storeId, Long studentId) {
+        return lockStudent(storeId, studentId);
     }
 
     private IssuedPin issuePin(Long storeId) {

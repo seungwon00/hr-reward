@@ -26,7 +26,13 @@ public enum RateLimitPolicy {
     LOGIN_FAILURE_EMAIL(100, Duration.ofHours(1)),
     // 초대 코드 가입 신청: 없는 코드(I004)만 센다
     STORE_JOIN_FAILURE_USER(10, Duration.ofHours(1)),
-    STORE_JOIN_FAILURE_IP(30, Duration.ofHours(1));
+    STORE_JOIN_FAILURE_IP(30, Duration.ofHours(1)),
+    // 학원 태블릿 PIN: 맞는 학생이 없는 입력만 단말별로 센다 (설계 7.1). 하루 한도를 넘으면 단말을 잠근다(DB)
+    KIOSK_PIN_FAILURE_DEVICE_SHORT(5, Duration.ofMinutes(1)),
+    KIOSK_PIN_FAILURE_DEVICE(20, Duration.ofHours(1)),
+    KIOSK_PIN_FAILURE_DEVICE_DAY(50, Duration.ofHours(24)),
+    // 태블릿 페어링: 틀린 코드만 IP별로 센다 (인증 전 공개 경로)
+    KIOSK_PAIR_FAILURE_IP(10, Duration.ofHours(1));
 
     private final int limit;
     private final Duration window;

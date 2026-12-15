@@ -44,8 +44,8 @@ public class AcademySettingsService {
                 getOrDefault(storeId).getRetentionDaysAfterLeave());
     }
 
-    // 행이 없으면 저장하지 않은 기본값
-    AcademySettings getOrDefault(Long storeId) {
+    // 행이 없으면 저장하지 않은 기본값. 출석 판정(지각·조퇴 허용)·태블릿(PIN 길이)도 쓴다
+    public AcademySettings getOrDefault(Long storeId) {
         return settingsRepository.findById(storeId).orElseGet(() -> AcademySettings.defaults(storeId));
     }
 

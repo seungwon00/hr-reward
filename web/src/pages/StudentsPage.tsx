@@ -8,6 +8,8 @@ import type { ErrorView } from '@/api/errorMessage';
 import type { MyStore } from '@/api/store';
 import { AcademyShell } from '@/components/academy/academy-shell';
 import { PinReveal } from '@/components/academy/pin-card';
+import { seoulToday } from '@/lib/schedule';
+import { StudentAttendancePanel } from '@/components/academy/student-attendance-panel';
 import { StudentDetailPanel } from '@/components/academy/student-detail';
 import { StudentRegisterForm } from '@/components/academy/student-register-form';
 import { INPUT } from '@/components/coupon/coupon-shared';
@@ -133,6 +135,7 @@ function Students({ store }: { store: MyStore }) {
             <StudentDetailPanel key={`${selected}-${version}`} storeId={storeId} studentId={selected}
               onChanged={() => setListVersion((v) => v + 1)} onPinIssued={showPin} onClose={() => setSelected(null)} />
           )}
+          {selected !== null && <StudentAttendancePanel key={`attendance-${selected}`} storeId={storeId} studentId={selected} today={seoulToday()} />}
         </div>
       </div>
     </>

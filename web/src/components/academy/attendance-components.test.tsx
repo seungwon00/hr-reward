@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import type { KioskPairingCode } from '@/api/kiosk';
+import type { TodayBoard } from '@/api/studentAttendance';
+import { PairingCodeNotice } from '@/components/academy/kiosk-devices-panel';
+import { TodayBoardView } from '@/components/academy/today-board';
+import { KioskConfirm, KioskKeypad, KioskPairing, KioskResult } from '@/pages/KioskPage';
+import { labelFor, markup, textOf } from '@/test/markup';
+
+const noop = () => {};
+
+describe('태블릿 화면', () => {
+  it('키패드: 0~9, 지우기, 4자리 전에는 확인을 누를 수 없다', () => {
+    const html = markup(<KioskKeypad pin="12" busy={false} onDigit={noop} onBackspace={noop} onSubmit={noop} />);
+    const text = textOf(html);
+    for (const d of '0123456789') expect(text).toContain(d);
+    expect(html).toContain('aria-label="지우기"');
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>확인<\/button>/);
+    expect(text).toContain('출석 번호를 눌러 주세요');
+  });
+
+  it('키패드 안내 문구: 번호 틀림은 오류 색, "방금 등원했어요"는 안내 색', () => {
+    const error = markup(<KioskKeypad pin="" message="번호를 다시 확인해 주세요." busy={false} onDigit={noop} onBackspace={noop} onSubmit={noop} />);
+    expect(error).toMatch(/role="alert" class="[^"]*text-destructive[^"]*">번호를 다시 확인해 주세요\.</);
+    const info = markup(<KioskKeypad pin="" message="방금 등원했어요." tone="info" busy={false} onDigit={noop} onBackspace={noop} onSubmit={noop} />);
+    expect(info).toMatch(/role="status" class="[^"]*text-violet-600[^"]*">방금 등원했어요\.</);
+    expect(info).not.toContain('text-destructive');
+  });
+
+  it('이름 확인: "김민준 등원할까요?" 맞아요 / 아니에요', () => {
+    const text = textOf(markup(<KioskConfirm busy={false} onAnswer={noop}
+      lookup={{ confirmId: 'x', studentName: '김민준', action: 'CHECK_IN', expiresInSeconds: 30 }} />));
+    expect(text).toContain('김민준 등원할까요?');
+    expect(text).toContain('맞아요');
+    expect(text).toContain('아니에요');
+  });
+
+  it('결과: 이름과 하원 시각 (포인트는 아직 없다)', () => {
+    const text = textOf(markup(<KioskResult result={{ studentName: '김민준', action: 'CHECK_OUT', at: '2027-03-02T17:05:00' }} />));
+    expect(text).toContain('잘 가요!');
+    expect(text).toContain('김민준');
+    expect(text).toContain('하원 17:05');
+    expect(text).not.toContain('포인트');
+  });
+
+  it('연결 화면: 연결 코드 입력칸에 라벨이 붙어 있다', () => {
+    const html = markup(<KioskPairing busy={false} onPair={noop} />);
+    expect(labelFor(html, 'kiosk-pairing-code')).toBe('연결 코드');
+  });
+});
+
+describe('오늘 출석 보드', () => {
+  const board: TodayBoard = {
+    date: '2027-03-02',
+    sessions: [{
+      scheduleId: 1, classId: 1, className: '수학', teacherName: '박강사', startTime: '15:00:00', endTime: '16:00:00',
+      students: [
+        { studentId: 1, name: '김민준', grade: 'E3',
+          presence: { state: 'IN_ACADEMY', checkInAt: '2027-03-02T15:08:00', checkOutAt: null }, attendance: {
+          status: 'LATE', late: true, earlyLeave: false, missingCheckOut: false, checkInAt: '2027-03-02T15:08:00',
+          checkOutAt: null, markId: null, markType: null, markMemo: null } },
+        { studentId: 3, name: '박지호', grade: 'E3',
+          presence: { state: 'IN_ACADEMY', checkInAt: '2027-03-02T00:07:00', checkOutAt: null }, attendance: {
+          status: 'UPCOMING', late: false, earlyLeave: false, missingCheckOut: false, checkInAt: null,
+          checkOutAt: null, markId: null, markType: null, markMemo: null } },
+        { studentId: 2, name: '이서연', grade: 'E4',
+          presence: { state: 'NOT_YET', checkInAt: null, checkOutAt: null }, attendance: {
+          status: 'NOT_ARRIVED', late: false, earlyLeave: false, missingCheckOut: false, checkInAt: null,
+          checkOutAt: null, markId: null, markType: null, markMemo: null } },
+      ],
+    }],
+  };
+
+  it('반·시간·강사, 등원/아직 안 옴/미등원/지각 수, 학생별 지금 상태와 수업 판정', () => {
+    const text = textOf(markup(<TodayBoardView board={board} />));
+    expect(text).toContain('수학');
+    expect(text).toContain('15:00–16:00 · 박강사');
+    expect(text).toContain('등원 2');
+    expect(text).toContain('아직 안 옴 1');
+    expect(text).toContain('미등원 1');
+    expect(text).toContain('지각 1');
+    expect(text).toContain('김민준초3학원에 있음 15:08지각');
+    // 수업 시작 60분보다 일찍 와도 학원에 있음 + 수업 전 배지
+    expect(text).toContain('박지호초3학원에 있음 00:07수업 전');
+    expect(text).toContain('이서연초4아직 안 옴미등원');
+  });
+
+  it('수업이 없는 날', () => {
+    expect(textOf(markup(<TodayBoardView board={{ date: '2027-03-03', sessions: [] }} />))).toContain('오늘은 수업이 없어요');
+  });
+});
+
+describe('태블릿 연결 코드', () => {
+  it('4자리씩 끊어 보여 주고, 다시 볼 수 없다고 알린다', () => {
+    const issued: KioskPairingCode = {
+      pairingCode: 'ABCD2345', expiresAt: '2027-03-02T10:10:00',
+      device: { deviceId: 1, name: '입구 태블릿', status: 'PAIRING', pairingExpiresAt: '2027-03-02T10:10:00',
+        pairedAt: null, lastSeenAt: null, lockedAt: null, revokedAt: null },
+    };
+    const text = textOf(markup(<PairingCodeNotice issued={issued} onClose={noop} />));
+    expect(text).toContain('ABCD-2345');
+    expect(text).toContain('10:10까지 한 번만');
+    expect(text).toContain('다시 볼 수 없어요');
+  });
+});

@@ -9,6 +9,7 @@ import ClassesPage from '@/pages/ClassesPage';
 import ConsentFormPage from '@/pages/ConsentFormPage';
 import CouponPage from '@/pages/CouponPage';
 import ForgotPasswordPage from '@/pages/ForgotPasswordPage';
+import KioskPage from '@/pages/KioskPage';
 import LandingPage from '@/pages/LandingPage';
 import LoginPage from '@/pages/LoginPage';
 import MyClassesPage from '@/pages/MyClassesPage';
@@ -46,6 +47,8 @@ export default function App() {
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
+        {/* 학원 입구 태블릿: 로그인 없이 태블릿 연결 쿠키로 동작 */}
+        <Route path="/kiosk" element={<KioskPage />} />
         <Route path="/verify-email" element={<RequireAuth><VerifyEmailPage /></RequireAuth>} />
         <Route path="/stores" element={<RequireAuth><StoreSelectPage /></RequireAuth>} />
         <Route path="/stores/new" element={<RequireAuth><StoreCreatePage /></RequireAuth>} />

@@ -4,17 +4,23 @@ import { getMyClasses, type AcademyClass } from '@/api/academy';
 import type { ErrorView } from '@/api/errorMessage';
 import { AcademyShell } from '@/components/academy/academy-shell';
 import { ClassSummary } from '@/components/academy/class-card';
+import { TodayBoardPanel } from '@/components/academy/today-board';
 import { Panel } from '@/components/ui/app-shell';
 import { FormError } from '@/components/ui/auth-shared';
 import { seoulToday } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
-// 강사: 내가 담당하는 반과 그 반 학생 (조회만)
+// 강사: 담당 반의 오늘 출석과 반·학생 (조회만)
 export default function MyClassesPage() {
   const storeId = Number(useParams().storeId);
   return (
     <AcademyShell storeId={storeId} current="my-classes" title="담당 반" require="member">
-      {() => <MyClasses storeId={storeId} />}
+      {() => (
+        <>
+          <TodayBoardPanel storeId={storeId} />
+          <MyClasses storeId={storeId} />
+        </>
+      )}
     </AcademyShell>
   );
 }
