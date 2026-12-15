@@ -5,8 +5,9 @@ import { FormError } from '@/components/ui/auth-shared';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useCorrectionErrorHandler } from '@/components/attendance/use-correction-error';
 import { dateTimeLabel } from '@/lib/closing';
-import { ACTION_LABEL, rangeLabel, reasonLabel, ROLE_LABEL } from '@/lib/correction';
+import { ACTION_LABEL, rangeLabel, reasonLabel } from '@/lib/correction';
 import { useConfirm } from '@/lib/useConfirm';
+import { useOrgTerms } from '@/lib/useOrgTerms';
 
 /**
  * "수정됨"을 누르면 보이는 원본·지금 반영된 시각과 이력.
@@ -37,6 +38,7 @@ function HistoryContent({ storeId, attendanceId, canRevert, onReverted }: {
   canRevert: boolean;
   onReverted: (message: string) => void;
 }) {
+  const terms = useOrgTerms();
   const handleError = useCorrectionErrorHandler();
   const [history, setHistory] = useState<RecordHistory | null>(null);
   const [confirm, confirmDialog] = useConfirm();
@@ -101,7 +103,7 @@ function HistoryContent({ storeId, attendanceId, canRevert, onReverted }: {
               <li key={i} data-testid="history-entry" className="flex flex-col gap-0.5 border-l-2 border-violet-500/40 pl-3 text-sm">
                 <span className="font-medium">
                   {ACTION_LABEL[h.action]}
-                  <span className="ml-1.5 font-normal text-muted-foreground">{h.actorName} ({ROLE_LABEL[h.actorRole]})</span>
+                  <span className="ml-1.5 font-normal text-muted-foreground">{h.actorName} ({terms.role[h.actorRole]})</span>
                 </span>
                 <span className="tabular-nums text-xs text-muted-foreground">
                   {dateTimeLabel(h.occurredAt)} · {h.correctionMode === 'APPROVAL' ? '승인 후 반영' : '바로 반영'}

@@ -59,7 +59,7 @@ export const WARNING_LABEL: Record<PayrollWarning, string> = {
   WAGE_NOT_SET: '시급이 정해지지 않은 근무가 있어요',
   BELOW_MINIMUM_WAGE: '최저임금보다 낮은 시급이 있어요',
   MINIMUM_WAGE_UNKNOWN: '최저임금 표가 없는 해의 근무가 있어요',
-  WORKFORCE_SIZE_NOT_SET: '매장 규모(5인 이상 여부)를 고르지 않아 가산 없이 계산했어요',
+  WORKFORCE_SIZE_NOT_SET: '사업장 규모(5인 이상 여부)를 고르지 않아 가산 없이 계산했어요',
   MISSING_CLOCK_OUT_ESTIMATED: '퇴근 기록이 없는 근무는 일정대로 계산했어요',
   UNSCHEDULED_MISSING_CLOCK_OUT: '일정 외 근무의 퇴근 누락은 0시간으로 계산했어요',
   WEEKLY_HOLIDAY_PENDING: '남은 근무를 마치는 것으로 보고 주휴수당을 넣었어요',
@@ -70,10 +70,10 @@ export const WARNING_LABEL: Record<PayrollWarning, string> = {
 
 // 화면 안내 문구 (설계 결정 3, 3.2, 3.6)
 export const NOTES = {
-  estimate: '근태 기록 기준 예상 금액이에요. 실제 지급액은 사장님이 확정한 명세서를 확인하세요.',
+  estimate: '근태 기록 기준 예상 금액이에요. 실제 지급액은 마감 후 확정된 명세서를 확인하세요.',
   breakPlacement: '휴게는 가산 없는 시간에 쉰 것으로 계산해요.',
   weekly15Hours: '주휴수당은 매주 근무표 기준 15시간 이상이면 넣어요. 법은 4주 평균으로 보기 때문에 실제와 다를 수 있어요.',
-  businessIncome: '3.3%는 사업소득 원천징수예요. 근로계약을 맺은 직원은 보통 근로소득(4대보험)이 맞아요.',
+  businessIncome: '3.3%는 사업소득 원천징수예요. 근로계약을 맺고 일하면 보통 근로소득(4대보험)이 맞아요.',
   socialInsurance: '4대보험은 지급 총액 × 요율로 계산한 근사치예요. 근로소득세는 계산하지 않아요.',
   employerInsurance: '사업주 부담 보험료는 빠져 있어요.',
 } as const;
@@ -91,7 +91,7 @@ export function closingWarningMessage(w: ClosingPayrollWarning): string {
   const who = w.memberName ? `${w.memberName}님: ` : '';
   switch (w.code) {
     case 'WORKFORCE_SIZE_NOT_SET':
-      return '매장 규모(5인 이상 여부)를 골라야 급여를 확정하고 마감할 수 있어요.';
+      return '사업장 규모(5인 이상 여부)를 골라야 급여를 확정하고 마감할 수 있어요.';
     case 'MISSING_CLOCK_OUT_ESTIMATED':
       return `${who}퇴근 누락 ${w.count ?? 0}건은 일정대로 추정해 확정돼요.`;
     case 'UNSCHEDULED_MISSING_CLOCK_OUT':

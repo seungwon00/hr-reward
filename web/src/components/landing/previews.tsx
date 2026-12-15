@@ -9,6 +9,7 @@ import { RoleBadge } from '@/components/ui/app-shell';
 import { groupCoupons } from '@/lib/coupon';
 import { conditionLabel, couponLabel, RULE_TYPE_LABEL } from '@/lib/reward';
 import { breakLabel, hoursLabel, isWeeklyHolidayAllowanceEligible, legalMinimumBreakMinutes } from '@/lib/schedule';
+import { useOrgTerms } from '@/lib/useOrgTerms';
 
 // 랜딩의 화면 미리보기. 이미지 대신 실제 화면의 컴포넌트·문구 함수를 예시 데이터로 그린다.
 // 사람·매장 이름은 모두 예시다
@@ -39,12 +40,13 @@ const SCHEDULE_ROWS = [
 ];
 
 export function SchedulePreview() {
+  const terms = useOrgTerms();
   return (
     <PreviewFrame label="주간 근무표">
       <table className="w-full table-fixed text-xs">
         <thead>
           <tr className="text-muted-foreground">
-            <th className="w-16 pb-2 text-left font-medium">직원</th>
+            <th className="w-16 pb-2 text-left font-medium">{terms.member}</th>
             {WEEK.map((d) => <th key={d} className="pb-2 font-medium">{d}</th>)}
             <th className="w-20 pb-2 text-left font-medium">합계</th>
           </tr>
@@ -127,6 +129,7 @@ const CLOSING_ROWS = [
 ];
 
 export function ClosingPreview() {
+  const terms = useOrgTerms();
   return (
     <PreviewFrame label="월 근태 마감">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -138,7 +141,7 @@ export function ClosingPreview() {
       <table className="w-full text-xs">
         <thead>
           <tr className="text-left text-muted-foreground">
-            <th className="pb-2 font-medium">직원</th>
+            <th className="pb-2 font-medium">{terms.member}</th>
             <th className="pb-2 font-medium">근무일</th>
             <th className="pb-2 font-medium">실근무</th>
             <th className="pb-2 font-medium">지각</th>

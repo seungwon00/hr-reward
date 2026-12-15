@@ -11,6 +11,7 @@ import {
 } from '@/lib/coupon';
 import { dayLabel } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { useOrgTerms } from '@/lib/useOrgTerms';
 
 const TABS: { key: MyCouponTab; label: string }[] = [
   { key: 'AVAILABLE', label: '사용 가능' },
@@ -146,6 +147,7 @@ export function CouponGroupCard({ group, onOpen }: { group: CouponGroup; onOpen:
 
 // 매장에서 보여 줄 쿠폰 코드. 사용 가능할 때만 코드를 크게 보여 준다
 function CouponDetail({ coupon, onClose }: { coupon: Coupon | null; onClose: () => void }) {
+  const terms = useOrgTerms();
   return (
     <Dialog.Root open={coupon !== null} onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
@@ -157,7 +159,7 @@ function CouponDetail({ coupon, onClose }: { coupon: Coupon | null; onClose: () 
                 <div>
                   <Dialog.Title className="text-lg font-semibold">{coupon.name}</Dialog.Title>
                   <Dialog.Description className="text-sm text-muted-foreground">
-                    {coupon.description ?? '매장에서 직원에게 이 화면을 보여 주세요.'}
+                    {coupon.description ?? `${terms.org}에서 이 화면을 보여 주세요.`}
                   </Dialog.Description>
                 </div>
                 <Dialog.Close aria-label="닫기" className="rounded-full p-1 hover:bg-foreground/5"><X className="h-5 w-5" /></Dialog.Close>

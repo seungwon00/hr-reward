@@ -12,6 +12,8 @@ import {
 } from '@/lib/payroll';
 import { seoulToday } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { josa } from '@/lib/orgTerms';
+import { useOrgTerms } from '@/lib/useOrgTerms';
 
 /** 사장님 인건비 표: 월 이동, 총 인건비(지급 총액 합), 직원별 예상 급여, 행을 누르면 계산 근거 */
 export function LaborCostPanel({ storeId }: { storeId: number }) {
@@ -56,13 +58,14 @@ export function LaborCostPanel({ storeId }: { storeId: number }) {
 
 /** 표 본문 (테스트용으로 분리) */
 export function LaborCostTable({ storeId, data }: { storeId: number; data: PayrollMonth }) {
+  const terms = useOrgTerms();
   const [open, setOpen] = useState<number | null>(null);
   return (
     <div className="flex flex-col gap-4">
       {data.workforceSize === null && (
         <p role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
           <AlertTriangle className="h-4 w-4" /> {WARNING_LABEL.WORKFORCE_SIZE_NOT_SET}.
-          <Link to={`/stores/${storeId}/manage#pay-settings`} className="font-medium underline">매장 규모 고르기</Link>
+          <Link to={`/stores/${storeId}/manage#pay-settings`} className="font-medium underline">{terms.org} 규모 고르기</Link>
         </p>
       )}
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -78,18 +81,18 @@ export function LaborCostTable({ storeId, data }: { storeId: number; data: Payro
       </div>
       {data.totals.membersWithoutWage > 0 && (
         <p className="text-sm text-amber-700 dark:text-amber-400">
-          시급이 정해지지 않은 직원 {data.totals.membersWithoutWage}명은 합계에 들어가지 않았어요.
+          시급이 정해지지 않은 {terms.member} {data.totals.membersWithoutWage}명은 합계에 들어가지 않았어요.
         </p>
       )}
 
       {data.rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">이 달에 근무한 직원이 없어요.</p>
+        <p className="text-sm text-muted-foreground">이 달에 근무한 {josa(terms.member, '이')} 없어요.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
             <thead className="text-left text-muted-foreground">
               <tr>
-                <th className="py-2 font-medium">직원</th>
+                <th className="py-2 font-medium">{terms.member}</th>
                 <th className="py-2 text-right font-medium">근무</th>
                 <th className="py-2 text-right font-medium">기본급</th>
                 <th className="py-2 text-right font-medium">주휴</th>

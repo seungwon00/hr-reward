@@ -15,6 +15,7 @@ import {
 } from '@/lib/swap';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useConfirm } from '@/lib/useConfirm';
+import { useOrgTerms } from '@/lib/useOrgTerms';
 
 /**
  * 근무 화면 맨 위 "대타 구해요 N건" 배지. 누르면 열린 대타 목록을 펼친다.
@@ -193,6 +194,7 @@ export function MyShiftSwapActions({ storeId, schedule, onChanged, onError }: {
   onChanged: () => void;
   onError: (error: ErrorView | null) => void;
 }) {
+  const terms = useOrgTerms();
   const handleError = useApiErrorHandler();
   const [confirm, confirmDialog] = useConfirm();
   const [busy, setBusy] = useState(false);
@@ -215,7 +217,7 @@ export function MyShiftSwapActions({ storeId, schedule, onChanged, onError }: {
 
   const post = () => run(confirm({
     title: '대타를 구할까요?',
-    description: <ShiftDescription shift={label} note="같은 매장 동료가 먼저 받으면 바로 그분 근무가 돼요." />,
+    description: <ShiftDescription shift={label} note={`같은 ${terms.org} 동료가 먼저 받으면 바로 그분 근무가 돼요.`} />,
     confirmLabel: '대타 구하기',
   }), () => openSwap(storeId, schedule.scheduleId));
 

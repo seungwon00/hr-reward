@@ -6,6 +6,8 @@ import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import { payDayLabel } from '@/lib/payroll';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { josa } from '@/lib/orgTerms';
+import { useOrgTerms } from '@/lib/useOrgTerms';
 
 const SIZES: { value: WorkforceSize; label: string; description: string }[] = [
   {
@@ -56,6 +58,7 @@ export function PaySettingsPanel({ storeId }: { storeId: number }) {
 
 /** 폼 본문 (테스트용으로 분리). 매장 규모를 골라야 저장할 수 있다 */
 export function PaySettingsForm({ storeId, initial }: { storeId: number; initial: PaySettings }) {
+  const terms = useOrgTerms();
   const handleError = useApiErrorHandler();
   const [size, setSize] = useState<WorkforceSize | null>(initial.workforceSize);
   const [visible, setVisible] = useState(initial.payrollVisibleToEmployees);
@@ -87,7 +90,7 @@ export function PaySettingsForm({ storeId, initial }: { storeId: number; initial
         <legend className="mb-1 font-medium">상시 근로자 수</legend>
         {size === null && (
           <p role="alert" className="text-sm text-amber-700 dark:text-amber-400">
-            아직 고르지 않았어요. 시급을 쓰는 매장은 골라야 근태 마감(급여 확정)을 할 수 있어요.
+            아직 고르지 않았어요. 시급을 쓰는 {josa(terms.org, '은')} 골라야 근태 마감(급여 확정)을 할 수 있어요.
           </p>
         )}
         {/* 이름은 label(htmlFor), 설명은 aria-describedby로 따로 읽힌다 */}
@@ -107,8 +110,8 @@ export function PaySettingsForm({ storeId, initial }: { storeId: number; initial
         <input id="payroll-visible" type="checkbox" checked={visible} aria-describedby="payroll-visible-desc" className="mt-1"
           onChange={(e) => { setVisible(e.target.checked); edit(); }} />
         <div>
-          <label htmlFor="payroll-visible" className="cursor-pointer font-medium">직원에게 이번 달 예상 급여 보여 주기</label>
-          <p id="payroll-visible-desc" className="text-muted-foreground">꺼도 마감 후 확정된 임금명세서는 직원에게 보여요 (법정 교부).</p>
+          <label htmlFor="payroll-visible" className="cursor-pointer font-medium">{terms.member}에게 이번 달 예상 급여 보여 주기</label>
+          <p id="payroll-visible-desc" className="text-muted-foreground">꺼도 마감 후 확정된 임금명세서는 {terms.member}에게 보여요 (법정 교부).</p>
         </div>
       </div>
 

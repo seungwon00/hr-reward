@@ -2,10 +2,13 @@ import { apiRequest } from '@/api/client';
 
 export type StoreRole = 'OWNER' | 'MANAGER' | 'EMPLOYEE';
 export type MemberStatus = 'PENDING' | 'ACTIVE' | 'REJECTED' | 'LEFT';
+/** 조직 종류. 만들 때 정하고 바꿀 수 없다 */
+export type StoreType = 'STORE' | 'ACADEMY';
 
 export interface MyStore {
   storeId: number;
   name: string;
+  type: StoreType;
   role: StoreRole;
   status: MemberStatus;
   /** 승인 대기 인원. 승인된 MANAGER 이상에게만 값이 있다 */
@@ -18,6 +21,7 @@ export interface MyStore {
 
 export interface StoreCreateRequest {
   name: string;
+  type: StoreType;
   businessNumber?: string;
   address?: string;
   phone?: string;
@@ -26,6 +30,7 @@ export interface StoreCreateRequest {
 export interface StoreCreateResponse {
   storeId: number;
   name: string;
+  type: StoreType;
   role: StoreRole;
 }
 
@@ -44,6 +49,7 @@ export interface InvitationIssueRequest {
 export interface StoreJoinResponse {
   storeId: number;
   storeName: string;
+  storeType: StoreType;
   memberId: number;
   role: StoreRole;
   status: MemberStatus;

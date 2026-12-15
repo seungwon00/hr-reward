@@ -2,6 +2,7 @@ import type { WorkItem } from '@/api/attendance';
 import { FlagBadges, StatusBadge } from '@/components/attendance/work-badges';
 import { clockTime, itemDate } from '@/lib/attendance';
 import { dayLabel, hoursLabel, shiftLabel } from '@/lib/schedule';
+import { useOrgTerms } from '@/lib/useOrgTerms';
 
 // 근무 기록 표: 날짜 · 예정 · 실제 출퇴근 · 상태 · 실근무. 내 근무 기록과 직원별 기록이 함께 쓴다.
 // actions를 주면 줄마다 관리 버튼 칸을 붙인다 (직원별 기록의 수정·추가·이력)
@@ -11,6 +12,7 @@ export function WorkRecordList({ items, showMember = false, emptyText, actions }
   emptyText: string;
   actions?: (item: WorkItem) => React.ReactNode;
 }) {
+  const terms = useOrgTerms();
   if (items.length === 0) return <p className="text-sm text-muted-foreground">{emptyText}</p>;
   // 최근 날짜가 위로
   const sorted = [...items].reverse();
@@ -20,7 +22,7 @@ export function WorkRecordList({ items, showMember = false, emptyText, actions }
         <thead>
           <tr className="text-left text-muted-foreground">
             <th className="p-2 font-medium">날짜</th>
-            {showMember && <th className="p-2 font-medium">직원</th>}
+            {showMember && <th className="p-2 font-medium">{terms.member}</th>}
             <th className="p-2 font-medium">예정</th>
             <th className="p-2 font-medium">출근 ~ 퇴근</th>
             <th className="p-2 font-medium">상태</th>

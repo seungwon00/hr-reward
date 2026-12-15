@@ -73,7 +73,7 @@ interface Feature {
 const FEATURES: Feature[] = [
   { icon: Clock, title: '간편한 출퇴근 기록', description: '버튼 한 번으로 출근·퇴근을 기록하고 근무 시간을 자동으로 계산해요.' },
   { icon: Gift, title: '근태 기반 자동 보상', description: '지각 없이 꾸준히 근무하면 정해 둔 규칙에 따라 보상이 쌓여요.' },
-  { icon: Ticket, title: '쿠폰으로 직원 동기부여', description: '사장님이 발급한 쿠폰으로 직원의 성실함에 바로 보답할 수 있어요.' },
+  { icon: Ticket, title: '쿠폰으로 동기부여', description: '발급한 쿠폰으로 함께 일하는 사람의 성실함에 바로 보답할 수 있어요.' },
 ];
 
 const FEATURE_DELAYS = ['animate-delay-1000', 'animate-delay-1200', 'animate-delay-1400'];
@@ -125,10 +125,10 @@ export const AuthHero = () => (
     <div className="relative flex h-full flex-col justify-center py-14 pr-12 pl-[clamp(48px,10%,120px)]">
       <div className="w-full max-w-[560px]">
         <h2 className="animate-element animate-delay-700 text-[clamp(2.25rem,1.6vw+1.25rem,3.25rem)] font-semibold leading-[1.15] tracking-tight text-white">
-          일한 만큼,<br />제대로 보상받는 매장
+          일한 만큼,<br />제대로 보상받는 일터
         </h2>
         <p className="animate-element animate-delay-800 mt-4 text-lg text-white/80">
-          출퇴근 기록부터 직원 보상까지 한곳에서 관리하세요.
+          출퇴근 기록부터 보상까지 한곳에서 관리하세요.
         </p>
         <div className="mt-10 flex flex-col gap-4">
           {FEATURES.map((feature, i) => (

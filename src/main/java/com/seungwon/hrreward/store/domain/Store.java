@@ -28,6 +28,11 @@ public class Store extends BaseTimeEntity {
     @Column(name = "name", nullable = false, length = 100)
     private String name;
 
+    // 만들 때 정하고 바꾸지 않는다 (변경 메서드 없음)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "type", nullable = false, length = 20, updatable = false)
+    private StoreType type;
+
     // 하이픈 없는 숫자 10자리. 진위 확인 전이라 유니크 아님 (V2)
     @Column(name = "business_number", length = 10)
     private String businessNumber;
@@ -58,8 +63,9 @@ public class Store extends BaseTimeEntity {
     public static final int DEFAULT_GRACE_MINUTES = 5;
     public static final int MAX_GRACE_MINUTES = 60;
 
-    private Store(String name, String businessNumber, String address, String phone) {
+    private Store(String name, StoreType type, String businessNumber, String address, String phone) {
         this.name = name;
+        this.type = type;
         this.businessNumber = businessNumber;
         this.address = address;
         this.phone = phone;
@@ -67,7 +73,11 @@ public class Store extends BaseTimeEntity {
     }
 
     public static Store create(String name, String businessNumber, String address, String phone) {
-        return new Store(name, businessNumber, address, phone);
+        return create(name, StoreType.STORE, businessNumber, address, phone);
+    }
+
+    public static Store create(String name, StoreType type, String businessNumber, String address, String phone) {
+        return new Store(name, type, businessNumber, address, phone);
     }
 
     public void changeAttendanceGrace(int lateGraceMinutes, int earlyLeaveGraceMinutes) {

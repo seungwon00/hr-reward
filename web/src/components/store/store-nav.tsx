@@ -2,6 +2,8 @@ import { Link } from 'react-router';
 import type { MyStore } from '@/api/store';
 import { RoleBadge } from '@/components/ui/app-shell';
 import { canManageStore } from '@/lib/storeRole';
+import { termsFor } from '@/lib/orgTerms';
+import { OrgTermsProvider } from '@/components/ui/org-terms-provider';
 
 type Section = 'work' | 'schedules' | 'attendance' | 'coupons' | 'payroll' | 'manage';
 
@@ -13,17 +15,21 @@ const SECTIONS: { key: Section; label: [string, string]; ownerLabel?: string; pa
   { key: 'attendance', label: ['출퇴근 현황', '출퇴근 현황'], path: 'attendance', managerOnly: true },
   { key: 'coupons', label: ['쿠폰 관리', '내 쿠폰'], path: 'coupons', managerOnly: false },
   { key: 'payroll', label: ['내 명세서', '내 명세서'], ownerLabel: '급여', path: 'payroll', managerOnly: false },
-  { key: 'manage', label: ['매장 관리', '매장 관리'], path: 'manage', managerOnly: true },
+  { key: 'manage', label: ['관리', '관리'], path: 'manage', managerOnly: true },
 ];
 
 // 매장 하위 화면 상단 이동 링크. 관리자 전용 메뉴는 MANAGER 이상에게만 보인다
 export function StoreNav({ store, current }: { store: MyStore; current: Section }) {
   const manageable = canManageStore(store.role, store.status);
-  const labelOf = (s: (typeof SECTIONS)[number]) =>
-    (store.role === 'OWNER' && s.ownerLabel) || s.label[manageable ? 0 : 1];
+  const terms = termsFor(store.type);
+  const labelOf = (s: (typeof SECTIONS)[number]) => s.key === 'manage'
+    ? `${terms.org} 관리`
+    : (store.role === 'OWNER' && s.ownerLabel) || s.label[manageable ? 0 : 1];
+  // 배지(사장님/원장님)가 AppShell 밖에서 그려져도 이 조직의 용어를 쓰도록
   return (
+    <OrgTermsProvider type={store.type}>
     <span className="flex flex-wrap items-center gap-2">
-      <Link to="/stores" className="text-violet-500 hover:underline">매장 선택</Link>
+      <Link to="/stores" className="text-violet-500 hover:underline">내 일터</Link>
       {SECTIONS.filter((s) => manageable || !s.managerOnly).map((s) => (
         <span key={s.key} className="flex items-center gap-2">
           <span>·</span>
@@ -38,5 +44,6 @@ export function StoreNav({ store, current }: { store: MyStore; current: Section 
       ))}
       <RoleBadge role={store.role} />
     </span>
+    </OrgTermsProvider>
   );
 }

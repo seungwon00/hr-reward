@@ -46,7 +46,8 @@ public class StoreService {
             throw new BusinessException(ErrorCode.EMAIL_NOT_VERIFIED);
         }
         Store store = storeRepository.save(
-                Store.create(request.name(), request.businessNumber(), request.address(), request.phone()));
+                Store.create(request.name(), request.typeOrDefault(), request.businessNumber(),
+                        request.address(), request.phone()));
         StoreMember owner = storeMemberRepository.save(
                 StoreMember.createOwner(store, userService.getReference(userId), LocalDateTime.now()));
         return StoreCreateResponse.from(owner);

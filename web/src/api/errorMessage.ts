@@ -17,7 +17,7 @@ const FIELD_LABELS: Record<string, string> = {
   agreedTerms: '약관 동의',
   maxUses: '최대 사용 횟수',
   expiresInDays: '유효 기간',
-  memberId: '직원',
+  memberId: '대상',
   startAt: '시작 시각',
   endAt: '종료 시각',
   weekStart: '주 시작일',
@@ -27,8 +27,8 @@ const FIELD_LABELS: Record<string, string> = {
   lateGraceMinutes: '지각 허용 시간',
   earlyLeaveGraceMinutes: '조퇴 허용 시간',
   yearMonth: '마감 월',
-  workforceSize: '매장 규모',
-  payrollVisibleToEmployees: '직원에게 예상 급여 보여 주기',
+  workforceSize: '사업장 규모',
+  payrollVisibleToEmployees: '예상 급여 보여 주기',
   payDay: '지급일',
   payMonthOffset: '지급 달',
   hourlyWage: '시급',
@@ -51,9 +51,9 @@ const CODE_MESSAGES: Record<string, string> = {
   W013: '방금 바뀌었어요. 새로고침할게요.',
   Y002: '같은 날짜에 적용되는 시급이 이미 있어요.',
   Y003: '근태가 마감된 기간에 적용되는 시급은 바꿀 수 없어요.',
-  Y004: '이 매장은 예상 급여를 보여 주지 않아요.',
+  Y004: '이곳은 예상 급여를 보여 주지 않아요.',
   Y005: '임금명세서를 찾을 수 없어요.',
-  Y006: '급여를 확정하려면 매장 규모(5인 이상 여부)를 먼저 골라 주세요.',
+  Y006: '급여를 확정하려면 사업장 규모(5인 이상 여부)를 먼저 골라 주세요.',
 };
 
 /**

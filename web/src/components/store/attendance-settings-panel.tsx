@@ -10,12 +10,14 @@ import { NumberFieldError, NumberInput } from '@/components/ui/number-input';
 import { displayedMode, graceSaveBody, hasUnsavedGrace, modeChangeBody } from '@/lib/attendanceSettings';
 import { useNumberField, type NumberField } from '@/lib/numberField';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { josa, type OrgTerms } from '@/lib/orgTerms';
+import { useOrgTerms } from '@/lib/useOrgTerms';
 
 const GRACE_RULE = { min: 0, max: 60, unit: '분' };
 
-const MODES: { value: CorrectionMode; label: string; description: string }[] = [
-  { value: 'IMMEDIATE', label: '바로 반영', description: '직원이 고치면 바로 반영돼요. 월 마감 때 수정한 기록을 확인할 수 있어요.' },
-  { value: 'APPROVAL', label: '승인 후 반영', description: '직원이 고치면 승인 대기로 남고, 사장님이나 매니저가 승인해야 반영돼요.' },
+const modesFor = (terms: OrgTerms): { value: CorrectionMode; label: string; description: string }[] => [
+  { value: 'IMMEDIATE', label: '바로 반영', description: `${josa(terms.member, '이')} 고치면 바로 반영돼요. 월 마감 때 수정한 기록을 확인할 수 있어요.` },
+  { value: 'APPROVAL', label: '승인 후 반영', description: `${josa(terms.member, '이')} 고치면 승인 대기로 남고, ${terms.owner}이나 ${josa(terms.manager, '이')} 승인해야 반영돼요.` },
 ];
 
 // 근태 설정 (OWNER만 보인다): 지각·조퇴 허용 시간(이후 출근 기록부터 적용)과 출퇴근 기록 수정 방식
@@ -52,6 +54,7 @@ export function AttendanceSettingsPanel({ storeId }: { storeId: number }) {
  * 두 저장이 서로의 값을 덮어쓰지 않게 저장 중에는 둘 다 잠근다
  */
 function SettingsForm({ storeId, initial }: { storeId: number; initial: AttendanceSettings }) {
+  const terms = useOrgTerms();
   const handleError = useApiErrorHandler();
   const late = useNumberField(initial.lateGraceMinutes, GRACE_RULE);
   const earlyLeave = useNumberField(initial.earlyLeaveGraceMinutes, GRACE_RULE);
@@ -124,10 +127,10 @@ function SettingsForm({ storeId, initial }: { storeId: number; initial: Attendan
 
       <fieldset disabled={busy !== null} aria-busy={busy === 'mode'} className="flex flex-col gap-2">
         <legend className="mb-1 text-sm font-medium text-muted-foreground">
-          직원이 자기 출퇴근 기록을 고칠 때 <span className="font-normal">· 누르면 바로 저장돼요</span>
+          {josa(terms.member, '이')} 자기 출퇴근 기록을 고칠 때 <span className="font-normal">· 누르면 바로 저장돼요</span>
         </legend>
         {/* 카드 어디를 눌러도 고르도록 label이 감싸고(htmlFor), 이름은 제목만(aria-labelledby), 설명은 aria-describedby */}
-        {MODES.map((m) => (
+        {modesFor(terms).map((m) => (
           <label key={m.value} htmlFor={`correction-mode-${m.value}`} className={`flex items-start gap-3 rounded-2xl border p-3 text-sm transition-colors ${
             mode === m.value ? 'border-violet-500 bg-violet-500/5' : 'border-border hover:bg-foreground/5'
           } ${busy !== null ? 'cursor-wait opacity-70' : 'cursor-pointer'}`}>
@@ -143,7 +146,7 @@ function SettingsForm({ storeId, initial }: { storeId: number; initial: Attendan
         {busy === 'mode' && <p role="status" className="text-sm text-muted-foreground">저장 중...</p>}
         <StatusLine status={modeStatus} />
         <p className="text-xs text-muted-foreground">
-          바꿔도 이미 들어온 승인 대기 요청은 그대로 승인·거절할 수 있어요. 사장님·매니저가 고친 기록을 직원이 다시 고치면 설정과 관계없이 승인이 필요해요.
+          바꿔도 이미 들어온 승인 대기 요청은 그대로 승인·거절할 수 있어요. {terms.owner}·{josa(terms.manager, '이')} 고친 기록을 {josa(terms.member, '이')} 다시 고치면 설정과 관계없이 승인이 필요해요.
         </p>
       </fieldset>
     </div>

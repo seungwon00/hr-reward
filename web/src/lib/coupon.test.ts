@@ -62,7 +62,7 @@ describe('issueBlockers', () => {
   });
 
   it('직원 미선택, 총 100장 초과를 알려 준다 (지급 사유는 선택이라 조건 아님)', () => {
-    expect(issueBlockers({ people: 0, quantity: 1 })).toEqual(['받을 직원을 한 명 이상 골라 주세요.']);
+    expect(issueBlockers({ people: 0, quantity: 1 })).toEqual(['받을 사람을 한 명 이상 골라 주세요.']);
     expect(issueBlockers({ people: 11, quantity: 10 })).toHaveLength(1);
   });
 });

@@ -4,6 +4,7 @@ import {
   DEDUCTION_LABEL, EXCLUDED_ITEM_LABEL, NOTES, PAY_ITEM_LABEL, WORKFORCE_LABEL, dateLabel, deductionNote,
   isDeductionItem, lineFormula, lineNote, minutesLabel, periodLabel, wonLabel,
 } from '@/lib/payroll';
+import { useOrgTerms } from '@/lib/useOrgTerms';
 
 const PAY_ROWS: { item: PayItem | 'HOLIDAY_ALL'; label: string; amount: (s: PayStatement) => number }[] = [
   { item: 'BASE', label: PAY_ITEM_LABEL.BASE, amount: (s) => s.payItems.basePay },
@@ -32,6 +33,7 @@ const TD_NUM = `${TD} text-right tabular-nums`;
  * 인쇄하면 화면 장식 없이 이 문서만 나오도록 테두리 표로 그린다
  */
 export function PayStatementView({ statement: s }: { statement: PayStatement }) {
+  const terms = useOrgTerms();
   const payRows = PAY_ROWS.filter((r) => r.item === 'BASE' || r.amount(s) > 0);
   const deductionRows = DEDUCTION_ROWS.filter((r) => r.amount(s) > 0);
   const payLines = s.lines.filter((l) => !isDeductionItem(l.item));
@@ -44,7 +46,7 @@ export function PayStatementView({ statement: s }: { statement: PayStatement }) 
         <h2 className="text-xl font-semibold">임금명세서</h2>
         <p className="text-muted-foreground print:text-foreground">{s.storeName} · {periodLabel(s.periodStart, s.periodEnd)}</p>
         {s.cancelled && (
-          <p role="alert" className="font-medium text-destructive">마감이 취소된 명세서예요. 직원에게는 보이지 않아요.</p>
+          <p role="alert" className="font-medium text-destructive">마감이 취소된 명세서예요. {terms.member}에게는 보이지 않아요.</p>
         )}
       </header>
 
@@ -59,7 +61,7 @@ export function PayStatementView({ statement: s }: { statement: PayStatement }) 
             <th className={TH}>발행</th><td className={TD}>{dateTimeLabel(s.issuedAt)}</td>
           </tr>
           <tr>
-            <th className={TH}>매장 규모</th><td className={TD}>{WORKFORCE_LABEL[s.workforceSize]}</td>
+            <th className={TH}>{terms.org} 규모</th><td className={TD}>{WORKFORCE_LABEL[s.workforceSize]}</td>
             <th className={TH}>공제 방식</th><td className={TD}>{DEDUCTION_LABEL[s.deductionType]}</td>
           </tr>
         </tbody>

@@ -13,6 +13,7 @@ import { useNumberField } from '@/lib/numberField';
 import { remainingLabel } from '@/lib/time';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useConfirm } from '@/lib/useConfirm';
+import { useOrgTerms } from '@/lib/useOrgTerms';
 
 const DEFAULT_EXPIRES_IN_DAYS = 7;
 
@@ -20,6 +21,7 @@ const formatDateTime = (value: string) =>
   new Date(value).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
 
 export function InvitationPanel({ storeId }: { storeId: number }) {
+  const terms = useOrgTerms();
   const handleError = useApiErrorHandler();
   const [confirm, confirmDialog] = useConfirm();
   // undefined: 불러오는 중, null: 활성 코드 없음
@@ -99,7 +101,7 @@ export function InvitationPanel({ storeId }: { storeId: number }) {
       <div className="flex flex-col gap-5">
         {invitation === undefined && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
         {invitation === null && (
-          <p className="text-sm text-muted-foreground">활성 초대 코드가 없어요. 코드를 발급해 직원에게 알려 주세요.</p>
+          <p className="text-sm text-muted-foreground">활성 초대 코드가 없어요. 코드를 발급해 {terms.member}에게 알려 주세요.</p>
         )}
         {invitation && (
           <div className="flex flex-col gap-3 rounded-2xl bg-gradient-to-br from-violet-500/10 to-sky-400/10 p-5">

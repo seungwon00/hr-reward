@@ -9,6 +9,8 @@ import { conditionLabel, couponLabel } from '@/lib/reward';
 import { hoursLabel } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useConfirm } from '@/lib/useConfirm';
+import { josa } from '@/lib/orgTerms';
+import { useOrgTerms } from '@/lib/useOrgTerms';
 
 /**
  * 마감된 달의 보상 검토: "보상 대상 N명 · 검토하기" → 규칙별 대상자(체크 해제 = 제외) → 사장님이 전체 승인.
@@ -21,6 +23,7 @@ export function RewardReview({ storeId, month, isOwner, onChanged }: {
   isOwner: boolean;
   onChanged: () => void;
 }) {
+  const terms = useOrgTerms();
   const handleError = useApiErrorHandler();
   const [confirm, confirmDialog] = useConfirm();
   const [rewards, setRewards] = useState<ClosingRewards | null>(null);
@@ -92,7 +95,7 @@ export function RewardReview({ storeId, month, isOwner, onChanged }: {
 
       {open && (
         <div className="flex flex-col gap-4">
-          {rewards.groups.length === 0 && <p className="text-sm text-muted-foreground">켜진 규칙의 조건을 만족한 직원이 없어요.</p>}
+          {rewards.groups.length === 0 && <p className="text-sm text-muted-foreground">켜진 규칙의 조건을 만족한 {josa(terms.member, '이')} 없어요.</p>}
           {rewards.groups.map((g) => (
             <div key={g.ruleId} className="flex flex-col gap-2">
               <div>
@@ -127,10 +130,10 @@ export function RewardReview({ storeId, month, isOwner, onChanged }: {
               <button type="button" disabled={busy} className={buttonStyles.primarySmall} onClick={approve}>
                 {busy ? '지급 중...' : `${people('PENDING')}명에게 지급`}
               </button>
-              <span className="text-xs text-muted-foreground">체크를 해제한 직원은 지급하지 않아요. 지급 후에는 마감을 취소할 수 없어요.</span>
+              <span className="text-xs text-muted-foreground">체크를 해제한 {josa(terms.member, '은')} 지급하지 않아요. 지급 후에는 마감을 취소할 수 없어요.</span>
             </div>
           )}
-          {!isOwner && pending > 0 && <p className="text-xs text-muted-foreground">보상 지급은 사장님이 승인해요.</p>}
+          {!isOwner && pending > 0 && <p className="text-xs text-muted-foreground">보상 지급은 {terms.owner}이 승인해요.</p>}
         </div>
       )}
     </section>

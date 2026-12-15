@@ -22,7 +22,7 @@ public final class WageTable {
 
     public WageTable(List<Entry> storeDefault, List<Entry> memberOverrides) {
         if (storeDefault.stream().anyMatch(e -> e.wage() == null)) {
-            throw new IllegalArgumentException("매장 기본 시급은 비워 둘 수 없다");
+            throw new IllegalArgumentException("기본 시급은 비워 둘 수 없다");
         }
         this.storeDefault = sortedLatestFirst(storeDefault);
         this.memberOverrides = sortedLatestFirst(memberOverrides);

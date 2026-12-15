@@ -23,12 +23,14 @@ import { addDays, hoursLabel, seoulToday, shiftLabel, weekStartOf } from '@/lib/
 import { canManageStore } from '@/lib/storeRole';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useMyStore } from '@/lib/useMyStore';
+import { josa, type OrgTerms, termsFor } from '@/lib/orgTerms';
+import { useOrgTerms } from '@/lib/useOrgTerms';
 
 type Tab = 'today' | 'records' | 'pending' | 'closing';
 
-const TABS: { key: Tab; label: string }[] = [
+const tabsFor = (terms: OrgTerms): { key: Tab; label: string }[] => [
   { key: 'today', label: '오늘' },
-  { key: 'records', label: '직원별 기록' },
+  { key: 'records', label: `${terms.member}별 기록` },
   { key: 'pending', label: '승인 대기' },
   { key: 'closing', label: '근태 마감' },
 ];
@@ -56,6 +58,7 @@ export default function AttendancePage() {
   const [pendingCount, setPendingCount] = useState(0);
   const [pendingKey, setPendingKey] = useState(0);
   const manager = store ? canManageStore(store.role, store.status) : false;
+  const terms = termsFor(store?.type);
 
   useEffect(() => {
     if (!manager) return;
@@ -93,7 +96,7 @@ export default function AttendancePage() {
 
   const tabs = (
     <div role="tablist" className="flex gap-1 rounded-2xl bg-foreground/5 p-1">
-      {TABS.map(({ key, label }) => (
+      {tabsFor(terms).map(({ key, label }) => (
         <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
           className={`rounded-xl px-4 py-1.5 text-sm font-medium transition-colors ${
             tab === key ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground'
@@ -116,7 +119,7 @@ export default function AttendancePage() {
   };
 
   return (
-    <AppShell title={store.name} description={<StoreNav store={store} current="attendance" />} wide>
+    <AppShell title={store.name} description={<StoreNav store={store} current="attendance" />} wide storeType={store.type}>
       {tab === 'today' && <TodayPanel storeId={storeId} tabs={tabs} />}
       {tab === 'records' && (
         <RecordsPanel storeId={storeId} tabs={tabs} members={members} viewer={viewer} onChanged={refreshPending} />
@@ -233,6 +236,7 @@ function RecordsPanel({ storeId, tabs, members, viewer, onChanged }: {
   viewer: Viewer;
   onChanged: () => void;
 }) {
+  const terms = useOrgTerms();
   const handleError = useApiErrorHandler();
   const today = seoulToday();
   const [memberId, setMemberId] = useState<number | ''>('');
@@ -316,11 +320,11 @@ function RecordsPanel({ storeId, tabs, members, viewer, onChanged }: {
   };
 
   return (
-    <Panel title="직원별 근무 기록" action={tabs}>
+    <Panel title={`${terms.member}별 근무 기록`} action={tabs}>
       <div className="flex flex-col gap-5">
         <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); void search(); }}>
           <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-            직원
+            {terms.member}
             <select value={memberId} onChange={(e) => setMemberId(e.target.value === '' ? '' : Number(e.target.value))}
               className="rounded-2xl border border-border bg-foreground/5 px-3 py-2.5 text-sm text-foreground focus:border-violet-400/70 focus:outline-none">
               <option value="">전체</option>
@@ -360,7 +364,7 @@ function RecordsPanel({ storeId, tabs, members, viewer, onChanged }: {
           </p>
         )}
         {items === null
-          ? <p className="text-sm text-muted-foreground">직원과 기간을 고른 뒤 조회하세요.</p>
+          ? <p className="text-sm text-muted-foreground">{josa(terms.member, '과')} 기간을 고른 뒤 조회하세요.</p>
           : <WorkRecordList items={items} showMember={memberId === ''} emptyText="해당 기간의 근무 기록이 없어요." actions={rowActions} />}
         <p className="text-xs text-muted-foreground">
           조회 기간: {from} ~ {to}{addDays(from, 41) < to && ' (42일을 넘으면 조회할 수 없어요)'}

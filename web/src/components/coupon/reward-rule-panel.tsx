@@ -17,12 +17,14 @@ import {
 } from '@/lib/reward';
 import { useNumberField } from '@/lib/numberField';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { useOrgTerms } from '@/lib/useOrgTerms';
 
 /**
  * 보상 규칙: 월 마감 때 켜진 규칙으로 대상자를 계산하고, 사장님이 승인하면 쿠폰을 지급한다.
  * 만들기·수정·켜기/끄기는 사장님만 (매니저는 조회). 바꾼 내용은 다음 마감부터 반영된다
  */
 export function RewardRulePanel({ storeId, isOwner, tabs }: { storeId: number; isOwner: boolean; tabs: React.ReactNode }) {
+  const terms = useOrgTerms();
   const handleError = useApiErrorHandler();
   const [rules, setRules] = useState<RewardRule[] | null>(null);
   const [templates, setTemplates] = useState<CouponTemplate[]>([]);
@@ -71,8 +73,8 @@ export function RewardRulePanel({ storeId, isOwner, tabs }: { storeId: number; i
     <Panel title="보상 규칙" action={action}>
       <div className="flex flex-col gap-4">
         <p className="rounded-2xl bg-foreground/5 px-4 py-3 text-sm text-muted-foreground">
-          월 근태를 마감하면 켜진 규칙으로 보상 대상을 계산해요. 사장님이 검토하고 승인하면 쿠폰이 지급돼요.
-          {!isOwner && ' 규칙은 사장님만 바꿀 수 있어요.'}
+          월 근태를 마감하면 켜진 규칙으로 보상 대상을 계산해요. {terms.owner}이 검토하고 승인하면 쿠폰이 지급돼요.
+          {!isOwner && ` 규칙은 ${terms.owner}만 바꿀 수 있어요.`}
         </p>
         {isOwner && templates.length === 0 && rules !== null && (
           <p className="text-sm text-muted-foreground">먼저 "쿠폰 종류" 탭에서 지급할 쿠폰을 만들어 주세요.</p>
@@ -132,6 +134,7 @@ export function RuleForm({ storeId, rule, templates, onClose, onSaved }: {
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
+  const terms = useOrgTerms();
   const handleError = useApiErrorHandler();
   const [type, setType] = useState<RewardRuleType>(rule?.type ?? 'PERFECT_ATTENDANCE');
   const [name, setName] = useState(rule?.name ?? DEFAULT_RULE_NAME.PERFECT_ATTENDANCE);
@@ -194,7 +197,7 @@ export function RuleForm({ storeId, rule, templates, onClose, onSaved }: {
         </div>
       )}
       <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-        이름 (직원에게 보이고 쿠폰 지급 사유가 돼요: "11월 {name || '개근 보상'}")
+        이름 ({terms.member}에게 보이고 쿠폰 지급 사유가 돼요: "11월 {name || '개근 보상'}")
         <input required maxLength={30} value={name} onChange={(e) => setName(e.target.value)} className={`${INPUT} text-foreground`} />
       </label>
       {type === 'PERFECT_ATTENDANCE' && (

@@ -17,6 +17,18 @@ class StoreTest {
     }
 
     @Test
+    void typeDefaultsToStore() {
+        assertThat(store.getType()).isEqualTo(StoreType.STORE);
+    }
+
+    @Test
+    void academyTypeIsKept() {
+        Store academy = Store.create("수학학원", StoreType.ACADEMY, null, null, null);
+
+        assertThat(academy.getType()).isEqualTo(StoreType.ACADEMY);
+    }
+
+    @Test
     void closeChangesStatus() {
         store.close();
 

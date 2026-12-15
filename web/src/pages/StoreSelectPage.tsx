@@ -9,6 +9,8 @@ import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import { canManageStore, canUseWork } from '@/lib/storeRole';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { termsFor } from '@/lib/orgTerms';
+import { OrgTermsProvider } from '@/components/ui/org-terms-provider';
 
 export default function StoreSelectPage() {
   const handleError = useApiErrorHandler();
@@ -23,7 +25,7 @@ export default function StoreSelectPage() {
     getMyStores()
       .then((result) => !ignore && setStores(result))
       .catch((e: unknown) => !ignore && setError(handleError(e)));
-    // 퇴사한 매장의 명세서 (부가 정보라 실패해도 화면은 그린다)
+    // 퇴사한 곳의 명세서 (부가 정보라 실패해도 화면은 그린다)
     getFormerStores()
       .then((result) => !ignore && setFormerStores(result))
       .catch(() => undefined);
@@ -33,7 +35,7 @@ export default function StoreSelectPage() {
   }, [handleError]);
 
   return (
-    <AppShell title="매장 선택" description="근무할 매장을 선택하세요" wide>
+    <AppShell title="내 일터" description="들어갈 곳을 고르세요" wide>
       {alert && (
         <p role="alert" className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">{alert}</p>
       )}
@@ -53,7 +55,7 @@ export default function StoreSelectPage() {
           </ul>
           <div className="flex flex-wrap gap-3">
             <Link to="/stores/new" className={`${buttonStyles.secondary} flex items-center gap-2`}>
-              <Plus className="h-4 w-4" /> 매장 만들기
+              <Plus className="h-4 w-4" /> 매장·학원 만들기
             </Link>
             <Link to="/stores/join" className={`${buttonStyles.secondary} flex items-center gap-2`}>
               <KeyRound className="h-4 w-4" /> 초대 코드로 가입하기
@@ -71,7 +73,7 @@ export default function StoreSelectPage() {
 export function FormerStores({ stores }: { stores: FormerStore[] }) {
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-sm font-medium text-muted-foreground">퇴사한 매장</h2>
+      <h2 className="text-sm font-medium text-muted-foreground">퇴사한 곳</h2>
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {stores.map((store) => (
           <li key={store.storeId} data-testid="former-store" className={`${CARD} opacity-90`}>
@@ -102,11 +104,16 @@ const CARD_LINK = 'flex items-center gap-1 rounded-xl px-2 py-1 text-sm font-med
 function StoreCard({ store }: { store: MyStore }) {
   const manageable = canManageStore(store.role, store.status);
   const base = `/stores/${store.storeId}`;
+  const terms = termsFor(store.type);
 
   return (
+    <OrgTermsProvider type={store.type}>
     <li className={CARD}>
       <div className="flex items-start justify-between gap-3">
-        <p className="text-lg font-semibold">{store.name}</p>
+        <div className="flex flex-col gap-1">
+          <p className="text-lg font-semibold">{store.name}</p>
+          <span className="text-xs text-muted-foreground">{terms.org}</span>
+        </div>
         <div className="flex shrink-0 gap-1.5">
           <RoleBadge role={store.role} />
           <PendingBadge status={store.status} />
@@ -116,7 +123,7 @@ function StoreCard({ store }: { store: MyStore }) {
       {manageable && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="flex items-center gap-1.5 text-muted-foreground">
-            <Users className="h-4 w-4" /> 직원 {store.memberCount ?? 0}명
+            <Users className="h-4 w-4" /> {terms.member} {store.memberCount ?? 0}명
           </span>
           {(store.pendingCount ?? 0) > 0 && (
             <span className="rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-600">
@@ -150,7 +157,7 @@ function StoreCard({ store }: { store: MyStore }) {
                 <CalendarDays className="h-4 w-4" /> 근무표 <ChevronRight className="h-4 w-4" />
               </Link>
               <Link to={`${base}/manage`} className={CARD_LINK}>
-                <Settings className="h-4 w-4" /> 매장 관리 <ChevronRight className="h-4 w-4" />
+                <Settings className="h-4 w-4" /> {terms.org} 관리 <ChevronRight className="h-4 w-4" />
               </Link>
             </>
           )}
@@ -159,23 +166,24 @@ function StoreCard({ store }: { store: MyStore }) {
         <p className="mt-auto text-sm text-muted-foreground">관리자가 승인하면 이용할 수 있어요.</p>
       )}
     </li>
+    </OrgTermsProvider>
   );
 }
 
 function EmptyStores() {
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-muted-foreground">아직 소속된 매장이 없어요. 매장을 만들거나 받은 초대 코드로 가입하세요.</p>
+      <p className="text-muted-foreground">아직 소속된 곳이 없어요. 매장이나 학원을 만들거나 받은 초대 코드로 가입하세요.</p>
       <div className="grid gap-4 sm:grid-cols-2">
         <Link to="/stores/new" className="flex flex-col gap-2 rounded-3xl border border-border p-6 hover:border-violet-400/70 hover:bg-violet-500/5 transition-colors">
           <Plus className="h-6 w-6 text-violet-500" />
-          <span className="text-lg font-semibold">매장 만들기</span>
-          <span className="text-sm text-muted-foreground">사장님이라면 매장을 등록하고 직원을 초대하세요.</span>
+          <span className="text-lg font-semibold">매장·학원 만들기</span>
+          <span className="text-sm text-muted-foreground">사장님·원장님이라면 매장이나 학원을 등록하고 함께 일할 사람을 초대하세요.</span>
         </Link>
         <Link to="/stores/join" className="flex flex-col gap-2 rounded-3xl border border-border p-6 hover:border-violet-400/70 hover:bg-violet-500/5 transition-colors">
           <KeyRound className="h-6 w-6 text-violet-500" />
           <span className="text-lg font-semibold">초대 코드로 가입하기</span>
-          <span className="text-sm text-muted-foreground">사장님께 받은 초대 코드를 입력하세요.</span>
+          <span className="text-sm text-muted-foreground">초대해 준 분께 받은 초대 코드를 입력하세요.</span>
         </Link>
       </div>
     </div>

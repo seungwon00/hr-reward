@@ -19,7 +19,7 @@ export function EmailVerificationBanner({ me, width }: { me: Me | null; width: s
       <div className={`mx-auto flex ${width} flex-wrap items-center justify-between gap-3 px-6 py-3 text-sm text-amber-700`}>
         <span className="flex items-center gap-2">
           <MailWarning className="h-4 w-4 shrink-0" aria-hidden="true" />
-          이메일 인증이 필요해요. 인증하면 매장을 만들 수 있어요.
+          이메일 인증이 필요해요. 인증하면 매장이나 학원을 만들 수 있어요.
         </span>
         <VerifyEmailLink />
       </div>
@@ -31,7 +31,7 @@ export function EmailVerificationBanner({ me, width }: { me: Me | null; width: s
 export function EmailVerificationRequired({ next }: { next: string }) {
   return (
     <div role="status" className="animate-element animate-delay-300 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-500/10 px-4 py-3 text-sm text-amber-700">
-      <span>매장을 만들려면 이메일 인증이 필요해요.</span>
+      <span>매장이나 학원을 만들려면 이메일 인증이 필요해요.</span>
       <VerifyEmailLink next={next} />
     </div>
   );

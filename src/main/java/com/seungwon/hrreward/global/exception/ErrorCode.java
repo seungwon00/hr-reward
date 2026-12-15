@@ -40,14 +40,14 @@ public enum ErrorCode {
     CSRF_HEADER_MISSING(HttpStatus.FORBIDDEN, "A012", "허용되지 않은 요청입니다."),
 
     // Store
-    STORE_ALREADY_CLOSED(HttpStatus.CONFLICT, "S001", "이미 폐업 처리된 매장입니다."),
-    STORE_CLOSED(HttpStatus.CONFLICT, "S003", "폐업한 매장입니다."),
+    STORE_ALREADY_CLOSED(HttpStatus.CONFLICT, "S001", "이미 운영을 종료한 곳입니다."),
+    STORE_CLOSED(HttpStatus.CONFLICT, "S003", "운영을 종료한 곳입니다."),
 
     // Store member
     INVALID_MEMBER_STATUS(HttpStatus.CONFLICT, "M001", "현재 직원 상태에서는 처리할 수 없습니다."),
-    OWNER_CANNOT_RESIGN(HttpStatus.CONFLICT, "M002", "매장 소유자는 퇴사 처리할 수 없습니다."),
+    OWNER_CANNOT_RESIGN(HttpStatus.CONFLICT, "M002", "소유자는 퇴사 처리할 수 없습니다."),
     OWNER_ROLE_NOT_CHANGEABLE(HttpStatus.CONFLICT, "M003", "소유자 역할로 변경하거나 소유자의 역할을 변경할 수 없습니다."),
-    ALREADY_STORE_MEMBER(HttpStatus.CONFLICT, "M004", "이미 소속되어 있거나 가입 신청 중인 매장입니다."),
+    ALREADY_STORE_MEMBER(HttpStatus.CONFLICT, "M004", "이미 소속되어 있거나 가입 신청 중인 곳입니다."),
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "M005", "직원을 찾을 수 없습니다."),
 
     // Store invitation
@@ -119,10 +119,10 @@ public enum ErrorCode {
     HOURLY_WAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "Y001", "시급 기록을 찾을 수 없습니다."),
     HOURLY_WAGE_DUPLICATE_DATE(HttpStatus.CONFLICT, "Y002", "같은 날짜에 적용되는 시급이 이미 있습니다."),
     HOURLY_WAGE_IN_CLOSED_PERIOD(HttpStatus.CONFLICT, "Y003", "근태가 마감된 기간에 적용되는 시급은 바꿀 수 없습니다."),
-    PAYROLL_HIDDEN(HttpStatus.FORBIDDEN, "Y004", "이 매장은 예상 급여를 보여 주지 않습니다."),
+    PAYROLL_HIDDEN(HttpStatus.FORBIDDEN, "Y004", "이곳은 예상 급여를 보여 주지 않습니다."),
     PAY_STATEMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "Y005", "임금명세서를 찾을 수 없습니다."),
     WORKFORCE_SIZE_NOT_SET(HttpStatus.CONFLICT, "Y006", "급여를 확정하려면 상시 근로자 5인 이상 여부를 먼저 선택해 주세요."),
-    MEMBER_WAGE_CLEAR_INVALID(HttpStatus.BAD_REQUEST, "Y007", "매장 기본 시급은 비워 둘 수 없습니다.");
+    MEMBER_WAGE_CLEAR_INVALID(HttpStatus.BAD_REQUEST, "Y007", "기본 시급은 비워 둘 수 없습니다.");
 
     private final HttpStatus status;
     private final String code;

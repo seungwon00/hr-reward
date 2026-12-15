@@ -102,7 +102,7 @@ export function LandingHeader({ loggedIn }: { loggedIn: boolean }) {
   );
 }
 
-/** "무료로 시작하기 ↗" / "내 매장으로 ↗" */
+/** "무료로 시작하기 ↗" / "내 일터로 ↗" */
 const START_BUTTON_STYLE = {
   primary: 'bg-primary text-primary-foreground hover:bg-primary/90',
   outline: 'border border-border bg-background hover:bg-foreground/5',
