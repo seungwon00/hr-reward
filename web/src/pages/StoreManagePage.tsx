@@ -3,6 +3,7 @@ import { Navigate, useParams } from 'react-router';
 import { FORBIDDEN_MESSAGE, type ErrorView } from '@/api/errorMessage';
 import { getMyStores, type MyStore } from '@/api/store';
 import { AcademySettingsPanel } from '@/components/academy/academy-settings-panel';
+import { KioskDevicesPanel } from '@/components/academy/kiosk-devices-panel';
 import { AttendanceSettingsPanel } from '@/components/store/attendance-settings-panel';
 import { InvitationPanel } from '@/components/store/invitation-panel';
 import { MemberPanel } from '@/components/store/member-panel';
@@ -48,6 +49,7 @@ export default function StoreManagePage() {
       description={<StoreNav store={store} current="manage" />}
       storeType={store.type}
     >
+      {store.type === 'ACADEMY' && <KioskDevicesPanel storeId={storeId} />}
       <InvitationPanel storeId={storeId} />
       <MemberPanel storeId={storeId} myRole={store.role} />
       {store.role === 'OWNER' && <AttendanceSettingsPanel storeId={storeId} />}

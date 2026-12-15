@@ -107,8 +107,8 @@ public class RateLimiter {
         redisTemplate.execute(RELEASE, List.of(redisKey(limit.policy(), limit.key())));
     }
 
-    // 카운터를 지운다 (로그인 성공 시 이메일+IP 기준 초기화)
-    void reset(Limit limit) {
+    // 카운터를 지운다 (로그인 성공 시 이메일+IP 기준 초기화, 잠긴 태블릿을 원장이 풀 때)
+    public void reset(Limit limit) {
         redisTemplate.delete(redisKey(limit.policy(), limit.key()));
     }
 

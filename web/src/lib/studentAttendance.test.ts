@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import { ApiError } from '@/api/client';
+import type { BoardSession, SessionAttendance } from '@/api/studentAttendance';
+import {
+  attendanceLabel, canSubmitPin, clockOf, kioskErrorView, monthGrid, pressDigit, sessionSummary, shiftMonth,
+} from '@/lib/studentAttendance';
+
+const attendance = (over: Partial<SessionAttendance>): SessionAttendance => ({
+  status: 'PRESENT', late: false, earlyLeave: false, missingCheckOut: false, checkInAt: null, checkOutAt: null,
+  markId: null, markType: null, markMemo: null, ...over,
+});
+
+describe('판정 표시', () => {
+  it('지각과 조퇴가 함께면 둘 다, 하원 누락은 덧붙인다', () => {
+    expect(attendanceLabel(attendance({ status: 'LATE', late: true, earlyLeave: true }))).toBe('지각 · 조퇴');
+    expect(attendanceLabel(attendance({ missingCheckOut: true }))).toBe('출석 · 하원 기록 없음');
+    expect(attendanceLabel(attendance({ status: 'EXCUSED' }))).toBe('사유 결석');
+  });
+});
+
+describe('보드 요약', () => {
+  it('등원(출석 인정 포함) / 미등원(결석 포함) / 지각', () => {
+    const session = {
+      students: [
+        { attendance: attendance({ status: 'IN_CLASS', late: true }) },
+        { attendance: attendance({ status: 'PRESENT_OVERRIDE' }) },
+        { attendance: attendance({ status: 'NOT_ARRIVED' }) },
+        { attendance: attendance({ status: 'ABSENT' }) },
+        { attendance: attendance({ status: 'EXCUSED' }) },
+      ],
+    } as BoardSession;
+    expect(sessionSummary(session)).toEqual({ arrived: 2, notArrived: 2, late: 1 });
+  });
+});
+
+describe('달력', () => {
+  it('앞뒤 달 (해 넘김 포함)', () => {
+    expect(shiftMonth('2027-03', -1)).toBe('2027-02');
+    expect(shiftMonth('2027-12', 1)).toBe('2028-01');
+    expect(shiftMonth('2027-01', -1)).toBe('2026-12');
+  });
+
+  it('월요일 시작, 그달이 아닌 칸은 비운다', () => {
+    // 2027-03-01은 월요일, 31일까지
+    const weeks = monthGrid('2027-03');
+    expect(weeks[0][0]).toBe('2027-03-01');
+    expect(weeks.flat().filter(Boolean)).toHaveLength(31);
+    expect(weeks.every((w) => w.length === 7)).toBe(true);
+    // 2026-11-01은 일요일 → 앞에 6칸
+    expect(monthGrid('2026-11')[0].slice(0, 7)).toEqual([null, null, null, null, null, null, '2026-11-01']);
+  });
+
+  it('시각만', () => {
+    expect(clockOf('2027-03-02T15:08:00')).toBe('15:08');
+    expect(clockOf(null)).toBe('');
+  });
+});
+
+describe('태블릿 키패드', () => {
+  it('6자리까지 받고 4자리·6자리일 때만 확인', () => {
+    let pin = '';
+    for (const d of '1234567') pin = pressDigit(pin, d);
+    expect(pin).toBe('123456');
+    expect(canSubmitPin('123')).toBe(false);
+    expect(canSubmitPin('1234')).toBe(true);
+    expect(canSubmitPin('12345')).toBe(false);
+    expect(canSubmitPin('123456')).toBe(true);
+  });
+
+  it('오류에 따라 화면이 바뀐다', () => {
+    expect(kioskErrorView(new ApiError(401, 'D002', '끊김'))).toEqual({ kind: 'disconnected' });
+    expect(kioskErrorView(new ApiError(423, 'D003', '잠김'))).toEqual({ kind: 'locked' });
+    expect(kioskErrorView(new ApiError(0, 'NETWORK_ERROR', '연결 안 됨'))).toEqual({ kind: 'offline' });
+    expect(kioskErrorView(new ApiError(429, 'C008', '많음', [], 42)))
+      .toEqual({ kind: 'keypad', message: '잠시 후 다시 눌러 주세요 (42초)' });
+    expect(kioskErrorView(new ApiError(400, 'D005', '번호를 다시 확인해 주세요.')))
+      .toEqual({ kind: 'keypad', message: '번호를 다시 확인해 주세요.' });
+    expect(kioskErrorView(new Error('?'))).toEqual({ kind: 'offline' });
+  });
+});

@@ -19,7 +19,8 @@ import java.util.Set;
  * 쿠키는 브라우저가 자동으로 붙이므로, 다른 출처의 페이지가 재발급·로그아웃을 시킬 수 있다.
  * SameSite=Strict는 다른 "사이트"만 막고 같은 사이트의 다른 출처(형제 하위 도메인 등)는 못 막는다.
  * 그래서 커스텀 헤더를 요구한다: 커스텀 헤더가 붙은 교차 출처 요청은 반드시 preflight를 거치고,
- * CORS 허용 출처가 아니면 브라우저가 본 요청을 보내지 않는다. 같은 출처의 웹은 헤더를 붙이기만 하면 된다
+ * CORS 허용 출처가 아니면 브라우저가 본 요청을 보내지 않는다. 같은 출처의 웹은 헤더를 붙이기만 하면 된다.
+ * 학원 태블릿 자격도 쿠키(hr_kiosk)라서 태블릿 API의 POST 전부에 같은 검사를 한다
  */
 @RequiredArgsConstructor
 public class AuthCsrfFilter extends OncePerRequestFilter {
@@ -31,12 +32,15 @@ public class AuthCsrfFilter extends OncePerRequestFilter {
             "/api/v1/auth/reissue",
             "/api/v1/auth/logout",
             "/api/v1/auth/logout-all");
+    private static final String KIOSK_PREFIX = KioskCookies.PATH + "/";
 
     private final HandlerExceptionResolver resolver;
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !(HttpMethod.POST.matches(request.getMethod()) && COOKIE_PATHS.contains(request.getRequestURI()));
+        String uri = request.getRequestURI();
+        return !(HttpMethod.POST.matches(request.getMethod())
+                && (COOKIE_PATHS.contains(uri) || uri.startsWith(KIOSK_PREFIX)));
     }
 
     @Override

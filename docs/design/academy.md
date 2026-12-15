@@ -96,7 +96,7 @@
 
 ## 3. 테이블 (Flyway)
 
-다음 번호는 **V16**. PR 순서(12장)대로 번호를 붙인다. PR 3(학생)이 PR 2(GPS)보다 먼저 들어가 V18을 썼으므로, PR 2의 마이그레이션은 V17이 아니라 **그다음 빈 번호**로 만든다(Flyway는 이미 적용된 번호보다 작은 새 버전을 거부한다). 모든 표는 InnoDB·utf8mb4, 시각은 `DATETIME(6)`(Asia/Seoul 로컬), 기존처럼 마이그레이션마다 `V{n}MigrationTest`.
+다음 번호는 **V16**. PR 순서(12장)대로 번호를 붙인다. PR 3(학생)·PR 4(태블릿)가 PR 2(GPS)보다 먼저 들어가 V18·V19를 썼으므로, PR 2의 마이그레이션은 V17이 아니라 **머지 시점의 다음 빈 번호**(V20 이후)로 만든다(Flyway는 이미 적용된 번호보다 작은 새 버전을 거부한다). 모든 표는 InnoDB·utf8mb4, 시각은 `DATETIME(6)`(Asia/Seoul 로컬), 기존처럼 마이그레이션마다 `V{n}MigrationTest`.
 
 ### 3.1 V16 `store_type.sql`
 | 테이블.컬럼 | 타입 | 설명 |
@@ -366,6 +366,7 @@
 3. [맞아요] → `POST /kiosk/confirm {confirmId}` (같은 단말만)
    - 학생 행 락 → 방문 생성/종료 → 포인트 규칙 판정·적립(같은 트랜잭션) → 응답 `{name, action, at, points, nextReward:{ruleName, remaining}, earned:[...]}`
    - 태블릿 결과 화면: 이름, "+10점!", 총 포인트, "다음 간식까지 **3번** 남았어요"를 크게 5초 표시 후 키패드로 복귀
+   - PR 4는 포인트 없이 `{studentName, action, at}`만 (결과 화면에 포인트 자리만 남김). 확정 때도 학생 행 락 아래에서 다시 확인해, 다른 태블릿이 먼저 등원시켰으면 `D007`(2분 안) / `D006`
 4. [아니에요] → `POST /kiosk/cancel {confirmId}` → **학생 단위 거절 계수**(7.1절)
 - 하원 실수 방지: 등원 2분 안에 같은 PIN이면 "방금 등원했어요" 안내만(기록 안 함)
 - 수업 없는 날 등원도 기록은 한다(자습). 출석 횟수에는 안 셈(5.4)
@@ -377,7 +378,8 @@
 - 회차에 연결되는 방문: 무효 아닌 방문 중 `[check_in, check_out(누락이면 수업 종료)]`가 `[수업 시작 - 60분, 수업 종료]`와 겹치는 것. 여러 개면 가장 이른 등원·가장 늦은 하원(중간 외출 무시). 연달은 두 수업은 방문 하나로 둘 다 출석
 - 상태:
   - `UPCOMING`: 시작 전, 방문 없음
-  - `IN_CLASS`: 수업 중
+  - `NOT_ARRIVED`: 수업이 시작됐는데 아직 방문 없음 (PR 4에서 추가: 보드의 "미등원". 끝날 때까지 안 오면 `ABSENT`)
+  - `IN_CLASS`: 등원해서 아직 안에 있고 수업이 끝나기 전 (수업 전 일찍 온 경우 포함)
   - `PRESENT`: 연결 방문 있음, 지각·조퇴 아님
   - `LATE`: 첫 등원 > 시작 + 지각 유예
   - `EARLY_LEAVE`: 하원 < 종료 - 조퇴 유예 (하원 누락이면 조퇴 아님)
@@ -388,10 +390,12 @@
   - `missingCheckOut` 플래그: 연결 방문이 하원 누락
 - 하원 누락: 등원한 날 **23:59**까지 하원이 없으면 누락. 다음 PIN 입력이나 다음날 첫 조회 시 `missed_check_out_at`을 채워 닫는다(기존 출퇴근의 지연 처리와 같음). 판정은 출석으로 두고 "하원 기록 없음" 표시. 학부모 화면에도 "하원 기록 없음"
 - 수강 기간(`class_enrollments`) 밖 날짜는 회차가 아님
+- PR 4 구현 메모: 연결 창은 `[시작 − 60분, 종료)` — 종료 시각 이후(종료 시각 포함) 등원은 연결되지 않는다. 아직 안에 있는 방문은 지금까지, 하원 누락 방문은 수업 종료(등원한 날 23:59를 넘지 않음)까지 있었다고 본다. 하원 누락은 읽을 때 판정이 알아서 누락으로 보고, DB의 `missed_check_out_at`(= 등원한 날 23:59)은 그 학생의 다음 태블릿 확정 때 채운다(조회는 쓰지 않음)
 
 ### 5.3 원장 수정
 - 방문 추가(MANUAL)·시각 수정(`effective_*`만 변경)·무효 처리, 사유 결석·출석 인정 표시
-- 마감된 달은 막는다(`E010`)
+- 마감된 달은 막는다(`E010`, 학생 월 마감과 함께 PR 5)
+- PR 4 구현 메모: 방문 추가는 등원·하원 모두 필요(같은 날, 지난 시각). 아직 안에 있는 방문은 시각 수정 대신 무효 처리(`E017`). 출석 인정은 오늘·지난 수업에만, 사유 결석은 미리 표시 가능. 시간표를 바꿔 아직 시작하지 않은 행이 지워지면 그 회차의 표시도 함께 지운다(FK ON DELETE CASCADE)
 - 수정으로 출석 횟수가 바뀌면 포인트를 다시 맞춘다(5.4 취소 규칙)
 
 ### 5.4 포인트·마감 연결
@@ -590,12 +594,13 @@ GET `/attendance?month`, `/points`, `/coupons`. 쓰기 없음.
 | 코드 | 이름 | 상태 | 메시지 |
 |---|---|---|---|
 | D001 | KIOSK_PAIRING_CODE_INVALID | 400 | 연결 코드가 맞지 않거나 만료되었습니다. |
-| D002 | KIOSK_DEVICE_UNAUTHORIZED | 401 | 이 기기는 사용이 중지되었습니다. 원장님께 문의해 주세요. |
+| D002 | KIOSK_DEVICE_UNAUTHORIZED | 401 | 이 태블릿은 연결이 끊겼습니다. 원장님께 문의해 주세요. (PR 4: 사용 중지·다시 연결·학원 종료 모두 같은 응답) |
 | D003 | KIOSK_DEVICE_LOCKED | 423 | 잘못된 입력이 많아 잠겼습니다. 원장님께 문의해 주세요. |
 | D004 | KIOSK_DEVICE_NOT_FOUND | 404 | 태블릿을 찾을 수 없습니다. |
 | D005 | KIOSK_PIN_NOT_MATCHED | 400 | 번호를 다시 확인해 주세요. |
 | D006 | KIOSK_CONFIRM_EXPIRED | 409 | 시간이 지났어요. 번호를 다시 입력해 주세요. |
 | D007 | KIOSK_TOO_SOON | 409 | 방금 등원했어요. |
+| D008 | KIOSK_DEVICE_STATE_INVALID | 409 | 지금 태블릿 상태에서는 할 수 없습니다. (PR 4: 잠기지 않은 태블릿 잠금 해제, 사용 중지한 태블릿 다시 연결 등) |
 | E001 | STUDENT_NOT_FOUND | 404 | 학생을 찾을 수 없습니다. |
 | E002 | STUDENT_CONSENT_REQUIRED | 409 | 보호자 동의가 기록된 학생만 사용할 수 있습니다. |
 | E003 | STUDENT_NOT_ACTIVE | 409 | 수강 중인 학생이 아닙니다. |
@@ -612,6 +617,10 @@ GET `/attendance?month`, `/points`, `/coupons`. 쓰기 없음.
 | E014 | ACADEMY_HOLIDAY_DUPLICATE | 409 | 같은 날 같은 대상의 휴원·휴강이 이미 있습니다. (PR 3) |
 | E015 | ACADEMY_HOLIDAY_NOT_FOUND | 404 | 휴원·휴강 기록을 찾을 수 없습니다. (PR 3) |
 | E016 | CLASS_INACTIVE | 409 | 운영을 멈춘 반입니다. (PR 3) |
+| E017 | STUDENT_VISIT_IN_PROGRESS | 409 | 아직 하원하지 않은 기록은 고칠 수 없습니다. 하원 후에 고치거나 무효 처리해 주세요. (PR 4) |
+| E018 | STUDENT_SESSION_NOT_FOUND | 404 | 그날 이 학생의 수업이 없습니다. (PR 4: 사유 결석·출석 인정 대상 확인) |
+| E019 | SESSION_MARK_NOT_FOUND | 404 | 결석·출석 처리 기록을 찾을 수 없습니다. (PR 4) |
+| E020 | STUDENT_VISIT_VOIDED | 409 | 무효 처리된 출석 기록입니다. (PR 4) |
 | G001 | LINK_CODE_INVALID | 400 | 연결 코드가 맞지 않거나 만료되었습니다. |
 | G002 | ALREADY_LINKED | 409 | 이미 연결된 자녀입니다. |
 | G003 | CHILD_NOT_FOUND | 404 | 자녀 정보를 찾을 수 없습니다. |
@@ -689,6 +698,7 @@ GET `/attendance?month`, `/points`, `/coupons`. 쓰기 없음.
 
 ## 13. 새 파일·수정 파일 (예상)
 - 새 패키지: `student`(학생·동의·학원 설정·반·시간표·수강·휴원일 — 학생과 반이 서로를 참조해 한 도메인으로 묶음, PR 3), 포인트 원장은 후속 PR, `kiosk`(단말·인증 필터·PIN), `studentattendance`(방문·판정·마감), `guardian`(연결·조회) — 각 controller/service/repository/domain/dto
+- PR 4 구현 메모: 태블릿 인증 필터는 `global/auth/KioskAuthenticationFilter`이고, 단말 확인은 `KioskDeviceAuthenticator` 인터페이스로 `kiosk` 도메인(`KioskDeviceService`)에 맡긴다(global이 도메인에 직접 기대지 않게). 회차 계산(수강 × 시간표 − 휴원)은 `student`의 `SessionPlanService`, 판정은 `studentattendance`. `PresenceMethod`는 GPS(PR 2)가 같은 개념을 쓸 때 공통 패키지로 옮긴다. **새 환경변수 없음**: `hr_kiosk` 쿠키의 Secure는 리프레시 토큰 쿠키 설정(`app.auth.refresh-cookie.secure`)을 따른다
 - `global/presence/PresenceMethod`, `PresenceResult` enum (직원·학생 공통 "그 자리에 왔나")
 - 수정: `SecurityConfig`, `JwtAuthenticationFilter`(ROLE_USER), `AuthCsrfFilter`(kiosk 경로), `RateLimitPolicy`, `ErrorCode`, `Store`(type·geofence), `AttendanceService.clockIn`(presence), `Coupon`·`CouponService`(학생 받는 사람)
 - 웹: `lib/orgTerms.ts`, `lib/useOrgTerms.ts`, `components/ui/org-terms-provider.tsx`, `lib/storeRole.ts`, `lib/landing.ts`, `pages/LandingPage.tsx`, `components/attendance/today-card.tsx`, 새 `pages/kiosk/*`, `pages/academy/*`, `pages/guardian/*`

@@ -22,6 +22,8 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
 
     boolean existsByStoreIdAndPinHmac(Long storeId, String pinHmac);
 
+    Optional<Student> findByStoreIdAndPinHmacAndStatus(Long storeId, String pinHmac, StudentStatus status);
+
     long countByStoreIdAndStatus(Long storeId, StudentStatus status);
 
     // 이름 순. q가 있으면 이름에 포함된 학생만

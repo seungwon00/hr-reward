@@ -37,6 +37,7 @@ public class SecurityConfig {
                                                    JwtTokenProvider jwtTokenProvider,
                                                    SessionGenerations sessionGenerations,
                                                    JwtAuthenticationEntryPoint entryPoint,
+                                                   KioskDeviceAuthenticator kioskDeviceAuthenticator,
                                                    @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver)
             throws Exception {
         http
@@ -57,8 +58,13 @@ public class SecurityConfig {
                                 // 쿠키의 리프레시 토큰이 곧 증명. 액세스 토큰이 만료돼도 로그아웃할 수 있게
                                 "/api/v1/auth/logout",
                                 "/api/v1/auth/password-reset/request",
-                                "/api/v1/auth/password-reset/confirm").permitAll()
-                        .anyRequest().authenticated())
+                                "/api/v1/auth/password-reset/confirm",
+                                // 학원 태블릿 연결: 원장이 발급한 1회용 코드가 증명 (틀린 코드는 IP별 제한)
+                                KioskCookies.PATH + "/pair").permitAll()
+                        // 주체를 경로로 나눈다 (설계 academy.md 4.1): 태블릿은 태블릿 API만, 사람은 그 밖의 API만.
+                        // 기존 컨트롤러는 principal을 Long userId로 받으므로 단말 주체가 아예 닿지 않게 필터 체인에서 막는다
+                        .requestMatchers(KioskCookies.PATH + "/**").hasRole(KioskAuthenticationFilter.ROLE)
+                        .anyRequest().hasRole(JwtAuthenticationFilter.ROLE))
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint(entryPoint)
                         .accessDeniedHandler(entryPoint))
@@ -66,7 +72,8 @@ public class SecurityConfig {
                 // CSRF 검사는 CORS 다음(preflight는 CorsFilter가 먼저 응답)
                 .addFilterAfter(new AuthCsrfFilter(resolver), CorsFilter.class)
                 .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider, sessionGenerations),
-                        UsernamePasswordAuthenticationFilter.class);
+                        UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(new KioskAuthenticationFilter(kioskDeviceAuthenticator), JwtAuthenticationFilter.class);
         return http.build();
     }
 

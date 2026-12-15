@@ -11,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -18,7 +19,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.List;
 
-// Bearer 토큰이 유효하고 토큰의 세션 세대가 현재 세대와 같으면 userId를 principal로 인증 처리한다.
+// Bearer 토큰이 유효하고 토큰의 세션 세대가 현재 세대와 같으면 userId를 principal로 인증 처리한다 (권한 ROLE_USER).
+// ROLE_USER가 있어야 사용자 API에 닿는다: 학원 태블릿(ROLE_KIOSK)은 /api/v1/kiosk/**만 (SecurityConfig).
 // 세대가 다르면(비밀번호 변경 등으로 모든 세션이 끝남) A011, 세대를 확인할 수 없으면(Redis·DB 장애) C009(503).
 // 확인할 수 없을 때 통과시키지 않는다: 끝난 세션이 장애 동안 다시 살아나지 않게.
 // 토큰이 잘못돼도 여기서 응답하지 않고 에러 코드만 남긴다: 인증이 필요 없는 경로는 그대로 통과하고,
@@ -28,6 +30,8 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     static final String AUTH_ERROR_ATTRIBUTE = JwtAuthenticationFilter.class.getName() + ".ERROR";
+    public static final String ROLE = "USER";
+    private static final List<SimpleGrantedAuthority> AUTHORITIES = List.of(new SimpleGrantedAuthority("ROLE_" + ROLE));
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final JwtTokenProvider jwtTokenProvider;
@@ -45,7 +49,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 }
                 Long userId = token.userId();
                 SecurityContext context = SecurityContextHolder.createEmptyContext();
-                context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(userId, null, List.of()));
+                context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(userId, null, AUTHORITIES));
                 SecurityContextHolder.setContext(context);
             } catch (BusinessException e) {
                 request.setAttribute(AUTH_ERROR_ATTRIBUTE, e.getErrorCode());
