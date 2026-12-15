@@ -32,6 +32,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -147,6 +148,11 @@ public class StudentService {
                 StudentStatus.ACTIVE);
     }
 
+    /** 수강 중인 학생 (이름 순) */
+    public List<Student> getActiveStudentEntities(Long storeId) {
+        return studentRepository.search(storeId, List.of(StudentStatus.ACTIVE), null);
+    }
+
     /** 다른 도메인(학생 출석)에서 학생 확인. 다른 학원 학생이면 404 */
     public Student getStudentEntity(Long storeId, Long studentId) {
         return getStudentOf(storeId, studentId);
@@ -156,6 +162,12 @@ public class StudentService {
     @Transactional
     public Student lockStudentEntity(Long storeId, Long studentId) {
         return lockStudent(storeId, studentId);
+    }
+
+    /** 여러 학생 행을 id 순으로 잠근다 (학생 월 마감) */
+    @Transactional
+    public List<Student> lockStudentEntities(Long storeId, Collection<Long> studentIds) {
+        return studentIds.isEmpty() ? List.of() : studentRepository.findAllForUpdate(storeId, studentIds);
     }
 
     private IssuedPin issuePin(Long storeId) {

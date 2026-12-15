@@ -81,3 +81,7 @@ export function groupCoupons(coupons: Coupon[]): CouponGroup[] {
   }
   return [...groups].map(([key, list]) => ({ key, coupons: list }));
 }
+
+/** 받은 사람 이름: 직원 쿠폰이면 직원, 학원 학생의 포인트 교환 쿠폰이면 학생 */
+export const recipientName = (coupon: Pick<Coupon, 'memberName' | 'studentName'>) =>
+  coupon.memberName ?? coupon.studentName ?? '';

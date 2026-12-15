@@ -16,6 +16,7 @@ import com.seungwon.hrreward.store.domain.StoreMemberLeftEvent;
 import com.seungwon.hrreward.store.domain.StoreMemberStatus;
 import com.seungwon.hrreward.store.domain.StoreRole;
 import com.seungwon.hrreward.store.service.StoreMemberService;
+import com.seungwon.hrreward.student.domain.Student;
 import com.seungwon.hrreward.user.domain.User;
 import com.seungwon.hrreward.user.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -109,6 +110,35 @@ public class CouponService {
                 .toList());
     }
 
+    /**
+     * 학원 학생의 포인트 교환 쿠폰 발급. 호출하는 쪽(포인트 교환)이 학생 행을 잠그고 포인트를 차감한 원장 행을 넘긴다
+     */
+    @Transactional
+    public Coupon issueForExchange(CouponTemplate template, Student student, Long userId, Long ledgerId) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        return couponRepository.save(Coupon.issueExchange(template, student, uniqueCode(new HashSet<>()),
+                userService.getReference(userId), now, ledgerId));
+    }
+
+    /** 학생이 포인트로 바꾼 쿠폰 (최신순) */
+    public List<CouponResponse> getStudentCoupons(Long storeId, Long studentId) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        return couponRepository.findByStudent(storeId, studentId).stream().map(c -> CouponResponse.of(c, now)).toList();
+    }
+
+    /**
+     * 학생 교환 쿠폰 취소 (포인트 환불은 호출하는 쪽). 다른 학원·다른 학생의 쿠폰이면 404
+     *
+     * @return 취소한 쿠폰 (환불할 원장 행은 ledgerId)
+     */
+    @Transactional
+    public Coupon cancelStudentCoupon(Long storeId, Long studentId, Long couponId, Long userId, String reason) {
+        Coupon coupon = couponRepository.findStudentCouponForUpdate(couponId, storeId, studentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.COUPON_NOT_FOUND));
+        coupon.cancel(userService.getReference(userId), reason, LocalDateTime.now(clock));
+        return coupon;
+    }
+
     /** 지급 내역 (최신순). status가 null이면 전체 */
     public CouponPageResponse search(Long storeId, CouponView status, Long memberId, int page, int size) {
         if (memberId != null) {
@@ -145,6 +175,10 @@ public class CouponService {
     public CouponResponse cancel(Long storeId, Long userId, Long couponId, String reason) {
         LocalDateTime now = LocalDateTime.now(clock);
         Coupon coupon = lockCoupon(storeId, couponId);
+        // 포인트 교환 쿠폰은 환불과 함께 학생 화면에서만 취소한다 (여기서 취소하면 포인트가 돌아오지 않는다)
+        if (coupon.isExchange()) {
+            throw new BusinessException(ErrorCode.COUPON_NOT_FOUND);
+        }
         coupon.cancel(userService.getReference(userId), reason, now);
         return CouponResponse.of(coupon, now);
     }

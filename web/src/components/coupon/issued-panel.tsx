@@ -9,7 +9,7 @@ import { CouponStatusBadge, INPUT } from '@/components/coupon/coupon-shared';
 import { Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
-import { cancelledByLabel, COUPON_STATUS_LABEL, formatCouponCode } from '@/lib/coupon';
+import { cancelledByLabel, COUPON_STATUS_LABEL, formatCouponCode, recipientName } from '@/lib/coupon';
 import { dateTimeLabel } from '@/lib/closing';
 import { dayLabel } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
@@ -26,7 +26,7 @@ const PAGE_SIZE = 20;
 /** "박직원 님의 아메리카노 1잔, 사용 처리했어요" — 이름을 크게 */
 const usedNotice = (c: Coupon) => (
   <p data-testid="used-notice">
-    <strong className="text-lg font-bold text-foreground">{c.memberName} 님</strong>의 {c.name}, 사용 처리했어요
+    <strong className="text-lg font-bold text-foreground">{recipientName(c)} 님</strong>의 {c.name}, 사용 처리했어요
   </p>
 );
 const STATUS_FILTERS: (CouponStatus | '')[] = ['', 'AVAILABLE', 'USED', 'EXPIRED', 'CANCELLED'];
@@ -104,14 +104,14 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
   };
 
   const use = async (c: Coupon) => {
-    if (!(await confirm({ title: `${c.memberName}님의 "${c.name}" 쿠폰을 사용 처리할까요?`, confirmLabel: '사용 처리' }))) return;
+    if (!(await confirm({ title: `${recipientName(c)}님의 "${c.name}" 쿠폰을 사용 처리할까요?`, confirmLabel: '사용 처리' }))) return;
     void run(c.couponId, () => markCouponUsed(storeId, c.couponId), usedNotice);
   };
 
   // 되돌릴 수 없으니 빨간 확인 버튼. 사유는 선택: 비우고 확인해도 취소, 닫기면 그대로 둔다
   const cancel = async (c: Coupon) => {
     const reason = await prompt({
-      title: `${c.memberName}님의 "${c.name}" 쿠폰 지급을 취소할까요?`,
+      title: `${recipientName(c)}님의 "${c.name}" 쿠폰 지급을 취소할까요?`,
       description: '되돌릴 수 없어요.',
       label: '취소 사유 (선택)',
       maxLength: CANCEL_REASON_MAX_LENGTH,
@@ -172,7 +172,7 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
               <li key={c.couponId} data-testid="issued-coupon" className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div className="flex min-w-0 flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-medium">{c.memberName}</span>
+                    <span className="font-medium">{recipientName(c)}</span>
                     <span>{c.name}</span>
                     <CouponStatusBadge status={c.status} />
                   </div>

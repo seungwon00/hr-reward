@@ -7,7 +7,9 @@ import com.seungwon.hrreward.studentattendance.dto.response.SessionMarkResponse;
 import com.seungwon.hrreward.studentattendance.dto.response.StudentAttendanceResponse;
 import com.seungwon.hrreward.studentattendance.dto.response.StudentVisitResponse;
 import com.seungwon.hrreward.studentattendance.dto.response.TodayBoardResponse;
+import com.seungwon.hrreward.studentattendance.dto.response.StudentClosingResponse;
 import com.seungwon.hrreward.studentattendance.service.SessionMarkService;
+import com.seungwon.hrreward.studentattendance.service.StudentClosingService;
 import com.seungwon.hrreward.studentattendance.service.StudentAttendanceQueryService;
 import com.seungwon.hrreward.studentattendance.service.StudentVisitService;
 import jakarta.validation.Valid;
@@ -30,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.List;
 
 // 학생 출석 (학원만). 조회는 강사도(담당 반만), 방문 추가·수정·무효와 사유 결석·출석 인정은 실장 이상
 @RestController
@@ -40,6 +43,7 @@ public class StudentAttendanceController {
     private final StudentAttendanceQueryService queryService;
     private final StudentVisitService visitService;
     private final SessionMarkService markService;
+    private final StudentClosingService closingService;
 
     @GetMapping("/student-attendance/today")
     @PreAuthorize("@storeAuth.hasRole(#storeId, 'EMPLOYEE')")
@@ -84,6 +88,33 @@ public class StudentAttendanceController {
     public SessionMarkResponse mark(@PathVariable Long storeId, @AuthenticationPrincipal Long userId,
                                     @Valid @RequestBody SessionMarkRequest request) {
         return markService.mark(storeId, userId, request);
+    }
+
+    @GetMapping("/student-closings")
+    @PreAuthorize("@storeAuth.hasRole(#storeId, 'MANAGER')")
+    public List<StudentClosingResponse> getClosings(@PathVariable Long storeId) {
+        return closingService.getClosings(storeId);
+    }
+
+    @GetMapping("/student-closings/{yearMonth}")
+    @PreAuthorize("@storeAuth.hasRole(#storeId, 'MANAGER')")
+    public StudentClosingResponse getClosing(@PathVariable Long storeId, @PathVariable YearMonth yearMonth) {
+        return closingService.getClosing(storeId, yearMonth);
+    }
+
+    @PostMapping("/student-closings/{yearMonth}")
+    @PreAuthorize("@storeAuth.hasRole(#storeId, 'MANAGER')")
+    public ResponseEntity<StudentClosingResponse> close(@PathVariable Long storeId, @PathVariable YearMonth yearMonth,
+                                                        @AuthenticationPrincipal Long userId) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(closingService.close(storeId, userId, yearMonth));
+    }
+
+    // 마감 취소: 그달 출석을 다시 고칠 수 있고, 마감으로 적립한 개근 포인트는 되돌린다
+    @DeleteMapping("/student-closings/{yearMonth}")
+    @PreAuthorize("@storeAuth.hasRole(#storeId, 'MANAGER')")
+    public StudentClosingResponse cancelClosing(@PathVariable Long storeId, @PathVariable YearMonth yearMonth,
+                                                @AuthenticationPrincipal Long userId) {
+        return closingService.cancel(storeId, userId, yearMonth);
     }
 
     @DeleteMapping("/student-session-marks/{markId}")

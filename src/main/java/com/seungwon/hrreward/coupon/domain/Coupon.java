@@ -5,6 +5,7 @@ import com.seungwon.hrreward.global.exception.BusinessException;
 import com.seungwon.hrreward.global.exception.ErrorCode;
 import com.seungwon.hrreward.store.domain.Store;
 import com.seungwon.hrreward.store.domain.StoreMember;
+import com.seungwon.hrreward.student.domain.Student;
 import com.seungwon.hrreward.user.domain.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -28,6 +29,7 @@ import java.time.LocalDateTime;
  * 지급된 매장 쿠폰 1장. 상태: ISSUED → USED | CANCELLED (둘 다 끝).
  * 만료는 저장하지 않는다: ISSUED이고 expiresAt 이후면 만료로 보고 사용·취소할 수 없다.
  * 이름·설명은 발급 시점 템플릿의 스냅샷이다.
+ * 받는 사람은 매장 직원(member) 또는 학원 학생(student, 포인트 교환) 중 정확히 하나다.
  */
 @Getter
 @Entity
@@ -47,9 +49,15 @@ public class Coupon extends BaseTimeEntity {
     @JoinColumn(name = "template_id", nullable = false, updatable = false)
     private CouponTemplate template;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "store_member_id", nullable = false, updatable = false)
+    // 직원이 받은 쿠폰. 학생 쿠폰이면 null
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "store_member_id", updatable = false)
     private StoreMember member;
+
+    // 학생이 포인트로 바꾼 쿠폰. 직원 쿠폰이면 null
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "student_id", updatable = false)
+    private Student student;
 
     @Column(name = "code", nullable = false, unique = true, length = 10, updatable = false)
     private String code;
@@ -111,6 +119,10 @@ public class Coupon extends BaseTimeEntity {
     @Column(name = "reward_candidate_id", updatable = false)
     private Long rewardCandidateId;
 
+    // 포인트 교환(EXCHANGE)으로 차감한 원장 행. 쿠폰을 취소하면 이 행을 되돌려 환불한다
+    @Column(name = "ledger_id", updatable = false)
+    private Long ledgerId;
+
     private Coupon(CouponTemplate template, StoreMember member, String code, CouponSource source, String reason,
                    User issuedBy, LocalDateTime now) {
         this(template, member, code, source, reason, issuedBy, now,
@@ -162,6 +174,22 @@ public class Coupon extends BaseTimeEntity {
     }
 
     /**
+     * 학원 학생의 포인트 교환. 원장·실장이 처리하고, 차감한 원장 행을 기록한다. 중지된 쿠폰 종류는 바꿀 수 없다
+     */
+    public static Coupon issueExchange(CouponTemplate template, Student student, String code, User issuedBy,
+                                       LocalDateTime now, Long ledgerId) {
+        template.requireActive();
+        Coupon coupon = new Coupon(template, null, code, CouponSource.EXCHANGE, "포인트 교환", issuedBy, now);
+        coupon.student = student;
+        coupon.ledgerId = ledgerId;
+        return coupon;
+    }
+
+    public boolean isExchange() {
+        return source == CouponSource.EXCHANGE;
+    }
+
+    /**
      * 발급일 포함 validDays일 동안 쓸 수 있고, 마지막 날 다음 날 00:00부터 만료.
      * 예) 12/3 15:00에 7일짜리 → 12/9 23:59:59까지 사용 가능, 12/10 00:00 만료
      */
@@ -189,7 +217,7 @@ public class Coupon extends BaseTimeEntity {
     /** 매장에서 사용 처리. 받은 사람 본인은 처리할 수 없다 (관리자가 자기 쿠폰을 직접 쓰지 못하게) */
     public void use(User processedBy, LocalDateTime now) {
         requireAvailable(now);
-        if (member.getUser().getId().equals(processedBy.getId())) {
+        if (member != null && member.getUser().getId().equals(processedBy.getId())) {
             throw new BusinessException(ErrorCode.COUPON_OWN_REDEMPTION);
         }
         this.status = CouponStatus.USED;

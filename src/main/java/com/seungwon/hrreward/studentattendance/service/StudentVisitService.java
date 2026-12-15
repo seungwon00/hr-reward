@@ -5,6 +5,7 @@ import com.seungwon.hrreward.global.exception.ErrorCode;
 import com.seungwon.hrreward.store.service.StoreService;
 import com.seungwon.hrreward.student.domain.Student;
 import com.seungwon.hrreward.student.service.StudentService;
+import com.seungwon.hrreward.studentattendance.domain.StudentAttendanceChangedEvent;
 import com.seungwon.hrreward.studentattendance.domain.StudentSessionPolicy;
 import com.seungwon.hrreward.studentattendance.domain.StudentVisit;
 import com.seungwon.hrreward.studentattendance.domain.VisitAction;
@@ -14,6 +15,7 @@ import com.seungwon.hrreward.studentattendance.dto.response.StudentVisitResponse
 import com.seungwon.hrreward.studentattendance.dto.response.VisitResultResponse;
 import com.seungwon.hrreward.studentattendance.repository.StudentVisitRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +40,8 @@ public class StudentVisitService {
     private final StudentVisitRepository visitRepository;
     private final StudentService studentService;
     private final StoreService storeService;
+    private final StudentClosedPeriodChecker closedPeriodChecker;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     /**
@@ -65,23 +69,26 @@ public class StudentVisitService {
         LocalDateTime now = LocalDateTime.now(clock);
         Optional<StudentVisit> open = closeStaleAndFindOpen(studentId, now);
 
+        StudentVisit visit;
         if (action == VisitAction.CHECK_IN) {
             if (open.isPresent()) {
                 requireNotTooSoon(open.get(), now);
                 throw new BusinessException(ErrorCode.KIOSK_CONFIRM_EXPIRED);
             }
             try {
-                visitRepository.saveAndFlush(StudentVisit.checkInAtKiosk(student.getStore(), student, deviceId, now));
+                visit = visitRepository.saveAndFlush(StudentVisit.checkInAtKiosk(student.getStore(), student, deviceId, now));
             } catch (DataIntegrityViolationException e) {
                 // 학생 행 락으로 막히지만, 열린 방문 1개 유니크가 마지막 방어선
                 throw new BusinessException(ErrorCode.KIOSK_TOO_SOON);
             }
         } else {
-            StudentVisit visit = open.orElseThrow(() -> new BusinessException(ErrorCode.KIOSK_CONFIRM_EXPIRED));
+            visit = open.orElseThrow(() -> new BusinessException(ErrorCode.KIOSK_CONFIRM_EXPIRED));
             requireNotTooSoon(visit, now);
             visit.checkOut(now);
         }
-        return new VisitResultResponse(student.getName(), action, now);
+        // 그날 첫 출석이 되면 포인트 적립 (같은 트랜잭션, 학생 행 락 안)
+        events.publishEvent(new StudentAttendanceChangedEvent(storeId, studentId, now.toLocalDate(), visit.getId()));
+        return new VisitResultResponse(studentId, student.getName(), action, now, visit.getId());
     }
 
     @Transactional
@@ -89,9 +96,11 @@ public class StudentVisitService {
         storeService.requireAcademy(storeId);
         Student student = studentService.lockStudentEntity(storeId, request.studentId());
         student.requireActive();
+        closedPeriodChecker.requireOpen(storeId, request.checkInAt().toLocalDate());
         LocalDateTime now = LocalDateTime.now(clock);
         StudentVisit visit = visitRepository.save(StudentVisit.addManually(student.getStore(), student,
                 request.checkInAt(), request.checkOutAt(), userId, now));
+        changed(storeId, visit, visit.getEffectiveCheckInAt());
         return StudentVisitResponse.of(visit, now);
     }
 
@@ -99,8 +108,15 @@ public class StudentVisitService {
     public StudentVisitResponse correct(Long storeId, Long visitId, Long userId, StudentVisitCorrectionRequest request) {
         storeService.requireAcademy(storeId);
         StudentVisit visit = lockedVisit(storeId, visitId);
+        LocalDateTime before = visit.getEffectiveCheckInAt();
+        closedPeriodChecker.requireOpen(storeId, before.toLocalDate(), request.checkInAt().toLocalDate());
         LocalDateTime now = LocalDateTime.now(clock);
         visit.correct(request.checkInAt(), request.checkOutAt(), userId, now);
+        visitRepository.flush();
+        changed(storeId, visit, before);
+        if (!before.toLocalDate().equals(visit.getEffectiveCheckInAt().toLocalDate())) {
+            changed(storeId, visit, visit.getEffectiveCheckInAt());
+        }
         return StudentVisitResponse.of(visit, now);
     }
 
@@ -108,9 +124,23 @@ public class StudentVisitService {
     public StudentVisitResponse voidVisit(Long storeId, Long visitId, Long userId) {
         storeService.requireAcademy(storeId);
         StudentVisit visit = lockedVisit(storeId, visitId);
+        closedPeriodChecker.requireOpen(storeId, visit.getEffectiveCheckInAt().toLocalDate());
         LocalDateTime now = LocalDateTime.now(clock);
         visit.voidBy(userId, now);
+        visitRepository.flush();
+        changed(storeId, visit, visit.getEffectiveCheckInAt());
         return StudentVisitResponse.of(visit, now);
+    }
+
+    /** 하원 기록 없이 남은 방문을 닫는다 (학생 월 마감에서, 학생 행을 잠근 뒤) */
+    @Transactional
+    public void closeForgottenVisit(Long studentId, LocalDateTime now) {
+        closeStaleAndFindOpen(studentId, now);
+    }
+
+    // 원장 수정으로 출석 횟수가 바뀌었을 수 있다 → 포인트를 다시 맞춘다
+    private void changed(Long storeId, StudentVisit visit, LocalDateTime at) {
+        events.publishEvent(new StudentAttendanceChangedEvent(storeId, visit.getStudent().getId(), at.toLocalDate(), null));
     }
 
     // 학생 행 락 → 방문 행 락 순서 (태블릿 확정과 같은 순서). 다른 학원의 기록이면 404

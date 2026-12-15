@@ -34,12 +34,35 @@ describe('태블릿 화면', () => {
     expect(text).toContain('아니에요');
   });
 
-  it('결과: 이름과 하원 시각 (포인트는 아직 없다)', () => {
-    const text = textOf(markup(<KioskResult result={{ studentName: '김민준', action: 'CHECK_OUT', at: '2027-03-02T17:05:00' }} />));
+  it('결과: 포인트를 숨긴 학원은 이름과 하원 시각만', () => {
+    const text = textOf(markup(<KioskResult result={{ studentName: '김민준', action: 'CHECK_OUT', at: '2027-03-02T17:05:00', points: null }} />));
     expect(text).toContain('잘 가요!');
     expect(text).toContain('김민준');
     expect(text).toContain('하원 17:05');
     expect(text).not.toContain('포인트');
+  });
+
+  it('결과: 받은 포인트·총 포인트·다음 보상까지 크게, 축하 효과', () => {
+    const html = markup(<KioskResult result={{
+      studentName: '김민준', action: 'CHECK_IN', at: '2027-03-02T15:00:00',
+      points: { earned: 10, balance: 120, nextReward: { ruleName: '간식', remaining: 3 } },
+    }} />);
+    const text = textOf(html);
+    expect(text).toContain('+10점!');
+    expect(text).toContain('내 포인트 120점');
+    expect(text).toContain('간식까지 3번 남았어요');
+    expect(html).toContain('🎉');
+    expect(html).toContain('motion-reduce:hidden');
+  });
+
+  it('결과: 이번에 받은 포인트가 없으면 총 포인트와 남은 횟수만 (축하 효과 없음)', () => {
+    const html = markup(<KioskResult result={{
+      studentName: '김민준', action: 'CHECK_IN', at: '2027-03-02T15:00:00',
+      points: { earned: 0, balance: 120, nextReward: null },
+    }} />);
+    expect(textOf(html)).not.toContain('점!');
+    expect(textOf(html)).toContain('내 포인트 120점');
+    expect(html).not.toContain('🎉');
   });
 
   it('연결 화면: 연결 코드 입력칸에 라벨이 붙어 있다', () => {

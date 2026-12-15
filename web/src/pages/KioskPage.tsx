@@ -199,14 +199,44 @@ export function KioskConfirm({ lookup, busy, onAnswer }: {
 }
 
 export function KioskResult({ result }: { result: VisitResult }) {
+  const points = result.points;
+  const earned = points !== null && points.earned > 0;
   return (
-    <div className="flex flex-col items-center gap-4 text-center" data-testid="kiosk-result">
+    <div className="relative flex flex-col items-center gap-4 text-center" data-testid="kiosk-result">
+      {earned && <Celebration />}
       <p className="text-3xl font-semibold text-violet-600">{resultGreeting(result)}</p>
       <p className="text-5xl font-bold sm:text-6xl">{result.studentName}</p>
       <p className="text-2xl tabular-nums text-muted-foreground">
         {actionLabel(result.action)} {clockOf(result.at)}
       </p>
-      {/* 포인트 업데이트에서 이 자리에 받은 포인트·다음 보상까지 남은 횟수를 크게 보여 준다 */}
+      {points && (
+        <div className="mt-2 flex flex-col items-center gap-2" data-testid="kiosk-points">
+          {earned && (
+            <p className="text-6xl font-extrabold text-amber-500 tabular-nums motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:duration-500 sm:text-7xl">
+              +{points.earned}점!
+            </p>
+          )}
+          <p className="text-2xl font-semibold tabular-nums">내 포인트 {points.balance.toLocaleString()}점</p>
+          {points.nextReward && (
+            <p className="text-2xl text-muted-foreground">
+              <span className="font-semibold text-foreground">{points.nextReward.ruleName}</span>까지{' '}
+              <span className="font-bold text-violet-600">{points.nextReward.remaining}번</span> 남았어요
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// 포인트를 받았을 때만 잠깐 터지는 축하 효과 (움직임 줄이기 설정이면 생략)
+function Celebration() {
+  const sparks = ['🎉', '⭐', '✨', '🎊', '⭐', '🎉'];
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-10 flex justify-center gap-6 text-4xl motion-reduce:hidden">
+      {sparks.map((s, i) => (
+        <span key={i} className="animate-bounce" style={{ animationDelay: `${i * 90}ms`, animationIterationCount: 3 }}>{s}</span>
+      ))}
     </div>
   );
 }

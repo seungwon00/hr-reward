@@ -16,8 +16,11 @@ import java.time.temporal.ChronoUnit;
  */
 public record CouponResponse(
         Long couponId,
+        // 직원 쿠폰이면 member*, 학원 학생의 교환 쿠폰이면 student* (나머지는 null)
         Long memberId,
         String memberName,
+        Long studentId,
+        String studentName,
         // 쿠폰함에서 같은 종류·같은 만료일·같은 사유를 묶어 보여 줄 때 쓴다
         Long templateId,
         String code,
@@ -45,8 +48,10 @@ public record CouponResponse(
                 : null;
         return new CouponResponse(
                 coupon.getId(),
-                coupon.getMember().getId(),
-                coupon.getMember().getUser().getName(),
+                coupon.getMember() == null ? null : coupon.getMember().getId(),
+                coupon.getMember() == null ? null : coupon.getMember().getUser().getName(),
+                coupon.getStudent() == null ? null : coupon.getStudent().getId(),
+                coupon.getStudent() == null ? null : coupon.getStudent().getName(),
                 coupon.getTemplate().getId(),
                 coupon.getCode(),
                 coupon.getName(),

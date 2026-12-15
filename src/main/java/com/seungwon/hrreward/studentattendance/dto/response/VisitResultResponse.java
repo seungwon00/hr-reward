@@ -5,7 +5,8 @@ import com.seungwon.hrreward.studentattendance.domain.VisitAction;
 import java.time.LocalDateTime;
 
 /**
- * 태블릿 결과 화면: 이름과 등원·하원 시각. 포인트·다음 보상까지 남은 횟수는 포인트 PR에서 붙인다
+ * 태블릿 등원·하원 확정 결과: 이름과 시각, 기록한 방문 (포인트 적립 출처)
  */
-public record VisitResultResponse(String studentName, VisitAction action, LocalDateTime at) {
+public record VisitResultResponse(Long studentId, String studentName, VisitAction action, LocalDateTime at,
+                                  Long visitId) {
 }

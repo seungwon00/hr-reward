@@ -32,7 +32,12 @@ import com.seungwon.hrreward.student.domain.ClassEnrollment;
 import com.seungwon.hrreward.student.domain.ClassSchedule;
 import com.seungwon.hrreward.student.domain.Student;
 import com.seungwon.hrreward.student.domain.StudentConsent;
+import com.seungwon.hrreward.studentattendance.domain.StudentAttendanceClosing;
+import com.seungwon.hrreward.studentattendance.domain.StudentClosingSummary;
 import com.seungwon.hrreward.studentattendance.domain.StudentSessionMark;
+import com.seungwon.hrreward.studentpoint.domain.PointExchangeItem;
+import com.seungwon.hrreward.studentpoint.domain.PointLedgerEntry;
+import com.seungwon.hrreward.studentpoint.domain.StudentRewardRule;
 import com.seungwon.hrreward.studentattendance.domain.StudentVisit;
 import com.seungwon.hrreward.terms.domain.Terms;
 import com.seungwon.hrreward.terms.domain.UserTermsAgreement;
@@ -74,7 +79,9 @@ class EntitySchemaTest {
             StorePaySettings.class, HourlyWage.class, MemberPayProfile.class, PayrollStatement.class,
             PayrollStatementLine.class, AcademySettings.class, Student.class, StudentConsent.class,
             AcademyClass.class, ClassSchedule.class, ClassEnrollment.class, AcademyHoliday.class,
-            KioskDevice.class, StudentVisit.class, StudentSessionMark.class})
+            KioskDevice.class, StudentVisit.class, StudentSessionMark.class,
+            StudentRewardRule.class, PointLedgerEntry.class, PointExchangeItem.class, StudentAttendanceClosing.class,
+            StudentClosingSummary.class})
     void entityColumnsMatchSchema(Class<?> entity) {
         assertThat(entityColumns(entity))
                 .containsExactlyInAnyOrderElementsOf(tableColumns(entity.getAnnotation(Table.class).name()));

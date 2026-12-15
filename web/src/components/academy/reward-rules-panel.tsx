@@ -1,0 +1,154 @@
+import React, { useEffect, useState } from 'react';
+import type { ErrorView } from '@/api/errorMessage';
+import {
+  createRewardRule, getRewardRules, setRewardRuleActive, updateRewardRule, type RewardMetric, type RewardRule,
+  type RulePeriod,
+} from '@/api/studentPoints';
+import { INPUT } from '@/components/coupon/coupon-shared';
+import { Panel } from '@/components/ui/app-shell';
+import { FormError } from '@/components/ui/auth-shared';
+import { buttonStyles } from '@/components/ui/button-styles';
+import { ruleSummary } from '@/lib/studentPoints';
+import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { usePrompt } from '@/lib/usePrompt';
+
+/**
+ * 출석 보상 규칙. 이름은 태블릿에 "{이름}까지 3번 남았어요"로 나온다.
+ * 횟수·기간은 만든 뒤 바꿀 수 없다 (지난 적립과 어긋나지 않게) — 바꾸려면 끄고 새로 만든다
+ */
+export function RewardRulesPanel({ storeId }: { storeId: number }) {
+  const handleError = useApiErrorHandler();
+  const [prompt, promptDialog] = usePrompt();
+  const [rules, setRules] = useState<RewardRule[] | null>(null);
+  const [name, setName] = useState('');
+  const [metric, setMetric] = useState<RewardMetric>('ATTENDANCE_DAYS');
+  const [threshold, setThreshold] = useState('10');
+  const [period, setPeriod] = useState<RulePeriod>('MONTH');
+  const [points, setPoints] = useState('100');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ErrorView | null>(null);
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    let ignore = false;
+    getRewardRules(storeId)
+      .then((result) => !ignore && setRules(result))
+      .catch((e: unknown) => !ignore && setError(handleError(e)));
+    return () => {
+      ignore = true;
+    };
+  }, [handleError, storeId, version]);
+
+  const run = async (action: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      setVersion((v) => v + 1);
+      return true;
+    } catch (e) {
+      setError(handleError(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const add = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void run(() => createRewardRule(storeId, {
+      name: name.trim(), metric, points: Number(points),
+      ...(metric === 'ATTENDANCE_DAYS' ? { threshold: Number(threshold), period } : {}),
+    })).then((ok) => ok && setName(''));
+  };
+
+  const rename = async (rule: RewardRule) => {
+    const next = await prompt({ title: '규칙 이름 바꾸기', label: '이름 (태블릿에 보여요)', maxLength: 50, required: true, confirmLabel: '바꾸기' });
+    if (next === null) return;
+    void run(() => updateRewardRule(storeId, rule.ruleId, { name: next, points: rule.points }));
+  };
+
+  const changePoints = async (rule: RewardRule) => {
+    const next = await prompt({
+      title: `${rule.name} 포인트 바꾸기`, description: '앞으로 받는 보상부터 바뀐 포인트로 적립돼요.',
+      label: '포인트 (1~10000)', maxLength: 5, required: true, confirmLabel: '바꾸기',
+    });
+    if (next === null || !/^\d+$/.test(next)) return;
+    void run(() => updateRewardRule(storeId, rule.ruleId, { name: rule.name, points: Number(next) }));
+  };
+
+  const perfect = metric === 'PERFECT_MONTH';
+  return (
+    <Panel title="출석 보상 규칙">
+      {promptDialog}
+      <div className="flex flex-col gap-4">
+        <p className="text-sm text-muted-foreground">
+          학생이 태블릿으로 등원하면 바로 셈해서 포인트가 쌓여요. 출석 1번 = 수업 있는 날 하루 (지각 포함, 사유 결석 제외).
+          개근은 학생 월 마감 때 적립돼요.
+        </p>
+        <form className="flex flex-wrap items-end gap-3" onSubmit={add}>
+          <Field id="rule-name" label="이름 (태블릿에 보여요)">
+            <input id="rule-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={50} required
+              placeholder="예: 간식" className={`${INPUT} text-foreground`} />
+          </Field>
+          <Field id="rule-metric" label="무엇을">
+            <select id="rule-metric" value={metric} onChange={(e) => setMetric(e.target.value as RewardMetric)}
+              className={`${INPUT} text-foreground`}>
+              <option value="ATTENDANCE_DAYS">출석 횟수</option>
+              <option value="PERFECT_MONTH">한 달 개근</option>
+            </select>
+          </Field>
+          {!perfect && (
+            <>
+              <Field id="rule-threshold" label="몇 번마다">
+                <input id="rule-threshold" type="number" min={1} max={1000} value={threshold}
+                  onChange={(e) => setThreshold(e.target.value)} required className={`${INPUT} w-24 text-foreground`} />
+              </Field>
+              <Field id="rule-period" label="횟수 세기">
+                <select id="rule-period" value={period} onChange={(e) => setPeriod(e.target.value as RulePeriod)}
+                  className={`${INPUT} text-foreground`}>
+                  <option value="MONTH">달마다 새로</option>
+                  <option value="ALL">계속 누적</option>
+                </select>
+              </Field>
+            </>
+          )}
+          <Field id="rule-points" label="포인트">
+            <input id="rule-points" type="number" min={1} max={10000} value={points}
+              onChange={(e) => setPoints(e.target.value)} required className={`${INPUT} w-24 text-foreground`} />
+          </Field>
+          <button type="submit" disabled={busy || name.trim() === ''} className={buttonStyles.primarySmall}>규칙 추가</button>
+        </form>
+        <FormError message={error?.message} details={error?.details} />
+        {rules?.length === 0 && <p className="text-sm text-muted-foreground">아직 규칙이 없어요.</p>}
+        <ul className="flex flex-col gap-2">
+          {rules?.map((r) => (
+            <li key={r.ruleId} className={`flex flex-wrap items-center gap-3 rounded-2xl border border-border px-4 py-3 text-sm ${r.active ? '' : 'opacity-60'}`}
+              data-testid="reward-rule">
+              <span className="font-medium">{r.name}</span>
+              <span className="text-muted-foreground">{ruleSummary(r)}</span>
+              {!r.active && <span className="rounded-full bg-foreground/5 px-2 py-0.5 text-xs text-muted-foreground">꺼짐</span>}
+              <span className="ml-auto flex gap-1.5">
+                <button type="button" disabled={busy} className={buttonStyles.secondary} onClick={() => void rename(r)}>이름</button>
+                <button type="button" disabled={busy} className={buttonStyles.secondary} onClick={() => void changePoints(r)}>포인트</button>
+                <button type="button" disabled={busy} className={buttonStyles.secondary}
+                  onClick={() => void run(() => setRewardRuleActive(storeId, r.ruleId, !r.active))}>
+                  {r.active ? '끄기' : '켜기'}
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Panel>
+  );
+}
+
+export function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+      <label htmlFor={id}>{label}</label>
+      {children}
+    </div>
+  );
+}

@@ -134,7 +134,7 @@ public enum ErrorCode {
     KIOSK_TOO_SOON(HttpStatus.CONFLICT, "D007", "방금 등원했어요."),
     KIOSK_DEVICE_STATE_INVALID(HttpStatus.CONFLICT, "D008", "지금 태블릿 상태에서는 할 수 없습니다."),
 
-    // Student / Class (학원). E010·E011은 학생 출석 마감(후속 PR) 자리
+    // Student / Class (학원)
     STUDENT_NOT_FOUND(HttpStatus.NOT_FOUND, "E001", "학생을 찾을 수 없습니다."),
     STUDENT_NOT_ACTIVE(HttpStatus.CONFLICT, "E003", "수강 중인 학생이 아닙니다."),
     PIN_GENERATION_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "E004", "PIN을 만들지 못했습니다. 다시 시도해 주세요."),
@@ -143,6 +143,8 @@ public enum ErrorCode {
     ENROLLMENT_DUPLICATE(HttpStatus.CONFLICT, "E007", "이미 이 반에 등록된 학생입니다."),
     ACADEMY_ONLY(HttpStatus.NOT_FOUND, "E008", "학원에서만 쓸 수 있는 기능입니다."),
     STUDENT_VISIT_NOT_FOUND(HttpStatus.NOT_FOUND, "E009", "출석 기록을 찾을 수 없습니다."),
+    STUDENT_PERIOD_CLOSED(HttpStatus.CONFLICT, "E010", "마감된 달의 학생 출석은 바꿀 수 없습니다. 마감을 취소한 뒤 고쳐 주세요."),
+    STUDENT_CLOSING_NOT_ALLOWED(HttpStatus.CONFLICT, "E011", "아직 마감할 수 없는 달입니다. 끝난 달만 마감할 수 있습니다."),
     CLASS_NAME_DUPLICATE(HttpStatus.CONFLICT, "E012", "같은 이름의 반이 이미 있습니다."),
     ENROLLMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "E013", "이 반에 등록된 학생이 아닙니다."),
     ACADEMY_HOLIDAY_DUPLICATE(HttpStatus.CONFLICT, "E014", "같은 날 같은 대상의 휴원·휴강이 이미 있습니다."),
@@ -152,6 +154,12 @@ public enum ErrorCode {
     STUDENT_SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "E018", "그날 이 학생의 수업이 없습니다."),
     SESSION_MARK_NOT_FOUND(HttpStatus.NOT_FOUND, "E019", "결석·출석 처리 기록을 찾을 수 없습니다."),
     STUDENT_VISIT_VOIDED(HttpStatus.CONFLICT, "E020", "무효 처리된 출석 기록입니다."),
+
+    // Points (학생 포인트)
+    INSUFFICIENT_POINTS(HttpStatus.CONFLICT, "B001", "포인트가 부족합니다."),
+    STUDENT_REWARD_RULE_NOT_FOUND(HttpStatus.NOT_FOUND, "B002", "보상 규칙을 찾을 수 없습니다."),
+    EXCHANGE_ITEM_UNAVAILABLE(HttpStatus.CONFLICT, "B003", "지금 교환할 수 없는 상품입니다."),
+    EXCHANGE_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "B004", "교환 상품을 찾을 수 없습니다."),
 
     // Consent (보호자 동의)
     CONSENT_NOT_GRANTED(HttpStatus.CONFLICT, "N002", "철회할 동의가 없습니다.");

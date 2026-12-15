@@ -7,11 +7,13 @@ import com.seungwon.hrreward.student.domain.PlannedSession;
 import com.seungwon.hrreward.student.domain.Student;
 import com.seungwon.hrreward.student.service.SessionPlanService;
 import com.seungwon.hrreward.student.service.StudentService;
+import com.seungwon.hrreward.studentattendance.domain.StudentAttendanceChangedEvent;
 import com.seungwon.hrreward.studentattendance.domain.StudentSessionMark;
 import com.seungwon.hrreward.studentattendance.dto.request.SessionMarkRequest;
 import com.seungwon.hrreward.studentattendance.dto.response.SessionMarkResponse;
 import com.seungwon.hrreward.studentattendance.repository.StudentSessionMarkRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +32,8 @@ public class SessionMarkService {
     private final StudentService studentService;
     private final SessionPlanService sessionPlanService;
     private final StoreService storeService;
+    private final StudentClosedPeriodChecker closedPeriodChecker;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     @Transactional
@@ -39,6 +43,7 @@ public class SessionMarkService {
         PlannedSession session = sessionPlanService.findSession(storeId, student.getId(), request.scheduleId(),
                         request.date())
                 .orElseThrow(() -> new BusinessException(ErrorCode.STUDENT_SESSION_NOT_FOUND));
+        closedPeriodChecker.requireOpen(storeId, session.date());
         LocalDate today = LocalDate.now(clock);
         StudentSessionMark mark = markRepository.findOne(student.getId(), session.scheduleId(), session.date())
                 .map(existing -> {
@@ -48,6 +53,8 @@ public class SessionMarkService {
                 .orElseGet(() -> markRepository.save(StudentSessionMark.of(student,
                         sessionPlanService.scheduleReference(session.scheduleId()), session.date(),
                         request.type(), request.memo(), userId, today)));
+        markRepository.flush();
+        events.publishEvent(new StudentAttendanceChangedEvent(storeId, student.getId(), session.date(), null));
         return SessionMarkResponse.from(mark);
     }
 
@@ -57,6 +64,11 @@ public class SessionMarkService {
         storeService.requireAcademy(storeId);
         StudentSessionMark mark = markRepository.findByIdAndStoreId(markId, storeId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.SESSION_MARK_NOT_FOUND));
+        Long studentId = mark.getStudent().getId();
+        studentService.lockStudentEntity(storeId, studentId);
+        closedPeriodChecker.requireOpen(storeId, mark.getSessionDate());
         markRepository.delete(mark);
+        markRepository.flush();
+        events.publishEvent(new StudentAttendanceChangedEvent(storeId, studentId, mark.getSessionDate(), null));
     }
 }

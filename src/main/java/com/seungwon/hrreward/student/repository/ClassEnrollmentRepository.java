@@ -40,6 +40,14 @@ public interface ClassEnrollmentRepository extends JpaRepository<ClassEnrollment
     List<ClassEnrollment> findByStudentBetween(@Param("studentId") Long studentId, @Param("from") LocalDate from,
                                                @Param("to") LocalDate to);
 
+    // [from, to] 중 하루라도 이 학원 반을 수강한 학생
+    @Query("""
+            select distinct e.student.id from ClassEnrollment e
+            where e.academyClass.store.id = :storeId and e.startDate <= :to and (e.endDate is null or e.endDate >= :from)
+            """)
+    List<Long> findStudentIdsBetween(@Param("storeId") Long storeId, @Param("from") LocalDate from,
+                                     @Param("to") LocalDate to);
+
     // 그날 이 반들을 수강 중인 학생
     @Query("""
             select e from ClassEnrollment e join fetch e.student
