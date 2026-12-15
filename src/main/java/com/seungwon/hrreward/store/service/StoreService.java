@@ -7,6 +7,7 @@ import com.seungwon.hrreward.store.domain.StoreMember;
 import com.seungwon.hrreward.store.domain.StoreMemberStatus;
 import com.seungwon.hrreward.store.domain.StoreRole;
 import com.seungwon.hrreward.store.domain.StoreStatus;
+import com.seungwon.hrreward.store.domain.StoreType;
 import com.seungwon.hrreward.store.dto.request.AttendanceSettingsRequest;
 import com.seungwon.hrreward.store.dto.request.StoreCreateRequest;
 import com.seungwon.hrreward.store.dto.response.AttendanceSettingsResponse;
@@ -122,6 +123,18 @@ public class StoreService {
     public Store lockForShare(Long storeId) {
         return storeRepository.findByIdForShare(storeId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    /**
+     * 학원 전용 기능의 입구. 학원(ACADEMY)이 아니면 기능 존재를 드러내지 않도록 404(E008).
+     * storeAuth를 통과한 storeId에만 쓴다
+     */
+    public Store requireAcademy(Long storeId) {
+        Store store = getStore(storeId);
+        if (store.getType() != StoreType.ACADEMY) {
+            throw new BusinessException(ErrorCode.ACADEMY_ONLY);
+        }
+        return store;
     }
 
     // 다른 도메인에서 연관관계를 걸 때 사용. storeAuth를 통과한 storeId(존재 보장)에만 사용한다

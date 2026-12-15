@@ -1,49 +1,58 @@
 import { Link } from 'react-router';
 import type { MyStore } from '@/api/store';
 import { RoleBadge } from '@/components/ui/app-shell';
-import { canManageStore } from '@/lib/storeRole';
-import { termsFor } from '@/lib/orgTerms';
 import { OrgTermsProvider } from '@/components/ui/org-terms-provider';
+import { type NavItem, type Section, storeNav } from '@/lib/storeNav';
 
-type Section = 'work' | 'schedules' | 'attendance' | 'coupons' | 'payroll' | 'manage';
+export type { Section } from '@/lib/storeNav';
 
-// label: [관리자, 직원]. 쿠폰은 관리자에게 "쿠폰 관리", 직원에게 "내 쿠폰" (같은 화면, 역할별 탭).
-// 급여는 시급·인건비가 OWNER 전용이라 사장님에게만 "급여", 매니저·직원에게는 "내 명세서"
-const SECTIONS: { key: Section; label: [string, string]; ownerLabel?: string; path: string; managerOnly: boolean }[] = [
-  { key: 'work', label: ['근무', '근무'], path: 'work', managerOnly: false },
-  { key: 'schedules', label: ['근무표', '근무표'], path: 'schedules', managerOnly: true },
-  { key: 'attendance', label: ['출퇴근 현황', '출퇴근 현황'], path: 'attendance', managerOnly: true },
-  { key: 'coupons', label: ['쿠폰 관리', '내 쿠폰'], path: 'coupons', managerOnly: false },
-  { key: 'payroll', label: ['내 명세서', '내 명세서'], ownerLabel: '급여', path: 'payroll', managerOnly: false },
-  { key: 'manage', label: ['관리', '관리'], path: 'manage', managerOnly: true },
-];
-
-// 매장 하위 화면 상단 이동 링크. 관리자 전용 메뉴는 MANAGER 이상에게만 보인다
+// 매장 하위 화면 상단 이동 링크. 메뉴 구성은 lib/storeNav (매장/학원, 역할별)
 export function StoreNav({ store, current }: { store: MyStore; current: Section }) {
-  const manageable = canManageStore(store.role, store.status);
-  const terms = termsFor(store.type);
-  const labelOf = (s: (typeof SECTIONS)[number]) => s.key === 'manage'
-    ? `${terms.org} 관리`
-    : (store.role === 'OWNER' && s.ownerLabel) || s.label[manageable ? 0 : 1];
+  const { primary, secondary } = storeNav(store, current);
   // 배지(사장님/원장님)가 AppShell 밖에서 그려져도 이 조직의 용어를 쓰도록
   return (
     <OrgTermsProvider type={store.type}>
-    <span className="flex flex-wrap items-center gap-2">
-      <Link to="/stores" className="text-violet-500 hover:underline">내 일터</Link>
-      {SECTIONS.filter((s) => manageable || !s.managerOnly).map((s) => (
-        <span key={s.key} className="flex items-center gap-2">
-          <span>·</span>
-          {s.key === current ? (
-            <span aria-current="page" className="font-medium text-foreground">{labelOf(s)}</span>
-          ) : (
-            <Link to={`/stores/${store.storeId}/${s.path}`} className="text-violet-500 hover:underline">
-              {labelOf(s)}
-            </Link>
-          )}
+      <span className="flex flex-col gap-2">
+        <span className="flex flex-wrap items-center gap-2">
+          <Link to="/stores" className="text-violet-500 hover:underline">내 일터</Link>
+          {primary.map((n) => (
+            <span key={n.key} className="flex items-center gap-2">
+              <span>·</span>
+              <NavLink storeId={store.storeId} item={n} />
+            </span>
+          ))}
+          <RoleBadge role={store.role} />
         </span>
-      ))}
-      <RoleBadge role={store.role} />
-    </span>
+        {secondary && (
+          <nav aria-label="강사 관리 메뉴" className="flex w-fit flex-wrap gap-1 rounded-2xl bg-foreground/5 p-1 text-sm">
+            {secondary.map((n) => (
+              n.current ? (
+                <span key={n.key} aria-current="page" className="rounded-xl bg-background px-3 py-1 font-medium text-foreground shadow-sm">
+                  {n.label}
+                </span>
+              ) : (
+                <Link key={n.key} to={`/stores/${store.storeId}/${n.path}`}
+                  className="rounded-xl px-3 py-1 text-muted-foreground hover:text-foreground">
+                  {n.label}
+                </Link>
+              )
+            ))}
+          </nav>
+        )}
+      </span>
     </OrgTermsProvider>
+  );
+}
+
+function NavLink({ storeId, item }: { storeId: number; item: NavItem }) {
+  // 하위 탭이 있는 묶음 메뉴(강사 관리)는 지금 그 안에 있어도 첫 탭으로 가는 링크로 둔다
+  if (item.current && item.key !== 'staff') {
+    return <span aria-current="page" className="font-medium text-foreground">{item.label}</span>;
+  }
+  return (
+    <Link to={`/stores/${storeId}/${item.path}`}
+      className={item.current ? 'font-medium text-foreground underline underline-offset-4' : 'text-violet-500 hover:underline'}>
+      {item.label}
+    </Link>
   );
 }

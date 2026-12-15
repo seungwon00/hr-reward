@@ -2,11 +2,16 @@ import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 import { isLoggedIn } from '@/api/auth';
 import { loginPath } from '@/lib/nextPath';
+import AcademyPointsPage from '@/pages/AcademyPointsPage';
+import AcademyTodayPage from '@/pages/AcademyTodayPage';
 import AttendancePage from '@/pages/AttendancePage';
+import ClassesPage from '@/pages/ClassesPage';
+import ConsentFormPage from '@/pages/ConsentFormPage';
 import CouponPage from '@/pages/CouponPage';
 import ForgotPasswordPage from '@/pages/ForgotPasswordPage';
 import LandingPage from '@/pages/LandingPage';
 import LoginPage from '@/pages/LoginPage';
+import MyClassesPage from '@/pages/MyClassesPage';
 import PayrollPage from '@/pages/PayrollPage';
 import PayStatementPage from '@/pages/PayStatementPage';
 import PrivacyPage from '@/pages/PrivacyPage';
@@ -17,6 +22,7 @@ import StoreJoinPage from '@/pages/StoreJoinPage';
 import StoreManagePage from '@/pages/StoreManagePage';
 import SchedulePage from '@/pages/SchedulePage';
 import StoreSelectPage from '@/pages/StoreSelectPage';
+import StudentsPage from '@/pages/StudentsPage';
 import TermsPage from '@/pages/TermsPage';
 import VerifyEmailPage from '@/pages/VerifyEmailPage';
 import WorkPage from '@/pages/WorkPage';
@@ -51,6 +57,13 @@ export default function App() {
         <Route path="/stores/:storeId/coupons" element={<RequireAuth><CouponPage /></RequireAuth>} />
         <Route path="/stores/:storeId/payroll" element={<RequireAuth><PayrollPage /></RequireAuth>} />
         <Route path="/stores/:storeId/payroll/statements/:statementId" element={<RequireAuth><PayStatementPage /></RequireAuth>} />
+        {/* 학원 전용 */}
+        <Route path="/stores/:storeId/today" element={<RequireAuth><AcademyTodayPage /></RequireAuth>} />
+        <Route path="/stores/:storeId/students" element={<RequireAuth><StudentsPage /></RequireAuth>} />
+        <Route path="/stores/:storeId/consent-form" element={<RequireAuth><ConsentFormPage /></RequireAuth>} />
+        <Route path="/stores/:storeId/classes" element={<RequireAuth><ClassesPage /></RequireAuth>} />
+        <Route path="/stores/:storeId/points" element={<RequireAuth><AcademyPointsPage /></RequireAuth>} />
+        <Route path="/stores/:storeId/my-classes" element={<RequireAuth><MyClassesPage /></RequireAuth>} />
         {/* 이전 임시 홈 주소 */}
         <Route path="/home" element={<Navigate to="/stores" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />

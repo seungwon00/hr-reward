@@ -1,0 +1,203 @@
+package com.seungwon.hrreward.student.service;
+
+import com.seungwon.hrreward.global.exception.BusinessException;
+import com.seungwon.hrreward.global.exception.ErrorCode;
+import com.seungwon.hrreward.store.domain.Store;
+import com.seungwon.hrreward.store.service.StoreService;
+import com.seungwon.hrreward.student.domain.AcademyClass;
+import com.seungwon.hrreward.student.domain.ClassEnrollment;
+import com.seungwon.hrreward.student.domain.IssuedPin;
+import com.seungwon.hrreward.student.domain.Student;
+import com.seungwon.hrreward.student.domain.StudentConsent;
+import com.seungwon.hrreward.student.domain.StudentStatus;
+import com.seungwon.hrreward.student.dto.request.ConsentWithdrawRequest;
+import com.seungwon.hrreward.student.dto.request.StudentRegisterRequest;
+import com.seungwon.hrreward.student.dto.request.StudentUpdateRequest;
+import com.seungwon.hrreward.student.dto.response.ClassRef;
+import com.seungwon.hrreward.student.dto.response.ConsentResponse;
+import com.seungwon.hrreward.student.dto.response.StudentDetailResponse;
+import com.seungwon.hrreward.student.dto.response.StudentPinResponse;
+import com.seungwon.hrreward.student.dto.response.StudentResponse;
+import com.seungwon.hrreward.student.repository.AcademyClassRepository;
+import com.seungwon.hrreward.student.repository.ClassEnrollmentRepository;
+import com.seungwon.hrreward.student.repository.StudentConsentRepository;
+import com.seungwon.hrreward.student.repository.StudentRepository;
+import com.seungwon.hrreward.user.service.UserService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+/**
+ * 학원 학생 관리 (MANAGER 이상). 등록은 보호자 서면 동의 기록과 함께 하고 바로 PIN을 발급한다 (설계 8.3).
+ * PIN 원문은 등록·재발급 응답에서만 한 번 보여 준다
+ */
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
+public class StudentService {
+
+    private final StudentRepository studentRepository;
+    private final StudentConsentRepository consentRepository;
+    private final ClassEnrollmentRepository enrollmentRepository;
+    private final AcademyClassRepository classRepository;
+    private final AcademySettingsService settingsService;
+    private final StudentPinIssuer pinIssuer;
+    private final StoreService storeService;
+    private final UserService userService;
+    private final Clock clock;
+
+    @Transactional
+    public StudentPinResponse register(Long storeId, Long userId, StudentRegisterRequest request) {
+        Store store = storeService.requireAcademy(storeId);
+        List<AcademyClass> classes = findActiveClasses(storeId, request.classIds());
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        IssuedPin pin = issuePin(storeId);
+        Student student = Student.registerWithConsent(store, request.name(), request.grade(),
+                userService.getReference(userId), pin, now);
+        savePinHolder(student);
+        consentRepository.save(StudentConsent.paperGrant(student, request.consent().guardianName(),
+                userService.getReference(userId), request.consent().evidenceNote(), now));
+        LocalDate today = now.toLocalDate();
+        enrollmentRepository.saveAll(classes.stream().map(c -> ClassEnrollment.start(c, student, today)).toList());
+
+        return new StudentPinResponse(StudentResponse.of(student, classes.stream().map(ClassRef::from).toList()),
+                pin.pin());
+    }
+
+    /**
+     * @param status 비우면 수강 중(ACTIVE)만
+     * @param classId 있으면 그 반을 수강 중인 학생만
+     */
+    public List<StudentResponse> getStudents(Long storeId, StudentStatus status, Long classId, String q) {
+        storeService.requireAcademy(storeId);
+        List<Student> students = studentRepository.search(storeId, List.of(status == null ? StudentStatus.ACTIVE : status),
+                q == null || q.isBlank() ? null : q.strip());
+        Map<Long, List<ClassRef>> classes = ongoingClasses(students);
+        return students.stream()
+                .map(s -> StudentResponse.of(s, classes.getOrDefault(s.getId(), List.of())))
+                .filter(r -> classId == null || r.classes().stream().anyMatch(c -> c.classId().equals(classId)))
+                .toList();
+    }
+
+    public StudentDetailResponse getStudent(Long storeId, Long studentId) {
+        storeService.requireAcademy(storeId);
+        return toDetail(getStudentOf(storeId, studentId));
+    }
+
+    @Transactional
+    public StudentResponse update(Long storeId, Long studentId, StudentUpdateRequest request) {
+        storeService.requireAcademy(storeId);
+        Student student = getStudentOf(storeId, studentId);
+        student.rename(request.name(), request.grade());
+        return toResponse(student);
+    }
+
+    // PIN을 잃어버렸거나 남이 알게 됐을 때. 예전 PIN은 바로 못 쓴다
+    @Transactional
+    public StudentPinResponse reissuePin(Long storeId, Long studentId) {
+        storeService.requireAcademy(storeId);
+        Student student = lockStudent(storeId, studentId);
+        student.requireActive();
+        IssuedPin pin = issuePin(storeId);
+        student.reissuePin(pin, LocalDateTime.now(clock));
+        savePinHolder(student);
+        return new StudentPinResponse(toResponse(student), pin.pin());
+    }
+
+    // 퇴원: PIN 삭제, 수강 종료, 보관 기간 뒤 파기 예정
+    @Transactional
+    public StudentResponse leave(Long storeId, Long studentId) {
+        storeService.requireAcademy(storeId);
+        Student student = lockStudent(storeId, studentId);
+        LocalDateTime now = LocalDateTime.now(clock);
+        student.leave(now, settingsService.getOrDefault(storeId).getRetentionDaysAfterLeave());
+        endEnrollments(student, now.toLocalDate());
+        return StudentResponse.of(student, List.of());
+    }
+
+    // 보호자 동의 철회: 즉시 사용 중지(PIN 삭제, 수강 종료)하고 파기 대상으로 (설계 8.4)
+    @Transactional
+    public StudentDetailResponse withdrawConsent(Long storeId, Long studentId, Long userId,
+                                                 ConsentWithdrawRequest request) {
+        storeService.requireAcademy(storeId);
+        Student student = lockStudent(storeId, studentId);
+        LocalDateTime now = LocalDateTime.now(clock);
+        student.withdrawConsent(now);
+        consentRepository.save(StudentConsent.paperWithdraw(student, request.guardianName(),
+                userService.getReference(userId), request.evidenceNote(), now));
+        endEnrollments(student, now.toLocalDate());
+        return toDetail(student);
+    }
+
+    private IssuedPin issuePin(Long storeId) {
+        int length = settingsService.getOrDefault(storeId).getPinLength();
+        return pinIssuer.issue(storeId, length, hmac -> studentRepository.existsByStoreIdAndPinHmac(storeId, hmac));
+    }
+
+    // 같은 순간 다른 등록이 같은 PIN을 가져간 경우 DB 유니크가 막는다 → 다시 시도하도록 E004
+    private void savePinHolder(Student student) {
+        try {
+            studentRepository.saveAndFlush(student);
+        } catch (DataIntegrityViolationException e) {
+            throw new BusinessException(ErrorCode.PIN_GENERATION_FAILED);
+        }
+    }
+
+    private List<AcademyClass> findActiveClasses(Long storeId, List<Long> classIds) {
+        if (classIds == null || classIds.isEmpty()) {
+            return List.of();
+        }
+        List<Long> distinct = classIds.stream().distinct().toList();
+        List<AcademyClass> classes = classRepository.findAllByIdInAndStoreId(distinct, storeId);
+        if (classes.size() != distinct.size()) {
+            throw new BusinessException(ErrorCode.CLASS_NOT_FOUND);
+        }
+        classes.forEach(AcademyClass::requireActive);
+        return classes;
+    }
+
+    private void endEnrollments(Student student, LocalDate lastDate) {
+        enrollmentRepository.findOngoingByStudents(List.of(student.getId())).forEach(e -> e.end(lastDate));
+    }
+
+    private Map<Long, List<ClassRef>> ongoingClasses(List<Student> students) {
+        if (students.isEmpty()) {
+            return Map.of();
+        }
+        return enrollmentRepository.findOngoingByStudents(students.stream().map(Student::getId).toList()).stream()
+                .collect(Collectors.groupingBy(e -> e.getStudent().getId(),
+                        Collectors.mapping(e -> ClassRef.from(e.getAcademyClass()),
+                                Collectors.toCollection(ArrayList::new))));
+    }
+
+    private StudentResponse toResponse(Student student) {
+        return StudentResponse.of(student, ongoingClasses(List.of(student)).getOrDefault(student.getId(), List.of()));
+    }
+
+    private StudentDetailResponse toDetail(Student student) {
+        return new StudentDetailResponse(toResponse(student),
+                consentRepository.findByStudentIdOrderByOccurredAtAscIdAsc(student.getId()).stream()
+                        .map(ConsentResponse::from).toList());
+    }
+
+    // 다른 학원의 학생이면 존재를 드러내지 않도록 404
+    private Student getStudentOf(Long storeId, Long studentId) {
+        return studentRepository.findByIdAndStoreId(studentId, storeId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.STUDENT_NOT_FOUND));
+    }
+
+    private Student lockStudent(Long storeId, Long studentId) {
+        return studentRepository.findByIdAndStoreIdForUpdate(studentId, storeId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.STUDENT_NOT_FOUND));
+    }
+}

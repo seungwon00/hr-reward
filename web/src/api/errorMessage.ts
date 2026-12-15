@@ -35,6 +35,15 @@ const FIELD_LABELS: Record<string, string> = {
   effectiveFrom: '적용 시작일',
   deductionType: '공제 방식',
   weeklyHoliday: '주휴일',
+  grade: '학년',
+  'consent.received': '서면 동의 확인',
+  'consent.guardianName': '보호자 이름',
+  'consent.evidenceNote': '동의서 보관 위치',
+  guardianName: '보호자 이름',
+  evidenceNote: '동의서 보관 위치',
+  slots: '시간표',
+  teacherMemberId: '담당 강사',
+  retentionDaysAfterLeave: '퇴원 후 보관 기간',
 };
 
 export const FORBIDDEN_MESSAGE = '권한이 없습니다.';

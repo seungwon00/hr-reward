@@ -1,0 +1,93 @@
+import type { AcademyClass, ClassSchedule, ClassSlotInput, Grade, StudentStatus } from '@/api/academy';
+
+// 학원 화면 계산 (학년·요일 이름, 오늘 수업, 시간표 요약, 시간표 입력 검사)
+
+export const GRADES: { value: Grade; label: string }[] = [
+  { value: 'E1', label: '초1' }, { value: 'E2', label: '초2' }, { value: 'E3', label: '초3' },
+  { value: 'E4', label: '초4' }, { value: 'E5', label: '초5' }, { value: 'E6', label: '초6' },
+  { value: 'M1', label: '중1' }, { value: 'M2', label: '중2' }, { value: 'M3', label: '중3' },
+  { value: 'H1', label: '고1' }, { value: 'H2', label: '고2' }, { value: 'H3', label: '고3' },
+  { value: 'ETC', label: '기타' },
+];
+
+export const gradeLabel = (grade: Grade) => GRADES.find((g) => g.value === grade)?.label ?? grade;
+
+export const STUDENT_STATUS_LABEL: Record<StudentStatus, string> = {
+  PENDING_CONSENT: '동의 대기',
+  ACTIVE: '수강 중',
+  LEFT: '퇴원',
+  CONSENT_WITHDRAWN: '동의 철회',
+};
+
+/** 1 = 월 ... 7 = 일 (서버와 같은 ISO 요일) */
+export const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'] as const;
+export const weekdayLabel = (dayOfWeek: number) => WEEKDAYS[dayOfWeek - 1] ?? '?';
+
+/** "YYYY-MM-DD"의 ISO 요일 (1 = 월 ... 7 = 일) */
+export function isoDayOf(date: string): number {
+  const day = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return day === 0 ? 7 : day;
+}
+
+export const hhmm = (time: string) => time.slice(0, 5);
+
+const isValidOn = (s: ClassSchedule, date: string) => s.validFrom <= date && (s.validTo === null || s.validTo >= date);
+
+/** 그날 수업 (요일·유효 기간이 맞는 시간표), 시작 시각 순 */
+export function schedulesOn(schedules: ClassSchedule[], date: string): ClassSchedule[] {
+  const day = isoDayOf(date);
+  return schedules
+    .filter((s) => s.dayOfWeek === day && isValidOn(s, date))
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+}
+
+/** 오늘 수업이 있는 반과 그 시간 (휴원·휴강은 아직 반영하지 않는다) */
+export function todaysClasses(classes: AcademyClass[], date: string) {
+  return classes
+    .flatMap((c) => schedulesOn(c.schedules, date).map((s) => ({ academyClass: c, schedule: s })))
+    .sort((a, b) => a.schedule.startTime.localeCompare(b.schedule.startTime));
+}
+
+/**
+ * 지금 유효한 시간표 요약: "월·수 15:00–16:30, 금 17:00–18:00". 같은 시간이면 요일을 묶는다.
+ * 앞으로 바뀔 예정이면 별도로 알려 준다
+ */
+export function timetableSummary(schedules: ClassSchedule[], today: string): { current: string; upcoming: string | null } {
+  const current = schedules.filter((s) => isValidOn(s, today));
+  const future = schedules.filter((s) => s.validFrom > today);
+  const summarize = (rows: ClassSchedule[]) => {
+    const byTime = new Map<string, number[]>();
+    for (const s of [...rows].sort((a, b) => a.dayOfWeek - b.dayOfWeek)) {
+      const key = `${hhmm(s.startTime)}–${hhmm(s.endTime)}`;
+      byTime.set(key, [...(byTime.get(key) ?? []), s.dayOfWeek]);
+    }
+    return [...byTime.entries()].map(([time, days]) => `${days.map(weekdayLabel).join('·')} ${time}`).join(', ');
+  };
+  const nextStart = future.map((s) => s.validFrom).sort()[0];
+  return {
+    current: current.length > 0 ? summarize(current) : '시간표 없음',
+    upcoming: nextStart ? `${nextStart}부터 ${summarize(future.filter((s) => s.validFrom === nextStart)) || '수업 없음'}` : null,
+  };
+}
+
+/** 시간표 입력 검사 (최종 판단은 서버). 문제가 없으면 null */
+export function slotsError(slots: ClassSlotInput[]): string | null {
+  if (slots.some((s) => !s.startTime || !s.endTime)) return '시작·종료 시각을 모두 입력해 주세요.';
+  if (slots.some((s) => s.endTime <= s.startTime)) return '종료 시각은 시작 시각보다 늦어야 해요.';
+  for (let day = 1; day <= 7; day++) {
+    const sorted = slots.filter((s) => s.dayOfWeek === day).sort((a, b) => a.startTime.localeCompare(b.startTime));
+    for (let i = 1; i < sorted.length; i++) {
+      if (sorted[i].startTime < sorted[i - 1].endTime) return `${weekdayLabel(day)}요일 수업 시간이 겹쳐요.`;
+    }
+  }
+  return null;
+}
+
+/** 지금 유효한 시간표를 편집 칸으로 (편집 시작값) */
+export const slotsFromSchedules = (schedules: ClassSchedule[], today: string): ClassSlotInput[] =>
+  schedules.filter((s) => isValidOn(s, today))
+    .sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.startTime.localeCompare(b.startTime))
+    .map((s) => ({ dayOfWeek: s.dayOfWeek, startTime: hhmm(s.startTime), endTime: hhmm(s.endTime) }));
+
+/** 보유 기간 문구: 365 → "1년", 730 → "2년", 그 밖은 "N일" */
+export const retentionLabel = (days: number) => (days % 365 === 0 ? `${days / 365}년` : `${days}일`);

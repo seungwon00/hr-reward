@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { Briefcase, CalendarDays, ChevronRight, FileText, Gift, KeyRound, Plus, Settings, Users, Wallet } from 'lucide-react';
+import {
+  Briefcase, CalendarDays, ChevronRight, FileText, Gift, GraduationCap, KeyRound, Plus, School, Settings, Users, Wallet,
+} from 'lucide-react';
 import type { ErrorView } from '@/api/errorMessage';
 import { getFormerStores, type FormerStore } from '@/api/payroll';
 import { getMyStores, type MyStore } from '@/api/store';
@@ -140,7 +142,9 @@ function StoreCard({ store }: { store: MyStore }) {
         </Link>
       )}
 
-      {canUseWork(store.status) ? (
+      {canUseWork(store.status) && store.type === 'ACADEMY' ? (
+        <AcademyCardLinks store={store} />
+      ) : canUseWork(store.status) ? (
         <nav aria-label={`${store.name} 메뉴`} className="mt-auto flex flex-wrap gap-1 -mx-2">
           <Link to={`${base}/work`} className={CARD_LINK}>
             <Briefcase className="h-4 w-4" /> 근무 <ChevronRight className="h-4 w-4" />
@@ -167,6 +171,34 @@ function StoreCard({ store }: { store: MyStore }) {
       )}
     </li>
     </OrgTermsProvider>
+  );
+}
+
+// 학원 카드: 원장·실장은 학생 중심(오늘 출석이 첫 링크), 강사는 내 근무가 첫 링크
+function AcademyCardLinks({ store }: { store: MyStore }) {
+  const base = `/stores/${store.storeId}`;
+  const links: { to: string; label: string; icon: typeof Briefcase }[] = canManageStore(store.role, store.status)
+    ? [
+      { to: 'today', label: '오늘 출석', icon: CalendarDays },
+      { to: 'students', label: '학생', icon: GraduationCap },
+      { to: 'classes', label: '반·시간표', icon: School },
+      { to: 'schedules', label: '강사 관리', icon: Users },
+      { to: 'manage', label: '학원 관리', icon: Settings },
+    ]
+    : [
+      { to: 'work', label: '내 근무', icon: Briefcase },
+      { to: 'my-classes', label: '담당 반', icon: School },
+      { to: 'coupons', label: '내 쿠폰', icon: Gift },
+      { to: 'payroll', label: '내 명세서', icon: Wallet },
+    ];
+  return (
+    <nav aria-label={`${store.name} 메뉴`} className="mt-auto flex flex-wrap gap-1 -mx-2">
+      {links.map(({ to, label, icon: Icon }) => (
+        <Link key={to} to={`${base}/${to}`} className={CARD_LINK}>
+          <Icon className="h-4 w-4" /> {label} <ChevronRight className="h-4 w-4" />
+        </Link>
+      ))}
+    </nav>
   );
 }
 
