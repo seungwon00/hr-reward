@@ -31,7 +31,9 @@ import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 /**
@@ -120,6 +122,13 @@ public class CouponService {
                 userService.getReference(userId), now, ledgerId));
     }
 
+    /** 학생 교환 쿠폰 취소 사유: 차감 원장 행 id → 사유 (사유를 남긴 취소만) */
+    public Map<Long, String> getExchangeCancelReasons(Long storeId, Long studentId) {
+        return couponRepository.findByStudent(storeId, studentId).stream()
+                .filter(c -> c.getCancelReason() != null && c.getLedgerId() != null)
+                .collect(Collectors.toMap(Coupon::getLedgerId, Coupon::getCancelReason));
+    }
+
     /** 학생이 포인트로 바꾼 쿠폰 (최신순) */
     public List<CouponResponse> getStudentCoupons(Long storeId, Long studentId) {
         LocalDateTime now = LocalDateTime.now(clock);
@@ -139,19 +148,23 @@ public class CouponService {
         return coupon;
     }
 
-    /** 지급 내역 (최신순). status가 null이면 전체 */
-    public CouponPageResponse search(Long storeId, CouponView status, Long memberId, int page, int size) {
+    /**
+     * 지급 내역 (최신순). status가 null이면 전체. studentId는 학원 학생의 교환 쿠폰만 거른다
+     * (조회가 매장으로 묶여 있어 다른 학원 학생 id면 빈 목록)
+     */
+    public CouponPageResponse search(Long storeId, CouponView status, Long memberId, Long studentId,
+                                     int page, int size) {
         if (memberId != null) {
             storeMemberService.getMember(storeId, memberId);
         }
         LocalDateTime now = LocalDateTime.now(clock);
         PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAX_PAGE_SIZE));
         Page<Coupon> result = switch (status) {
-            case null -> couponRepository.search(storeId, memberId, null, null, null, pageable);
-            case AVAILABLE -> couponRepository.search(storeId, memberId, CouponStatus.ISSUED, now, null, pageable);
-            case EXPIRED -> couponRepository.search(storeId, memberId, CouponStatus.ISSUED, null, now, pageable);
-            case USED -> couponRepository.search(storeId, memberId, CouponStatus.USED, null, null, pageable);
-            case CANCELLED -> couponRepository.search(storeId, memberId, CouponStatus.CANCELLED, null, null, pageable);
+            case null -> couponRepository.search(storeId, memberId, studentId, null, null, null, pageable);
+            case AVAILABLE -> couponRepository.search(storeId, memberId, studentId, CouponStatus.ISSUED, now, null, pageable);
+            case EXPIRED -> couponRepository.search(storeId, memberId, studentId, CouponStatus.ISSUED, null, now, pageable);
+            case USED -> couponRepository.search(storeId, memberId, studentId, CouponStatus.USED, null, null, pageable);
+            case CANCELLED -> couponRepository.search(storeId, memberId, studentId, CouponStatus.CANCELLED, null, null, pageable);
         };
         return new CouponPageResponse(result.getContent().stream().map(c -> CouponResponse.of(c, now)).toList(),
                 result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());

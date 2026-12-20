@@ -181,8 +181,9 @@ public class StudentPointService {
 
     private StudentPointsResponse toResponse(Long storeId, Student student) {
         Set<Long> reversed = new HashSet<>(ledgerRepository.findReversedIds(student.getId()));
+        Map<Long, String> cancelReasons = couponService.getExchangeCancelReasons(storeId, student.getId());
         List<LedgerEntryResponse> ledger = ledgerRepository.findRecent(student.getId(), PageRequest.of(0, LEDGER_PAGE))
-                .stream().map(e -> LedgerEntryResponse.of(e, reversed)).toList();
+                .stream().map(e -> LedgerEntryResponse.of(e, reversed, cancelReasons)).toList();
         return new StudentPointsResponse(student.getId(), student.getName(), student.getPointBalance(),
                 progress(storeId, student), ledger, couponService.getStudentCoupons(storeId, student.getId()));
     }

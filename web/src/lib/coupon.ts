@@ -1,4 +1,5 @@
 import type { Coupon, CouponStatus } from '@/api/coupon';
+import { josa, type OrgTerms } from '@/lib/orgTerms';
 import { dayLabel } from '@/lib/schedule';
 
 // 쿠폰 화면 표시 규칙
@@ -85,3 +86,7 @@ export function groupCoupons(coupons: Coupon[]): CouponGroup[] {
 /** 받은 사람 이름: 직원 쿠폰이면 직원, 학원 학생의 포인트 교환 쿠폰이면 학생 */
 export const recipientName = (coupon: Pick<Coupon, 'memberName' | 'studentName'>) =>
   coupon.memberName ?? coupon.studentName ?? '';
+
+/** 쿠폰 코드 입력 라벨: 학원은 학생이 포인트로 바꾼 쿠폰도 여기서 쓴다 */
+export const redeemCodeLabel = (terms: OrgTerms) =>
+  terms.type === 'ACADEMY' ? `${terms.member}·학생이 보여 준 쿠폰 코드` : `${josa(terms.member, '이')} 보여 준 쿠폰 코드`;

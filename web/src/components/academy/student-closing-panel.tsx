@@ -126,6 +126,11 @@ export function ClosingSummaryTable({ closing }: { closing: StudentClosing }) {
           </tr>
         </thead>
         <tbody className="tabular-nums">
+          {closing.summaries.length === 0 && (
+            <tr className="border-t border-border">
+              <td colSpan={8} className="p-4 text-center text-muted-foreground">이 달에 수업한 학생이 없어요</td>
+            </tr>
+          )}
           {closing.summaries.map((s) => (
             <tr key={s.studentId} className="border-t border-border text-center">
               <td className="p-2 text-left font-medium">{s.name}</td>
