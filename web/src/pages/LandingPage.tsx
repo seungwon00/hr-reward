@@ -27,7 +27,7 @@ const CHOICES = [
     sub: '카페·음식점·편의점 같은 알바 매장',
     points: ['근무표와 주휴 대상 표시', '휴대폰 출퇴근과 지각·조퇴 판정', '급여·임금명세서와 보상 쿠폰'],
     Scene: SceneStore,
-    bg: 'bg-pal-yellow-soft',
+    bg: 'bg-scene-store',
     tone: 'store' as const,
     // 화면 조각 하나: 사장님의 오늘 출퇴근 현황 (휴대폰)
     demo: <StoreTodayDemo eager maxHeight={290} />,
@@ -38,7 +38,7 @@ const CHOICES = [
     sub: '보습·예체능 학원과 공부방',
     points: ['입구 태블릿 출석(PIN)', '출석 포인트와 간식 쿠폰 교환', '반·시간표와 강사 근무·급여'],
     Scene: SceneAcademy,
-    bg: 'bg-pal-sky-soft',
+    bg: 'bg-scene-academy',
     tone: 'academy' as const,
     // 벽에 세로로 단 입구 태블릿 (좁은 칸에서도 글씨가 읽히게 세로형)
     demo: <AcademyKioskDemo eager portrait />,
@@ -46,36 +46,27 @@ const CHOICES = [
 ];
 
 /**
- * 업종 카드 강조 색 (평평한 단색, 기존 팔레트 변수): 매장 = 노랑·주황(pal-yellow), 학원 = 하늘(pal-sky).
- * 평소 1.5px 업종 색 테두리(md 미만은 hover가 없어 한 단계 진하게) → hover·focus-visible에서 진한 업종 색 2px
- * (테두리 1.5px + 바깥 0.5px ring이라 내용이 밀리지 않는다), 살짝 위로 + 아래쪽 옅은 업종 색 그림자.
- * 움직임은 motion-safe에서만, 움직임 줄이기면 색만 바뀐다
+ * 업종 고르기 카드: 두 카드 같은 규칙, 브랜드 보라 하나로 강조한다. 업종 구분은 그림 바탕 톤(scene-store/academy)으로만.
+ * 평소 흰 바탕 + 연회색 1px 테두리(md 미만은 hover가 없어 한 단계 진한 회색), 화살표는 회색 테두리 원(늘 보임).
+ * hover·focus-visible: 보라 2px 테두리(1px 테두리 + 바깥 1px ring이라 내용이 밀리지 않는다) + 아주 옅은 보라 그림자,
+ * 살짝 위로, 화살표 원이 보라로 채워지며 오른쪽으로 4px. 움직임은 motion-safe에서만, 움직임 줄이기면 색만 바뀐다
  */
 const CHOICE_CARD = [
-  'group flex w-full flex-col gap-6 rounded-xl border-[1.5px] bg-muted p-5 md:p-6',
+  'group flex w-full flex-col gap-6 rounded-xl border border-foreground/20 bg-background p-5 md:border-border md:p-6',
   'transition-[border-color,box-shadow,transform] duration-200',
-  'hover:shadow-[0_14px_24px_-16px] hover:ring-[0.5px] focus-visible:shadow-[0_14px_24px_-16px] focus-visible:ring-[0.5px]',
-  'focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-4 motion-safe:hover:-translate-y-1 motion-safe:focus-visible:-translate-y-1',
+  'hover:border-accent-strong hover:ring-1 hover:ring-accent-strong hover:shadow-[0_14px_24px_-16px] hover:shadow-accent-strong/25',
+  'focus-visible:border-accent-strong focus-visible:ring-1 focus-visible:ring-accent-strong',
+  'focus-visible:shadow-[0_14px_24px_-16px] focus-visible:shadow-accent-strong/25',
+  'focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-accent-strong',
+  'motion-safe:hover:-translate-y-1 motion-safe:focus-visible:-translate-y-1',
 ].join(' ');
 const CHOICE_ARROW = [
-  'flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-[1.5px]',
-  'transition-[background-color,color,transform] duration-200',
+  'flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground',
+  'transition-[background-color,border-color,color,transform] duration-200',
+  'group-hover:border-accent-strong group-hover:bg-accent-strong group-hover:text-accent-strong-foreground',
+  'group-focus-visible:border-accent-strong group-focus-visible:bg-accent-strong group-focus-visible:text-accent-strong-foreground',
   'motion-safe:group-hover:translate-x-1 motion-safe:group-focus-visible:translate-x-1',
 ].join(' ');
-const CHOICE_TONE = {
-  store: {
-    card: 'border-pal-yellow/80 md:border-pal-yellow/45 hover:border-pal-yellow hover:ring-pal-yellow hover:shadow-pal-yellow/50 '
-      + 'focus-visible:border-pal-yellow focus-visible:ring-pal-yellow focus-visible:shadow-pal-yellow/50 focus-visible:outline-pal-yellow',
-    arrow: 'border-pal-yellow text-pal-yellow group-hover:bg-pal-yellow group-hover:text-neutral-900 '
-      + 'group-focus-visible:bg-pal-yellow group-focus-visible:text-neutral-900',
-  },
-  academy: {
-    card: 'border-pal-sky/80 md:border-pal-sky/45 hover:border-pal-sky hover:ring-pal-sky hover:shadow-pal-sky/50 '
-      + 'focus-visible:border-pal-sky focus-visible:ring-pal-sky focus-visible:shadow-pal-sky/50 focus-visible:outline-pal-sky',
-    arrow: 'border-pal-sky text-pal-sky group-hover:bg-pal-sky group-hover:text-white '
-      + 'group-focus-visible:bg-pal-sky group-focus-visible:text-white',
-  },
-};
 
 // 다른 점: 실제 있는 기능만. 비교는 "엑셀·메신저로 관리할 때"까지만 (다른 서비스 이름은 쓰지 않는다)
 const DIFFERENCES = [
@@ -329,7 +320,7 @@ export default function LandingPage() {
                   {/* 카드 전체가 링크 하나 (안쪽에 다른 링크·버튼 없음). 이름은 제목, 설명은 한 줄 소개 */}
                   <Link to={c.to} data-testid="industry-choice" data-tone={c.tone}
                     aria-labelledby={`choice-${c.tone}-title`} aria-describedby={`choice-${c.tone}-sub`}
-                    className={`${CHOICE_CARD} ${CHOICE_TONE[c.tone].card}`}>
+                    className={CHOICE_CARD}>
                     {/* lg(1024px) 이상: 왼쪽 사물 그림(약 55%) | 오른쪽 화면 조각(약 45%), 겹치지 않게. 두 카드 높이를 맞추려고 칸 높이 고정.
                         lg 미만: 그림만 */}
                     <div className={`grid items-center gap-4 rounded-lg p-4 lg:h-[21rem] lg:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] ${c.bg}`}>
@@ -341,9 +332,9 @@ export default function LandingPage() {
                         <h2 id={`choice-${c.tone}-title`} className="text-2xl font-bold tracking-tight md:text-3xl">{c.title}</h2>
                         <p id={`choice-${c.tone}-sub`} className="text-muted-foreground">{c.sub}</p>
                       </div>
-                      {/* 화살표 원: 늘 보이고(모바일 포함), hover·포커스에서 업종 색으로 채워지며 오른쪽으로 4px */}
+                      {/* 화살표 원: 늘 보이고(모바일 포함), hover·포커스에서 보라로 채워지며 오른쪽으로 4px */}
                       <span aria-hidden="true" data-testid="choice-arrow"
-                        className={`${CHOICE_ARROW} ${CHOICE_TONE[c.tone].arrow}`}>
+                        className={CHOICE_ARROW}>
                         <ArrowRight className="h-5 w-5" />
                       </span>
                     </div>

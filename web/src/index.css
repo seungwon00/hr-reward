@@ -55,6 +55,9 @@
     --color-pal-mint-soft: var(--pal-mint-soft);
     --color-pal-yellow: var(--pal-yellow);
     --color-pal-yellow-soft: var(--pal-yellow-soft);
+    /* 첫 화면 업종 카드 그림 바탕 (채도 낮은 톤): 매장 = 아이보리·베이지, 학원 = 라벤더 회색 */
+    --color-scene-store: var(--scene-store-bg);
+    --color-scene-academy: var(--scene-academy-bg);
     /* 상태 칩: 완료=초록, 지각·조퇴=주황, 결근=빨강 (근무 중=보라, 출근 전=회색은 기존 변수) */
     --color-ok: var(--status-ok);
     --color-ok-soft: var(--status-ok-soft);
@@ -124,6 +127,8 @@
     --pal-mint-soft: oklch(0.965 0.03 170);
     --pal-yellow: oklch(0.72 0.14 75);
     --pal-yellow-soft: oklch(0.975 0.035 90);
+    --scene-store-bg: oklch(0.965 0.018 80);
+    --scene-academy-bg: oklch(0.955 0.016 275);
     --status-ok: oklch(0.52 0.13 155);
     --status-ok-soft: oklch(0.95 0.05 155);
     --status-warn: oklch(0.58 0.15 55);
@@ -187,6 +192,8 @@
     --pal-mint-soft: oklch(0.24 0.035 170);
     --pal-yellow: oklch(0.82 0.12 80);
     --pal-yellow-soft: oklch(0.25 0.035 85);
+    --scene-store-bg: oklch(0.27 0.015 70);
+    --scene-academy-bg: oklch(0.26 0.018 275);
     --status-ok: oklch(0.78 0.13 155);
     --status-ok-soft: oklch(0.28 0.05 155);
     --status-warn: oklch(0.8 0.13 65);
@@ -216,6 +223,21 @@
   .il-yellow { fill: var(--illust-yellow); }
   /* 랜딩 장면 그림: 크기를 바꿔도 선 굵기는 1.5px 그대로 */
   .il-scene * { vector-effect: non-scaling-stroke; }
+  /* 랜딩 장면 그림은 업종 카드의 낮은 채도 바탕에 맞춰 면 색도 한 단계 낮춘다 (다른 그림은 그대로) */
+  .il-scene {
+    --illust-yellow: oklch(0.92 0.055 85);
+    --illust-warm: oklch(0.84 0.075 75);
+    --illust-sky: oklch(0.89 0.035 240);
+    --illust-mint: oklch(0.9 0.04 170);
+    --illust-violet: oklch(0.89 0.04 290);
+  }
+  .dark .il-scene {
+    --illust-yellow: oklch(0.48 0.055 85);
+    --illust-warm: oklch(0.68 0.07 75);
+    --illust-sky: oklch(0.42 0.045 240);
+    --illust-mint: oklch(0.44 0.045 170);
+    --illust-violet: oklch(0.42 0.055 290);
+  }
 }
 
 @layer base {

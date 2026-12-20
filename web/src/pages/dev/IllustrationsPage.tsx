@@ -65,8 +65,8 @@ export default function IllustrationsPage() {
             const Scene = Art as typeof SceneStore;
             return (
               <div key={name as string} className="flex flex-col gap-2">
-                {/* 색 입힌 그림: 랜딩 카드와 같은 옅은 팔레트 배경 / 흰 배경 / 다크 */}
-                <div className={`rounded-xl p-6 ${(name as string).startsWith('SceneStore') ? 'bg-pal-yellow-soft' : 'bg-pal-sky-soft'}`}><Scene className="h-auto w-full text-foreground/70" /></div>
+                {/* 색 입힌 그림: 랜딩 업종 카드와 같은 낮은 채도 바탕 / 흰 배경 / 다크 */}
+                <div className={`rounded-xl p-6 ${(name as string).startsWith('SceneStore') ? 'bg-scene-store' : 'bg-scene-academy'}`}><Scene className="h-auto w-full text-foreground/70" /></div>
                 <div className="rounded-xl border bg-card p-6"><Scene className="h-auto w-full text-foreground/70" /></div>
                 <div className="dark rounded-xl bg-background p-6 text-foreground"><Scene className="h-auto w-full text-foreground/70" /></div>
                 <p className="font-mono text-xs">{name as string}</p>
