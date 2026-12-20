@@ -18,6 +18,11 @@ const html = (path: string, page: React.ReactElement) =>
 const bigWorkplaceButton = (markup: string) =>
   [...markup.matchAll(/<a\b[^>]*>/g)].some((m) => m[0].includes('href="/stores"') && m[0].includes('text-lg'));
 const hrefs = (markup: string) => [...markup.matchAll(/<a[^>]*\bhref="([^"]*)"/g)].map((m) => m[1]);
+/** 로고는 원래 브랜드 로고(그라데이션)를 그대로 쓰므로 시각 규칙 검사에서 뺀다 */
+const withoutLogo = (markup: string) => markup.replace(/<a[^>]*aria-label="HR Reward 홈"[^>]*>.*?<\/a>/gs, '');
+const LOGO = /<a[^>]*aria-label="HR Reward 홈"[^>]*><span class="([^"]*)"/g;
+/** 표 칸의 표시: 그림 표시(role="img")는 aria-label, 아니면 글자 */
+const mark = (cell: string) => /aria-label="([^"]+)"/.exec(cell)?.[1] ?? textOf(cell);
 /** 준비 중 섹션(점선 카드)의 글자 */
 const comingSoon = (markup: string) => textOf(/data-testid="coming-soon">(.*?)<\/ul>/s.exec(markup)?.[1] ?? '');
 
@@ -31,9 +36,9 @@ describe('첫 화면 / (설계 7.1)', () => {
     expect(hrefs(markup)).toEqual(expect.arrayContaining(['/signup', '/login']));
   });
 
-  it('업종 카드: 넓은 화면은 사물 그림 55% | 화면 조각 45%로 나란히(겹치지 않게), 좁은 화면은 그림만. 그 아래 제목·대표 기능 3개', () => {
+  it('업종 카드: lg(1024px) 이상은 사물 그림 55% | 화면 조각 45%로 나란히(겹치지 않게), lg 미만은 그림만. 그 아래 제목·대표 기능 3개', () => {
     const markup = html('/', <LandingPage />);
-    expect(markup).not.toMatch(/bg-gradient|bg-clip-text|blur-3xl|<img/);
+    expect(withoutLogo(markup)).not.toMatch(/bg-gradient|bg-clip-text|blur-3xl|<img/);
     const cards = [...markup.matchAll(/<li class="relative flex flex-col gap-6 rounded-xl[^"]*">(.*?)<\/li><\/ul><\/li>/gs)].map((m) => m[1]);
     expect(cards).toHaveLength(2);
     expect(cards.map((c) => [...c.matchAll(/<figcaption[^>]*>(.*?)<\/figcaption>/g)].map((m) => textOf(m[1])))).toEqual([
@@ -42,9 +47,10 @@ describe('첫 화면 / (설계 7.1)', () => {
     for (const c of cards) {
       expect(c).toMatch(/<svg[^>]*class="il-scene[^"]*"[^>]*aria-hidden="true"|<svg[^>]*aria-hidden="true"[^>]*class="il-scene/);
       expect((c.match(/<li class="flex items-start gap-2">/g) ?? []).length).toBe(3);
-      expect(c).toMatch(/class="grid [^"]*md:grid-cols-\[minmax\(0,55fr\)_minmax\(0,45fr\)\][^"]*bg-pal-(yellow|sky)-soft/);
+      expect(c).toMatch(/class="grid [^"]*lg:grid-cols-\[minmax\(0,55fr\)_minmax\(0,45fr\)\][^"]*bg-pal-(yellow|sky)-soft/);
+      expect(c).not.toMatch(/\bmd:grid-cols/);
       expect(c).not.toMatch(/il-scene[^"]*absolute/);
-      expect(c).toMatch(/<div class="hidden min-w-0 md:block"><figure/);
+      expect(c).toMatch(/<div class="hidden min-w-0 lg:block"><figure/);
     }
   });
 
@@ -70,14 +76,84 @@ describe('첫 화면 / (설계 7.1)', () => {
     expect((roles.match(/data-testid="demo"/g) ?? []).length).toBe(3);
   });
 
-  it('비교표: 학원만 기능과 준비 중 표시가 맞다', () => {
-    const rows = [...html('/', <LandingPage />).matchAll(/<tr class="border-b border-border"><th scope="row"[^>]*>(.*?)<\/th><td[^>]*>(.*?)<\/td><td[^>]*>(.*?)<\/td><\/tr>/gs)]
-      .map((m) => [textOf(m[1]), textOf(m[2]), textOf(m[3])]);
-    expect(rows).toContainEqual(['입구 태블릿 출석 (PIN)', '없음', '있음']);
-    expect(rows).toContainEqual(['학생 포인트 · 교환', '없음', '있음']);
+  const compareRows = () => [...html('/', <LandingPage />)
+    .matchAll(/<tr class="([^"]*)"><th scope="row" class="([^"]*)">(.*?)<\/th><td[^>]*>(.*?)<\/td><td[^>]*>(.*?)<\/td><\/tr>/gs)]
+    .map((m) => ({ tr: m[1], th: m[2], label: m[3], store: mark(m[4]), academy: mark(m[5]) }));
+  const labelText = (label: string) => textOf(label.replace(/<span[^>]*>학원 전용<\/span>/, ''));
+
+  it('비교표: 학원만 기능과 준비 중 표시가 맞다 (지원 = 초록 원 체크, 없음 = 옅은 "—", 준비 중 = 회색 칩)', () => {
+    const rows = compareRows().map((r) => [labelText(r.label), r.store, r.academy]);
+    expect(rows).toContainEqual(['입구 태블릿 출석 (PIN)', '없음', '지원']);
+    expect(rows).toContainEqual(['학생 포인트 · 교환', '없음', '지원']);
     expect(rows).toContainEqual(['위치 출근 인증', '준비 중', '없음']);
     expect(rows).toContainEqual(['학부모 조회·알림', '없음', '준비 중']);
-    expect(rows).toContainEqual(['급여 계산 · 임금명세서', '있음', '있음']);
+    expect(rows).toContainEqual(['급여 계산 · 임금명세서', '지원', '지원']);
+    const markup = html('/', <LandingPage />);
+    expect(markup).toMatch(/<span role="img" aria-label="지원" class="[^"]*rounded-full bg-ok-soft text-ok">/);
+    expect(markup).toMatch(/<span role="img" aria-label="없음" class="[^"]*">—<\/span>/);
+  });
+
+  it('비교표 모양: 흰 둥근 카드 안, 열 제목은 업종 색 칩, 그룹 띠, 업종 전용 줄은 옅은 업종 색 + 굵게, 공통 줄은 작게', () => {
+    const markup = html('/', <LandingPage />);
+    const compare = /id="compare".*?<\/section>/s.exec(markup)![0];
+    expect(compare).toMatch(/data-card="" class="rounded-2xl border border-border bg-background[^"]*"><table/);
+    expect(compare).not.toMatch(/min-w-\[/);
+    expect(compare).toMatch(/bg-pal-yellow-soft[^"]*">알바 매장</);
+    expect(compare).toMatch(/bg-pal-sky-soft[^"]*">학원</);
+    expect([...compare.matchAll(/<th scope="rowgroup"[^>]*class="([^"]*)">([^<]*)</g)].map((m) => [m[2], /bg-pal-\w+-soft/.exec(m[1])?.[0]]))
+      .toEqual([['공통', 'bg-pal-violet-soft'], ['매장만', 'bg-pal-yellow-soft'], ['학원만', 'bg-pal-sky-soft']]);
+    const rows = compareRows();
+    const row = (label: string) => rows.find((r) => labelText(r.label) === label)!;
+    expect(row('위치 출근 인증').tr).toContain('bg-pal-yellow-soft/40');
+    expect(row('반·시간표 · 휴원일').tr).toContain('bg-pal-sky-soft/40');
+    expect(row('반·시간표 · 휴원일').th).toContain('font-semibold');
+    expect(row('월 근태 마감').tr).toContain('text-sm');
+    expect(row('월 근태 마감').th).toContain('py-2');
+    // 작은 보라 "학원 전용" 배지는 두 줄에만
+    expect(rows.filter((r) => r.label.includes('학원 전용')).map((r) => labelText(r.label)))
+      .toEqual(['입구 태블릿 출석 (PIN)', '학생 포인트 · 교환']);
+  });
+
+  it('둥근 테두리 카드: 한 달 흐름 4단계·누가 어떤 화면 3개는 흰 카드, 옅은 색 섹션 위, 그림자 없음', () => {
+    const markup = html('/', <LandingPage />);
+    for (const [id, count] of [['how-it-works', 4], ['roles', 3]] as const) {
+      const section = new RegExp(`<section id="${id}"[^>]*data-tone="(\\w+)".*?</section>`, 's').exec(markup)!;
+      expect(section[1]).not.toBe('plain');
+      const cards = [...section[0].matchAll(/data-card="" class="([^"]*)"/g)].map((m) => m[1]);
+      expect(cards).toHaveLength(count);
+      for (const c of cards) {
+        expect(c).toMatch(/rounded-2xl border border-border bg-background/);
+        expect(c).not.toMatch(/shadow-(md|lg|xl)/);
+      }
+    }
+    // 단계 번호는 카드 안 위쪽, 좁은 화면 왼쪽 들여쓰기(pl-20) 없음
+    const flow = /id="how-it-works".*?<\/section>/s.exec(markup)![0];
+    expect(flow).not.toMatch(/\bpl-20\b/);
+    expect(flow).toMatch(/data-card=""[^>]*><span class="[^"]*rounded-full[^"]*">1<\/span>/);
+  });
+
+  it('요금: /store·/academy와 같은 카드 3장(무료·프로 월간·프로 연간 추천), 두 업종 공통 항목만, 자세히 링크', () => {
+    const markup = html('/', <LandingPage />);
+    const pricing = /id="pricing".*?<\/section>/s.exec(markup)![0];
+    const text = textOf(pricing);
+    expect(text).toContain('베타 기간에는 모든 기능이 무료예요');
+    for (const t of ['0원', '9,900원', '99,000원', '추천', '2개월 무료', '근태 엑셀 내보내기', '매장·학원당', '직원·강사 5명까지']) expect(text).toContain(t);
+    expect(text).toContain('준비 중');
+    // 한 업종에만 있는 항목(매장 위치 출근 인증)은 빼고
+    expect(text).not.toContain('출근 인증');
+    const cards = [...pricing.matchAll(/data-card="" class="([^"]*)"/g)].map((m) => m[1]);
+    expect(cards).toHaveLength(3);
+    // 추천 카드는 보라 테두리로만
+    expect(cards.filter((c) => c.includes('border-accent-strong'))).toHaveLength(1);
+    expect(hrefs(pricing)).toEqual(expect.arrayContaining(['/store#pricing', '/academy#pricing']));
+  });
+
+  it('로고: 로그인·회원가입과 같은 원래 브랜드 로고 (랜딩 전용 단색 로고 없음)', () => {
+    for (const markup of [html('/', <LandingPage />), html('/store', <StoreLandingPage />), html('/academy', <AcademyLandingPage />)]) {
+      const logos = [...markup.matchAll(LOGO)].map((m) => m[1]);
+      expect(logos.length).toBeGreaterThanOrEqual(2);
+      for (const l of logos) expect(l).toContain('bg-gradient-to-br from-violet-600 to-sky-400');
+    }
   });
 
   it('계산은 법대로: 과장 없이 (4대보험은 근사치, 신고를 대신하지 않음, "노무사" 같은 말 없음)', () => {
@@ -126,7 +202,7 @@ describe('업종별 랜딩 공통', () => {
 
     it(`${path}: 시각 규칙 - 그라데이션·흐린 색 덩어리·반짝이 배지·이미지 없음, 첫 화면은 왼쪽 정렬과 굵기 대비 제목`, () => {
       const markup = html(path, page);
-      expect(markup).not.toMatch(/bg-gradient|bg-clip-text|blur-3xl|rounded-3xl|<img/);
+      expect(withoutLogo(markup)).not.toMatch(/bg-gradient|bg-clip-text|blur-3xl|rounded-3xl|<img/);
       expect(markup).not.toContain('lucide-sparkles');
       expect(markup).toMatch(/<h1[^>]*><span class="block font-light[^"]*">[^<]+<\/span><span class="block font-bold">/);
       // 첫 화면 글 영역(제목이 든 칸)은 왼쪽 정렬
@@ -143,6 +219,16 @@ describe('업종별 랜딩 공통', () => {
       tones.forEach((t, i) => expect(t).toBe(toneAt(i)));
       expect(markup).toMatch(/<span aria-hidden="true" class="[^"]*text-accent-strong\/25[^"]*text-6xl">01<\/span>/);
       expect(textOf(markup)).toContain('한 달이 이렇게 흘러가요');
+    });
+
+    it(`${path}: 고민 3가지·한 달 흐름은 같은 흰 둥근 카드(옅은 색 섹션 위)`, () => {
+      const markup = html(path, page);
+      const sections = [...markup.matchAll(/<section[^>]*data-tone="(\w+)"[^>]*>(.*?)<\/section>/gs)];
+      for (const title of ['의 고민 3가지', '한 달이 이렇게 흘러가요']) {
+        const s = sections.find((m) => textOf(m[2]).includes(title))!;
+        expect(s[1]).not.toBe('plain');
+        expect((s[2].match(/data-card="" class="[^"]*rounded-2xl border border-border bg-background/g) ?? []).length).toBeGreaterThanOrEqual(3);
+      }
     });
 
     it(`${path}: 요금표의 출퇴근 수정 요청·승인은 "준비 중"이 아니다`, () => {

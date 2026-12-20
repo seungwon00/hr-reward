@@ -11,7 +11,7 @@ import { useDemoSteps, useNearViewport } from '@/lib/useDemoSteps';
 // 기기 틀은 1px 선 + 옅은 그림자만 (화면 내용이 눈에 띄게). 화면 안은 장식(aria-hidden, inert)이고
 // 아래 작은 회색 캡션("예시 화면 · …")과 본문 글자가 설명을 맡는다
 
-type Kind = 'phone' | 'tablet' | 'portrait' | 'panel';
+type Kind = 'phone' | 'tablet' | 'kiosk' | 'portrait' | 'panel';
 
 /**
  * 설계 크기(px). 이 너비로 그리고 자리 너비에 맞춰 비율로 줄인다 (글자가 넘치지 않게).
@@ -19,7 +19,10 @@ type Kind = 'phone' | 'tablet' | 'portrait' | 'panel';
  */
 const SIZE: Record<Kind, { w: number; h: number; auto: boolean; radius: string }> = {
   phone: { w: 240, h: 420, auto: true, radius: 'rounded-[2rem]' },
-  tablet: { w: 540, h: 360, auto: false, radius: 'rounded-2xl' },
+  // 관리자 태블릿·웹 화면도 휴대폰과 같은 규칙 (근무표·시간표 아래가 비지 않게)
+  tablet: { w: 540, h: 360, auto: true, radius: 'rounded-2xl' },
+  // 입구 태블릿: 번호판 ↔ 등원 결과로 화면이 바뀌어도 크기가 흔들리지 않게 높이 고정
+  kiosk: { w: 540, h: 360, auto: false, radius: 'rounded-2xl' },
   // 벽에 세로로 단 입구 태블릿
   portrait: { w: 300, h: 400, auto: false, radius: 'rounded-2xl' },
   panel: { w: 280, h: 300, auto: true, radius: 'rounded-xl' },
@@ -33,19 +36,40 @@ export function DemoZoom({ zoom, children }: { zoom: number; children: React.Rea
   return <PhoneZoom.Provider value={zoom}>{children}</PhoneZoom.Provider>;
 }
 
+/** md(768px) 미만인지. matchMedia가 없으면(서버 렌더·테스트) 넓은 화면으로 본다 */
+function useNarrowScreen() {
+  const query = '(max-width: 767.98px)';
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(query).matches);
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia(query);
+    const update = () => setNarrow(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+  return narrow;
+}
+
 /** 예시 화면 틀. eager가 아니면 화면 가까이 왔을 때 내용을 그린다 */
-export function Device({ kind, caption, eager = false, maxHeight, className = '', children }: {
+export function Device({ kind, caption, eager = false, maxHeight, crop, className = '', children }: {
   kind: Kind;
   caption: string;
   eager?: boolean;
   /** 휴대폰·패널의 최대 높이(설계 px). 넘으면 아래를 흐리게 자른다 */
   maxHeight?: number;
+  /**
+   * 표형 예시(근무표·시간표·근태 마감): md 미만에서는 통째로 줄이지 않고 원래 글씨 크기로
+   * 앞쪽 3열 정도(이 너비, 설계 px)만 보여 주고 오른쪽 끝을 흐리게 자른다
+   */
+  crop?: number;
   className?: string;
   children: React.ReactNode;
 }) {
   const size = SIZE[kind];
   const phoneZoom = useContext(PhoneZoom);
   const zoom = kind === 'phone' ? phoneZoom : 1;
+  const cropping = useNarrowScreen() && crop !== undefined;
   const max = maxHeight ?? size.h;
   const { ref, near } = useNearViewport<HTMLDivElement>(eager);
   const [box, setBox] = useState<HTMLDivElement | null>(null);
@@ -57,12 +81,12 @@ export function Device({ kind, caption, eager = false, maxHeight, className = ''
   useEffect(() => {
     if (!box || typeof ResizeObserver === 'undefined') return;
     // 2px: 테두리·그림자가 잘리지 않게 둔 여백(p-px)
-    const update = () => setScale(Math.min(zoom, (box.clientWidth - 2) / size.w) || 1);
+    const update = () => setScale(cropping ? 1 : Math.min(zoom, (box.clientWidth - 2) / size.w) || 1);
     update();
     const observer = new ResizeObserver(update);
     observer.observe(box);
     return () => observer.disconnect();
-  }, [box, size.w, zoom]);
+  }, [box, size.w, zoom, cropping]);
 
   useEffect(() => {
     if (!size.auto || !content || typeof ResizeObserver === 'undefined') return;
@@ -79,8 +103,8 @@ export function Device({ kind, caption, eager = false, maxHeight, className = ''
   return (
     // min-w-0: 그리드·플렉스 안에서 설계 크기만큼 칸이 늘어나지 않게. 줄인 뒤 남는 레이아웃 너비는 잘라 낸다
     <figure className={`flex w-full min-w-0 flex-col items-center gap-2 ${className}`} data-testid="demo">
-      <div ref={setBox} className="w-full min-w-0" style={{ maxWidth: size.w * zoom + 2 }}>
-        <div className="overflow-hidden p-px" style={{ height: height * scale + 2 }}>
+      <div ref={setBox} className="w-full min-w-0" style={{ maxWidth: (cropping ? crop : size.w * zoom) + 2 }}>
+        <div data-cropped={cropping || undefined} className={`overflow-hidden p-px ${cropping ? 'fade-right' : ''}`} style={{ height: height * scale + 2 }}>
           <div ref={ref} aria-hidden="true" inert data-device={kind}
             style={{ width: size.w, height, transform: scale !== 1 ? `scale(${scale})` : undefined, transformOrigin: 'top left' }}
             className={`${size.radius} select-none overflow-hidden border border-border bg-background text-foreground shadow-sm`}>
@@ -187,10 +211,15 @@ export function StoreTodayDemo({ eager = false, maxHeight }: { eager?: boolean; 
   );
 }
 
+// 좁은 화면에서 보여 줄 너비(설계 px): 안쪽 여백 + 이름 칸 + 요일 3칸 + 다음 칸 반쯤(흐리게)
+const SCHEDULE_CROP = 270;
+const TIMETABLE_CROP = 340;
+const CLOSING_CROP = 230;
+
 /** 사장님 태블릿: 주간 근무표 (합계·주휴 대상은 실제 판정 함수) */
 export function StoreScheduleDemo({ eager = false }: { eager?: boolean }) {
   return (
-    <Device kind="tablet" caption="주간 근무표" eager={eager}>
+    <Device kind="tablet" caption="주간 근무표" eager={eager} crop={SCHEDULE_CROP}>
       <Screen title="근무표" sub="12월 3주">
         <div className="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))_3.5rem] items-center gap-1 text-center">
           <span />
@@ -339,7 +368,7 @@ export function AcademyKioskDemo({ eager = false, portrait = false }: { eager?: 
   const typed = Math.min(step, 4);
   const pressing = step >= 1 && step <= 4 ? s.pin[step - 1] : null;
   return (
-    <Device kind={portrait ? 'portrait' : 'tablet'} caption="학원 입구 태블릿" eager={eager}>
+    <Device kind={portrait ? 'portrait' : 'kiosk'} caption="학원 입구 태블릿" eager={eager}>
       <div ref={ref} className="h-full">
         {step < KIOSK_STEPS.length - 1 ? (
           <div className={`grid h-full items-center gap-4 p-5 ${portrait ? 'grid-rows-[auto_1fr] content-center' : 'grid-cols-2'}`}>
@@ -457,7 +486,7 @@ export function AcademyTimetableDemo({ eager = false }: { eager?: boolean }) {
   ];
   const hours = ['15:00', '16:00', '17:00', '18:00'];
   return (
-    <Device kind="tablet" caption="반·시간표" eager={eager}>
+    <Device kind="tablet" caption="반·시간표" eager={eager} crop={TIMETABLE_CROP}>
       <Screen title="반·시간표" sub="12월 25일 휴원">
         <div className="grid grid-cols-[2.5rem_repeat(5,minmax(0,1fr))] gap-1">
           <span />
@@ -532,8 +561,8 @@ export function AcademyStaffPayDemo({ eager = false }: { eager?: boolean }) {
 
 // ---------------- 작은 예시 화면 (첫 화면 /의 흐름·역할 섹션) ----------------
 
-const Panel = ({ caption, title, children }: { caption: string; title: string; children: React.ReactNode }) => (
-  <Device kind="panel" caption={caption}>
+const Panel = ({ caption, title, crop, children }: { caption: string; title: string; crop?: number; children: React.ReactNode }) => (
+  <Device kind="panel" caption={caption} crop={crop}>
     <div className="flex flex-col gap-2.5 p-4 text-[11px]">
       <p className="text-xs font-semibold tracking-tight">{title}</p>
       {children}
@@ -564,7 +593,7 @@ export function MiniRecordDemo() {
 /** 흐름 2: 월 마감 (근무표 × 4주로 계산한 요약) */
 export function MiniClosingDemo() {
   return (
-    <Panel caption="월 근태 마감" title="12월 근태 마감">
+    <Panel caption="월 근태 마감" title="12월 근태 마감" crop={CLOSING_CROP}>
       <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 gap-y-1.5 tabular-nums">
         <span className="text-[10px] text-muted-foreground">이름</span>
         <span className="text-[10px] text-muted-foreground">근무일</span>

@@ -336,6 +336,11 @@
   mask-image: linear-gradient(to bottom, black calc(100% - 4.5rem), transparent);
 }
 
+/* 표형 예시를 좁은 화면에서 자를 때 오른쪽 끝을 흐리게 (색 덩어리가 아니라 가장자리 가림) */
+.fade-right {
+  mask-image: linear-gradient(to right, black calc(100% - 3rem), transparent);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;

@@ -1,5 +1,5 @@
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
-import { ArrowRight, Check, Minus } from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
 import { isLoggedIn } from '@/api/auth';
 import { SceneAcademy } from '@/components/illustrations/scene-academy';
 import { SceneStore } from '@/components/illustrations/scene-store';
@@ -8,7 +8,7 @@ import {
   MiniRewardDemo, StoreTodayDemo,
 } from '@/components/landing/demos';
 import {
-  FaqSection, FinalCta, FlowSection, HeroActions, HeroTitle, LandingFooter, Section,
+  FaqSection, FinalCta, FlowSection, HeroActions, HeroTitle, LandingCard, LandingFooter, PricingSection, Section,
 } from '@/components/landing/landing-blocks';
 import { LandingHeader } from '@/components/landing/landing-header';
 import { Reveal } from '@/components/landing/reveal';
@@ -16,7 +16,7 @@ import { CHOOSER_NAV, landingRedirect } from '@/lib/landing';
 import { ACADEMY_FAQS, STORE_FAQS } from '@/lib/landingFaq';
 
 // 처음 온 사람에게 보여 주는 첫 화면 (/). 짧은 소개 → 매장이에요 / 학원이에요 → 한 달 흐름 → 매장·학원 비교 →
-// 계산은 법대로 → 누가 어떤 화면을 쓰나요 → 요금 요약 → FAQ → 시작하기. 자세한 소개는 /store, /academy.
+// 계산은 법대로 → 누가 어떤 화면을 쓰나요 → 요금(공통 항목만) → FAQ → 시작하기. 자세한 소개는 /store, /academy.
 // 예전 주소 /?for=academy는 /academy로 바꿔 준다 (설계 ui-refresh 7.1)
 
 const CHOICES = [
@@ -50,8 +50,18 @@ const FLOW = [
 ];
 
 type Has = 'yes' | 'no' | 'soon';
-const COMPARE: { group: string; rows: [string, Has, Has][] }[] = [
+type Group = 'common' | 'store' | 'academy';
+// 그룹 띠·업종 전용 줄 색: 매장은 옅은 노랑, 학원은 옅은 하늘 (업종 카드와 같은 색)
+const GROUP_STYLE: Record<Group, { band: string; row: string }> = {
+  common: { band: 'bg-pal-violet-soft', row: 'text-sm' },
+  store: { band: 'bg-pal-yellow-soft', row: 'bg-pal-yellow-soft/40' },
+  academy: { band: 'bg-pal-sky-soft', row: 'bg-pal-sky-soft/40' },
+};
+// 작은 보라 "학원 전용" 배지를 붙이는 줄
+const ACADEMY_ONLY_BADGE = new Set(['입구 태블릿 출석 (PIN)', '학생 포인트 · 교환']);
+const COMPARE: { key: Group; group: string; rows: [string, Has, Has][] }[] = [
   {
+    key: 'common',
     group: '공통',
     rows: [
       ['근무표 · 주휴 대상 표시', 'yes', 'yes'],
@@ -64,8 +74,9 @@ const COMPARE: { group: string; rows: [string, Has, Has][] }[] = [
       ['근태 엑셀 내보내기', 'soon', 'soon'],
     ],
   },
-  { group: '매장만', rows: [['위치 출근 인증', 'soon', 'no']] },
+  { key: 'store', group: '매장만', rows: [['위치 출근 인증', 'soon', 'no']] },
   {
+    key: 'academy',
     group: '학원만',
     rows: [
       ['입구 태블릿 출석 (PIN)', 'no', 'yes'],
@@ -125,11 +136,11 @@ export default function LandingPage() {
             <ul className="grid gap-5 md:grid-cols-2">
               {CHOICES.map(({ Scene, ...c }) => (
                 <li key={c.to} className="relative flex flex-col gap-6 rounded-xl border border-border bg-background p-5 transition-colors hover:border-foreground/40 md:p-6">
-                  {/* 넓은 화면: 왼쪽 사물 그림(약 55%) | 오른쪽 화면 조각(약 45%), 겹치지 않게. 두 카드 높이를 맞추려고 칸 높이 고정.
-                      좁은 화면(md 미만): 그림만 */}
-                  <div className={`grid items-center gap-4 rounded-lg p-4 md:h-[21rem] md:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] ${c.bg}`}>
+                  {/* lg(1024px) 이상: 왼쪽 사물 그림(약 55%) | 오른쪽 화면 조각(약 45%), 겹치지 않게. 두 카드 높이를 맞추려고 칸 높이 고정.
+                      lg 미만: 그림만 */}
+                  <div className={`grid items-center gap-4 rounded-lg p-4 lg:h-[21rem] lg:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] ${c.bg}`}>
                     <Scene className="h-auto w-full text-foreground/70" />
-                    <div className="hidden min-w-0 md:block">{c.demo}</div>
+                    <div className="hidden min-w-0 lg:block">{c.demo}</div>
                   </div>
                   <div className="flex items-end justify-between gap-3">
                     <div className="flex flex-col gap-1">
@@ -157,40 +168,53 @@ export default function LandingPage() {
         {/* c. 한 달 흐름 + 단계별 작은 예시 화면 */}
         <FlowSection steps={FLOW} tone="violet" />
 
-        {/* d. 매장 vs 학원 비교 */}
-        <Section id="compare" eyebrow="기능 비교" title="매장과 학원, 이렇게 달라요">
+        {/* d. 매장 vs 학원 비교: 흰 둥근 카드 안의 표. 좁은 화면에서도 두 열 체크가 한 줄에 들어오게 열 너비를 좁힌다 */}
+        <Section id="compare" eyebrow="기능 비교" title="매장과 학원, 이렇게 달라요" tone="sky">
           <Reveal>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[28rem] border-collapse text-left">
+            <LandingCard padded={false} className="overflow-hidden">
+              <table className="w-full border-collapse text-left">
                 <caption className="sr-only">매장과 학원 기능 비교. 준비 중은 아직 쓸 수 없는 기능</caption>
                 <thead>
-                  <tr className="border-b border-foreground/80">
-                    <th scope="col" className="py-3 pr-4 font-semibold">기능</th>
-                    <th scope="col" className="w-28 py-3 text-center font-semibold">알바 매장</th>
-                    <th scope="col" className="w-28 py-3 text-center font-semibold">학원</th>
+                  <tr className="border-b border-border">
+                    <th scope="col" className="px-4 py-4 font-semibold sm:px-6">기능</th>
+                    <th scope="col" className="w-20 px-1 py-4 text-center sm:w-28">
+                      <span className="whitespace-nowrap rounded-md bg-pal-yellow-soft px-1.5 py-1 text-xs font-semibold sm:px-2.5 sm:text-sm">알바 매장</span>
+                    </th>
+                    <th scope="col" className="w-20 px-1 py-4 text-center sm:w-28">
+                      <span className="whitespace-nowrap rounded-md bg-pal-sky-soft px-1.5 py-1 text-xs font-semibold sm:px-2.5 sm:text-sm">학원</span>
+                    </th>
                   </tr>
                 </thead>
                 {COMPARE.map((g) => (
-                  <tbody key={g.group}>
+                  <tbody key={g.group} data-group={g.key}>
                     <tr>
-                      <th scope="rowgroup" colSpan={3} className="pt-8 pb-2 text-sm font-medium text-muted-foreground">{g.group}</th>
+                      <th scope="rowgroup" colSpan={3} className={`px-4 py-2 text-xs font-semibold text-muted-foreground sm:px-6 ${GROUP_STYLE[g.key].band}`}>
+                        {g.group}
+                      </th>
                     </tr>
                     {g.rows.map(([label, store, academy]) => (
-                      <tr key={label} className="border-b border-border">
-                        <th scope="row" className="py-3 pr-4 font-normal">{label}</th>
-                        <td className="py-3 text-center"><HasMark has={store} /></td>
-                        <td className="py-3 text-center"><HasMark has={academy} /></td>
+                      <tr key={label} className={`border-b border-border last:border-b-0 ${GROUP_STYLE[g.key].row}`}>
+                        <th scope="row" className={`px-4 sm:px-6 ${g.key === 'common' ? 'py-2 font-normal' : 'py-3 font-semibold'}`}>
+                          {label}
+                          {ACADEMY_ONLY_BADGE.has(label) && (
+                            <span className="ml-2 inline-block whitespace-nowrap rounded-md bg-pal-violet-soft px-1.5 py-0.5 align-middle text-[11px] font-medium text-accent-strong">
+                              학원 전용
+                            </span>
+                          )}
+                        </th>
+                        <td className="px-1 text-center"><HasMark has={store} /></td>
+                        <td className="px-1 text-center"><HasMark has={academy} /></td>
                       </tr>
                     ))}
                   </tbody>
                 ))}
               </table>
-            </div>
+            </LandingCard>
           </Reveal>
         </Section>
 
         {/* e. 계산은 법대로 */}
-        <Section id="law" eyebrow="법정 기준" title="계산은 법대로" tone="sky"
+        <Section id="law" eyebrow="법정 기준" title="계산은 법대로"
           description="자주 헷갈리는 근로기준법 항목을 기능에 넣었어요. 4대보험·세금 신고를 대신하지는 않아요.">
           <ol className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {LAW.map((l, i) => (
@@ -205,39 +229,30 @@ export default function LandingPage() {
         </Section>
 
         {/* f. 누가 어떤 화면을 쓰나요 */}
-        <Section id="roles" eyebrow="화면" title="누가 어떤 화면을 쓰나요">
-          <ul className="grid gap-12 md:grid-cols-3 md:gap-8">
+        <Section id="roles" eyebrow="화면" title="누가 어떤 화면을 쓰나요" tone="mint">
+          <ul className="grid gap-5 md:grid-cols-3 md:gap-6">
             {ROLES.map((r) => (
-              <li key={r.who}>
-                <Reveal className="flex flex-col gap-4">
-                  <p className="text-sm text-muted-foreground">{r.where}</p>
-                  <h3 className="-mt-2 text-2xl font-bold tracking-tight">{r.who}</h3>
-                  <p className="text-muted-foreground">{r.body}</p>
-                  <div className="mt-2 flex justify-start">{r.demo}</div>
+              <li key={r.who} className="min-w-0">
+                <Reveal className="h-full">
+                  <LandingCard className="flex h-full flex-col gap-4">
+                    <p className="text-sm text-muted-foreground">{r.where}</p>
+                    <h3 className="-mt-2 text-2xl font-bold tracking-tight">{r.who}</h3>
+                    <p className="text-muted-foreground">{r.body}</p>
+                    <div className="mt-auto flex min-w-0 justify-start pt-2">{r.demo}</div>
+                  </LandingCard>
                 </Reveal>
               </li>
             ))}
           </ul>
         </Section>
 
-        {/* g. 요금 요약 + FAQ + 시작하기 */}
-        <Section id="pricing" eyebrow="요금" title="베타 기간에는 모든 기능이 무료예요" description="정식 출시 후 적용될 요금이에요." tone="mint">
-          <Reveal className="flex flex-col gap-6">
-            <dl className="grid max-w-3xl gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-3">
-              {[['무료', '0원', '작게 시작하기 좋아요'], ['프로 월간', '9,900원 / 월', '매장·학원당'], ['프로 연간', '99,000원 / 년', '2개월 무료 · 월 8,250원꼴']].map(([name, price, note]) => (
-                <div key={name} className="flex flex-col gap-1 bg-background p-5">
-                  <dt className="text-sm text-muted-foreground">{name}</dt>
-                  <dd className="text-2xl font-bold tracking-tight tabular-nums">{price}</dd>
-                  <dd className="text-xs text-muted-foreground">{note}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="flex flex-wrap gap-x-6 gap-y-2">
-              <Link to="/store#pricing" className="font-medium text-accent-strong hover:underline">매장 요금 자세히</Link>
-              <Link to="/academy#pricing" className="font-medium text-accent-strong hover:underline">학원 요금 자세히</Link>
-            </p>
-          </Reveal>
-        </Section>
+        {/* g. 요금(/store·/academy와 같은 카드, 두 업종 공통 항목만) + FAQ + 시작하기 */}
+        <PricingSection loggedIn={loggedIn} common tone="violet" footer={(
+          <p className="flex flex-wrap gap-x-6 gap-y-2">
+            <Link to="/store#pricing" className="font-medium text-accent-strong hover:underline">매장 요금 자세히</Link>
+            <Link to="/academy#pricing" className="font-medium text-accent-strong hover:underline">학원 요금 자세히</Link>
+          </p>
+        )} />
 
         <FaqSection faqs={FAQ_PICK} />
 
@@ -249,8 +264,15 @@ export default function LandingPage() {
   );
 }
 
+/** 지원: 작은 초록 원 + 체크, 없음: 옅은 "—", 준비 중: 회색 칩 */
 function HasMark({ has }: { has: Has }) {
-  if (has === 'yes') return <><Check className="mx-auto h-5 w-5" aria-hidden="true" /><span className="sr-only">있음</span></>;
-  if (has === 'soon') return <span className="rounded-md border border-border px-1.5 py-0.5 text-xs text-muted-foreground">준비 중</span>;
-  return <><Minus className="mx-auto h-4 w-4 text-muted-foreground/50" aria-hidden="true" /><span className="sr-only">없음</span></>;
+  if (has === 'yes') {
+    return (
+      <span role="img" aria-label="지원" className="mx-auto inline-flex h-5 w-5 items-center justify-center rounded-full bg-ok-soft text-ok">
+        <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" />
+      </span>
+    );
+  }
+  if (has === 'soon') return <span className="whitespace-nowrap rounded-md border border-border px-1.5 py-0.5 text-xs text-muted-foreground">준비 중</span>;
+  return <span role="img" aria-label="없음" className="text-muted-foreground/40">—</span>;
 }

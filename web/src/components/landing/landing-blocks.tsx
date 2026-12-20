@@ -6,7 +6,7 @@ import { Reveal } from '@/components/landing/reveal';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { BrandLogo } from '@/components/ui/brand-logo';
 import { type LandingNavItem, scrollToSection, startCta, type Tone } from '@/lib/landing';
-import { josa, type OrgTerms } from '@/lib/orgTerms';
+import { josa, type OrgTerms, termsFor } from '@/lib/orgTerms';
 import { useOrgTerms } from '@/lib/useOrgTerms';
 
 // 랜딩 페이지(/, /store, /academy) 공통 조각. 업종별 내용은 각 페이지가 넘긴다.
@@ -47,6 +47,18 @@ export function HeroTitle({ light, strong }: { light: string; strong: string }) 
 
 export interface Pain { title: string; body: string; icon?: LucideIcon }
 
+/**
+ * 랜딩 공통 카드: 흰 바탕, 둥근 모서리(rounded-2xl), 1px 테두리, 넉넉한 안쪽 여백, 그림자 없음.
+ * 옅은 색 섹션 배경 위에 놓는다 (고민·한 달 흐름·누가 어떤 화면·비교표·요금)
+ */
+export function LandingCard({ className = '', padded = true, children }: { className?: string; padded?: boolean; children: React.ReactNode }) {
+  return (
+    <div data-card="" className={`rounded-2xl border border-border bg-background ${padded ? 'p-6 md:p-8' : ''} ${className}`}>
+      {children}
+    </div>
+  );
+}
+
 /** 큰 번호(옅은 회색) — 고민·기능·단계 앞에 쓴다 */
 const BigNumber = ({ n, className = '' }: { n: number; className?: string }) => (
   <span aria-hidden="true" className={`font-bold leading-none tabular-nums tracking-tight text-accent-strong/25 ${className}`}>
@@ -54,18 +66,20 @@ const BigNumber = ({ n, className = '' }: { n: number; className?: string }) => 
   </span>
 );
 
-/** 고민 3가지: 큰 번호 + 굵은 한 줄 + 설명, 3단 (모바일은 세로) */
+/** 고민 3가지: 카드마다 큰 번호 + 굵은 한 줄 + 설명, 3단 (모바일은 세로) */
 export function PainSection({ pains, tone }: { pains: Pain[]; tone?: Tone }) {
   const terms = useOrgTerms();
   return (
     <Section eyebrow="이런 고민 있으신가요?" title={`${terms.owner}의 고민 ${pains.length}가지`} tone={tone}>
-      <ol className="grid gap-10 md:grid-cols-3 md:gap-8">
+      <ol className="grid gap-5 md:grid-cols-3 md:gap-6">
         {pains.map((p, i) => (
           <li key={p.title}>
-            <Reveal delay={i * 100} className="flex h-full flex-col gap-4 border-t border-border pt-6">
-              <BigNumber n={i + 1} className="text-6xl" />
-              <h3 className="text-xl font-bold tracking-tight">{p.title}</h3>
-              <p className="text-muted-foreground">{p.body}</p>
+            <Reveal delay={i * 100} className="h-full">
+              <LandingCard className="flex h-full flex-col gap-4">
+                <BigNumber n={i + 1} className="text-6xl" />
+                <h3 className="text-xl font-bold tracking-tight">{p.title}</h3>
+                <p className="text-muted-foreground">{p.body}</p>
+              </LandingCard>
             </Reveal>
           </li>
         ))}
@@ -142,8 +156,9 @@ export function FeatureSection({ id, eyebrow, title, features, start = 1, tone }
 }
 
 /**
- * "한 달이 이렇게 흘러가요": 4단계를 가로로(모바일은 세로) 잇는 선 + 큰 단계 번호.
- * demo가 있으면 단계마다 작은 예시 화면을 붙인다
+ * "한 달이 이렇게 흘러가요": 단계마다 카드(번호·제목·설명·예시 화면). 넓은 화면(lg)은 4단 가로, 좁으면 세로.
+ * 단계를 잇는 선은 카드 뒤에 깔려 카드 위쪽 번호끼리 이어진다 (카드 사이 틈으로만 보인다).
+ * 좁은 화면에서 왼쪽 들여쓰기를 두지 않는다 (예전 pl-20이 351px에서 가로 넘침을 냈다)
  */
 export function FlowSection({ steps, tone, id = 'how-it-works' }: {
   steps: { title: string; body: string; demo?: React.ReactNode }[];
@@ -152,18 +167,21 @@ export function FlowSection({ steps, tone, id = 'how-it-works' }: {
 }) {
   return (
     <Section id={id} eyebrow="이용 방법" title="한 달이 이렇게 흘러가요" tone={tone}>
-      <ol className="relative grid gap-12 md:grid-cols-4 md:gap-8">
-        {/* 넓은 화면: 번호를 잇는 가로선. 좁은 화면: 왼쪽 세로선 */}
-        <span aria-hidden="true" className="absolute top-7 right-0 left-0 hidden h-px bg-border md:block" />
-        <span aria-hidden="true" className="absolute top-0 bottom-0 left-7 w-px bg-border md:hidden" />
+      <ol className="relative grid gap-6 lg:grid-cols-4">
+        {/* 번호 원의 가운데(카드 안쪽 여백 24px + 반지름 24px = 48px)를 지나는 선. 넓은 화면은 가로, 좁은 화면은 세로 */}
+        <span aria-hidden="true" className="absolute top-12 right-0 left-0 hidden h-px bg-accent-strong/30 lg:block" />
+        <span aria-hidden="true" className="absolute top-0 bottom-0 left-12 w-px bg-accent-strong/30 lg:hidden" />
         {steps.map((s, i) => (
-          <li key={s.title} className="relative flex flex-col gap-4 pl-20 md:pl-0">
-            <span className="absolute top-0 left-0 flex h-14 w-14 items-center justify-center rounded-full border border-border bg-background text-2xl font-bold tabular-nums text-accent-strong md:static">
-              {i + 1}
-            </span>
-            <h3 className="text-xl font-bold tracking-tight">{s.title}</h3>
-            <p className="text-muted-foreground">{s.body}</p>
-            {s.demo && <div className="mt-2 flex justify-start">{s.demo}</div>}
+          <li key={s.title} className="relative min-w-0">
+            {/* 선 위치를 맞추려고 안쪽 여백을 모든 폭에서 24px로 고정 */}
+            <LandingCard padded={false} className="flex h-full flex-col gap-4 p-6">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full border border-accent-strong/30 bg-pal-violet-soft text-xl font-bold tabular-nums text-accent-strong">
+                {i + 1}
+              </span>
+              <h3 className="text-xl font-bold tracking-tight">{s.title}</h3>
+              <p className="text-muted-foreground">{s.body}</p>
+              {s.demo && <div className="mt-auto flex min-w-0 justify-start pt-2">{s.demo}</div>}
+            </LandingCard>
           </li>
         ))}
       </ol>
@@ -199,6 +217,9 @@ export function ComingSoonSection({ items, tone }: { items: Pain[]; tone?: Tone 
 // label의 **굵게**는 강조, soon은 아직 없는 기능(회색 "준비 중" 배지)
 type PlanFeature = { label: string; soon?: boolean };
 
+/** 첫 화면(/) 요금 카드의 용어: 업종을 고르기 전이라 두 업종을 함께 쓴다 */
+const COMMON_TERMS: OrgTerms = { ...termsFor('STORE'), org: '매장·학원', member: '직원·강사', manager: '매니저·실장님' };
+
 const freeFeatures = (t: OrgTerms): PlanFeature[] => [
   { label: `${t.member} **5명**까지` },
   { label: '근무표 · 주휴 대상 자동 표시' },
@@ -210,7 +231,8 @@ const freeFeatures = (t: OrgTerms): PlanFeature[] => [
 ];
 
 // 무료와 다른 부분은 **강조**
-const proFeatures = (t: OrgTerms): PlanFeature[] => [
+// common: 첫 화면(/)처럼 업종을 고르기 전이면 한 업종에만 있는 항목은 뺀다
+const proFeatures = (t: OrgTerms, common = false): PlanFeature[] => [
   { label: `${t.member} 수 **무제한**` },
   { label: '근무표 · 주휴 대상 자동 표시' },
   { label: '출퇴근 기록 · 지각·조퇴 자동 판정' },
@@ -222,14 +244,25 @@ const proFeatures = (t: OrgTerms): PlanFeature[] => [
   { label: `**${t.org} 여러 개** 관리` },
   { label: '출퇴근 수정 요청·승인' },
   // 위치 출근 인증은 알바 매장 기능 (학원 강사 출근에는 계획 없음)
-  ...(t.type === 'STORE' ? [{ label: `${t.org} 출근 인증`, soon: true }] : []),
+  ...(t.type === 'STORE' && !common ? [{ label: `${t.org} 출근 인증`, soon: true }] : []),
   { label: '근태 엑셀 내보내기', soon: true },
 ];
 
 
-/** 요금: 무료 | 프로 월간 | 프로 연간. 1280px 이상 3열, 좁으면 세로로 쌓고 프로 연간 → 프로 월간 → 무료 순서 */
-export function PricingSection({ loggedIn, note, tone }: { loggedIn: boolean; note?: string; tone?: Tone }) {
-  const terms = useOrgTerms();
+/**
+ * 요금: 무료 | 프로 월간 | 프로 연간. 1280px 이상 3열, 좁으면 세로로 쌓고 프로 연간 → 프로 월간 → 무료 순서.
+ * common: 첫 화면(/)용. 두 업종에 공통인 항목만, 용어는 "매장·학원" / "직원·강사"
+ */
+export function PricingSection({ loggedIn, note, tone, common = false, footer }: {
+  loggedIn: boolean;
+  note?: string;
+  tone?: Tone;
+  common?: boolean;
+  /** 카드 아래 (첫 화면의 "매장 요금 자세히 / 학원 요금 자세히" 링크) */
+  footer?: React.ReactNode;
+}) {
+  const orgTerms = useOrgTerms();
+  const terms = common ? COMMON_TERMS : orgTerms;
   const cta = startCta(loggedIn);
   // 요금 카드 버튼: 로그인 전에는 카드별 문구로 회원가입, 로그인 후에는 "내 일터로"
   const planCta = (label: string) => (loggedIn ? cta : { label, to: cta.to });
@@ -244,19 +277,20 @@ export function PricingSection({ loggedIn, note, tone }: { loggedIn: boolean; no
         </Reveal>
         <Reveal delay={100} className="order-2 h-full">
           <PlanCard name="프로 월간" tagline="부담 없이 한 달씩" price="9,900원" period="/ 월" note={`${terms.org}당`}
-            subnote="언제든 해지 가능" features={proFeatures(terms)}
+            subnote="언제든 해지 가능" features={proFeatures(terms, common)}
             button={<StartButton {...planCta('프로 시작하기')} variant="outline" className="justify-center py-3" />}
             buttonNote="베타 기간에는 무료예요" />
         </Reveal>
         <Reveal delay={200} className="order-1 h-full xl:order-3">
           <PlanCard name="프로 연간" tagline={`${josa(terms.member, '이')} 늘어도 보상까지 자동으로`} recommended featured
             price="99,000원" period="/ 년" priceBadge="2개월 무료" note={`${terms.org}당 · 월 8,250원꼴`}
-            features={proFeatures(terms)}
+            features={proFeatures(terms, common)}
             button={<StartButton {...planCta('프로 연간으로 시작하기')} className="justify-center py-3" />}
             buttonNote="베타 기간에는 무료예요" />
         </Reveal>
       </div>
       {note && <p className="text-sm text-muted-foreground">{note}</p>}
+      {footer}
     </Section>
   );
 }
@@ -302,7 +336,7 @@ export function LandingFooter({ loggedIn, nav }: { loggedIn: boolean; nav: Landi
     <footer className="border-t border-border">
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 md:flex-row md:items-center md:justify-between md:px-8">
         <div className="flex flex-col gap-2">
-          <BrandLogo plain />
+          <BrandLogo />
           <p className="text-sm text-muted-foreground">일한 만큼, 제대로 보상받는 일터</p>
         </div>
         <nav aria-label="바닥글 메뉴">
@@ -341,7 +375,7 @@ function PlanCard({
   /** 가격 아래 더 작은 안내 ("언제든 해지 가능") */
   subnote?: string;
   recommended?: boolean;
-  /** 가장 강조하는 카드: 진한 선 */
+  /** 가장 강조하는 카드: 보라 테두리 */
   featured?: boolean;
   features: PlanFeature[];
   button: React.ReactNode;
@@ -349,11 +383,12 @@ function PlanCard({
   buttonNote: string;
 }) {
   return (
-    <div className={`flex h-full flex-col gap-6 rounded-xl border bg-background p-7 md:p-8 ${featured ? 'border-foreground' : 'border-border'}`}>
+    // 공통 카드. 추천 카드는 보라 테두리로만 강조한다
+    <LandingCard className={`flex h-full flex-col gap-6 ${featured ? 'border-accent-strong!' : ''}`}>
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-xl font-semibold tracking-tight">{name}</h3>
-          {recommended && <span className="rounded-md bg-foreground px-2 py-0.5 text-xs font-medium text-background">추천</span>}
+          {recommended && <span className="rounded-md border border-accent-strong px-2 py-0.5 text-xs font-medium text-accent-strong">추천</span>}
         </div>
         <p className="text-sm text-muted-foreground">{tagline}</p>
       </div>
@@ -387,7 +422,7 @@ function PlanCard({
         {button}
         <p className="text-center text-xs text-muted-foreground">{buttonNote}</p>
       </div>
-    </div>
+    </LandingCard>
   );
 }
 

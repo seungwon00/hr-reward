@@ -33,7 +33,7 @@ export function LandingHeader({ loggedIn, nav }: { loggedIn: boolean; nav: Landi
       scrolled ? 'border-b border-border bg-background/80 backdrop-blur-md' : 'border-b border-transparent'
     }`}>
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 md:h-20 md:px-8">
-        <BrandLogo plain />
+        <BrandLogo />
 
         <nav aria-label="랜딩 메뉴" className="hidden md:block">
           <ul className="flex items-center gap-1">
@@ -69,7 +69,7 @@ export function LandingHeader({ loggedIn, nav }: { loggedIn: boolean; nav: Landi
             }}>
             <SheetTitle className="sr-only">메뉴</SheetTitle>
             <SheetDescription className="sr-only">이동할 곳을 고르세요</SheetDescription>
-            <BrandLogo plain />
+            <BrandLogo />
             <nav aria-label="랜딩 메뉴" className="mt-4">
               <ul className="flex flex-col gap-1">
                 {nav.map((item) => (
