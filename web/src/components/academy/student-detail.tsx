@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  getStudent, leaveStudent, reissuePin, updateStudent, withdrawConsent, type Grade, type StudentDetail, type StudentGroup,
+  getStudent, leaveStudent, recordConsent, reissuePin, updateStudent, withdrawConsent, type Grade, type StudentDetail, type StudentGroup,
   type StudentPin,
 } from '@/api/academy';
 import type { ErrorView } from '@/api/errorMessage';
@@ -108,6 +108,17 @@ export function StudentDetailPanel({ storeId, studentId, groups, today, onChange
     });
   };
 
+  // 새 동의서(지금 문안)를 받았을 때 동의를 다시 기록한다 — 동의 철회 기록과 같은 보호자 이름 입력 흐름
+  const reconsent = async () => {
+    const guardianName = await prompt({
+      title: '새 동의서를 받아 동의를 다시 기록할까요?',
+      description: '보호자에게 지금 문안(생년월일 항목이 있는 동의서)으로 서면 동의를 받은 경우에만 기록하세요.',
+      label: '동의한 보호자 이름', maxLength: 50, required: true, confirmLabel: '동의 기록',
+    });
+    if (guardianName === null) return;
+    void run(async () => setDetail(await recordConsent(storeId, studentId, { received: true, guardianName })));
+  };
+
   const withdraw = async () => {
     const guardianName = await prompt({
       title: '보호자 동의 철회를 기록할까요?',
@@ -142,6 +153,16 @@ export function StudentDetailPanel({ storeId, studentId, groups, today, onChange
               </button>
             </div>
             <StudentExtraFields idPrefix="student-edit" today={today} birthDate={birthDate} onBirthDateChange={setBirthDate}
+              birthDateBlocked={detail.birthDateConsented ? undefined : (
+                <div className="flex flex-col items-start gap-1.5 text-xs font-normal" data-testid="birth-date-consent-notice">
+                  <p>생년월일을 넣으려면 새 동의서(v2)를 받아 다시 기록해 주세요.</p>
+                  {active && (
+                    <button type="button" disabled={busy} className={buttonStyles.secondary} onClick={() => void reconsent()}>
+                      동의 다시 기록
+                    </button>
+                  )}
+                </div>
+              )}
               grade={grade} onApplyGrade={setGrade} groups={groups} groupId={groupId} onGroupChange={setGroupId} />
           </div>
         )}

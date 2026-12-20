@@ -59,6 +59,8 @@ export interface Consent {
 export interface StudentDetail {
   student: Student;
   consents: Consent[];
+  /** 가장 최근 동의가 생년월일을 수집 항목에 넣은 문안(v2 이상)인가. 아니면 생년월일을 입력할 수 없다 */
+  birthDateConsented: boolean;
 }
 
 /** 등록·재발급 직후에만 받는 PIN 원문. 서버는 원문을 저장하지 않아 다시 볼 수 없다 */
@@ -194,6 +196,11 @@ export const reissuePin = (storeId: number, studentId: number) =>
 
 export const leaveStudent = (storeId: number, studentId: number) =>
   apiRequest<Student>(`${studentPath(storeId, studentId)}/leave`, { method: 'POST' });
+
+/** 새 동의서를 받아 동의를 다시 기록 (지금 문안 버전) */
+export const recordConsent = (storeId: number, studentId: number,
+  body: { received: boolean; guardianName: string; evidenceNote?: string }) =>
+  apiRequest<StudentDetail>(`${studentPath(storeId, studentId)}/consents`, { method: 'POST', body });
 
 export const withdrawConsent = (storeId: number, studentId: number, body: { guardianName: string; evidenceNote?: string }) =>
   apiRequest<StudentDetail>(`${studentPath(storeId, studentId)}/consents/withdraw`, { method: 'POST', body });

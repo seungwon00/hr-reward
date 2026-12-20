@@ -2,6 +2,7 @@ package com.seungwon.hrreward.student.controller;
 
 import com.seungwon.hrreward.student.domain.StudentStatus;
 import com.seungwon.hrreward.student.dto.request.ConsentWithdrawRequest;
+import com.seungwon.hrreward.student.dto.request.PaperConsentRequest;
 import com.seungwon.hrreward.student.dto.request.StudentRegisterRequest;
 import com.seungwon.hrreward.student.dto.request.StudentUpdateRequest;
 import com.seungwon.hrreward.student.dto.response.StudentDetailResponse;
@@ -71,6 +72,14 @@ public class StudentController {
     @PostMapping("/{studentId}/leave")
     public StudentResponse leave(@PathVariable Long storeId, @PathVariable Long studentId) {
         return studentService.leave(storeId, studentId);
+    }
+
+    // 새 동의서를 받아 동의를 다시 기록 (지금 문안 버전)
+    @PostMapping("/{studentId}/consents")
+    public StudentDetailResponse recordConsent(@PathVariable Long storeId, @PathVariable Long studentId,
+                                               @AuthenticationPrincipal Long userId,
+                                               @Valid @RequestBody PaperConsentRequest request) {
+        return studentService.recordConsent(storeId, studentId, userId, request);
     }
 
     @PostMapping("/{studentId}/consents/withdraw")

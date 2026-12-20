@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { StudentGroup } from '@/api/academy';
+import type { StudentDetail, StudentGroup } from '@/api/academy';
+import { StudentDetailPanel } from '@/components/academy/student-detail';
 import { StudentGroupsPanel } from '@/components/academy/student-groups-panel';
 import { StudentRegisterForm } from '@/components/academy/student-register-form';
 import { button, cleanup, click, dialog, render, textOf, type, waitFor } from '@/test/dom';
 
 const api = vi.hoisted(() => ({
+  getStudent: vi.fn(), recordConsent: vi.fn(),
   registerStudent: vi.fn(), closeStudentGroup: vi.fn(), reorderStudentGroups: vi.fn(), createStudentGroup: vi.fn(),
   renameStudentGroup: vi.fn(),
 }));
@@ -110,5 +112,51 @@ describe('소속 반 관리', () => {
     await waitFor(() => api.reorderStudentGroups.mock.calls.length > 0);
 
     expect(api.reorderStudentGroups).toHaveBeenCalledWith(3, [2, 1]);
+  });
+});
+
+describe('예전(v1) 동의서로 동의한 학생의 생년월일', () => {
+  const detail = (consented: boolean): StudentDetail => ({
+    student: {
+      studentId: 7, name: '김민수', grade: 'E3', birthDate: null, age: null, group: null, status: 'ACTIVE',
+      pinIssuedAt: '2027-03-02T10:00:00', leftAt: null, purgeAfter: null, classes: [],
+    },
+    consents: [{
+      consentId: 1, kind: 'GRANT', method: 'PAPER', consentVersion: consented ? '2026-12-v2' : '2026-12-v1',
+      guardianName: '김보호', recordedByName: '원장', evidenceNote: null, occurredAt: '2027-03-02T10:00:00',
+    }],
+    birthDateConsented: consented,
+  });
+  const panel = () => <StudentDetailPanel storeId={3} studentId={7} groups={[]} today="2027-03-02" onChanged={() => {}}
+    onPinIssued={() => {}} onClose={() => {}} />;
+
+  it('생년월일 칸을 막고 새 동의서(v2) 안내, "동의 다시 기록"으로 보호자 이름을 받아 기록하면 입력할 수 있다', async () => {
+    api.getStudent.mockResolvedValue(detail(false));
+    api.recordConsent.mockResolvedValue(detail(true));
+    await render(panel());
+
+    await waitFor(() => document.getElementById('student-edit-birth-date'));
+    expect(input('student-edit-birth-date').disabled).toBe(true);
+    expect(textOf(document.querySelector('[data-testid="birth-date-consent-notice"]')!))
+      .toContain('생년월일을 넣으려면 새 동의서(v2)를 받아 다시 기록해 주세요.');
+
+    await click(button('동의 다시 기록')!);
+    const d = await waitFor(dialog);
+    await type(d.querySelector<HTMLInputElement | HTMLTextAreaElement>('input, textarea')!, '김보호');
+    await click(button('동의 기록', d)!);
+    await waitFor(() => api.recordConsent.mock.calls.length > 0);
+
+    expect(api.recordConsent).toHaveBeenCalledWith(3, 7, { received: true, guardianName: '김보호' });
+    await waitFor(() => !input('student-edit-birth-date').disabled);
+    expect(document.querySelector('[data-testid="birth-date-consent-notice"]')).toBeNull();
+  });
+
+  it('지금 문안(v2)으로 동의한 학생은 바로 입력할 수 있다', async () => {
+    api.getStudent.mockResolvedValue(detail(true));
+    await render(panel());
+
+    await waitFor(() => document.getElementById('student-edit-birth-date'));
+    expect(input('student-edit-birth-date').disabled).toBe(false);
+    expect(button('동의 다시 기록')).toBeNull();
   });
 });

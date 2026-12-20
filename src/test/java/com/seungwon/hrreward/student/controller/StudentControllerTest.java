@@ -245,6 +245,70 @@ class StudentControllerTest extends AcademyApiTestSupport {
                 .isNull();
     }
 
+    @Test
+    void studentsConsentedOnTheV1FormCannotGetABirthDateUntilANewConsentIsRecorded() throws Exception {
+        Long owner = createUser();
+        Long storeId = createAcademy(owner);
+        Long studentId = registerStudentId(storeId, owner, "김민수");
+        // 생년월일 항목이 없던 v1 동의서로 받은 학생
+        jdbcTemplate.update("UPDATE student_consents SET consent_version = '2026-12-v1' WHERE student_id = ?", studentId);
+        String withBirthDate = "{\"name\":\"김민수\",\"grade\":\"E3\",\"birthDate\":\"2019-05-01\"}";
+
+        getAs(owner, studentsUrl(storeId) + "/" + studentId).andExpect(jsonPath("$.birthDateConsented").value(false));
+        patchAs(owner, studentsUrl(storeId) + "/" + studentId, withBirthDate)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("E025"))
+                .andExpect(jsonPath("$.message").value("새 동의서를 받은 뒤 입력할 수 있어요."));
+        // 생년월일 없이 다른 정보는 고칠 수 있다
+        patchAs(owner, studentsUrl(storeId) + "/" + studentId, "{\"name\":\"김민수\",\"grade\":\"E4\"}")
+                .andExpect(status().isOk());
+
+        // 새 동의서(v2)를 받아 동의를 다시 기록하면 입력할 수 있다
+        postAs(owner, studentsUrl(storeId) + "/" + studentId + "/consents",
+                "{\"received\":true,\"guardianName\":\"김보호\",\"evidenceNote\":\"새 동의서\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.consents", hasSize(2)))
+                .andExpect(jsonPath("$.consents[1].kind").value("GRANT"))
+                .andExpect(jsonPath("$.consents[1].consentVersion").value("2026-12-v2"))
+                .andExpect(jsonPath("$.birthDateConsented").value(true));
+        patchAs(owner, studentsUrl(storeId) + "/" + studentId, withBirthDate)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.birthDate").value("2019-05-01"));
+    }
+
+    @Test
+    void newRegistrationsRecordTheCurrentFormSoTheBirthDateIsAllowed() throws Exception {
+        Long owner = createUser();
+        Long storeId = createAcademy(owner);
+
+        String body = postAs(owner, studentsUrl(storeId), """
+                {"name":"김하윤","grade":"E1","birthDate":"2019-05-01",
+                 "consent":{"received":true,"guardianName":"김보호"}}
+                """)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.student.birthDate").value("2019-05-01"))
+                .andReturn().getResponse().getContentAsString();
+        Long studentId = ((Number) JsonPath.read(body, "$.student.studentId")).longValue();
+
+        getAs(owner, studentsUrl(storeId) + "/" + studentId)
+                .andExpect(jsonPath("$.birthDateConsented").value(true))
+                .andExpect(jsonPath("$.consents[0].consentVersion").value("2026-12-v2"));
+    }
+
+    @Test
+    void reRecordingConsentNeedsTheReceivedCheckAndAnActiveStudent() throws Exception {
+        Long owner = createUser();
+        Long storeId = createAcademy(owner);
+        Long studentId = registerStudentId(storeId, owner, "김민수");
+        String url = studentsUrl(storeId) + "/" + studentId + "/consents";
+
+        postAs(owner, url, "{\"received\":false,\"guardianName\":\"김보호\"}").andExpect(status().isBadRequest());
+        postAs(owner, studentsUrl(storeId) + "/" + studentId + "/leave").andExpect(status().isOk());
+        postAs(owner, url, "{\"received\":true,\"guardianName\":\"김보호\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("E003"));
+    }
+
     private Long groupId(Long storeId, Long managerId, String name) throws Exception {
         String body = postAs(managerId, "/api/v1/stores/" + storeId + "/student-groups", "{\"name\":\"" + name + "\"}")
                 .andExpect(status().isCreated())

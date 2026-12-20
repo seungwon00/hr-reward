@@ -647,6 +647,7 @@ GET `/attendance?month`, `/points`, `/coupons`. 쓰기 없음.
 | E022 | STUDENT_GROUP_NAME_DUPLICATE | 409 | 같은 이름의 소속 반이 이미 있습니다. (15장) |
 | E023 | STUDENT_GROUP_CLOSED | 409 | 닫은 소속 반입니다. (15장) |
 | E024 | STUDENT_BIRTH_DATE_INVALID | 400 | 생년월일은 오늘보다 이전이어야 합니다. (15장) |
+| E025 | STUDENT_BIRTH_DATE_CONSENT_REQUIRED | 400 | 새 동의서를 받은 뒤 입력할 수 있어요. (15장) |
 | G001 | LINK_CODE_INVALID | 400 | 연결 코드가 맞지 않거나 만료되었습니다. |
 | G002 | ALREADY_LINKED | 409 | 이미 연결된 자녀입니다. |
 | G003 | CHILD_NOT_FOUND | 404 | 자녀 정보를 찾을 수 없습니다. |
@@ -771,6 +772,7 @@ GET `/attendance?month`, `/points`, `/coupons`. 쓰기 없음.
   - 예: 2026년 3월~2027년 2월에 2019년생 = 초1, 2020년생 = 7세
 - **파기**: 보호자 동의 철회 때 생년월일을 바로 비운다(철회 = 즉시 사용 중지). 퇴원 후 보관 기간이 지난 파기와 철회 파기는 행 삭제(PR 6 배치)라 생년월일도 함께 지워진다
 - **동의서**: 수집 항목에 "생년월일(선택)", 이용 목적에 "나이 확인 및 보호자 동의 필요 여부 확인"을 더하고 `ConsentForm.CURRENT_VERSION`을 `2026-12-v2`로 올린다
+- **예전 동의서(v1)로 동의한 학생**: 생년월일 항목이 없던 동의라 생년월일을 입력·수정할 수 없다(E025 "새 동의서를 받은 뒤 입력할 수 있어요", 비우기는 가능). 기준은 가장 최근 동의(GRANT) 기록의 문안 버전(`ConsentForm.coversBirthDate`, 모르는 버전은 아님). 새 동의서를 받으면 `POST /students/{id}/consents`(서면 동의 다시 기록, 지금 문안 버전)로 기록한 뒤 입력한다. 신규 등록은 등록 때 지금 문안(v2)으로 동의를 기록하므로 바로 입력할 수 있다. 학생 상세 응답의 `birthDateConsented`로 화면이 칸을 막고 안내한다
 
 ### 15.3 소속 반 (수업 반과 별개)
 수업 반(`classes`)은 시간표·출석 판정 단위, 소속 반은 학원 안의 묶음(초등부·중등부 등)이다. 학생은 소속 반 0~1개.
@@ -805,6 +807,7 @@ GET `/attendance?month`, `/points`, `/coupons`. 쓰기 없음.
 | PATCH | `/stores/{id}/student-groups/{groupId}` | MANAGER | 이름 바꾸기 |
 | PUT | `/stores/{id}/student-groups/order` | MANAGER | `{groupIds: [...]}` 열린 반 전체 순서 |
 | POST | `/stores/{id}/student-groups/{groupId}/close` | MANAGER | 닫기 (소속 학생 해제) |
+| POST | `/stores/{id}/students/{studentId}/consents` | MANAGER | 새 동의서를 받아 서면 동의 다시 기록 (지금 문안 버전) |
 - 학생 등록·수정 요청에 `birthDate`(선택), `groupId`(선택). 학생 응답에 `birthDate`, `age`, `group{groupId, name}`. 목록 `?groupId=`
 - 오늘 출석 보드 학생에 `groupId`, `groupName`
 

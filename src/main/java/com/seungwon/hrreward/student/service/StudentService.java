@@ -8,10 +8,13 @@ import com.seungwon.hrreward.student.domain.AcademyClass;
 import com.seungwon.hrreward.student.domain.ClassEnrollment;
 import com.seungwon.hrreward.student.domain.IssuedPin;
 import com.seungwon.hrreward.student.domain.Student;
+import com.seungwon.hrreward.student.domain.ConsentForm;
+import com.seungwon.hrreward.student.domain.ConsentKind;
 import com.seungwon.hrreward.student.domain.StudentConsent;
 import com.seungwon.hrreward.student.domain.StudentGroup;
 import com.seungwon.hrreward.student.domain.StudentStatus;
 import com.seungwon.hrreward.student.dto.request.ConsentWithdrawRequest;
+import com.seungwon.hrreward.student.dto.request.PaperConsentRequest;
 import com.seungwon.hrreward.student.dto.request.StudentRegisterRequest;
 import com.seungwon.hrreward.student.dto.request.StudentUpdateRequest;
 import com.seungwon.hrreward.student.dto.response.ClassRef;
@@ -107,9 +110,27 @@ public class StudentService {
     public StudentResponse update(Long storeId, Long studentId, StudentUpdateRequest request) {
         storeService.requireAcademy(storeId);
         Student student = getStudentOf(storeId, studentId);
+        // 생년월일은 그것을 수집 항목에 넣은 동의서(v2 이상)로 동의를 받은 학생만 (비우기는 언제든)
+        if (request.birthDate() != null && !birthDateConsented(student)) {
+            throw new BusinessException(ErrorCode.STUDENT_BIRTH_DATE_CONSENT_REQUIRED);
+        }
         student.rename(request.name(), request.grade());
         student.changeDetails(request.birthDate(), findGroup(storeId, request.groupId()), LocalDate.now(clock));
         return toResponse(student);
+    }
+
+    /**
+     * 보호자 서면 동의를 다시 기록한다 (지금 문안 버전으로). 동의서 문안이 바뀌어 새 동의서를 받았을 때 —
+     * 예: 생년월일 항목이 없는 v1 동의 학생에게 v2 동의서를 받으면 생년월일을 입력할 수 있다
+     */
+    @Transactional
+    public StudentDetailResponse recordConsent(Long storeId, Long studentId, Long userId, PaperConsentRequest request) {
+        storeService.requireAcademy(storeId);
+        Student student = lockStudent(storeId, studentId);
+        student.requireActive();
+        consentRepository.save(StudentConsent.paperGrant(student, request.guardianName(),
+                userService.getReference(userId), request.evidenceNote(), LocalDateTime.now(clock)));
+        return toDetail(student);
     }
 
     // PIN을 잃어버렸거나 남이 알게 됐을 때. 예전 PIN은 바로 못 쓴다
@@ -229,9 +250,22 @@ public class StudentService {
     }
 
     private StudentDetailResponse toDetail(Student student) {
-        return new StudentDetailResponse(toResponse(student),
-                consentRepository.findByStudentIdOrderByOccurredAtAscIdAsc(student.getId()).stream()
-                        .map(ConsentResponse::from).toList());
+        List<StudentConsent> consents = consentRepository.findByStudentIdOrderByOccurredAtAscIdAsc(student.getId());
+        return new StudentDetailResponse(toResponse(student), consents.stream().map(ConsentResponse::from).toList(),
+                coversBirthDate(consents));
+    }
+
+    private boolean birthDateConsented(Student student) {
+        return coversBirthDate(consentRepository.findByStudentIdOrderByOccurredAtAscIdAsc(student.getId()));
+    }
+
+    // 가장 최근 동의(GRANT) 기록의 문안 버전이 생년월일을 포함하는가
+    private static boolean coversBirthDate(List<StudentConsent> consents) {
+        return consents.reversed().stream()
+                .filter(c -> c.getKind() == ConsentKind.GRANT)
+                .findFirst()
+                .map(c -> ConsentForm.coversBirthDate(c.getConsentVersion()))
+                .orElse(false);
     }
 
     // 다른 학원의 학생이면 존재를 드러내지 않도록 404
