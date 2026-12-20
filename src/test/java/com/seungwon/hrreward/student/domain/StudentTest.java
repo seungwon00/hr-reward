@@ -87,4 +87,76 @@ class StudentTest {
         assertThat(student.getPurgeAfter()).isEqualTo(LocalDate.parse("2027-03-12"));
         assertThat(student.getLeftAt()).isEqualTo(NOW);
     }
+
+    // ---------------- 생년월일·만 나이 (설계 academy.md 15.2) ----------------
+
+    private static final LocalDate TODAY = NOW.toLocalDate();
+
+    @Test
+    void ageCountsFullYearsAndGoesUpOnTheBirthday() {
+        Student student = student();
+        student.changeDetails(LocalDate.parse("2019-05-10"), null, TODAY);
+
+        assertThat(student.ageOn(LocalDate.parse("2026-05-09"))).isEqualTo(6);
+        assertThat(student.ageOn(LocalDate.parse("2026-05-10"))).isEqualTo(7);
+        assertThat(student.ageOn(LocalDate.parse("2027-03-02"))).isEqualTo(7);
+    }
+
+    @Test
+    void under14UntilTheFourteenthBirthday() {
+        Student student = student();
+        student.changeDetails(LocalDate.parse("2013-03-02"), null, TODAY);
+
+        // 14번째 생일 전날까지 미만, 생일 당일부터 아님
+        assertThat(student.isUnder14(LocalDate.parse("2027-03-01"))).isTrue();
+        assertThat(student.isUnder14(LocalDate.parse("2027-03-02"))).isFalse();
+    }
+
+    @Test
+    void withoutABirthDateTheStudentCountsAsUnder14() {
+        Student student = student();
+
+        assertThat(student.getBirthDate()).isNull();
+        assertThat(student.ageOn(TODAY)).isNull();
+        assertThat(student.isUnder14(TODAY)).isTrue();
+    }
+
+    @Test
+    void birthDateMustBeBeforeToday() {
+        Student student = student();
+
+        for (String date : new String[]{"2027-03-02", "2027-03-03"}) {
+            assertThatThrownBy(() -> student.changeDetails(LocalDate.parse(date), null, TODAY))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting("errorCode").isEqualTo(ErrorCode.STUDENT_BIRTH_DATE_INVALID);
+        }
+        student.changeDetails(LocalDate.parse("2027-03-01"), null, TODAY);
+        assertThat(student.getBirthDate()).isEqualTo(LocalDate.parse("2027-03-01"));
+    }
+
+    @Test
+    void withdrawingConsentErasesTheBirthDateAtOnce() {
+        Student student = student();
+        student.changeDetails(LocalDate.parse("2019-05-10"), null, TODAY);
+
+        student.withdrawConsent(NOW);
+
+        assertThat(student.getBirthDate()).isNull();
+        assertThatThrownBy(() -> student.changeDetails(LocalDate.parse("2019-05-10"), null, TODAY))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.STUDENT_NOT_ACTIVE);
+    }
+
+    @Test
+    void closedGroupsCannotBeChanged() {
+        StudentGroup group = StudentGroup.create(academy, " 초등부 ", 1);
+        assertThat(group.getName()).isEqualTo("초등부");
+
+        group.close(NOW);
+
+        assertThat(group.isOpen()).isFalse();
+        assertThatThrownBy(() -> group.rename("중등부"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.STUDENT_GROUP_CLOSED);
+    }
 }

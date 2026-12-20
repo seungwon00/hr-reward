@@ -55,7 +55,7 @@ public class SessionPlanService {
         Holidays holidays = holidays(storeId, date, date);
         Map<Long, List<RosterStudent>> students = enrollmentRepository.findByClassesOn(classById.keySet(), date).stream()
                 .collect(Collectors.groupingBy(e -> e.getAcademyClass().getId(), Collectors.mapping(
-                        e -> new RosterStudent(e.getStudent().getId(), e.getStudent().getName(), e.getStudent().getGrade()),
+                        e -> RosterStudent.of(e.getStudent()),
                         Collectors.collectingAndThen(Collectors.toList(), l -> l.stream().distinct().toList()))));
 
         List<SessionRoster> rosters = new ArrayList<>();

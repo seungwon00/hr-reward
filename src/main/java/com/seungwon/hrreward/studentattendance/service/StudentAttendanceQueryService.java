@@ -77,7 +77,7 @@ public class StudentAttendanceQueryService {
                 .map(r -> new BoardSession(r.session().scheduleId(), r.session().classId(), r.session().className(),
                         r.teacherName(), r.session().startTime(), r.session().endTime(),
                         r.students().stream()
-                                .map(s -> new BoardStudent(s.studentId(), s.name(), s.grade(),
+                                .map(s -> new BoardStudent(s.studentId(), s.name(), s.grade(), s.groupId(), s.groupName(),
                                         DayPresence.of(spans(records, s.studentId()), now),
                                         attendance(r.session(), s.studentId(), records, settings, now)))
                                 .toList()))

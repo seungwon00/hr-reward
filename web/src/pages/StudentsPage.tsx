@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Search } from 'lucide-react';
 import {
-  getAcademySettings, getClasses, getStudents, type AcademyClass, type Student, type StudentPin, type StudentStatus,
+  getAcademySettings, getClasses, getStudentGroups, getStudents, type AcademyClass, type Student, type StudentGroup,
+  type StudentPin, type StudentStatus,
 } from '@/api/academy';
 import type { ErrorView } from '@/api/errorMessage';
 import type { MyStore } from '@/api/store';
@@ -11,6 +12,7 @@ import { PinReveal } from '@/components/academy/pin-card';
 import { seoulToday } from '@/lib/schedule';
 import { StudentAttendancePanel } from '@/components/academy/student-attendance-panel';
 import { StudentDetailPanel } from '@/components/academy/student-detail';
+import { StudentGroupsPanel } from '@/components/academy/student-groups-panel';
 import { StudentRegisterForm } from '@/components/academy/student-register-form';
 import { INPUT } from '@/components/coupon/coupon-shared';
 import { Panel } from '@/components/ui/app-shell';
@@ -20,7 +22,7 @@ import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
 const STATUS_TABS: StudentStatus[] = ['ACTIVE', 'LEFT', 'CONSENT_WITHDRAWN'];
 
-// 학생 (원장·실장): 등록(서면 동의 + PIN 발급), 목록·검색, 상세(수정·PIN 재발급·퇴원·동의 철회)
+// 학생 (원장·실장): 등록(서면 동의 + PIN 발급), 목록·검색·반·소속 반 필터, 상세(수정·PIN 재발급·퇴원·동의 철회), 소속 반 관리
 export default function StudentsPage() {
   const storeId = Number(useParams().storeId);
   return (
@@ -35,6 +37,8 @@ function Students({ store }: { store: MyStore }) {
   const handleError = useApiErrorHandler();
   const [status, setStatus] = useState<StudentStatus>('ACTIVE');
   const [classId, setClassId] = useState<number | ''>('');
+  const [groupId, setGroupId] = useState<number | ''>('');
+  const [groups, setGroups] = useState<StudentGroup[]>([]);
   const [q, setQ] = useState('');
   const [students, setStudents] = useState<Student[] | null>(null);
   const [classes, setClasses] = useState<AcademyClass[]>([]);
@@ -48,7 +52,7 @@ function Students({ store }: { store: MyStore }) {
   const [listVersion, setListVersion] = useState(0);
   useEffect(() => {
     let ignore = false;
-    getStudents(storeId, { status, ...(classId !== '' && { classId }), q })
+    getStudents(storeId, { status, ...(classId !== '' && { classId }), ...(groupId !== '' && { groupId }), q })
       .then((result) => {
         if (ignore) return;
         setStudents(result);
@@ -58,12 +62,17 @@ function Students({ store }: { store: MyStore }) {
     return () => {
       ignore = true;
     };
-  }, [classId, handleError, q, status, storeId, version, listVersion]);
+  }, [classId, groupId, handleError, q, status, storeId, version, listVersion]);
 
   useEffect(() => {
     getClasses(storeId).then(setClasses).catch(() => undefined);
+    getStudentGroups(storeId).then((result) => {
+      setGroups(result);
+      // 닫은 소속 반으로 거르고 있었다면 필터를 푼다
+      setGroupId((current) => (current !== '' && !result.some((g) => g.groupId === current) ? '' : current));
+    }).catch(() => undefined);
     getAcademySettings(storeId).then((s) => setRecommendSix(s.recommendSixDigitPin)).catch(() => undefined);
-  }, [storeId, version]);
+  }, [storeId, version, listVersion]);
 
   const changed = () => setVersion((v) => v + 1);
   const showPin = (pin: StudentPin) => {
@@ -85,7 +94,7 @@ function Students({ store }: { store: MyStore }) {
               : '원장님께 학원 설정 변경을 요청하세요.'}
           </p>
         )}
-        <StudentRegisterForm storeId={storeId} classes={classes} onRegistered={showPin} />
+        <StudentRegisterForm storeId={storeId} classes={classes} groups={groups} today={seoulToday()} onRegistered={showPin} />
         <div className="grid items-start gap-6 lg:grid-cols-[1fr_1fr]">
           <Panel title="학생 목록" action={
             <div role="tablist" className="flex gap-1 rounded-2xl bg-foreground/5 p-1">
@@ -110,6 +119,14 @@ function Students({ store }: { store: MyStore }) {
                   <option value="">모든 반</option>
                   {classes.map((c) => <option key={c.classId} value={c.classId}>{c.name}</option>)}
                 </select>
+                {groups.length > 0 && <>
+                  <label htmlFor="student-group-filter" className="self-center text-xs text-muted-foreground">소속 반</label>
+                  <select id="student-group-filter" value={groupId}
+                    onChange={(e) => setGroupId(e.target.value === '' ? '' : Number(e.target.value))} className={`${INPUT} text-foreground`}>
+                    <option value="">모든 소속 반</option>
+                    {groups.map((g) => <option key={g.groupId} value={g.groupId}>{g.name}</option>)}
+                  </select>
+                </>}
               </div>
               <FormError message={error?.message} details={error?.details} />
               {students === null && !error && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
@@ -122,6 +139,7 @@ function Students({ store }: { store: MyStore }) {
                         selected === s.studentId ? 'bg-violet-500/10' : ''}`}>
                       <span className="font-medium">{s.name}</span>
                       <span className="text-xs text-muted-foreground">{gradeLabel(s.grade)}</span>
+                      {s.group && <span className="rounded-md bg-foreground/5 px-1.5 py-0.5 text-xs" data-testid="student-group">{s.group.name}</span>}
                       <span className="ml-auto text-xs text-muted-foreground">
                         {s.classes.length > 0 ? s.classes.map((c) => c.name).join(', ') : '반 없음'}
                       </span>
@@ -132,11 +150,12 @@ function Students({ store }: { store: MyStore }) {
             </div>
           </Panel>
           {selected !== null && (
-            <StudentDetailPanel key={`${selected}-${version}`} storeId={storeId} studentId={selected}
+            <StudentDetailPanel key={`${selected}-${version}`} storeId={storeId} studentId={selected} groups={groups} today={seoulToday()}
               onChanged={() => setListVersion((v) => v + 1)} onPinIssued={showPin} onClose={() => setSelected(null)} />
           )}
           {selected !== null && <StudentAttendancePanel key={`attendance-${selected}`} storeId={storeId} studentId={selected} today={seoulToday()} />}
         </div>
+        <StudentGroupsPanel storeId={storeId} groups={groups} onChanged={changed} />
       </div>
     </>
   );

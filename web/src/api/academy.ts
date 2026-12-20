@@ -2,7 +2,9 @@ import { apiRequest } from '@/api/client';
 
 // 학원 전용 API (학생·동의·반·시간표·수강·휴원·학원 설정). 알바 매장에서는 404(E008)
 
-export type Grade = 'E1' | 'E2' | 'E3' | 'E4' | 'E5' | 'E6' | 'M1' | 'M2' | 'M3' | 'H1' | 'H2' | 'H3' | 'ETC';
+/** KINDER_5~7: 유치부 5·6·7세 (학원 관례인 한국식 나이) */
+export type Grade = 'KINDER_5' | 'KINDER_6' | 'KINDER_7'
+  | 'E1' | 'E2' | 'E3' | 'E4' | 'E5' | 'E6' | 'M1' | 'M2' | 'M3' | 'H1' | 'H2' | 'H3' | 'ETC';
 export type StudentStatus = 'PENDING_CONSENT' | 'ACTIVE' | 'LEFT' | 'CONSENT_WITHDRAWN';
 
 export interface ClassRef {
@@ -10,10 +12,30 @@ export interface ClassRef {
   name: string;
 }
 
+/** 소속 반: 수업 반과 별개인 학원 안의 묶음 (초등부·중등부 등) */
+export interface GroupRef {
+  groupId: number;
+  name: string;
+}
+
+export interface StudentGroup {
+  groupId: number;
+  name: string;
+  sortOrder: number;
+  /** 이 반에 속한 학생 수 (닫기 확인에 쓴다) */
+  studentCount: number;
+}
+
+/** 원장·실장만 받는 학생 정보 (생년월일·만 나이 포함) */
 export interface Student {
   studentId: number;
   name: string;
   grade: Grade;
+  /** 선택. "YYYY-MM-DD" */
+  birthDate: string | null;
+  /** 오늘(서버 Asia/Seoul) 기준 만 나이 */
+  age: number | null;
+  group: GroupRef | null;
   status: StudentStatus;
   pinIssuedAt: string | null;
   leftAt: string | null;
@@ -45,9 +67,19 @@ export interface StudentPin {
   pin: string;
 }
 
+/** 학생 정보 수정. birthDate·groupId는 null이면 지운다 */
+export interface StudentUpdateRequest {
+  name: string;
+  grade: Grade;
+  birthDate: string | null;
+  groupId: number | null;
+}
+
 export interface StudentRegisterRequest {
   name: string;
   grade: Grade;
+  birthDate: string | null;
+  groupId: number | null;
   classIds: number[];
   consent: { received: boolean; guardianName: string; evidenceNote?: string };
 }
@@ -120,10 +152,12 @@ const base = (storeId: number) => `/api/v1/stores/${storeId}`;
 const studentPath = (storeId: number, studentId: number) => `${base(storeId)}/students/${studentId}`;
 const classPath = (storeId: number, classId: number) => `${base(storeId)}/classes/${classId}`;
 
-export function getStudents(storeId: number, filter: { status?: StudentStatus; classId?: number; q?: string } = {}) {
+export function getStudents(storeId: number,
+  filter: { status?: StudentStatus; classId?: number; groupId?: number; q?: string } = {}) {
   const params = new URLSearchParams();
   if (filter.status) params.set('status', filter.status);
   if (filter.classId) params.set('classId', String(filter.classId));
+  if (filter.groupId) params.set('groupId', String(filter.groupId));
   if (filter.q?.trim()) params.set('q', filter.q.trim());
   const query = params.toString();
   return apiRequest<Student[]>(`${base(storeId)}/students${query ? `?${query}` : ''}`);
@@ -135,8 +169,25 @@ export const registerStudent = (storeId: number, request: StudentRegisterRequest
 export const getStudent = (storeId: number, studentId: number) =>
   apiRequest<StudentDetail>(studentPath(storeId, studentId));
 
-export const updateStudent = (storeId: number, studentId: number, body: { name: string; grade: Grade }) =>
+export const updateStudent = (storeId: number, studentId: number, body: StudentUpdateRequest) =>
   apiRequest<Student>(studentPath(storeId, studentId), { method: 'PATCH', body });
+
+// 소속 반 (원장·실장)
+const groupsPath = (storeId: number) => `${base(storeId)}/student-groups`;
+
+export const getStudentGroups = (storeId: number) => apiRequest<StudentGroup[]>(groupsPath(storeId));
+
+export const createStudentGroup = (storeId: number, name: string) =>
+  apiRequest<StudentGroup>(groupsPath(storeId), { method: 'POST', body: { name } });
+
+export const renameStudentGroup = (storeId: number, groupId: number, name: string) =>
+  apiRequest<StudentGroup>(`${groupsPath(storeId)}/${groupId}`, { method: 'PATCH', body: { name } });
+
+export const reorderStudentGroups = (storeId: number, groupIds: number[]) =>
+  apiRequest<StudentGroup[]>(`${groupsPath(storeId)}/order`, { method: 'PUT', body: { groupIds } });
+
+export const closeStudentGroup = (storeId: number, groupId: number) =>
+  apiRequest<void>(`${groupsPath(storeId)}/${groupId}/close`, { method: 'POST' });
 
 export const reissuePin = (storeId: number, studentId: number) =>
   apiRequest<StudentPin>(`${studentPath(storeId, studentId)}/pin`, { method: 'POST' });

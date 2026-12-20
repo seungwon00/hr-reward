@@ -9,6 +9,7 @@ import com.seungwon.hrreward.student.domain.ClassEnrollment;
 import com.seungwon.hrreward.student.domain.IssuedPin;
 import com.seungwon.hrreward.student.domain.Student;
 import com.seungwon.hrreward.student.domain.StudentConsent;
+import com.seungwon.hrreward.student.domain.StudentGroup;
 import com.seungwon.hrreward.student.domain.StudentStatus;
 import com.seungwon.hrreward.student.dto.request.ConsentWithdrawRequest;
 import com.seungwon.hrreward.student.dto.request.StudentRegisterRequest;
@@ -54,6 +55,7 @@ public class StudentService {
     private final AcademySettingsService settingsService;
     private final StudentPinIssuer pinIssuer;
     private final StudentPinHasher pinHasher;
+    private final StudentGroupService groupService;
     private final StoreService storeService;
     private final UserService userService;
     private final Clock clock;
@@ -62,32 +64,36 @@ public class StudentService {
     public StudentPinResponse register(Long storeId, Long userId, StudentRegisterRequest request) {
         Store store = storeService.requireAcademy(storeId);
         List<AcademyClass> classes = findActiveClasses(storeId, request.classIds());
+        StudentGroup group = findGroup(storeId, request.groupId());
         LocalDateTime now = LocalDateTime.now(clock);
 
         IssuedPin pin = issuePin(storeId);
         Student student = Student.registerWithConsent(store, request.name(), request.grade(),
                 userService.getReference(userId), pin, now);
+        student.changeDetails(request.birthDate(), group, now.toLocalDate());
         savePinHolder(student);
         consentRepository.save(StudentConsent.paperGrant(student, request.consent().guardianName(),
                 userService.getReference(userId), request.consent().evidenceNote(), now));
         LocalDate today = now.toLocalDate();
         enrollmentRepository.saveAll(classes.stream().map(c -> ClassEnrollment.start(c, student, today)).toList());
 
-        return new StudentPinResponse(StudentResponse.of(student, classes.stream().map(ClassRef::from).toList()),
+        return new StudentPinResponse(StudentResponse.of(student, classes.stream().map(ClassRef::from).toList(), today),
                 pin.pin());
     }
 
     /**
      * @param status 비우면 수강 중(ACTIVE)만
      * @param classId 있으면 그 반을 수강 중인 학생만
+     * @param groupId 있으면 그 소속 반 학생만
      */
-    public List<StudentResponse> getStudents(Long storeId, StudentStatus status, Long classId, String q) {
+    public List<StudentResponse> getStudents(Long storeId, StudentStatus status, Long classId, Long groupId, String q) {
         storeService.requireAcademy(storeId);
         List<Student> students = studentRepository.search(storeId, List.of(status == null ? StudentStatus.ACTIVE : status),
-                q == null || q.isBlank() ? null : q.strip());
+                q == null || q.isBlank() ? null : q.strip(), groupId);
         Map<Long, List<ClassRef>> classes = ongoingClasses(students);
+        LocalDate today = LocalDate.now(clock);
         return students.stream()
-                .map(s -> StudentResponse.of(s, classes.getOrDefault(s.getId(), List.of())))
+                .map(s -> StudentResponse.of(s, classes.getOrDefault(s.getId(), List.of()), today))
                 .filter(r -> classId == null || r.classes().stream().anyMatch(c -> c.classId().equals(classId)))
                 .toList();
     }
@@ -102,6 +108,7 @@ public class StudentService {
         storeService.requireAcademy(storeId);
         Student student = getStudentOf(storeId, studentId);
         student.rename(request.name(), request.grade());
+        student.changeDetails(request.birthDate(), findGroup(storeId, request.groupId()), LocalDate.now(clock));
         return toResponse(student);
     }
 
@@ -125,7 +132,7 @@ public class StudentService {
         LocalDateTime now = LocalDateTime.now(clock);
         student.leave(now, settingsService.getOrDefault(storeId).getRetentionDaysAfterLeave());
         endEnrollments(student, now.toLocalDate());
-        return StudentResponse.of(student, List.of());
+        return StudentResponse.of(student, List.of(), now.toLocalDate());
     }
 
     // 보호자 동의 철회: 즉시 사용 중지(PIN 삭제, 수강 종료)하고 파기 대상으로 (설계 8.4)
@@ -150,7 +157,7 @@ public class StudentService {
 
     /** 수강 중인 학생 (이름 순) */
     public List<Student> getActiveStudentEntities(Long storeId) {
-        return studentRepository.search(storeId, List.of(StudentStatus.ACTIVE), null);
+        return studentRepository.search(storeId, List.of(StudentStatus.ACTIVE), null, null);
     }
 
     /** 다른 도메인(학생 출석)에서 학생 확인. 다른 학원 학생이면 404 */
@@ -197,6 +204,11 @@ public class StudentService {
         return classes;
     }
 
+    // 고른 소속 반 (선택). 다른 학원 반 404, 닫은 반 409
+    private StudentGroup findGroup(Long storeId, Long groupId) {
+        return groupId == null ? null : groupService.getOpenGroup(storeId, groupId);
+    }
+
     private void endEnrollments(Student student, LocalDate lastDate) {
         enrollmentRepository.findOngoingByStudents(List.of(student.getId())).forEach(e -> e.end(lastDate));
     }
@@ -212,7 +224,8 @@ public class StudentService {
     }
 
     private StudentResponse toResponse(Student student) {
-        return StudentResponse.of(student, ongoingClasses(List.of(student)).getOrDefault(student.getId(), List.of()));
+        return StudentResponse.of(student, ongoingClasses(List.of(student)).getOrDefault(student.getId(), List.of()),
+                LocalDate.now(clock));
     }
 
     private StudentDetailResponse toDetail(Student student) {

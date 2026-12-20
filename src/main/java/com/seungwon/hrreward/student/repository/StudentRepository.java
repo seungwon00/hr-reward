@@ -5,6 +5,7 @@ import com.seungwon.hrreward.student.domain.StudentStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -31,13 +32,25 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
 
     long countByStoreIdAndStatus(Long storeId, StudentStatus status);
 
-    // 이름 순. q가 있으면 이름에 포함된 학생만
+    // 이름 순. q가 있으면 이름에 포함된 학생만, groupId가 있으면 그 소속 반 학생만
     @Query("""
-            select s from Student s
+            select s from Student s left join fetch s.group
             where s.store.id = :storeId and s.status in :statuses
               and (:q is null or s.name like concat('%', :q, '%'))
+              and (:groupId is null or s.group.id = :groupId)
             order by s.name, s.id
             """)
     List<Student> search(@Param("storeId") Long storeId, @Param("statuses") Collection<StudentStatus> statuses,
-                         @Param("q") String q);
+                         @Param("q") String q, @Param("groupId") Long groupId);
+
+    // 소속 반별 학생 수 [groupId, count]
+    @Query("select s.group.id, count(s) from Student s where s.store.id = :storeId and s.group is not null group by s.group.id")
+    List<Object[]> countByGroup(@Param("storeId") Long storeId);
+
+    long countByStoreIdAndGroupId(Long storeId, Long groupId);
+
+    // 소속 반을 닫으면 그 반 학생은 소속 없음으로
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update Student s set s.group = null where s.store.id = :storeId and s.group.id = :groupId")
+    int clearGroup(@Param("storeId") Long storeId, @Param("groupId") Long groupId);
 }

@@ -22,10 +22,11 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.Period;
 
 /**
- * 학원 학생. 앱 계정 없이 태블릿 PIN으로 출석한다 (출석은 후속 PR).
- * 최소 정보(이름·학년)만 둔다. PIN은 HMAC만 저장하고 ACTIVE일 때만 있다 — 비활성이 되면 비워서 번호를 풀어 준다
+ * 학원 학생. 앱 계정 없이 태블릿 PIN으로 출석한다.
+ * 최소 정보(이름·학년)와 선택 정보(생년월일·소속 반)만 둔다. 생년월일은 원장·실장만 본다(설계 academy.md 15.2). PIN은 HMAC만 저장하고 ACTIVE일 때만 있다 — 비활성이 되면 비워서 번호를 풀어 준다
  */
 @Getter
 @Entity
@@ -47,6 +48,15 @@ public class Student extends BaseTimeEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "grade", nullable = false, length = 10)
     private Grade grade;
+
+    // 선택. 원장·실장만 입력·조회한다. 동의 철회 때 바로 비운다
+    @Column(name = "birth_date")
+    private LocalDate birthDate;
+
+    // 소속 반 (수업 반과 별개). 없을 수 있다
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "group_id")
+    private StudentGroup group;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
@@ -103,6 +113,34 @@ public class Student extends BaseTimeEntity {
         this.grade = grade;
     }
 
+    /**
+     * 선택 정보: 생년월일(오늘보다 이전), 소속 반(열린 반, 같은 학원 — 확인은 서비스). null이면 비운다
+     */
+    public void changeDetails(LocalDate birthDate, StudentGroup group, LocalDate today) {
+        if (status == StudentStatus.CONSENT_WITHDRAWN) {
+            throw new BusinessException(ErrorCode.STUDENT_NOT_ACTIVE);
+        }
+        if (birthDate != null && !birthDate.isBefore(today)) {
+            throw new BusinessException(ErrorCode.STUDENT_BIRTH_DATE_INVALID);
+        }
+        this.birthDate = birthDate;
+        this.group = group;
+    }
+
+    /** 만 나이 (생일 당일부터 한 살 더). 생년월일이 없으면 null */
+    public Integer ageOn(LocalDate today) {
+        return birthDate == null ? null : Period.between(birthDate, today).getYears();
+    }
+
+    /**
+     * 만 14세 미만인가 (법정대리인 동의 필요, 개인정보보호법 제22조의2). 생년월일이 없으면 미만으로 본다 — 안전한 기본값.
+     * 보호자 기능(PR 6)이 쓴다
+     */
+    public boolean isUnder14(LocalDate today) {
+        Integer age = ageOn(today);
+        return age == null || age < 14;
+    }
+
     // 잃어버렸거나 남이 알게 된 PIN을 바꾼다. 예전 PIN은 바로 못 쓴다
     public void reissuePin(IssuedPin pin, LocalDateTime now) {
         requireActive();
@@ -128,6 +166,7 @@ public class Student extends BaseTimeEntity {
         }
         this.status = StudentStatus.CONSENT_WITHDRAWN;
         this.purgeAfter = now.toLocalDate();
+        this.birthDate = null;
         clearPin();
     }
 

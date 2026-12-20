@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import {
-  getStudent, leaveStudent, reissuePin, updateStudent, withdrawConsent, type Grade, type StudentDetail, type StudentPin,
+  getStudent, leaveStudent, reissuePin, updateStudent, withdrawConsent, type Grade, type StudentDetail, type StudentGroup,
+  type StudentPin,
 } from '@/api/academy';
 import type { ErrorView } from '@/api/errorMessage';
+import { StudentExtraFields } from '@/components/academy/student-extra-fields';
 import { INPUT } from '@/components/coupon/coupon-shared';
 import { FormError } from '@/components/ui/auth-shared';
 import { Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
-import { GRADES, STUDENT_STATUS_LABEL } from '@/lib/academy';
+import { birthLabel, GRADES, STUDENT_STATUS_LABEL } from '@/lib/academy';
 import { dayLabel } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useConfirm } from '@/lib/useConfirm';
@@ -15,10 +17,13 @@ import { usePrompt } from '@/lib/usePrompt';
 
 const dateTime = (value: string) => `${dayLabel(value.slice(0, 10))} ${value.slice(11, 16)}`;
 
-// 학생 상세: 이름·학년 수정, PIN 재발급, 퇴원, 보호자 동의 철회, 동의 기록
-export function StudentDetailPanel({ storeId, studentId, onChanged, onPinIssued, onClose }: {
+// 학생 상세: 이름·학년·생년월일·소속 반 수정, PIN 재발급, 퇴원, 보호자 동의 철회, 동의 기록
+export function StudentDetailPanel({ storeId, studentId, groups, today, onChanged, onPinIssued, onClose }: {
   storeId: number;
   studentId: number;
+  groups: StudentGroup[];
+  /** "YYYY-MM-DD" (Asia/Seoul) — 학년 추천 기준 */
+  today: string;
   onChanged: () => void;
   onPinIssued: (issued: StudentPin) => void;
   onClose: () => void;
@@ -29,6 +34,8 @@ export function StudentDetailPanel({ storeId, studentId, onChanged, onPinIssued,
   const [detail, setDetail] = useState<StudentDetail | null>(null);
   const [name, setName] = useState('');
   const [grade, setGrade] = useState<Grade>('E1');
+  const [birthDate, setBirthDate] = useState('');
+  const [groupId, setGroupId] = useState<number | ''>('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorView | null>(null);
 
@@ -40,6 +47,8 @@ export function StudentDetailPanel({ storeId, studentId, onChanged, onPinIssued,
         setDetail(result);
         setName(result.student.name);
         setGrade(result.student.grade);
+        setBirthDate(result.student.birthDate ?? '');
+        setGroupId(result.student.group?.groupId ?? '');
       })
       .catch((e: unknown) => !ignore && setError(handleError(e)));
     return () => {
@@ -70,7 +79,9 @@ export function StudentDetailPanel({ storeId, studentId, onChanged, onPinIssued,
   const withdrawn = s.status === 'CONSENT_WITHDRAWN';
 
   const save = () => run(async () => {
-    const updated = await updateStudent(storeId, studentId, { name: name.trim(), grade });
+    const updated = await updateStudent(storeId, studentId, {
+      name: name.trim(), grade, birthDate: birthDate || null, groupId: groupId === '' ? null : groupId,
+    });
     setDetail({ ...detail, student: updated });
   });
 
@@ -114,23 +125,31 @@ export function StudentDetailPanel({ storeId, studentId, onChanged, onPinIssued,
       {promptDialog}
       <div className="flex flex-col gap-5">
         {!withdrawn && (
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-              <label htmlFor="student-edit-name">이름</label>
-              <input id="student-edit-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={50} className={`${INPUT} text-foreground`} />
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+                <label htmlFor="student-edit-name">이름</label>
+                <input id="student-edit-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={50} className={`${INPUT} text-foreground`} />
+              </div>
+              <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
+                <label htmlFor="student-edit-grade">학년</label>
+                <select id="student-edit-grade" value={grade} onChange={(e) => setGrade(e.target.value as Grade)} className={`${INPUT} text-foreground`}>
+                  {GRADES.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+                </select>
+              </div>
+              <button type="button" disabled={busy || name.trim() === ''} className={buttonStyles.secondary} onClick={() => void save()}>
+                저장
+              </button>
             </div>
-            <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-              <label htmlFor="student-edit-grade">학년</label>
-              <select id="student-edit-grade" value={grade} onChange={(e) => setGrade(e.target.value as Grade)} className={`${INPUT} text-foreground`}>
-                {GRADES.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
-              </select>
-            </div>
-            <button type="button" disabled={busy || name.trim() === ''} className={buttonStyles.secondary} onClick={() => void save()}>
-              저장
-            </button>
+            <StudentExtraFields idPrefix="student-edit" today={today} birthDate={birthDate} onBirthDateChange={setBirthDate}
+              grade={grade} onApplyGrade={setGrade} groups={groups} groupId={groupId} onGroupChange={setGroupId} />
           </div>
         )}
         <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
+          <dt className="text-muted-foreground">생년월일</dt>
+          <dd>{s.birthDate ? birthLabel(s.birthDate, s.age) : '없음'}</dd>
+          <dt className="text-muted-foreground">소속 반</dt>
+          <dd>{s.group?.name ?? '없음'}</dd>
           <dt className="text-muted-foreground">반</dt>
           <dd>{s.classes.length > 0 ? s.classes.map((c) => c.name).join(', ') : '없음'}</dd>
           <dt className="text-muted-foreground">PIN</dt>

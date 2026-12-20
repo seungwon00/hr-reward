@@ -2,7 +2,9 @@ import type { AcademyClass, ClassSchedule, ClassSlotInput, Grade, StudentStatus 
 
 // 학원 화면 계산 (학년·요일 이름, 오늘 수업, 시간표 요약, 시간표 입력 검사)
 
+// 유치부 5·6·7세는 학원 관례인 한국식 나이 (설계 academy.md 15.1)
 export const GRADES: { value: Grade; label: string }[] = [
+  { value: 'KINDER_5', label: '5세' }, { value: 'KINDER_6', label: '6세' }, { value: 'KINDER_7', label: '7세' },
   { value: 'E1', label: '초1' }, { value: 'E2', label: '초2' }, { value: 'E3', label: '초3' },
   { value: 'E4', label: '초4' }, { value: 'E5', label: '초5' }, { value: 'E6', label: '초6' },
   { value: 'M1', label: '중1' }, { value: 'M2', label: '중2' }, { value: 'M3', label: '중3' },
@@ -11,6 +13,33 @@ export const GRADES: { value: Grade; label: string }[] = [
 ];
 
 export const gradeLabel = (grade: Grade) => GRADES.find((g) => g.value === grade)?.label ?? grade;
+
+const SCHOOL_GRADES: Grade[] = ['E1', 'E2', 'E3', 'E4', 'E5', 'E6', 'M1', 'M2', 'M3', 'H1', 'H2', 'H3'];
+const KINDER_GRADES: Record<number, Grade> = { 5: 'KINDER_5', 6: 'KINDER_6', 7: 'KINDER_7' };
+
+/**
+ * 생년월일로 학년 추천 (한국 학제, 원장님이 바꿀 수 있다). 학년도는 3월 1일 시작(1~2월은 전 학년도).
+ * 초등 학년 = 학년도 − 출생연도 − 6: 1~6 초, 7~9 중, 10~12 고, 13 이상 기타.
+ * 초1보다 어리면 한국식 나이(학년도 − 출생연도 + 1) 5·6·7세 → 유치부, 4세 이하는 추천 없음(null)
+ * @param birthDate "YYYY-MM-DD"
+ * @param today "YYYY-MM-DD" (Asia/Seoul)
+ */
+export function recommendGrade(birthDate: string, today: string): Grade | null {
+  const birthYear = Number(birthDate.slice(0, 4));
+  const year = Number(today.slice(0, 4));
+  if (!birthYear || !year || birthDate >= today) return null;
+  const schoolYear = Number(today.slice(5, 7)) >= 3 ? year : year - 1;
+  const schoolGrade = schoolYear - birthYear - 6;
+  if (schoolGrade >= 13) return 'ETC';
+  if (schoolGrade >= 1) return SCHOOL_GRADES[schoolGrade - 1];
+  return KINDER_GRADES[schoolYear - birthYear + 1] ?? null;
+}
+
+/** "2019년생 · 만 7세" (만 나이는 서버가 오늘 기준으로 계산한 값) */
+export function birthLabel(birthDate: string, age: number | null): string {
+  const year = `${birthDate.slice(0, 4)}년생`;
+  return age === null ? year : `${year} · 만 ${age}세`;
+}
 
 export const STUDENT_STATUS_LABEL: Record<StudentStatus, string> = {
   PENDING_CONSENT: '동의 대기',

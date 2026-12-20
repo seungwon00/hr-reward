@@ -46,8 +46,9 @@ public class StudentController {
     public List<StudentResponse> getStudents(@PathVariable Long storeId,
                                              @RequestParam(required = false) StudentStatus status,
                                              @RequestParam(required = false) Long classId,
+                                             @RequestParam(required = false) Long groupId,
                                              @RequestParam(required = false) String q) {
-        return studentService.getStudents(storeId, status, classId, q);
+        return studentService.getStudents(storeId, status, classId, groupId, q);
     }
 
     @GetMapping("/{studentId}")

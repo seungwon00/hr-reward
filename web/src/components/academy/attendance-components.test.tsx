@@ -3,6 +3,7 @@ import type { KioskPairingCode } from '@/api/kiosk';
 import type { TodayBoard } from '@/api/studentAttendance';
 import { PairingCodeNotice } from '@/components/academy/kiosk-devices-panel';
 import { TodayBoardView } from '@/components/academy/today-board';
+import { boardGroups, filterBoardByGroup } from '@/lib/studentAttendance';
 import { KioskConfirm, KioskKeypad, KioskPairing, KioskResult } from '@/pages/KioskPage';
 import { labelFor, markup, textOf } from '@/test/markup';
 
@@ -77,15 +78,15 @@ describe('오늘 출석 보드', () => {
     sessions: [{
       scheduleId: 1, classId: 1, className: '수학', teacherName: '박강사', startTime: '15:00:00', endTime: '16:00:00',
       students: [
-        { studentId: 1, name: '김민준', grade: 'E3',
+        { studentId: 1, name: '김민준', grade: 'E3', groupId: 10, groupName: '초등부',
           presence: { state: 'IN_ACADEMY', checkInAt: '2027-03-02T15:08:00', checkOutAt: null }, attendance: {
           status: 'LATE', late: true, earlyLeave: false, missingCheckOut: false, checkInAt: '2027-03-02T15:08:00',
           checkOutAt: null, markId: null, markType: null, markMemo: null } },
-        { studentId: 3, name: '박지호', grade: 'E3',
+        { studentId: 3, name: '박지호', grade: 'E3', groupId: null, groupName: null,
           presence: { state: 'IN_ACADEMY', checkInAt: '2027-03-02T00:07:00', checkOutAt: null }, attendance: {
           status: 'UPCOMING', late: false, earlyLeave: false, missingCheckOut: false, checkInAt: null,
           checkOutAt: null, markId: null, markType: null, markMemo: null } },
-        { studentId: 2, name: '이서연', grade: 'E4',
+        { studentId: 2, name: '이서연', grade: 'E4', groupId: 11, groupName: '중등부',
           presence: { state: 'NOT_YET', checkInAt: null, checkOutAt: null }, attendance: {
           status: 'NOT_ARRIVED', late: false, earlyLeave: false, missingCheckOut: false, checkInAt: null,
           checkOutAt: null, markId: null, markType: null, markMemo: null } },
@@ -101,10 +102,24 @@ describe('오늘 출석 보드', () => {
     expect(text).toContain('아직 안 옴 1');
     expect(text).toContain('미등원 1');
     expect(text).toContain('지각 1');
-    expect(text).toContain('김민준초3학원에 있음 15:08지각');
+    expect(text).toContain('김민준초3초등부학원에 있음 15:08지각');
     // 수업 시작 60분보다 일찍 와도 학원에 있음 + 수업 전 배지
     expect(text).toContain('박지호초3학원에 있음 00:07수업 전');
-    expect(text).toContain('이서연초4아직 안 옴미등원');
+    expect(text).toContain('이서연초4중등부아직 안 옴미등원');
+  });
+
+  it('소속 반: 학생마다 이름 칩, 보드에 나온 소속 반으로 거르는 선택 칸', () => {
+    const html = markup(<TodayBoardView board={board} />);
+    expect(labelFor(html, 'board-group-filter')).toBe('소속 반');
+    expect([...html.matchAll(/<option value="\d*"[^>]*>([^<]*)<\/option>/g)].map((m) => m[1])).toEqual(['전체', '중등부', '초등부']);
+    expect([...html.matchAll(/data-testid="board-group">([^<]*)</g)].map((m) => m[1])).toEqual(['초등부', '중등부']);
+  });
+
+  it('소속 반 거르기: 그 반 학생만, 학생이 없는 수업은 빠진다', () => {
+    expect(boardGroups(board.sessions)).toEqual([{ groupId: 11, name: '중등부' }, { groupId: 10, name: '초등부' }]);
+    expect(filterBoardByGroup(board.sessions, null)).toBe(board.sessions);
+    expect(filterBoardByGroup(board.sessions, 10)[0].students.map((s) => s.name)).toEqual(['김민준']);
+    expect(filterBoardByGroup(board.sessions, 99)).toEqual([]);
   });
 
   it('위쪽 숫자 요약 (학생 단위)', () => {

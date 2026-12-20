@@ -37,6 +37,9 @@ export interface BoardStudent {
   studentId: number;
   name: string;
   grade: Grade;
+  /** 소속 반 (없으면 null). 강사도 받는 응답이라 생년월일은 없다 */
+  groupId: number | null;
+  groupName: string | null;
   presence: DayPresence;
   /** 이 수업의 판정 */
   attendance: SessionAttendance;

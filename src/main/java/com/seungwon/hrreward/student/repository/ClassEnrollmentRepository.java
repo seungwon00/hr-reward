@@ -48,9 +48,9 @@ public interface ClassEnrollmentRepository extends JpaRepository<ClassEnrollment
     List<Long> findStudentIdsBetween(@Param("storeId") Long storeId, @Param("from") LocalDate from,
                                      @Param("to") LocalDate to);
 
-    // 그날 이 반들을 수강 중인 학생
+    // 그날 이 반들을 수강 중인 학생 (오늘 출석 보드에 소속 반 이름도 쓰므로 함께)
     @Query("""
-            select e from ClassEnrollment e join fetch e.student
+            select e from ClassEnrollment e join fetch e.student s left join fetch s.group
             where e.academyClass.id in :classIds and e.startDate <= :date and (e.endDate is null or e.endDate >= :date)
             order by e.student.name, e.student.id
             """)
