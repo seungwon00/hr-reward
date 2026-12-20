@@ -103,7 +103,7 @@
 |---|---|---|
 | stores.type | VARCHAR(20) NOT NULL DEFAULT 'STORE' | CHECK IN ('STORE','ACADEMY'). 기존 행은 STORE |
 
-### 3.2 V17 `store_geofence.sql` (알바 GPS, 6.3절·8.6절)
+### 3.2 `store_geofence.sql` (번호: 머지 시점의 다음 빈 번호) (알바 GPS, 6.3절·8.6절)
 | 테이블.컬럼 | 타입 | 설명 |
 |---|---|---|
 | stores.latitude | DECIMAL(9,6) NULL | 사업장 위치 (사업장 주소 좌표, 개인위치정보 아님) |
@@ -710,7 +710,7 @@ GET `/attendance?month`, `/points`, `/coupons`. 쓰기 없음.
 각 PR은 백엔드·웹을 더 쪼갤 수 있다(기존 관례: `-backend`/`-web`).
 
 1. **PR 1 `feat/org-type`** — V16, `stores.type`(만들 때 선택), 웹 `termsFor`·`ROLE_LABEL` 교체, 서버 메시지 중립어, 랜딩 업종 탭
-2. **PR 2 `feat/geofence-clock-in`** — V17, 기능 플래그 `app.features.geofence-enabled`(기본 꺼짐), 사업장 위치·반경 설정, 브라우저 판정, 출근 presence, 위치 동의 모달, 사장 목록 배지 (학원과 독립, 먼저 내도 됨)
+2. **PR 2 `feat/geofence-clock-in`** — 머지 시점의 다음 빈 번호, 기능 플래그 `app.features.geofence-enabled`(기본 꺼짐), 사업장 위치·반경 설정, 브라우저 판정, 출근 presence, 위치 동의 모달, 사장 목록 배지 (학원과 독립, 먼저 내도 됨)
 3. **PR 3 `feat/academy-students`** — V18, 학생·반·시간표·수강·휴원일·설정·동의 기록·PIN 발급(해시), 원장 화면, 동의서 인쇄
 4. **PR 4 `feat/kiosk-attendance`** — V19, 단말 인증 필터·페어링·폐기·잠금, PIN 조회·확정, 학생 방문, `StudentSessionPolicy`, 출석 보드·수정·사유 결석, 태블릿 화면(포인트 없이 이름·등원 시각)
 5. **PR 5 `feat/student-points`** — V20, 보상 규칙·포인트 원장·교환 상품·쿠폰 받는 사람 일반화·학생 월 마감·개근, 태블릿 결과 화면에 포인트·남은 횟수
