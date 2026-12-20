@@ -649,7 +649,21 @@ lucide 이름은 후보다. **PR 3b에서 설치된 `lucide-react` 버전에 실
 |---|---|---|
 | `lucide-react` 아이콘 | https://lucide.dev | ISC |
 | `components/illustrations/*` | 직접 제작 (PR 1) | 저장소 라이선스 |
+| `components/illustrations/scene-store.tsx`, `scene-academy.tsx` (랜딩 `/` 업종 카드 장면) | 직접 제작 (PR 2) | 저장소 라이선스 |
+| `components/landing/demos.tsx` (랜딩 예시 화면) | 직접 제작, HTML (PR 2) | 저장소 라이선스 |
 | (외부 세트를 쓰면 여기에 추가) | | |
+
+### 13.1 직접 그린 장면이 어색할 때 바꿀 후보 (2026-12-20 공식 페이지 원문 확인)
+
+랜딩 장면 규칙은 "사람·얼굴 없이 그 장소의 물건으로"다. 아래 후보 중 이 규칙에 그대로 맞는 세트는 없어서, 바꾸려면 일부만 골라 쓰거나 다시 그려야 한다. 쓰기 전에 받는 시점의 라이선스 페이지를 다시 확인하고, 쓰는 파일을 위 표에 추가한다.
+
+| 후보 | 라이선스 원문 (페이지) | 상업적 사용·수정 | 표기 의무 | 내용 | 맞는 정도 |
+|---|---|---|---|---|---|
+| Open Doodles (Pablo Stanley) | "Free for Commercial and Personal Use. No need to credit, license, or anything." / "You can copy, edit, remix, share, or redraw these images for any purpose without restriction under copyright or database law" + CC0 1.0 링크 (https://www.opendoodles.com/about) | 가능 | 없음 (CC0) | 거의 모두 사람 그림, 물건은 소품으로만 | 낮음 (사람 없음 규칙과 맞지 않음. 물건 부분만 떼어 다시 그리는 참고용) |
+| dddoodle (fffuel) | "free to use under the terms of Creative Commons Attribution license" + CC BY 4.0 링크 (https://fffuel.co/dddoodle/) | 가능 | **있음** (CC BY 4.0: 출처 표기) | 선·화살표·원·별 같은 추상 낙서, 사람·사물 없음 | 낮음 (장면을 만들 수 없음. 쓰면 바닥글 등에 표기 필요) |
+| illlustrations (Vijay Verma) | "Legacy Open Source Illustrations (CC0): ... These remain entirely free to use for any purpose without attribution." 새 팩은 별도 약관: 결과물 제작·수정은 가능, "Redistributing or Reselling" 금지 (https://illlustrations.co/license) | 예전 CC0 팩: 가능 / 새 팩: 약관 범위 안 | 예전 CC0 팩: 없음 | 대부분 사람·캐릭터 | 낮음 (어느 팩이 CC0인지 파일별 확인 필요) |
+
+결론: 지금은 직접 그린 장면을 유지하고, 바꾼다면 Open Doodles(CC0)의 물건 부분을 참고해 같은 규칙(선 1.5px, 회색 단계, 보라 한두 군데)으로 다시 그린다.
 
 ---
 

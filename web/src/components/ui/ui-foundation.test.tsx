@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ILLUSTRATIONS } from '@/components/illustrations';
 import { EmptyCalendar } from '@/components/illustrations/empty-calendar';
+import { SceneAcademy } from '@/components/illustrations/scene-academy';
+import { SceneStore } from '@/components/illustrations/scene-store';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { Section } from '@/components/ui/section';
@@ -63,7 +65,10 @@ describe('LoadingBlock', () => {
 
 describe('일러스트 세트 (설계 4장)', () => {
   const sources = import.meta.glob('./../illustrations/*.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
-  const drawings = Object.entries(sources).filter(([path]) => !path.endsWith('/illustration.tsx'));
+  const isScene = (path: string) => /\/scene-[^/]+\.tsx$/.test(path);
+  // 앱 빈 화면·태블릿용 그림 (랜딩 장면 scene-*은 따로 본다)
+  const drawings = Object.entries(sources).filter(([path]) => !path.endsWith('/illustration.tsx') && !isScene(path));
+  const scenes = Object.entries(sources).filter(([path]) => isScene(path));
 
   it('빈 화면 6개 + 태블릿 2개', () => {
     expect(ILLUSTRATIONS).toHaveLength(8);
@@ -73,6 +78,19 @@ describe('일러스트 세트 (설계 4장)', () => {
   it('파일 1개 4KB 이하', () => {
     for (const [path, source] of drawings) {
       expect(new TextEncoder().encode(source).length, path).toBeLessThanOrEqual(4096);
+    }
+  });
+
+  it('랜딩 장면 그림 2개: 1개 8KB 이하, 사람·얼굴 없이(원·눈 표현 없음) 선 1.5px', () => {
+    expect(scenes.map(([path]) => path.split('/').pop())).toEqual(['scene-academy.tsx', 'scene-store.tsx']);
+    for (const [path, source] of scenes) {
+      expect(new TextEncoder().encode(source).length, path).toBeLessThanOrEqual(8 * 1024);
+      expect(source, path).toContain('strokeWidth={1.5}');
+      expect(source, path).toContain('il-scene');
+      expect(source, path).not.toMatch(/gradient|filter|feGaussianBlur|drop-shadow/i);
+    }
+    for (const Scene of [SceneStore, SceneAcademy]) {
+      expect(markup(<Scene />)).toContain('aria-hidden="true"');
     }
   });
 
