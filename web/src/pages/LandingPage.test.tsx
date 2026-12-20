@@ -1,9 +1,6 @@
-/// <reference types="node" />
-import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LANDING_ART } from '@/lib/landing';
 import AcademyLandingPage from '@/pages/AcademyLandingPage';
 import LandingPage from '@/pages/LandingPage';
 import StoreLandingPage from '@/pages/StoreLandingPage';
@@ -33,6 +30,16 @@ describe('첫 화면 / (설계 7.1)', () => {
     expect(hrefs(markup)).toEqual(expect.arrayContaining(['/signup', '/login']));
   });
 
+  it('첫 화면도 왼쪽 정렬, 카드마다 그 업종의 실제 화면 조각 두 개', () => {
+    const markup = html('/', <LandingPage />);
+    expect(markup).not.toMatch(/gradient|bg-clip-text|blur-3xl|<img/);
+    const captions = [...markup.matchAll(/<figcaption[^>]*>(.*?)<\/figcaption>/g)].map((m) => textOf(m[1]));
+    expect(captions).toEqual([
+      '예시 화면 · 주간 근무표', '예시 화면 · 사장님의 오늘 출퇴근 현황',
+      '예시 화면 · 학원 입구 태블릿', '예시 화면 · 원장님의 오늘 출석',
+    ]);
+  });
+
   it('로그인한 사용자에게는 "내 일터로" 버튼을 크게', () => {
     auth.isLoggedIn.mockReturnValue(true);
     const markup = html('/', <LandingPage />);
@@ -60,14 +67,25 @@ describe('업종별 랜딩 공통', () => {
       expect(bigWorkplaceButton(html(path, page))).toBe(false);
     });
 
-    it(`${path}: 그림은 장식(aria-hidden, alt=""), 첫 화면 그림만 eager, 나머지는 lazy`, () => {
-      const imgs = [...html(path, page).matchAll(/<img[^>]*>/g)].map((m) => m[0]);
-      expect(imgs.length).toBeGreaterThan(3);
-      for (const img of imgs) {
-        expect(img).toContain('alt=""');
-        expect(img).toContain('aria-hidden="true"');
+    it(`${path}: 예시 화면은 장식(aria-hidden·inert) + 작은 회색 캡션 "예시 화면 · …"`, () => {
+      const markup = html(path, page);
+      const demos = [...markup.matchAll(/<figure[^>]*data-testid="demo"[^>]*>(.*?)<\/figure>/gs)].map((m) => m[1]);
+      expect(demos.length).toBeGreaterThanOrEqual(5);
+      for (const demo of demos) {
+        expect(demo).toMatch(/<div[^>]*aria-hidden="true"[^>]*inert/);
+        expect(demo).toMatch(/<figcaption class="text-xs text-muted-foreground">예시 화면 · /);
       }
-      expect(imgs.filter((img) => img.includes('loading="eager"'))).toHaveLength(1);
+    });
+
+    it(`${path}: 시각 규칙 - 그라데이션·흐린 색 덩어리·반짝이 배지·이미지 없음, 첫 화면은 왼쪽 정렬과 굵기 대비 제목`, () => {
+      const markup = html(path, page);
+      expect(markup).not.toMatch(/gradient|bg-clip-text|blur-3xl|rounded-3xl|<img/);
+      expect(markup).not.toContain('lucide-sparkles');
+      expect(markup).toMatch(/<h1[^>]*><span class="block font-light[^"]*">[^<]+<\/span><span class="block font-bold">/);
+      // 첫 화면 글 영역(제목이 든 칸)은 왼쪽 정렬
+      const heroText = /<section[^>]*>.*?<div class="([^"]*)"><p[^>]*>[^<]*<\/p><h1/s.exec(markup)![1];
+      expect(heroText).toContain('items-start');
+      expect(heroText).not.toContain('text-center');
     });
 
     it(`${path}: 요금표의 출퇴근 수정 요청·승인은 "준비 중"이 아니다`, () => {
@@ -145,23 +163,5 @@ describe('/academy: 학원 전용', () => {
   it('요금표에 학원과 맞지 않는 "출근 인증"(알바 매장 위치 인증)은 없다', () => {
     expect(textOf(markup())).not.toContain('출근 인증');
     expect(textOf(html('/store', <StoreLandingPage />))).toContain('매장 출근 인증');
-  });
-});
-
-describe('랜딩 그림 파일 (public/landing)', () => {
-  const read = (src: string) => readFileSync(new URL(`../../public${src}`, import.meta.url), 'utf8');
-
-  it('목록의 그림이 모두 있고 1개 30KB 이하', () => {
-    for (const art of Object.values(LANDING_ART)) {
-      expect(new TextEncoder().encode(read(art.src)).length, art.src).toBeLessThanOrEqual(30 * 1024);
-    }
-  });
-
-  it('외부 이미지·스크립트를 불러오지 않는다 (직접 그린 도형만)', () => {
-    for (const art of Object.values(LANDING_ART)) {
-      const svg = read(art.src);
-      expect(svg, art.src).not.toMatch(/<image|<script|href=|url\(/);
-      expect(svg, art.src).toMatch(new RegExp(`viewBox="0 0 ${art.width} ${art.height}"`));
-    }
   });
 });

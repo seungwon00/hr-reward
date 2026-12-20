@@ -42,27 +42,3 @@ export function scrollToSection(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
   history.replaceState(null, '', `#${id}`);
 }
-
-const phone = (name: string) => ({ src: `/landing/${name}.svg`, width: 240, height: 480 });
-const tablet = (name: string) => ({ src: `/landing/${name}.svg`, width: 520, height: 360 });
-const scene = (name: string) => ({ src: `/landing/${name}.svg`, width: 480, height: 320 });
-
-/**
- * 랜딩 그림 (public/landing, 직접 그린 SVG). 사람은 단순한 모양, 실존 캐릭터·브랜드 없음.
- * 목업 안 이름은 흔한 이름이나 "직원 A", 숫자는 실제 기능에서 나올 수 있는 값만 쓴다
- */
-export const LANDING_ART = {
-  counter: scene('scene-counter'),
-  classroom: scene('scene-classroom'),
-  kiosk: scene('scene-kiosk'),
-  storeClockIn: phone('store-phone-clock-in'),
-  storeCoupons: phone('store-phone-coupons'),
-  storeToday: phone('store-phone-today'),
-  storePayslip: phone('store-phone-payslip'),
-  storeSchedule: tablet('store-tablet-schedule'),
-  academyKiosk: tablet('academy-tablet-kiosk'),
-  academyToday: tablet('academy-tablet-today'),
-  academyTimetable: tablet('academy-tablet-timetable'),
-  academyPoints: phone('academy-phone-points'),
-  academyTeacher: phone('academy-phone-teacher'),
-};

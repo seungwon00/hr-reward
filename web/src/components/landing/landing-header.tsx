@@ -33,10 +33,10 @@ export function LandingHeader({ loggedIn, nav }: { loggedIn: boolean; nav: Landi
       scrolled ? 'border-b border-border bg-background/80 backdrop-blur-md' : 'border-b border-transparent'
     }`}>
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 md:h-20 md:px-8">
-        <BrandLogo />
+        <BrandLogo plain />
 
         <nav aria-label="랜딩 메뉴" className="hidden md:block">
-          <ul className="flex items-center gap-1 rounded-full border border-border bg-background/60 p-1 backdrop-blur">
+          <ul className="flex items-center gap-1">
             {nav.map((item) => (
               <li key={item.label}>
                 {item.section ? (
@@ -48,7 +48,7 @@ export function LandingHeader({ loggedIn, nav }: { loggedIn: boolean; nav: Landi
         </nav>
 
         <div className="hidden items-center gap-4 md:flex">
-          {!loggedIn && <Link to="/login" className="text-sm font-medium hover:text-violet-600">로그인</Link>}
+          {!loggedIn && <Link to="/login" className="text-sm font-medium hover:text-foreground">로그인</Link>}
           <StartButton {...cta} />
         </div>
 
@@ -69,7 +69,7 @@ export function LandingHeader({ loggedIn, nav }: { loggedIn: boolean; nav: Landi
             }}>
             <SheetTitle className="sr-only">메뉴</SheetTitle>
             <SheetDescription className="sr-only">이동할 곳을 고르세요</SheetDescription>
-            <BrandLogo />
+            <BrandLogo plain />
             <nav aria-label="랜딩 메뉴" className="mt-4">
               <ul className="flex flex-col gap-1">
                 {nav.map((item) => (
@@ -103,14 +103,14 @@ export function LandingHeader({ loggedIn, nav }: { loggedIn: boolean; nav: Landi
   );
 }
 
-const PILL = 'block rounded-full px-4 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground';
+const PILL = 'block rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground';
 const SHEET_ITEM = 'block rounded-2xl px-3 py-3 text-base font-medium hover:bg-foreground/5';
 
 /** "무료로 시작하기 ↗" / "내 일터로 ↗" */
 const START_BUTTON_STYLE = {
-  primary: 'bg-primary text-primary-foreground hover:bg-primary/90',
+  // 강조색은 버튼·링크·핵심 숫자에만
+  primary: 'bg-accent-strong text-accent-strong-foreground hover:opacity-90',
   outline: 'border border-border bg-background hover:bg-foreground/5',
-  gradient: 'bg-gradient-to-r from-violet-600 to-sky-500 text-white hover:opacity-90',
 };
 
 export const StartButton = ({ label, to, variant = 'primary', className = '' }: {
@@ -120,7 +120,7 @@ export const StartButton = ({ label, to, variant = 'primary', className = '' }: 
   className?: string;
 }) => (
   <Link to={to}
-    className={`inline-flex items-center gap-1.5 rounded-2xl px-5 py-2.5 text-sm font-medium transition-colors ${START_BUTTON_STYLE[variant]} ${className}`}>
-    {label} <ArrowUpRight className="h-4 w-4" />
+    className={`inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-medium transition ${START_BUTTON_STYLE[variant]} ${className}`}>
+    {label} <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
   </Link>
 );

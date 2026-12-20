@@ -44,6 +44,7 @@
     --color-background: var(--background);
     /* 강조색 (설계 ui-refresh 3.9: 새 코드는 CSS 변수만) */
     --color-accent-strong: var(--accent-strong);
+    --color-accent-strong-foreground: var(--accent-strong-foreground);
     --color-accent-soft: var(--accent-soft);
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
@@ -89,6 +90,7 @@
     --sidebar-ring: oklch(0.708 0 0);
     /* 강조색과 일러스트 색 (components/illustrations) */
     --accent-strong: oklch(0.541 0.247 293);
+    --accent-strong-foreground: oklch(1 0 0);
     --accent-soft: oklch(0.955 0.03 293);
     --illust-paper: oklch(1 0 0);
     --illust-fill: oklch(0.94 0.035 293);
@@ -130,6 +132,7 @@
     --sidebar-border: oklch(1 0 0 / 10%);
     --sidebar-ring: oklch(0.556 0 0);
     --accent-strong: oklch(0.72 0.16 293);
+    --accent-strong-foreground: oklch(0.145 0 0);
     --accent-soft: oklch(0.3 0.06 293);
     --illust-paper: oklch(0.25 0 0);
     --illust-fill: oklch(0.32 0.05 293);

@@ -1,0 +1,451 @@
+import { useEffect, useState } from 'react';
+import { Check, Delete } from 'lucide-react';
+import {
+  DEMO_EXCHANGE_ITEM, DEMO_HOURLY_WAGE, DEMO_MEMBER, DEMO_PAYSLIP, DEMO_REWARD, DEMO_RULE, DEMO_SCHEDULE, DEMO_STUDENT, DEMO_TEACHER,
+  DEMO_WEEK, won,
+} from '@/lib/landingDemo';
+import { useDemoSteps, useNearViewport } from '@/lib/useDemoSteps';
+
+// 랜딩의 예시 화면. 실제 앱 화면을 단순하게 옮긴 HTML이고 숫자는 lib/landingDemo(실제 계산 함수)에서 온다.
+// 기기 틀은 1px 선 + 옅은 그림자만 (화면 내용이 눈에 띄게). 화면 안은 장식(aria-hidden, inert)이고
+// 아래 작은 회색 캡션("예시 화면 · …")과 본문 글자가 설명을 맡는다
+
+type Kind = 'phone' | 'tablet';
+
+/** 설계 크기(px). 이 크기로 그리고 자리 너비에 맞춰 비율로 줄인다 (글자가 넘치지 않게) */
+const SIZE: Record<Kind, { w: number; h: number; radius: string }> = {
+  phone: { w: 240, h: 420, radius: 'rounded-[2rem]' },
+  tablet: { w: 540, h: 360, radius: 'rounded-2xl' },
+};
+
+/** 예시 화면 틀. eager가 아니면 화면 가까이 왔을 때 내용을 그린다 */
+export function Device({ kind, caption, eager = false, className = '', children }: {
+  kind: Kind;
+  caption: string;
+  eager?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const size = SIZE[kind];
+  const { ref, near } = useNearViewport<HTMLDivElement>(eager);
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
+  const [scale, setScale] = useState(1);
+
+  useEffect(() => {
+    if (!box || typeof ResizeObserver === 'undefined') return;
+    // 2px: 테두리·그림자가 잘리지 않게 둔 여백(p-px)
+    const update = () => setScale(Math.min(1, (box.clientWidth - 2) / size.w) || 1);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [box, size.w]);
+
+  return (
+    // min-w-0: 그리드·플렉스 안에서 설계 크기만큼 칸이 늘어나지 않게. 줄인 뒤 남는 레이아웃 너비는 잘라 낸다
+    <figure className={`flex w-full min-w-0 flex-col items-center gap-2 ${className}`} data-testid="demo">
+      <div ref={setBox} className="w-full min-w-0" style={{ maxWidth: size.w }}>
+        <div className="overflow-hidden p-px" style={{ height: size.h * scale + 2 }}>
+          <div ref={ref} aria-hidden="true" inert data-device={kind}
+            style={{ width: size.w, height: size.h, transform: scale < 1 ? `scale(${scale})` : undefined, transformOrigin: 'top left' }}
+            className={`${size.radius} select-none overflow-hidden border border-border bg-background text-foreground shadow-sm`}>
+            {near && children}
+          </div>
+        </div>
+      </div>
+      <figcaption className="text-xs text-muted-foreground">예시 화면 · {caption}</figcaption>
+    </figure>
+  );
+}
+
+const Tag = ({ children, strong = false }: { children: React.ReactNode; strong?: boolean }) => (
+  <span className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-medium leading-none ${
+    strong ? 'border-accent-strong/30 text-accent-strong' : 'border-border text-muted-foreground'}`}>
+    {children}
+  </span>
+);
+
+const Num = ({ label, value, unit, accent = false }: { label: string; value: number | string; unit?: string; accent?: boolean }) => (
+  <div className="flex flex-col gap-0.5 rounded-lg border border-border px-2 py-1.5">
+    <span className="text-[10px] text-muted-foreground">{label}</span>
+    <span className={`text-lg font-semibold leading-none tabular-nums ${accent ? 'text-accent-strong' : ''}`}>
+      {value}{unit && <span className="ml-0.5 text-[10px] font-normal text-muted-foreground">{unit}</span>}
+    </span>
+  </div>
+);
+
+const Screen = ({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) => (
+  <div className="flex h-full flex-col gap-3 p-4 text-[11px]">
+    <div className="flex items-baseline gap-2">
+      <p className="text-sm font-semibold tracking-tight">{title}</p>
+      {sub && <p className="text-[10px] text-muted-foreground">{sub}</p>}
+    </div>
+    {children}
+  </div>
+);
+
+// ---------------- 알바 매장 ----------------
+
+const TODAY_STEPS = [1600, 1600, 1600, 2600];
+
+/** 사장님 휴대폰: 오늘 출퇴근 현황. 직원이 출근할 때마다 숫자가 바뀐다 */
+export function StoreTodayDemo({ eager = false }: { eager?: boolean }) {
+  const { ref, step } = useDemoSteps<HTMLDivElement>(TODAY_STEPS);
+  const rows = [
+    { name: '직원 A', time: '08:56 출근', tag: '근무 중', at: 0 },
+    { name: '직원 B', time: '09:12 출근', tag: '지각', at: 1, before: '일정 09:00' },
+    { name: '직원 C', time: '08:59 출근', tag: '근무 중', at: 2, before: '일정 09:00' },
+    { name: '직원 D', time: '일정 18:00', tag: '출근 전', at: 99 },
+  ];
+  const worked = rows.filter((r) => r.at <= step).length;
+  return (
+    <Device kind="phone" caption="사장님의 오늘 출퇴근 현황" eager={eager}>
+      <div ref={ref} className="h-full">
+        <Screen title="오늘" sub="출퇴근 현황">
+          <div className="grid grid-cols-3 gap-1.5">
+            <Num label="출근" value={worked} unit="명" accent />
+            <Num label="지각" value={step >= 1 ? 1 : 0} unit="명" />
+            <Num label="승인 대기" value={step >= 3 ? 1 : 0} unit="건" />
+          </div>
+          <ul className="flex flex-col divide-y divide-border">
+            {rows.map((r) => {
+              const done = r.at <= step;
+              return (
+                <li key={r.name} className={`flex items-center gap-2 py-2 transition-colors duration-500 ${done && r.at === step ? 'bg-accent-soft/60' : ''}`}>
+                  <div className="flex min-w-0 flex-col">
+                    <span className="font-medium">{r.name}</span>
+                    <span className="text-[10px] text-muted-foreground">{done ? r.time : r.before ?? r.time}</span>
+                  </div>
+                  <span className="ml-auto flex gap-1">
+                    {r.name === '직원 A' && step >= 3 && <Tag strong>수정 요청</Tag>}
+                    <Tag>{done ? r.tag : '출근 전'}</Tag>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </Screen>
+      </div>
+    </Device>
+  );
+}
+
+/** 사장님 태블릿: 주간 근무표 (합계·주휴 대상은 실제 판정 함수) */
+export function StoreScheduleDemo({ eager = false }: { eager?: boolean }) {
+  return (
+    <Device kind="tablet" caption="주간 근무표" eager={eager}>
+      <Screen title="근무표" sub="12월 3주">
+        <div className="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))_3.5rem] items-center gap-1 text-center">
+          <span />
+          {DEMO_WEEK.map((d) => <span key={d} className="text-[10px] text-muted-foreground">{d}</span>)}
+          <span className="text-[10px] text-muted-foreground">합계</span>
+          {DEMO_SCHEDULE.map((row) => (
+            <div key={row.name} className="contents">
+              <span className="text-left font-medium">{row.name}</span>
+              {row.shifts.map((s, i) => (
+                <span key={i} className={`flex h-9 flex-col justify-center rounded-md text-[10px] leading-tight ${
+                  s ? 'bg-foreground/[0.06] font-medium' : 'border border-dashed border-border'}`}>
+                  {s && <>{s.start.slice(0, 2)}<span className="text-[9px] font-normal text-muted-foreground">~{s.end.slice(0, 2)}시</span></>}
+                </span>
+              ))}
+              <span className="flex flex-col items-center gap-0.5">
+                <span className="font-semibold tabular-nums">{row.weeklyLabel}</span>
+                {row.eligible && <Tag strong>주휴</Tag>}
+              </span>
+            </div>
+          ))}
+        </div>
+      </Screen>
+    </Device>
+  );
+}
+
+const CLOCK_STEPS = [1800, 2800];
+
+/** 직원 휴대폰: 출근하기 → 근무 중 */
+export function StoreClockInDemo({ eager = false }: { eager?: boolean }) {
+  const { ref, step } = useDemoSteps<HTMLDivElement>(CLOCK_STEPS);
+  const working = step === 1;
+  return (
+    <Device kind="phone" caption="직원의 출근 화면" eager={eager}>
+      <div ref={ref} className="h-full">
+        <Screen title="내 근무">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-[10px] text-muted-foreground">오늘 일정</span>
+            <span className="text-xl font-semibold tabular-nums tracking-tight">{DEMO_MEMBER.today}</span>
+            <span className="text-[10px] text-muted-foreground">{DEMO_MEMBER.breakLabel}</span>
+          </div>
+          <div className={`rounded-xl px-3 py-3 text-center text-sm font-semibold transition-colors duration-500 ${
+            working ? 'border border-border text-foreground' : 'bg-accent-strong text-accent-strong-foreground'}`}>
+            {working ? '근무 중 · 09:00 출근' : '출근하기'}
+          </div>
+          <div className="mt-auto flex items-center justify-between rounded-xl border border-border px-3 py-2.5">
+            <div className="flex flex-col">
+              <span className="text-[10px] text-muted-foreground">이번 주 근무</span>
+              <span className="text-base font-semibold tabular-nums">{DEMO_MEMBER.weeklyLabel}</span>
+            </div>
+            {DEMO_MEMBER.eligible && <Tag strong>주휴 대상</Tag>}
+          </div>
+        </Screen>
+      </div>
+    </Device>
+  );
+}
+
+/** 직원 휴대폰: 임금명세서 (기본급 + 주휴수당) */
+export function StorePayslipDemo({ eager = false }: { eager?: boolean }) {
+  const p = DEMO_PAYSLIP;
+  const row = (label: string, calc: string, value: number) => (
+    <div className="flex flex-col gap-0.5 border-b border-border pb-2">
+      <div className="flex justify-between font-medium"><span>{label}</span><span className="tabular-nums">{won(value)}</span></div>
+      <span className="text-[10px] text-muted-foreground">{calc}</span>
+    </div>
+  );
+  return (
+    <Device kind="phone" caption="직원의 임금명세서" eager={eager}>
+      <Screen title="임금명세서" sub={`12월 · ${p.name}`}>
+        {row('기본급', `${p.baseHours}시간 × ${won(DEMO_HOURLY_WAGE)}`, p.basePay)}
+        {row('주휴수당', `${p.holidayHours}시간 × ${won(DEMO_HOURLY_WAGE)}`, p.holidayPay)}
+        <div className="flex items-baseline justify-between">
+          <span className="text-muted-foreground">지급 합계</span>
+          <span className="text-lg font-semibold tabular-nums text-accent-strong">{won(p.total)}</span>
+        </div>
+        <div className="mt-auto rounded-xl border border-border py-2.5 text-center font-medium">PDF 저장</div>
+      </Screen>
+    </Device>
+  );
+}
+
+/** 직원 휴대폰: 쿠폰함 */
+export function StoreCouponsDemo({ eager = false }: { eager?: boolean }) {
+  const coupons = [
+    { name: '음료 1잔 무료', from: '사장님 지급 · 개근 보상', code: 'ABCDE-23456', left: '3일 남음' },
+    { name: '식사 1회', from: '사장님 지급', code: 'FGHJK-34567', left: '12월 31일까지' },
+  ];
+  return (
+    <Device kind="phone" caption="직원의 쿠폰함" eager={eager}>
+      <Screen title="내 쿠폰" sub="사용 가능 2장">
+        {coupons.map((c) => (
+          <div key={c.code} className="flex flex-col gap-1.5 rounded-xl border border-border p-3">
+            <span className="text-sm font-semibold">{c.name}</span>
+            <span className="text-[10px] text-muted-foreground">{c.from}</span>
+            <span className="font-mono text-sm font-semibold tracking-wider">{c.code}</span>
+            <span className="text-[10px] text-muted-foreground">{c.left}</span>
+          </div>
+        ))}
+      </Screen>
+    </Device>
+  );
+}
+
+const REWARD_STEPS = [2000, 2800];
+
+/** 사장님 태블릿: 월 마감 때 보상 대상 계산 → 승인하면 쿠폰 지급 */
+export function StoreRewardDemo({ eager = false }: { eager?: boolean }) {
+  const { ref, step } = useDemoSteps<HTMLDivElement>(REWARD_STEPS);
+  const r = DEMO_REWARD;
+  const approved = step === 1;
+  return (
+    <Device kind="tablet" caption="월 마감 보상 대상" eager={eager}>
+      <div ref={ref} className="h-full">
+        <Screen title="12월 보상 대상" sub={`누적 근무 ${r.thresholdHours}시간 → ${r.coupon}`}>
+          <ul className="flex flex-col divide-y divide-border rounded-xl border border-border px-3">
+            {r.rows.map((row) => (
+              <li key={row.name} className="flex items-center gap-3 py-2.5">
+                <span className="w-14 font-medium">{row.name}</span>
+                <span className="tabular-nums text-muted-foreground">누적 {row.monthlyHours}시간</span>
+                <span className="ml-auto">
+                  {row.eligible ? <Tag strong={approved}>{approved ? '지급함' : '대상'}</Tag> : <Tag>대상 아님</Tag>}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className={`mt-auto self-end rounded-lg px-4 py-2 text-xs font-semibold transition-colors duration-500 ${
+            approved ? 'border border-border text-muted-foreground' : 'bg-accent-strong text-accent-strong-foreground'}`}>
+            {approved ? `${r.rows.filter((x) => x.eligible).length}명에게 지급했어요` : '확인하고 지급'}
+          </div>
+        </Screen>
+      </div>
+    </Device>
+  );
+}
+
+// ---------------- 학원 ----------------
+
+const KIOSK_STEPS = [1200, 450, 450, 450, 700, 3200];
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'];
+
+/** 입구 태블릿: PIN 4자리를 누르면 등원 결과와 포인트 */
+export function AcademyKioskDemo({ eager = false }: { eager?: boolean }) {
+  const { ref, step } = useDemoSteps<HTMLDivElement>(KIOSK_STEPS);
+  const s = DEMO_STUDENT;
+  const typed = Math.min(step, 4);
+  const pressing = step >= 1 && step <= 4 ? s.pin[step - 1] : null;
+  return (
+    <Device kind="tablet" caption="학원 입구 태블릿" eager={eager}>
+      <div ref={ref} className="h-full">
+        {step < KIOSK_STEPS.length - 1 ? (
+          <div className="grid h-full grid-cols-2 items-center gap-4 p-5">
+            <div className="flex flex-col items-center gap-3">
+              <p className="text-base font-semibold tracking-tight">출석 번호를 눌러 주세요</p>
+              <div className="flex gap-2">
+                {[0, 1, 2, 3].map((i) => (
+                  <span key={i} className={`h-3 w-3 rounded-full border border-foreground/40 transition-colors ${i < typed ? 'bg-foreground' : ''}`} />
+                ))}
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {KEYS.map((k, i) => (
+                <span key={i} className={`flex h-9 items-center justify-center rounded-lg text-sm font-medium transition-colors ${
+                  k === '' ? '' : k === pressing ? 'bg-accent-strong text-accent-strong-foreground' : 'border border-border'}`}>
+                  {k === 'del' ? <Delete className="h-4 w-4" /> : k}
+                </span>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="grid h-full grid-cols-2 items-center gap-4 p-5 text-center">
+            <div className="flex flex-col items-center gap-2">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-foreground">
+                <Check className="h-6 w-6" strokeWidth={3} />
+              </span>
+              <p className="text-xl font-semibold tracking-tight">{s.name}</p>
+              <p className="text-xs text-muted-foreground">등원했어요 · {s.checkInAt}</p>
+            </div>
+            <div className="flex flex-col items-center gap-2 border-l border-border pl-4">
+              <p className="text-3xl font-bold tabular-nums tracking-tight text-accent-strong">+{s.earnedNow}점</p>
+              <p className="text-sm font-medium">내 포인트 <span className="tabular-nums">{s.balance}점</span></p>
+              <p className="text-xs text-muted-foreground">{DEMO_RULE.name}까지 {s.remaining}번 남았어요</p>
+            </div>
+          </div>
+        )}
+      </div>
+    </Device>
+  );
+}
+
+/** 원장님 태블릿: 오늘 출석 보드 */
+export function AcademyTodayDemo({ eager = false }: { eager?: boolean }) {
+  const rows = [
+    { name: DEMO_STUDENT.name, state: `학원에 있음 ${DEMO_STUDENT.checkInAt}`, mark: '출석' },
+    { name: '이서연', state: '학원에 있음 15:08', mark: '지각' },
+    { name: '박지호', state: '아직 안 옴', mark: '미등원' },
+    { name: '최유나', state: '하원함 16:02', mark: '출석' },
+  ];
+  return (
+    <Device kind="tablet" caption="원장님의 오늘 출석" eager={eager}>
+      <Screen title="오늘 출석" sub="12월 15일 (월)">
+        <div className="grid grid-cols-4 gap-1.5">
+          <Num label="등원" value={12} unit="명" accent />
+          <Num label="아직 안 옴" value={3} unit="명" />
+          <Num label="미등원" value={1} unit="명" />
+          <Num label="지각" value={1} unit="명" />
+        </div>
+        <div className="flex flex-col gap-1.5 rounded-xl border border-border p-2.5">
+          <p className="font-semibold">수학 <span className="font-normal text-muted-foreground">15:00–16:00 · 강사 A</span></p>
+          <ul className="grid grid-cols-2 gap-1.5">
+            {rows.map((r) => (
+              <li key={r.name} className="flex items-center gap-2 rounded-lg bg-foreground/[0.03] px-2 py-1.5">
+                <div className="flex min-w-0 flex-col">
+                  <span className="font-medium">{r.name}</span>
+                  <span className="truncate text-[10px] text-muted-foreground">{r.state}</span>
+                </div>
+                <span className="ml-auto"><Tag>{r.mark}</Tag></span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Screen>
+    </Device>
+  );
+}
+
+/** 원장님 휴대폰: 학생 포인트 상세 */
+export function AcademyPointsDemo({ eager = false }: { eager?: boolean }) {
+  const s = DEMO_STUDENT;
+  return (
+    <Device kind="phone" caption="원장님의 학생 포인트" eager={eager}>
+      <Screen title={s.name}>
+        <p className="-mt-2 text-2xl font-bold tabular-nums tracking-tight text-accent-strong">{s.balance}점</p>
+        <p className="rounded-lg border border-border px-2.5 py-2">
+          {DEMO_RULE.name}까지 <span className="font-semibold">{s.remaining}번</span>
+          <span className="text-muted-foreground"> (지금 {s.attendance}번)</span>
+        </p>
+        <div className="flex items-center gap-1.5">
+          <span className="flex-1 rounded-lg border border-border px-2 py-2">{DEMO_EXCHANGE_ITEM.name} ({DEMO_EXCHANGE_ITEM.price}점)</span>
+          <span className="rounded-lg bg-accent-strong px-3 py-2 font-medium text-accent-strong-foreground">교환</span>
+        </div>
+        <p className="mt-1 font-semibold">포인트 내역</p>
+        <ul className="flex flex-col divide-y divide-border">
+          {s.ledger.map((e) => (
+            <li key={e.date} className="flex items-center gap-2 py-1.5">
+              <span className="w-9 text-[10px] text-muted-foreground">{e.date}</span>
+              <span>적립 · {DEMO_RULE.name} (출석 {DEMO_RULE.every}번)</span>
+              <span className="ml-auto font-semibold tabular-nums">+{e.amount}</span>
+            </li>
+          ))}
+        </ul>
+      </Screen>
+    </Device>
+  );
+}
+
+/** 학원 태블릿: 주간 시간표 */
+export function AcademyTimetableDemo({ eager = false }: { eager?: boolean }) {
+  const blocks: [number, number, string, string][] = [
+    [0, 0, '수학', '강사 A'], [2, 0, '수학', '강사 A'], [4, 0, '수학', '강사 A'],
+    [1, 1, '영어', '강사 B'], [3, 1, '영어', '강사 B'],
+    [0, 2, '국어', '강사 C'], [2, 2, '국어', '강사 C'],
+    [1, 3, '과학', '강사 A'], [3, 3, '과학', '강사 A'],
+  ];
+  const hours = ['15:00', '16:00', '17:00', '18:00'];
+  return (
+    <Device kind="tablet" caption="반·시간표" eager={eager}>
+      <Screen title="반·시간표" sub="12월 25일 휴원">
+        <div className="grid grid-cols-[2.5rem_repeat(5,minmax(0,1fr))] gap-1">
+          <span />
+          {DEMO_WEEK.slice(0, 5).map((d) => <span key={d} className="text-center text-[10px] text-muted-foreground">{d}</span>)}
+          {hours.map((h, row) => (
+            <div key={h} className="contents">
+              <span className="pt-1 text-[10px] text-muted-foreground">{h}</span>
+              {[0, 1, 2, 3, 4].map((day) => {
+                const b = blocks.find(([d, r]) => d === day && r === row);
+                return (
+                  <span key={day} className={`flex h-9 flex-col justify-center rounded-md px-1.5 leading-tight ${b ? 'border border-border bg-foreground/[0.03]' : ''}`}>
+                    {b && <><span className="font-semibold">{b[2]}</span><span className="text-[9px] text-muted-foreground">{b[3]}</span></>}
+                  </span>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </Screen>
+    </Device>
+  );
+}
+
+/** 강사 휴대폰: 오늘 일정, 대타, 예상 급여 */
+export function AcademyTeacherDemo({ eager = false }: { eager?: boolean }) {
+  const t = DEMO_TEACHER;
+  return (
+    <Device kind="phone" caption="강사의 근무·급여" eager={eager}>
+      <Screen title="내 근무">
+        <div className="flex flex-col gap-0.5">
+          <span className="text-[10px] text-muted-foreground">오늘 일정</span>
+          <span className="text-xl font-semibold tabular-nums tracking-tight">{t.today}</span>
+          <span className="text-[10px] text-muted-foreground">{t.breakLabel}</span>
+        </div>
+        <div className="rounded-xl bg-accent-strong py-2.5 text-center text-sm font-semibold text-accent-strong-foreground">출근하기</div>
+        <div className="flex flex-col gap-0.5 rounded-xl border border-border px-3 py-2.5">
+          <span className="text-[10px] text-muted-foreground">대타 요청</span>
+          <span className="font-medium">금 17:00 · 강사 B → 나</span>
+        </div>
+        <div className="mt-auto flex flex-col gap-0.5 rounded-xl border border-border px-3 py-2.5">
+          <span className="text-[10px] text-muted-foreground">12월 예상 급여</span>
+          <span className="text-lg font-semibold tabular-nums">{won(t.expectedPay)}</span>
+          <span className="text-[10px] text-muted-foreground">{t.hours}시간 × {won(DEMO_HOURLY_WAGE)}</span>
+        </div>
+      </Screen>
+    </Device>
+  );
+}

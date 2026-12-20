@@ -1,10 +1,9 @@
 import { useEffect } from 'react';
-import { Sparkles } from 'lucide-react';
 import { isLoggedIn } from '@/api/auth';
 import type { StoreType } from '@/api/store';
 import {
-  ComingSoonSection, FaqSection, type Feature, FeatureSection, FinalCta, HeroActions, HeroGlow, KeywordBand, LandingArt,
-  LandingFooter, type Pain, PainSection, PricingSection,
+  ComingSoonSection, FaqSection, type Feature, FeatureSection, FinalCta, HeroActions, HeroTitle, KeywordBand, LandingFooter,
+  type Pain, PainSection, PricingSection,
 } from '@/components/landing/landing-blocks';
 import { LandingHeader } from '@/components/landing/landing-header';
 import { OrgTermsProvider } from '@/components/ui/org-terms-provider';
@@ -14,10 +13,11 @@ export interface IndustryContent {
   type: StoreType;
   /** 히어로 위 작은 글자 ("알바 매장용") */
   eyebrow: string;
-  title: React.ReactNode;
+  /** 제목: 가는 줄 + 굵은 줄 */
+  title: { light: string; strong: string };
   lead: string;
-  /** 첫 화면 장면 그림 (eager) */
-  hero: { src: string; width: number; height: number };
+  /** 첫 화면 오른쪽의 움직이는 예시 화면 (eager로 그린다) */
+  hero: React.ReactNode;
   keywords: string[];
   pains: Pain[];
   features: Feature[];
@@ -50,19 +50,17 @@ export function IndustryLanding({ content }: { content: IndustryContent }) {
       <LandingHeader loggedIn={loggedIn} nav={INDUSTRY_SECTIONS} />
       <OrgTermsProvider type={content.type}>
         <main>
-          <section className="relative isolate overflow-hidden px-5 pt-28 pb-12 md:px-8 md:pt-36 md:pb-20">
-            <HeroGlow />
-            <div className="mx-auto grid max-w-6xl items-center gap-10 md:grid-cols-2">
-              <div className="flex flex-col items-center gap-6 text-center md:items-start md:text-left">
-                <span className="flex items-center gap-1.5 rounded-full border border-violet-300/60 bg-background/60 px-3 py-1 text-xs font-medium text-violet-700 backdrop-blur">
-                  <Sparkles className="h-3.5 w-3.5" /> {content.eyebrow}
-                </span>
-                <h1 className="text-4xl font-semibold leading-tight tracking-tight sm:text-5xl md:text-6xl">{content.title}</h1>
+          {/* 첫 화면: 왼쪽 정렬 제목·설명·버튼 + 오른쪽 예시 화면 */}
+          <section className="px-5 pt-28 pb-16 md:px-8 md:pt-36 md:pb-24">
+            <div className="mx-auto grid max-w-6xl items-center gap-12 md:grid-cols-[1.1fr_1fr] md:gap-16">
+              <div className="flex flex-col items-start gap-6">
+                <p className="text-sm font-medium text-muted-foreground">{content.eyebrow}</p>
+                <HeroTitle {...content.title} />
                 <p className="max-w-xl text-base text-muted-foreground sm:text-lg">{content.lead}</p>
                 <HeroActions loggedIn={loggedIn} />
                 <p className="text-sm text-muted-foreground">베타 기간 무료 · 카드 등록 필요 없음</p>
               </div>
-              <LandingArt {...content.hero} eager className="mx-auto w-full max-w-lg" />
+              <div className="flex min-w-0 justify-center">{content.hero}</div>
             </div>
           </section>
 
@@ -70,7 +68,8 @@ export function IndustryLanding({ content }: { content: IndustryContent }) {
           <PainSection pains={content.pains} />
           <FeatureSection id="features" eyebrow="주요 기능" title="이렇게 쓰세요" features={content.features} />
           {content.member && (
-            <FeatureSection eyebrow={content.member.eyebrow} title={content.member.title} features={[content.member.feature]} />
+            <FeatureSection eyebrow={content.member.eyebrow} title={content.member.title} features={[content.member.feature]}
+              start={content.features.length + 1} />
           )}
           {content.upcoming.length > 0 && <ComingSoonSection items={content.upcoming} />}
           <PricingSection loggedIn={loggedIn} note={content.pricingNote} />

@@ -9,56 +9,39 @@ import { type LandingNavItem, scrollToSection, startCta } from '@/lib/landing';
 import { josa, type OrgTerms } from '@/lib/orgTerms';
 import { useOrgTerms } from '@/lib/useOrgTerms';
 
-// 랜딩 페이지(/, /store, /academy) 공통 조각. 업종별 내용은 각 페이지가 넘긴다
+// 랜딩 페이지(/, /store, /academy) 공통 조각. 업종별 내용은 각 페이지가 넘긴다.
+// 시각 규칙: 중립색(흰색·검정·회색) 위주, 강조색(보라, --accent-strong)은 버튼·링크·핵심 숫자에만.
+// 그라데이션·흐린 색 덩어리·그림자 카드 없이 얇은 선(border)과 넉넉한 여백으로 나눈다
 
 const COPYRIGHT_YEAR = new Date().getFullYear();
 
-/**
- * 랜딩 그림 (public/landing/*.svg, 직접 그린 장면·목업). 장식이라 화면 읽기 프로그램에서는 빼고 설명은 본문 글자로 둔다.
- * 첫 화면 밖 그림은 lazy (eager는 첫 화면 그림만)
- */
-export function LandingArt({ src, width, height, eager = false, className = '' }: {
-  src: string;
-  width: number;
-  height: number;
-  eager?: boolean;
-  className?: string;
-}) {
-  return (
-    <img src={src} alt="" aria-hidden="true" width={width} height={height} loading={eager ? 'eager' : 'lazy'} decoding="async"
-      data-testid="landing-art" className={`h-auto max-w-full select-none ${className}`} />
-  );
-}
-
-/** 로그인 상태면 "내 일터로"를 크게, 아니면 시작하기 (+ 로그인) */
-export function HeroActions({ loggedIn, children }: { loggedIn: boolean; children?: React.ReactNode }) {
+/** 로그인 상태면 "내 일터로"를 크게, 아니면 시작하기 + 로그인 */
+export function HeroActions({ loggedIn }: { loggedIn: boolean }) {
   const cta = startCta(loggedIn);
   if (loggedIn) {
     return (
-      <div className="flex flex-wrap items-center justify-center gap-3">
-        <StartButton {...cta} variant="gradient" className="px-8 py-4 text-lg shadow-lg shadow-violet-500/20" />
-        {children}
+      <div className="flex flex-wrap items-center gap-3">
+        <StartButton {...cta} className="px-8 py-4 text-lg" />
       </div>
     );
   }
   return (
-    <div className="flex flex-wrap items-center justify-center gap-3">
+    <div className="flex flex-wrap items-center gap-3">
       <StartButton {...cta} className="px-6 py-3 text-base" />
-      {children}
-      <Link to="/login" className="rounded-2xl border border-border bg-background/60 px-6 py-3 text-base font-medium backdrop-blur transition-colors hover:bg-foreground/5">
+      <Link to="/login" className="rounded-xl border border-border px-6 py-3 text-base font-medium transition-colors hover:bg-foreground/5">
         로그인
       </Link>
     </div>
   );
 }
 
-/** 히어로 뒤 색 번짐 장식 */
-export function HeroGlow() {
+/** 첫 화면 제목: 가는 글씨 + 굵은 글씨의 대비, 자간 살짝 좁게 */
+export function HeroTitle({ light, strong }: { light: string; strong: string }) {
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-      <div className="absolute -top-32 left-1/2 h-[28rem] w-[28rem] -translate-x-[85%] rounded-full bg-violet-400/30 blur-3xl" />
-      <div className="absolute -top-10 left-1/2 h-[24rem] w-[24rem] translate-x-[5%] rounded-full bg-sky-300/30 blur-3xl" />
-    </div>
+    <h1 className="text-4xl leading-[1.15] tracking-tight sm:text-5xl lg:text-6xl">
+      <span className="block font-light text-muted-foreground">{light}</span>
+      <span className="block font-bold">{strong}</span>
+    </h1>
   );
 }
 
@@ -71,11 +54,9 @@ export function PainSection({ pains }: { pains: Pain[] }) {
       <div className="grid gap-4 md:grid-cols-3">
         {pains.map((p, i) => (
           <Reveal key={p.title} delay={i * 100} className="h-full">
-            <div className="flex h-full flex-col gap-3 rounded-3xl border border-border p-6">
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-violet-500/10 text-violet-600">
-                <p.icon className="h-5 w-5" />
-              </span>
-              <h3 className="text-lg font-semibold">{p.title}</h3>
+            <div className="flex h-full flex-col gap-3 rounded-xl border border-border p-6">
+              <p.icon className="h-5 w-5 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
+              <h3 className="text-lg font-semibold tracking-tight">{p.title}</h3>
               <p className="text-muted-foreground">{p.body}</p>
             </div>
           </Reveal>
@@ -86,42 +67,41 @@ export function PainSection({ pains }: { pains: Pain[] }) {
 }
 
 export interface Feature {
-  icon: LucideIcon;
   title: string;
   body: string;
   points: string[];
-  /** 그림 1~2개 (public/landing). 휴대폰 240×480, 태블릿 520×360 */
-  arts: { src: string; width: number; height: number }[];
+  /** 예시 화면 (components/landing/demos) */
+  demo: React.ReactNode;
 }
 
-/** 기능 한 줄: 설명 + 목업 그림 (줄마다 좌우를 바꾼다) */
-export function FeatureSection({ id, eyebrow, title, features }: { id?: string; eyebrow: string; title: string; features: Feature[] }) {
+/** 기능 한 줄: 번호 "01" + 제목·설명·체크리스트(왼쪽 정렬) + 예시 화면. 줄마다 좌우를 바꾼다 */
+export function FeatureSection({ id, eyebrow, title, features, start = 1 }: {
+  id?: string;
+  eyebrow: string;
+  title: string;
+  features: Feature[];
+  /** 번호 시작 (직원 화면 소개처럼 이어지는 섹션) */
+  start?: number;
+}) {
   return (
     <Section id={id} eyebrow={eyebrow} title={title}>
-      <div className="flex flex-col gap-16 md:gap-24">
+      <div className="flex flex-col gap-20 md:gap-28">
         {features.map((f, i) => (
           <Reveal key={f.title}>
-            <div className="grid items-center gap-8 md:grid-cols-2 md:gap-12" data-testid="feature">
+            <div className="grid items-center gap-10 md:grid-cols-2 md:gap-16" data-testid="feature">
               <div className={`flex flex-col gap-4 ${i % 2 === 1 ? 'md:order-2' : ''}`}>
-                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-sky-400 text-white">
-                  <f.icon className="h-5 w-5" />
-                </span>
-                <h3 className="text-2xl font-semibold md:text-3xl">{f.title}</h3>
+                <span className="font-mono text-sm text-muted-foreground">{String(start + i).padStart(2, '0')}</span>
+                <h3 className="text-2xl font-semibold tracking-tight md:text-3xl">{f.title}</h3>
                 <p className="text-muted-foreground md:text-lg">{f.body}</p>
-                <ul className="flex flex-col gap-2">
+                <ul className="flex flex-col gap-2 border-t border-border pt-4">
                   {f.points.map((point) => (
                     <li key={point} className="flex items-start gap-2 text-sm">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" /> {point}
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" /> {point}
                     </li>
                   ))}
                 </ul>
               </div>
-              <div className="flex min-w-0 flex-wrap items-end justify-center gap-4">
-                {f.arts.map((art) => (
-                  <LandingArt key={art.src} {...art}
-                    className={art.width > art.height ? 'w-full max-w-md' : 'w-40 sm:w-48'} />
-                ))}
-              </div>
+              <div className="flex min-w-0 flex-wrap items-start justify-center gap-6">{f.demo}</div>
             </div>
           </Reveal>
         ))}
@@ -130,7 +110,7 @@ export function FeatureSection({ id, eyebrow, title, features }: { id?: string; 
   );
 }
 
-/** 아직 없는 기능: 회색 점선 카드 + "준비 중" (있는 것처럼 쓰지 않는다) */
+/** 아직 없는 기능: 점선 카드 + "준비 중" (있는 것처럼 쓰지 않는다) */
 export function ComingSoonSection({ items }: { items: Pain[] }) {
   return (
     <Section eyebrow="준비 중" title="이런 기능도 준비하고 있어요" description="아직 쓸 수 없는 기능이에요. 나오면 알려 드릴게요.">
@@ -138,14 +118,12 @@ export function ComingSoonSection({ items }: { items: Pain[] }) {
         {items.map((u, i) => (
           <li key={u.title}>
             <Reveal delay={i * 100} className="h-full">
-              <div className="flex h-full flex-col gap-3 rounded-3xl border border-dashed border-border p-6">
+              <div className="flex h-full flex-col gap-3 rounded-xl border border-dashed border-border p-6">
                 <span className="flex items-center justify-between gap-2">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-foreground/5 text-muted-foreground">
-                    <u.icon className="h-5 w-5" />
-                  </span>
-                  <span className="rounded-full bg-foreground/5 px-2 py-0.5 text-xs font-medium text-muted-foreground">준비 중</span>
+                  <u.icon className="h-5 w-5 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
+                  <span className="rounded-md border border-border px-1.5 py-0.5 text-xs text-muted-foreground">준비 중</span>
                 </span>
-                <h3 className="text-lg font-semibold">{u.title}</h3>
+                <h3 className="text-lg font-semibold tracking-tight">{u.title}</h3>
                 <p className="text-muted-foreground">{u.body}</p>
               </div>
             </Reveal>
@@ -197,7 +175,7 @@ export function PricingSection({ loggedIn, note }: { loggedIn: boolean; note?: s
   return (
     <Section id="pricing" eyebrow="요금" title="베타 기간에는 모든 기능이 무료예요"
       description="정식 출시 후 적용될 요금이에요." tinted>
-      <div className="mx-auto grid w-full max-w-md items-stretch gap-5 xl:max-w-none xl:grid-cols-3">
+      <div className="grid w-full max-w-md items-stretch gap-5 xl:max-w-none xl:grid-cols-3">
         <Reveal className="order-3 h-full xl:order-1">
           <PlanCard name="무료" tagline={`작은 ${terms.org}에서 시작하기 좋아요`} price="0원" features={freeFeatures(terms)}
             button={<StartButton {...planCta('무료로 시작하기')} variant="outline" className="justify-center py-3" />}
@@ -205,21 +183,19 @@ export function PricingSection({ loggedIn, note }: { loggedIn: boolean; note?: s
         </Reveal>
         <Reveal delay={100} className="order-2 h-full">
           <PlanCard name="프로 월간" tagline="부담 없이 한 달씩" price="9,900원" period="/ 월" note={`${terms.org}당`}
-            subnote="언제든 해지 가능" features={proFeatures(terms)} highlight
-            button={<StartButton {...planCta('프로 시작하기')} className="justify-center border border-transparent py-3" />}
+            subnote="언제든 해지 가능" features={proFeatures(terms)}
+            button={<StartButton {...planCta('프로 시작하기')} variant="outline" className="justify-center py-3" />}
             buttonNote="베타 기간에는 무료예요" />
         </Reveal>
         <Reveal delay={200} className="order-1 h-full xl:order-3">
-          <div className="h-full rounded-3xl bg-gradient-to-br from-violet-500 to-sky-400 p-[1.5px] shadow-xl shadow-violet-500/15">
-            <PlanCard name="프로 연간" tagline={`${josa(terms.member, '이')} 늘어도 보상까지 자동으로`} recommended featured highlight
-              price="99,000원" period="/ 년" priceBadge="2개월 무료" note={`${terms.org}당 · 월 8,250원꼴`}
-              features={proFeatures(terms)}
-              button={<StartButton {...planCta('프로 연간으로 시작하기')} variant="gradient" className="justify-center border border-transparent py-3" />}
-              buttonNote="베타 기간에는 무료예요" />
-          </div>
+          <PlanCard name="프로 연간" tagline={`${josa(terms.member, '이')} 늘어도 보상까지 자동으로`} recommended featured
+            price="99,000원" period="/ 년" priceBadge="2개월 무료" note={`${terms.org}당 · 월 8,250원꼴`}
+            features={proFeatures(terms)}
+            button={<StartButton {...planCta('프로 연간으로 시작하기')} className="justify-center py-3" />}
+            buttonNote="베타 기간에는 무료예요" />
         </Reveal>
       </div>
-      {note && <p className="mx-auto max-w-2xl text-center text-sm text-muted-foreground">{note}</p>}
+      {note && <p className="text-sm text-muted-foreground">{note}</p>}
     </Section>
   );
 }
@@ -227,9 +203,8 @@ export function PricingSection({ loggedIn, note }: { loggedIn: boolean; note?: s
 export function FaqSection({ faqs }: { faqs: { q: string; a: string }[] }) {
   return (
     <Section id="faq" eyebrow="FAQ" title="자주 묻는 질문">
-      {/* w-full: 세로 flex에서 mx-auto만 있으면 글자 길이만큼 줄어든다 */}
-      <Reveal className="mx-auto w-full max-w-3xl">
-        <Accordion type="single" collapsible className="rounded-3xl border border-border px-6 md:px-8">
+      <Reveal className="w-full max-w-3xl">
+        <Accordion type="single" collapsible className="rounded-xl border border-border px-6 md:px-8">
           {faqs.map((f, i) => (
             <AccordionItem key={f.q} value={`faq-${i}`}>
               <AccordionTrigger className="py-6 text-base hover:no-underline md:text-lg">{f.q}</AccordionTrigger>
@@ -242,23 +217,19 @@ export function FaqSection({ faqs }: { faqs: { q: string; a: string }[] }) {
   );
 }
 
-/** 마지막 행동 유도 */
+/** 마지막 행동 유도: 얇은 선 상자 안 왼쪽 정렬 */
 export function FinalCta({ loggedIn, title, body }: { loggedIn: boolean; title: React.ReactNode; body: string }) {
   const cta = startCta(loggedIn);
   return (
-    <section className="px-5 pb-20 md:px-8">
+    <section className="px-5 pb-24 md:px-8 md:pb-32">
       <Reveal className="mx-auto max-w-6xl">
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-violet-600 via-indigo-500 to-sky-400 px-6 py-14 text-center text-white md:py-20">
-          <div aria-hidden className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-fuchsia-400/40 blur-3xl" />
-          <div aria-hidden className="absolute -bottom-28 -left-16 h-80 w-80 rounded-full bg-sky-300/40 blur-3xl" />
-          <div className="relative flex flex-col items-center gap-5">
-            <h2 className="text-3xl font-semibold leading-tight md:text-4xl">{title}</h2>
-            <p className="text-white/80">{body}</p>
-            <Link to={cta.to}
-              className="inline-flex items-center gap-1.5 rounded-2xl bg-white px-6 py-3 font-medium text-violet-700 transition-colors hover:bg-white/90">
-              {cta.label} <ArrowUpRight className="h-4 w-4" />
-            </Link>
-          </div>
+        <div className="flex flex-col items-start gap-5 rounded-xl border border-border px-6 py-12 md:px-12 md:py-16">
+          <h2 className="text-3xl font-semibold leading-tight tracking-tight md:text-4xl">{title}</h2>
+          <p className="text-muted-foreground">{body}</p>
+          <Link to={cta.to}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-accent-strong px-6 py-3 font-medium text-accent-strong-foreground transition-opacity hover:opacity-90">
+            {cta.label} <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
         </div>
       </Reveal>
     </section>
@@ -270,7 +241,7 @@ export function LandingFooter({ loggedIn, nav }: { loggedIn: boolean; nav: Landi
     <footer className="border-t border-border">
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 md:flex-row md:items-center md:justify-between md:px-8">
         <div className="flex flex-col gap-2">
-          <BrandLogo />
+          <BrandLogo plain />
           <p className="text-sm text-muted-foreground">일한 만큼, 제대로 보상받는 일터</p>
         </div>
         <nav aria-label="바닥글 메뉴">
@@ -296,65 +267,55 @@ export function LandingFooter({ loggedIn, nav }: { loggedIn: boolean; nav: Landi
 }
 
 function PlanCard({
-  name, tagline, price, period, priceBadge, note, subnote, recommended = false, featured = false, highlight = false,
+  name, tagline, price, period, priceBadge, note, subnote, recommended = false, featured = false,
   features, button, buttonNote,
 }: {
   name: string;
   tagline: string;
   price: string;
   period?: string;
-  /** 가격 옆 작은 배지 ("2개월 무료") */
+  /** 가격 옆 작은 표시 ("2개월 무료") */
   priceBadge?: string;
   note?: string;
   /** 가격 아래 더 작은 안내 ("언제든 해지 가능") */
   subnote?: string;
   recommended?: boolean;
-  /** 가장 강조하는 카드: 테두리를 바깥 그라데이션이 대신한다 */
+  /** 가장 강조하는 카드: 진한 선 */
   featured?: boolean;
-  /** 기능 목록의 **굵게** 부분을 보라색으로도 강조 */
-  highlight?: boolean;
   features: PlanFeature[];
   button: React.ReactNode;
   /** 버튼 아래 작은 안내 ("카드 등록 필요 없음") */
   buttonNote: string;
 }) {
   return (
-    <div className={`flex h-full flex-col gap-6 bg-background p-7 md:p-8 ${
-      featured ? 'rounded-[calc(1.5rem-1.5px)]' : 'rounded-3xl border border-border'
-    }`}>
+    <div className={`flex h-full flex-col gap-6 rounded-xl border bg-background p-7 md:p-8 ${featured ? 'border-foreground' : 'border-border'}`}>
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xl font-semibold">{name}</h3>
-          {recommended && (
-            <span className="rounded-full bg-gradient-to-r from-violet-600 to-sky-500 px-2.5 py-0.5 text-xs font-medium text-white">추천</span>
-          )}
+          <h3 className="text-xl font-semibold tracking-tight">{name}</h3>
+          {recommended && <span className="rounded-md bg-foreground px-2 py-0.5 text-xs font-medium text-background">추천</span>}
         </div>
         <p className="text-sm text-muted-foreground">{tagline}</p>
       </div>
       <div className="flex flex-col gap-1">
         <p className="flex flex-wrap items-baseline gap-x-1.5">
-          <span className="text-4xl font-semibold tracking-tight">{price}</span>
+          <span className="text-4xl font-semibold tracking-tight tabular-nums">{price}</span>
           {period && <span className="text-muted-foreground">{period}</span>}
-          {priceBadge && (
-            <span className="ml-1 self-center rounded-full bg-violet-500/10 px-2 py-0.5 text-xs font-medium text-violet-700 dark:text-violet-300">{priceBadge}</span>
-          )}
+          {priceBadge && <span className="ml-1 self-center text-xs font-medium text-accent-strong">{priceBadge}</span>}
         </p>
         {/* 비어 있어도 같은 높이를 차지해 세 카드의 목록 시작 위치를 맞춘다 */}
         <p className="min-h-5 text-sm text-muted-foreground">{note}</p>
         <p className="min-h-4 text-xs text-muted-foreground">{subnote}</p>
       </div>
-      <ul className="flex flex-col gap-2.5">
+      <ul className="flex flex-col gap-2.5 border-t border-border pt-5">
         {features.map((f) => (
           <li key={f.label} className={`flex items-start gap-2 text-sm ${f.soon ? 'text-muted-foreground' : ''}`}>
             {f.soon
-              ? <Clock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-              : <Check className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" />}
+              ? <Clock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              : <Check className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
             <span>
-              {f.label.split(/\*\*(.+?)\*\*/).map((part, i) => (i % 2 === 1
-                ? <strong key={i} className={`font-semibold ${highlight ? 'text-violet-700 dark:text-violet-300' : ''}`}>{part}</strong>
-                : part))}
+              {f.label.split(/\*\*(.+?)\*\*/).map((part, i) => (i % 2 === 1 ? <strong key={i} className="font-semibold">{part}</strong> : part))}
               {f.soon && (
-                <span className="ml-1.5 whitespace-nowrap rounded-full bg-foreground/5 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">준비 중</span>
+                <span className="ml-1.5 whitespace-nowrap rounded-md border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">준비 중</span>
               )}
             </span>
           </li>
@@ -380,10 +341,10 @@ export function Section({ id, eyebrow, title, description, tinted = false, child
 }) {
   return (
     // scroll-mt: 고정 헤더에 제목이 가려지지 않게
-    <section id={id} className={`scroll-mt-20 px-5 py-20 md:scroll-mt-24 md:px-8 md:py-28 ${tinted ? 'bg-foreground/[0.03]' : ''}`}>
-      <div className="mx-auto flex max-w-6xl flex-col gap-12">
-        <Reveal className="mx-auto flex max-w-2xl flex-col items-center gap-3 text-center">
-          <p className="text-sm font-semibold text-violet-600">{eyebrow}</p>
+    <section id={id} className={`scroll-mt-20 px-5 py-24 md:scroll-mt-24 md:px-8 md:py-32 ${tinted ? 'border-y border-border bg-foreground/[0.02]' : ''}`}>
+      <div className="mx-auto flex max-w-6xl flex-col gap-14">
+        <Reveal className="flex max-w-2xl flex-col gap-3">
+          <p className="text-sm font-medium text-muted-foreground">{eyebrow}</p>
           <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">{title}</h2>
           {description && <p className="text-muted-foreground md:text-lg">{description}</p>}
         </Reveal>
@@ -443,7 +404,7 @@ export function KeywordBand({ keywords }: { keywords: string[] }) {
           {keywords.map((k) => (
             <span key={k} className="flex shrink-0 items-center">
               <span className="marquee-sep flex items-center">
-                <span className="h-1 w-1 rounded-full bg-violet-400/60 dark:bg-violet-400/40" />
+                <span className="h-1 w-1 rounded-full bg-foreground/25" />
               </span>
               <span className="marquee-word whitespace-nowrap text-base font-medium text-muted-foreground md:text-lg">{k}</span>
             </span>

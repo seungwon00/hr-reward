@@ -1,12 +1,14 @@
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
-import { ArrowRight, CalendarCheck, Gift, Sparkles, Wallet } from 'lucide-react';
+import { ArrowRight, CalendarCheck, Gift, Wallet } from 'lucide-react';
 import { isLoggedIn } from '@/api/auth';
-import { HeroActions, HeroGlow, LandingArt, LandingFooter } from '@/components/landing/landing-blocks';
+import { AcademyKioskDemo, AcademyTodayDemo, StoreScheduleDemo, StoreTodayDemo } from '@/components/landing/demos';
+import { HeroActions, HeroTitle, LandingFooter } from '@/components/landing/landing-blocks';
 import { LandingHeader } from '@/components/landing/landing-header';
-import { CHOOSER_NAV, LANDING_ART, landingRedirect } from '@/lib/landing';
+import { CHOOSER_NAV, landingRedirect } from '@/lib/landing';
 
 // 처음 온 사람에게 보여 주는 첫 화면 (/). 짧은 소개 + "매장이에요 / 학원이에요" 고르기.
-// 자세한 소개는 업종별 랜딩(/store, /academy). 예전 주소 /?for=academy는 /academy로 바꿔 준다 (설계 ui-refresh 7.1)
+// 카드에는 그 업종의 실제 화면 조각(예시 화면)을 둔다. 자세한 소개는 업종별 랜딩(/store, /academy).
+// 예전 주소 /?for=academy는 /academy로 바꿔 준다 (설계 ui-refresh 7.1)
 
 const CHOICES = [
   {
@@ -14,14 +16,14 @@ const CHOICES = [
     title: '매장이에요',
     sub: '카페·음식점·편의점 같은 알바 매장',
     points: ['근무표와 주휴 대상 표시', '휴대폰 출퇴근과 지각·조퇴 판정', '급여·임금명세서와 보상 쿠폰'],
-    art: LANDING_ART.counter,
+    demos: [<StoreScheduleDemo key="schedule" eager />, <StoreTodayDemo key="today" eager />],
   },
   {
     to: '/academy',
     title: '학원이에요',
     sub: '보습·예체능 학원과 공부방',
     points: ['입구 태블릿 출석(PIN)', '출석 포인트와 간식 쿠폰 교환', '반·시간표와 강사 근무·급여'],
-    art: LANDING_ART.classroom,
+    demos: [<AcademyKioskDemo key="kiosk" eager />, <AcademyTodayDemo key="today" eager />],
   },
 ];
 
@@ -42,58 +44,51 @@ export default function LandingPage() {
     <div className="min-h-[100dvh] overflow-x-clip font-geist">
       <LandingHeader loggedIn={loggedIn} nav={CHOOSER_NAV} />
       <main>
-        <section className="relative isolate overflow-hidden px-5 pt-28 pb-16 md:px-8 md:pt-36 md:pb-24">
-          <HeroGlow />
-          <div className="mx-auto flex max-w-6xl flex-col items-center gap-10">
-            <div className="flex max-w-3xl flex-col items-center gap-5 text-center">
-              <span className="flex items-center gap-1.5 rounded-full border border-violet-300/60 bg-background/60 px-3 py-1 text-xs font-medium text-violet-700 backdrop-blur">
-                <Sparkles className="h-3.5 w-3.5" /> 알바 매장·학원을 위한 근태·보상 관리
-              </span>
-              <h1 className="text-4xl font-semibold leading-tight tracking-tight sm:text-6xl">
-                일한 만큼,<br />
-                <span className="bg-gradient-to-r from-violet-600 to-sky-500 bg-clip-text text-transparent">제대로 보상받는 일터</span>
-              </h1>
+        <section className="px-5 pt-28 pb-24 md:px-8 md:pt-36 md:pb-32">
+          <div className="mx-auto flex max-w-6xl flex-col gap-14">
+            <div className="flex max-w-3xl flex-col items-start gap-6">
+              <p className="text-sm font-medium text-muted-foreground">알바 매장·학원을 위한 근태·보상 관리</p>
+              <HeroTitle light="일한 만큼," strong="제대로 보상받는 일터" />
               <p className="text-base text-muted-foreground sm:text-lg">어떤 곳에서 쓰시나요? 고르면 맞는 기능을 보여 드려요.</p>
-            </div>
-
-            <ul className="grid w-full gap-5 md:grid-cols-2">
-              {CHOICES.map((c) => (
-                <li key={c.to}>
-                  <Link to={c.to} data-testid="industry-choice"
-                    className="group flex h-full flex-col gap-5 rounded-3xl border border-border bg-background/80 p-6 shadow-xl shadow-violet-500/5 backdrop-blur transition-colors hover:border-violet-400/70 md:p-8">
-                    <LandingArt {...c.art} eager className="w-full rounded-2xl" />
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex flex-col gap-1">
-                        <h2 className="text-2xl font-semibold md:text-3xl">{c.title}</h2>
-                        <p className="text-sm text-muted-foreground">{c.sub}</p>
-                      </div>
-                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-violet-600 text-white transition-transform group-hover:translate-x-1">
-                        <ArrowRight className="h-5 w-5" aria-hidden="true" />
-                      </span>
-                    </div>
-                    <ul className="flex flex-col gap-1.5 text-sm text-muted-foreground">
-                      {c.points.map((p) => <li key={p}>· {p}</li>)}
-                    </ul>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-
-            <div className="flex flex-col items-center gap-3">
               <HeroActions loggedIn={loggedIn} />
               <p className="text-sm text-muted-foreground">베타 기간 무료 · 카드 등록 필요 없음</p>
             </div>
+
+            <ul className="grid gap-5 md:grid-cols-2">
+              {CHOICES.map((c) => (
+                <li key={c.to} className="relative flex flex-col gap-6 rounded-xl border border-border p-6 transition-colors hover:border-foreground/40 md:p-8">
+                  {/* 화면 조각: 넓으면 둘을 나란히, 좁으면 첫 화면만 */}
+                  <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-[1.7fr_1fr]">
+                    {c.demos[0]}
+                    <div className="hidden min-w-0 sm:block">{c.demos[1]}</div>
+                  </div>
+                  <div className="flex items-end justify-between gap-3 border-t border-border pt-5">
+                    <div className="flex flex-col gap-1">
+                      {/* 카드 전체를 누를 수 있게 링크를 늘린다 (after:absolute) */}
+                      <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">
+                        <Link to={c.to} data-testid="industry-choice" className="after:absolute after:inset-0 after:content-['']">{c.title}</Link>
+                      </h2>
+                      <p className="text-sm text-muted-foreground">{c.sub}</p>
+                    </div>
+                    <ArrowRight className="h-6 w-6 shrink-0 text-accent-strong" aria-hidden="true" />
+                  </div>
+                  <ul className="flex flex-col gap-1.5 text-sm text-muted-foreground">
+                    {c.points.map((p) => <li key={p}>{p}</li>)}
+                  </ul>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 
-        <section className="px-5 pb-20 md:px-8">
-          <ul className="mx-auto grid max-w-6xl gap-4 md:grid-cols-3">
-            {STRENGTHS.map((s) => (
-              <li key={s.title} className="flex flex-col gap-3 rounded-3xl border border-border p-6">
-                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-violet-500/10 text-violet-600">
-                  <s.icon className="h-5 w-5" />
+        <section className="border-t border-border px-5 py-24 md:px-8 md:py-32">
+          <ul className="mx-auto grid max-w-6xl gap-10 md:grid-cols-3">
+            {STRENGTHS.map((s, i) => (
+              <li key={s.title} className="flex flex-col gap-3">
+                <span className="flex items-center gap-2 font-mono text-sm text-muted-foreground">
+                  {String(i + 1).padStart(2, '0')} <s.icon className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                 </span>
-                <h3 className="text-lg font-semibold">{s.title}</h3>
+                <h3 className="text-lg font-semibold tracking-tight">{s.title}</h3>
                 <p className="text-muted-foreground">{s.body}</p>
               </li>
             ))}
