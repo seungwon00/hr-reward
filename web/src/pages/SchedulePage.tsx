@@ -11,7 +11,7 @@ import {
 import { getMembers } from '@/api/store';
 import { cancelSwap, openSwap, revertSwap } from '@/api/swap';
 import { ShiftDescription } from '@/components/schedule/swap-panels';
-import { StoreNav } from '@/components/store/store-nav';
+import { StoreGroupTabs, StoreNav } from '@/components/store/store-nav';
 import { AppShell, Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
@@ -52,7 +52,8 @@ export default function SchedulePage() {
   }
 
   return (
-    <AppShell title={store.name} nav={<StoreNav store={store} current="schedules" />} storeType={store.type} wide>
+    <AppShell title={store.name} nav={<StoreNav store={store} current="schedules" />}
+      tabs={<StoreGroupTabs store={store} current="schedules" />} storeType={store.type} wide>
       <WeeklyBoard storeId={storeId} />
     </AppShell>
   );

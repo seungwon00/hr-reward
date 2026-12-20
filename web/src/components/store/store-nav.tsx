@@ -12,11 +12,10 @@ export type { Section } from '@/lib/storeNav';
 /**
  * 매장 하위 화면 메뉴 (설계 ui-refresh 2장). 구성은 lib/storeNav 한 곳.
  * 768px 이상: 위쪽 한 줄 메뉴. 768px 미만: 위에는 "내 일터"·역할만, 메뉴는 화면 아래 탭.
- * 묶음 메뉴(학원 "강사", 매장 매니저 "내 근무·명세서") 안 화면이면 페이지 탭을 함께 보여 준다
+ * 묶음 메뉴 안 화면의 페이지 탭은 StoreGroupTabs로 따로 그린다 (AppShell tabs 자리, 제목 아래)
  */
 export function StoreNav({ store, current }: { store: MyStore; current: Section }) {
-  const { items, tabs } = storeNav(store, current);
-  const groupLabel = items.find((i) => i.tabs && i.current)?.label;
+  const { items } = storeNav(store, current);
   // 배지(사장님/원장님)가 AppShell 밖에서 그려져도 이 조직의 용어를 쓰도록
   return (
     <OrgTermsProvider type={store.type}>
@@ -30,7 +29,6 @@ export function StoreNav({ store, current }: { store: MyStore; current: Section 
           </nav>
           <span className="ml-auto md:ml-2"><RoleBadge role={store.role} /></span>
         </div>
-        {tabs && groupLabel && <GroupTabs storeId={store.storeId} label={groupLabel} tabs={tabs} />}
         <MenuNotice />
       </div>
       <BottomNav storeId={store.storeId} storeName={store.name} items={items} />
@@ -48,10 +46,20 @@ function TopLink({ storeId, item }: { storeId: number; item: NavItem }) {
   );
 }
 
-/** 묶음 메뉴 안의 페이지 탭: 메뉴 줄이 아니라 이 화면의 탭 모양 (밑줄) */
+/**
+ * 묶음 메뉴(학원 "강사", 매장 매니저 "내 근무·명세서") 안 화면의 페이지 탭 (설계 ui-refresh 2.2).
+ * 메뉴 줄이 아니라 이 화면의 탭이라 페이지 제목 아래(AppShell tabs 자리)에 밑줄 탭으로 그린다. 묶음 밖이면 아무것도 없다
+ */
+export function StoreGroupTabs({ store, current }: { store: MyStore; current: Section }) {
+  const { items, tabs } = storeNav(store, current);
+  const label = items.find((i) => i.tabs && i.current)?.label;
+  if (!tabs || !label) return null;
+  return <GroupTabs storeId={store.storeId} label={label} tabs={tabs} />;
+}
+
 function GroupTabs({ storeId, label, tabs }: { storeId: number; label: string; tabs: NavTab[] }) {
   return (
-    <nav aria-label={`${label} 화면`} className="-mb-2 flex gap-4 overflow-x-auto border-b border-border text-sm">
+    <nav aria-label={`${label} 화면`} className="-mt-4 flex gap-4 overflow-x-auto border-b border-border text-sm print:hidden">
       {tabs.map((t) => (
         <Link key={t.key} to={`/stores/${storeId}/${t.path}`} aria-current={t.current ? 'page' : undefined}
           className={`shrink-0 border-b-2 px-1 pb-2 font-medium ${t.current

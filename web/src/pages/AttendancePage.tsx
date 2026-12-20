@@ -11,7 +11,7 @@ import { PendingCorrectionsPanel } from '@/components/attendance/pending-correct
 import { RecordHistorySheet } from '@/components/attendance/record-history-sheet';
 import { FlagBadges } from '@/components/attendance/work-badges';
 import { WorkRecordList } from '@/components/attendance/work-record-list';
-import { StoreNav } from '@/components/store/store-nav';
+import { StoreGroupTabs, StoreNav } from '@/components/store/store-nav';
 import { AppShell, Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
@@ -120,6 +120,9 @@ export default function AttendancePage() {
     </div>
   );
 
+  // 매장은 오늘 탭이 메뉴 "오늘", 다른 탭이 "출퇴근". 학원은 모두 "강사" 묶음의 출퇴근
+  const section = store.type !== 'ACADEMY' && tab === 'today' ? 'today' : 'attendance';
+
   const viewer: Viewer = {
     isOwner: store.role === 'OWNER',
     myMemberId: members.find((m) => m.userId === me?.userId)?.memberId ?? null,
@@ -127,7 +130,8 @@ export default function AttendancePage() {
   };
 
   return (
-    <AppShell title={store.name} nav={<StoreNav store={store} current={store.type !== 'ACADEMY' && tab === 'today' ? 'today' : 'attendance'} />} wide storeType={store.type}>
+    <AppShell title={store.name} nav={<StoreNav store={store} current={section} />}
+      tabs={<StoreGroupTabs store={store} current={section} />} wide storeType={store.type}>
       {tab === 'today' && <TodayPanel storeId={storeId} tabs={tabs} />}
       {tab === 'records' && (
         <RecordsPanel storeId={storeId} tabs={tabs} members={members} viewer={viewer} onChanged={refreshPending} />

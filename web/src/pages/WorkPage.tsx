@@ -10,7 +10,7 @@ import { TodayCard } from '@/components/attendance/today-card';
 import { WorkCalendar } from '@/components/attendance/work-calendar';
 import { WorkRecordList } from '@/components/attendance/work-record-list';
 import { MyShiftSwapActions, MySwapHistory, OpenSwapsBadge } from '@/components/schedule/swap-panels';
-import { StoreNav } from '@/components/store/store-nav';
+import { StoreGroupTabs, StoreNav } from '@/components/store/store-nav';
 import { AppShell, Panel } from '@/components/ui/app-shell';
 import { FormError } from '@/components/ui/auth-shared';
 import {
@@ -36,7 +36,8 @@ export default function WorkPage() {
   }
 
   return (
-    <AppShell title={store.name} nav={<StoreNav store={store} current="work" />} storeType={store.type}>
+    <AppShell title={store.name} nav={<StoreNav store={store} current="work" />}
+      tabs={<StoreGroupTabs store={store} current="work" />} storeType={store.type}>
       <WorkContent storeId={storeId} canEditSchedules={canManageStore(store.role, store.status)}
         showRewards={store.role !== 'OWNER'} />
     </AppShell>

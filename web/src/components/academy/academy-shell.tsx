@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Navigate } from 'react-router';
 import { FORBIDDEN_MESSAGE } from '@/api/errorMessage';
 import type { MyStore } from '@/api/store';
-import { StoreNav } from '@/components/store/store-nav';
+import { StoreGroupTabs, StoreNav } from '@/components/store/store-nav';
 import { AppShell } from '@/components/ui/app-shell';
 import { FormError } from '@/components/ui/auth-shared';
 import { PageHeader } from '@/components/ui/page-header';
@@ -33,7 +33,8 @@ export function AcademyShell({ storeId, current, title, require, wide = false, h
   if (!allowed) return <Navigate to="/stores" replace state={{ alert: FORBIDDEN_MESSAGE }} />;
 
   return (
-    <AppShell title={store.name} nav={<StoreNav store={store} current={current} />} storeType={store.type} wide={wide}
+    <AppShell title={store.name} nav={<StoreNav store={store} current={current} />}
+      tabs={<StoreGroupTabs store={store} current={current} />} storeType={store.type} wide={wide}
       header={header && <PageHeader eyebrow={store.name} title={title} description={header.description} />}>
       {children(store)}
     </AppShell>

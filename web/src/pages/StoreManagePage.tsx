@@ -8,7 +8,7 @@ import { AttendanceSettingsPanel } from '@/components/store/attendance-settings-
 import { InvitationPanel } from '@/components/store/invitation-panel';
 import { MemberPanel } from '@/components/store/member-panel';
 import { PaySettingsPanel } from '@/components/store/pay-settings-panel';
-import { StoreNav } from '@/components/store/store-nav';
+import { StoreGroupTabs, StoreNav } from '@/components/store/store-nav';
 import { AppShell } from '@/components/ui/app-shell';
 import { FormError } from '@/components/ui/auth-shared';
 import { canManageStore } from '@/lib/storeRole';
@@ -47,6 +47,7 @@ export default function StoreManagePage() {
     <AppShell
       title={store.name}
       nav={<StoreNav store={store} current="manage" />}
+      tabs={<StoreGroupTabs store={store} current="manage" />}
       storeType={store.type}
     >
       {store.type === 'ACADEMY' && <KioskDevicesPanel storeId={storeId} />}

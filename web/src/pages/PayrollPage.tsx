@@ -5,7 +5,7 @@ import { getMyStatements, getStoreStatements, type PayStatementSummary } from '@
 import { LaborCostPanel } from '@/components/payroll/labor-cost-panel';
 import { StatementList } from '@/components/payroll/statement-list';
 import { WagePanel } from '@/components/payroll/wage-panel';
-import { StoreNav } from '@/components/store/store-nav';
+import { StoreGroupTabs, StoreNav } from '@/components/store/store-nav';
 import { AppShell, Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
@@ -44,7 +44,8 @@ export default function PayrollPage() {
     );
   }
   return (
-    <AppShell title={access.storeName} nav={<StoreNav store={access.store} current="payroll" />} wide={access.kind === 'owner'}
+    <AppShell title={access.storeName} nav={<StoreNav store={access.store} current="payroll" />}
+      tabs={<StoreGroupTabs store={access.store} current="payroll" />} wide={access.kind === 'owner'}
       storeType={access.store.type}>
       {access.kind === 'owner' ? <OwnerPayroll storeId={storeId} /> : <MyStatementsPanel storeId={storeId} />}
     </AppShell>
