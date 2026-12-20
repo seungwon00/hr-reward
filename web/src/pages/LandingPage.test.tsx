@@ -63,10 +63,35 @@ describe('첫 화면 / (설계 7.1)', () => {
     expect(markup).toMatch(/bg-pal-violet-soft text-accent-strong[^"]*">근무 중</);
   });
 
-  it('첫 화면 다음 섹션: 한 달 흐름(단계마다 작은 예시 화면) → 비교표 → 계산은 법대로 → 누가 어떤 화면 → 요금 요약 → FAQ', () => {
+  it('첫 화면 설명은 무엇을 하는 서비스인지, "어떤 곳에서 쓰시나요?"는 업종 카드 바로 위', () => {
     const markup = html('/', <LandingPage />);
     const text = textOf(markup);
-    const order = ['한 달이 이렇게 흘러가요', '매장과 학원, 이렇게 달라요', '계산은 법대로', '누가 어떤 화면을 쓰나요', '베타 기간에는 모든 기능이 무료예요', '자주 묻는 질문']
+    expect(text).toContain('알바 매장과 학원을 위한 근무표·출퇴근·급여·보상 관리 서비스예요.');
+    const question = text.indexOf('어떤 곳에서 쓰시나요?');
+    expect(question).toBeGreaterThan(text.indexOf('로그인'));
+    expect(text.slice(question).indexOf('매장이에요')).toBeGreaterThan(0);
+    expect(markup).toMatch(/어떤 곳에서 쓰시나요\?.*?<\/p><ul class="grid gap-5/s);
+  });
+
+  it('HR Reward가 다른 점: 업종 카드 바로 아래, 둥근 카드 3장(아이콘), 비교는 엑셀·메신저까지만', () => {
+    const markup = html('/', <LandingPage />);
+    const why = /<section id="why"[^>]*>.*?<\/section>/s.exec(markup)![0];
+    const cards = [...why.matchAll(/data-card="" class="[^"]*rounded-2xl border border-border bg-background[^"]*">(.*?)<\/div><\/div><\/li>/gs)].map((m) => m[1]);
+    expect(cards).toHaveLength(3);
+    expect(cards.map((c) => textOf(/<h3[^>]*>(.*?)<\/h3>/.exec(c)![1]))).toEqual(['근태가 보상으로', '계산은 법 기준으로', '가입·설치 부담 없이']);
+    for (const c of cards) expect(c).toMatch(/<svg[^>]*aria-hidden="true"/);
+    const text = textOf(why);
+    for (const t of ['보상 대상이 자동으로 계산', '승인하면 쿠폰으로 지급', '최저임금', '임금명세서', '앱 설치 없이', '출석 번호(PIN)']) expect(text).toContain(t);
+    expect(text).toMatch(/엑셀|메신저/);
+    // 업종 카드가 든 첫 섹션 바로 다음
+    const sections = [...markup.matchAll(/<section\b[^>]*>/g)].map((m) => /id="([^"]+)"/.exec(m[0])?.[1]);
+    expect(sections[1]).toBe('why');
+  });
+
+  it('첫 화면 다음 섹션 순서: 다른 점 → 한 달 흐름 → 계산은 법대로 → 누가 어떤 화면 → 비교표 → 요금 → FAQ', () => {
+    const markup = html('/', <LandingPage />);
+    const text = textOf(markup);
+    const order = ['HR Reward가 다른 점', '한 달이 이렇게 흘러가요', '계산은 법대로', '누가 어떤 화면을 쓰나요', '매장과 학원, 이렇게 달라요', '베타 기간에는 모든 기능이 무료예요', '자주 묻는 질문']
       .map((t) => text.indexOf(t));
     expect(order.every((i) => i > 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
@@ -160,6 +185,7 @@ describe('첫 화면 / (설계 7.1)', () => {
     const text = textOf(html('/', <LandingPage />));
     expect(text).toContain('4대보험은 근사치로 계산해요');
     expect(text).toContain('4대보험·세금 신고를 대신하지는 않아요');
+    expect(text).toContain('근무 4시간 이상이면 30분, 8시간 이상이면 1시간 이상 휴게를 근무표에서 안내해요');
     expect(text).not.toMatch(/노무사|검토|인증받|보장/);
   });
 

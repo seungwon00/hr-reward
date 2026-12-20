@@ -1,5 +1,5 @@
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, Check, Gift, Scale, Smartphone } from 'lucide-react';
 import { isLoggedIn } from '@/api/auth';
 import { SceneAcademy } from '@/components/illustrations/scene-academy';
 import { SceneStore } from '@/components/illustrations/scene-store';
@@ -15,8 +15,8 @@ import { Reveal } from '@/components/landing/reveal';
 import { CHOOSER_NAV, landingRedirect } from '@/lib/landing';
 import { ACADEMY_FAQS, STORE_FAQS } from '@/lib/landingFaq';
 
-// 처음 온 사람에게 보여 주는 첫 화면 (/). 짧은 소개 → 매장이에요 / 학원이에요 → 한 달 흐름 → 매장·학원 비교 →
-// 계산은 법대로 → 누가 어떤 화면을 쓰나요 → 요금(공통 항목만) → FAQ → 시작하기. 자세한 소개는 /store, /academy.
+// 처음 온 사람에게 보여 주는 첫 화면 (/). 짧은 소개 → 매장이에요 / 학원이에요 → 다른 점 3가지 → 한 달 흐름 →
+// 계산은 법대로 → 누가 어떤 화면을 쓰나요 → 매장·학원 비교 → 요금(공통 항목만) → FAQ → 시작하기. 자세한 소개는 /store, /academy.
 // 예전 주소 /?for=academy는 /academy로 바꿔 준다 (설계 ui-refresh 7.1)
 
 const CHOICES = [
@@ -39,6 +39,31 @@ const CHOICES = [
     bg: 'bg-pal-sky-soft',
     // 벽에 세로로 단 입구 태블릿 (좁은 칸에서도 글씨가 읽히게 세로형)
     demo: <AcademyKioskDemo eager portrait />,
+  },
+];
+
+// 다른 점: 실제 있는 기능만. 비교는 "엑셀·메신저로 관리할 때"까지만 (다른 서비스 이름은 쓰지 않는다)
+const DIFFERENCES = [
+  {
+    icon: Gift,
+    tone: 'bg-pal-violet-soft text-accent-strong',
+    title: '근태가 보상으로',
+    body: '근무·출석 기록으로 보상 대상이 자동으로 계산되고, 확인하고 승인하면 쿠폰으로 지급돼요. 학원 학생은 정해 둔 출석 횟수를 채우면 포인트가 쌓여요.',
+    before: '엑셀·메신저로 관리할 때는 기록을 모아 보상 대상을 직접 골라야 해요.',
+  },
+  {
+    icon: Scale,
+    tone: 'bg-pal-sky-soft text-pal-sky',
+    title: '계산은 법 기준으로',
+    body: '주휴 대상과 법정 휴게시간을 근무표에 자동으로 표시하고, 최저임금보다 낮은 시급은 월 마감 때 알려 줘요. 임금명세서는 법정 기재사항을 담아 만들어요.',
+    before: '엑셀로 관리할 때는 주휴·휴게 기준을 매번 찾아봐야 해요.',
+  },
+  {
+    icon: Smartphone,
+    tone: 'bg-pal-mint-soft text-pal-mint',
+    title: '가입·설치 부담 없이',
+    body: '직원·강사는 앱 설치 없이 휴대폰 브라우저로 출퇴근하고, 학생은 계정 없이 출석 번호(PIN)만 눌러요.',
+    before: '메신저로 관리할 때처럼 출퇴근 시각을 따로 보고하지 않아도 돼요.',
   },
 ];
 
@@ -92,7 +117,7 @@ const COMPARE: { key: Group; group: string; rows: [string, Has, Has][] }[] = [
 // 실제 기능만, 과장 없이 (4대보험은 근사치라고 밝힌다. 신고를 대신하지 않는다)
 const LAW = [
   { title: '주휴수당', body: '휴게를 뺀 주 실근무가 15시간 이상이면 주휴 대상으로 표시하고 급여에 주휴수당을 계산해요.' },
-  { title: '휴게시간', body: '근무 길이에 맞는 법정 최소 휴게시간(4시간 30분, 8시간 1시간)을 근무표에서 안내해요.' },
+  { title: '휴게시간', body: '근무 4시간 이상이면 30분, 8시간 이상이면 1시간 이상 휴게를 근무표에서 안내해요.' },
   { title: '최저임금', body: '월 마감 때 최저임금보다 낮은 시급이 있으면 알려 줘요.' },
   { title: '4대보험 · 3.3%', body: '직원별로 공제 방식을 골라요. 4대보험은 근사치로 계산해요.' },
   { title: '임금명세서', body: '근로기준법 제48조 제2항·시행령 제27조의2의 기재사항을 담아 만들어요.' },
@@ -124,14 +149,21 @@ export default function LandingPage() {
     <div className="min-h-[100dvh] overflow-x-clip font-geist">
       <LandingHeader loggedIn={loggedIn} nav={CHOOSER_NAV} />
       <main>
-        {/* a·b. 짧은 소개 + 업종 카드 (1280×800 첫 화면에 카드 윗부분이 보이게 소개를 짧게) */}
+        {/* a·b. 소개(무엇을 하는 서비스인지) + 업종 카드 */}
         <section className="px-5 pt-24 pb-24 md:px-8 md:pt-28 md:pb-32">
           <div className="mx-auto flex max-w-6xl flex-col gap-10">
             <div className="flex flex-col items-start gap-5">
               <HeroTitle light="일한 만큼," strong="제대로 보상받는 일터" />
-              <p className="text-base text-muted-foreground sm:text-lg">어떤 곳에서 쓰시나요? 고르면 맞는 기능을 보여 드려요.</p>
+              <p className="max-w-2xl text-base text-muted-foreground sm:text-lg">
+                알바 매장과 학원을 위한 근무표·출퇴근·급여·보상 관리 서비스예요.
+                성실하게 일한 기록이 보상으로 돌아가는 일터를 만들어요.
+              </p>
               <HeroActions loggedIn={loggedIn} />
             </div>
+
+            <p className="-mb-4 text-lg font-semibold tracking-tight">
+              어떤 곳에서 쓰시나요? <span className="font-normal text-muted-foreground">고르면 맞는 기능을 보여 드려요.</span>
+            </p>
 
             <ul className="grid gap-5 md:grid-cols-2">
               {CHOICES.map(({ Scene, ...c }) => (
@@ -165,10 +197,63 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* c. 한 달 흐름 + 단계별 작은 예시 화면 */}
-        <FlowSection steps={FLOW} tone="violet" />
+        {/* c. HR Reward가 다른 점 3가지 */}
+        <Section id="why" eyebrow="다른 점" title="HR Reward가 다른 점" tone="violet">
+          <ul className="grid gap-5 md:grid-cols-3 md:gap-6">
+            {DIFFERENCES.map((d, i) => (
+              <li key={d.title} className="min-w-0">
+                <Reveal delay={i * 100} className="h-full">
+                  <LandingCard className="flex h-full flex-col gap-4">
+                    <span className={`flex h-11 w-11 items-center justify-center rounded-full ${d.tone}`}>
+                      <d.icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                    </span>
+                    <h3 className="text-xl font-bold tracking-tight">{d.title}</h3>
+                    <p className="text-muted-foreground">{d.body}</p>
+                    <p className="mt-auto border-t border-border pt-4 text-sm text-muted-foreground">{d.before}</p>
+                  </LandingCard>
+                </Reveal>
+              </li>
+            ))}
+          </ul>
+        </Section>
 
-        {/* d. 매장 vs 학원 비교: 흰 둥근 카드 안의 표. 좁은 화면에서도 두 열 체크가 한 줄에 들어오게 열 너비를 좁힌다 */}
+        {/* d. 한 달 흐름 + 단계별 작은 예시 화면 */}
+        <FlowSection steps={FLOW} tone="sky" />
+
+        {/* e. 계산은 법대로 */}
+        <Section id="law" eyebrow="법정 기준" title="계산은 법대로"
+          description="자주 헷갈리는 근로기준법 항목을 기능에 넣었어요. 4대보험·세금 신고를 대신하지는 않아요.">
+          <ol className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+            {LAW.map((l, i) => (
+              <li key={l.title}>
+                <Reveal delay={(i % 3) * 100} className="flex flex-col gap-3 border-t border-border pt-5">
+                  <h3 className="text-xl font-bold tracking-tight">{l.title}</h3>
+                  <p className="text-muted-foreground">{l.body}</p>
+                </Reveal>
+              </li>
+            ))}
+          </ol>
+        </Section>
+
+        {/* f. 누가 어떤 화면을 쓰나요 */}
+        <Section id="roles" eyebrow="화면" title="누가 어떤 화면을 쓰나요" tone="mint">
+          <ul className="grid gap-5 md:grid-cols-3 md:gap-6">
+            {ROLES.map((r) => (
+              <li key={r.who} className="min-w-0">
+                <Reveal className="h-full">
+                  <LandingCard className="flex h-full flex-col gap-4">
+                    <p className="text-sm text-muted-foreground">{r.where}</p>
+                    <h3 className="-mt-2 text-2xl font-bold tracking-tight">{r.who}</h3>
+                    <p className="text-muted-foreground">{r.body}</p>
+                    <div className="mt-auto flex min-w-0 justify-start pt-2">{r.demo}</div>
+                  </LandingCard>
+                </Reveal>
+              </li>
+            ))}
+          </ul>
+        </Section>
+
+        {/* g. 매장 vs 학원 비교: 흰 둥근 카드 안의 표. 좁은 화면에서도 두 열 체크가 한 줄에 들어오게 열 너비를 좁힌다 */}
         <Section id="compare" eyebrow="기능 비교" title="매장과 학원, 이렇게 달라요" tone="sky">
           <Reveal>
             <LandingCard padded={false} className="overflow-hidden">
@@ -213,40 +298,7 @@ export default function LandingPage() {
           </Reveal>
         </Section>
 
-        {/* e. 계산은 법대로 */}
-        <Section id="law" eyebrow="법정 기준" title="계산은 법대로"
-          description="자주 헷갈리는 근로기준법 항목을 기능에 넣었어요. 4대보험·세금 신고를 대신하지는 않아요.">
-          <ol className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-            {LAW.map((l, i) => (
-              <li key={l.title}>
-                <Reveal delay={(i % 3) * 100} className="flex flex-col gap-3 border-t border-border pt-5">
-                  <h3 className="text-xl font-bold tracking-tight">{l.title}</h3>
-                  <p className="text-muted-foreground">{l.body}</p>
-                </Reveal>
-              </li>
-            ))}
-          </ol>
-        </Section>
-
-        {/* f. 누가 어떤 화면을 쓰나요 */}
-        <Section id="roles" eyebrow="화면" title="누가 어떤 화면을 쓰나요" tone="mint">
-          <ul className="grid gap-5 md:grid-cols-3 md:gap-6">
-            {ROLES.map((r) => (
-              <li key={r.who} className="min-w-0">
-                <Reveal className="h-full">
-                  <LandingCard className="flex h-full flex-col gap-4">
-                    <p className="text-sm text-muted-foreground">{r.where}</p>
-                    <h3 className="-mt-2 text-2xl font-bold tracking-tight">{r.who}</h3>
-                    <p className="text-muted-foreground">{r.body}</p>
-                    <div className="mt-auto flex min-w-0 justify-start pt-2">{r.demo}</div>
-                  </LandingCard>
-                </Reveal>
-              </li>
-            ))}
-          </ul>
-        </Section>
-
-        {/* g. 요금(/store·/academy와 같은 카드, 두 업종 공통 항목만) + FAQ + 시작하기 */}
+        {/* h. 요금(/store·/academy와 같은 카드, 두 업종 공통 항목만) + FAQ + 시작하기 */}
         <PricingSection loggedIn={loggedIn} common tone="violet" footer={(
           <p className="flex flex-wrap gap-x-6 gap-y-2">
             <Link to="/store#pricing" className="font-medium text-accent-strong hover:underline">매장 요금 자세히</Link>
