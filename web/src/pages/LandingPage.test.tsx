@@ -21,6 +21,17 @@ const hrefs = (markup: string) => [...markup.matchAll(/<a[^>]*\bhref="([^"]*)"/g
 /** 로고는 원래 브랜드 로고(그라데이션)를 그대로 쓰므로 시각 규칙 검사에서 뺀다 */
 const withoutLogo = (markup: string) => markup.replace(/<a[^>]*aria-label="HR Reward 홈"[^>]*>.*?<\/a>/gs, '');
 const LOGO = /<a[^>]*aria-label="HR Reward 홈"[^>]*><span class="([^"]*)"/g;
+/** 섹션별 배경과 그 안 둥근 카드의 클래스 */
+const sectionCards = (markup: string) => [...markup.matchAll(/<section(?: id="([^"]*)")?[^>]*data-tone="(\w+)"[^>]*>(.*?)<\/section>/gs)]
+  .map((m) => ({ id: m[1], tone: m[2], text: textOf(m[3]), cards: [...m[3].matchAll(/data-card="" class="([^"]*)"/g)].map((c) => c[1]) }));
+/** 카드 바탕: 색 섹션 위는 흰색, 흰 섹션 위는 옅은 회색(muted) */
+const expectCardsOnTone = (tone: string, cards: string[]) => {
+  for (const c of cards) {
+    expect(c).toMatch(/rounded-2xl border border-border/);
+    expect(c).toContain(tone === 'plain' ? 'bg-muted' : 'bg-background');
+    expect(c).not.toMatch(/shadow-(md|lg|xl)/);
+  }
+};
 /** 표 칸의 표시: 그림 표시(role="img")는 aria-label, 아니면 글자 */
 const mark = (cell: string) => /aria-label="([^"]+)"/.exec(cell)?.[1] ?? textOf(cell);
 /** 준비 중 섹션(점선 카드)의 글자 */
@@ -76,7 +87,7 @@ describe('첫 화면 / (설계 7.1)', () => {
   it('HR Reward가 다른 점: 업종 카드 바로 아래, 둥근 카드 3장(아이콘), 비교는 엑셀·메신저까지만', () => {
     const markup = html('/', <LandingPage />);
     const why = /<section id="why"[^>]*>.*?<\/section>/s.exec(markup)![0];
-    const cards = [...why.matchAll(/data-card="" class="[^"]*rounded-2xl border border-border bg-background[^"]*">(.*?)<\/div><\/div><\/li>/gs)].map((m) => m[1]);
+    const cards = [...why.matchAll(/data-card="" class="[^"]*rounded-2xl border border-border bg-\w+[^"]*">(.*?)<\/div><\/div><\/li>/gs)].map((m) => m[1]);
     expect(cards).toHaveLength(3);
     expect(cards.map((c) => textOf(/<h3[^>]*>(.*?)<\/h3>/.exec(c)![1]))).toEqual(['근태가 보상으로', '계산은 법 기준으로', '가입·설치 부담 없이']);
     for (const c of cards) expect(c).toMatch(/<svg[^>]*aria-hidden="true"/);
@@ -121,7 +132,7 @@ describe('첫 화면 / (설계 7.1)', () => {
   it('비교표 모양: 흰 둥근 카드 안, 열 제목은 업종 색 칩, 그룹 띠, 업종 전용 줄은 옅은 업종 색 + 굵게, 공통 줄은 작게', () => {
     const markup = html('/', <LandingPage />);
     const compare = /id="compare".*?<\/section>/s.exec(markup)![0];
-    expect(compare).toMatch(/data-card="" class="rounded-2xl border border-border bg-background[^"]*"><table/);
+    expect(compare).toMatch(/data-card="" class="rounded-2xl border border-border bg-(background|muted)[^"]*"><table/);
     expect(compare).not.toMatch(/min-w-\[/);
     expect(compare).toMatch(/bg-pal-yellow-soft[^"]*">알바 매장</);
     expect(compare).toMatch(/bg-pal-sky-soft[^"]*">학원</);
@@ -139,18 +150,16 @@ describe('첫 화면 / (설계 7.1)', () => {
       .toEqual(['입구 태블릿 출석 (PIN)', '학생 포인트 · 교환']);
   });
 
-  it('둥근 테두리 카드: 한 달 흐름 4단계·누가 어떤 화면 3개는 흰 카드, 옅은 색 섹션 위, 그림자 없음', () => {
+  it('둥근 테두리 카드: 다른 점 3·한 달 흐름 4·누가 어떤 화면 3·비교표·요금 3, 바탕은 섹션 배경에 맞춰(흰 섹션 위 옅은 회색), 그림자 없음', () => {
     const markup = html('/', <LandingPage />);
-    for (const [id, count] of [['how-it-works', 4], ['roles', 3]] as const) {
-      const section = new RegExp(`<section id="${id}"[^>]*data-tone="(\\w+)".*?</section>`, 's').exec(markup)!;
-      expect(section[1]).not.toBe('plain');
-      const cards = [...section[0].matchAll(/data-card="" class="([^"]*)"/g)].map((m) => m[1]);
-      expect(cards).toHaveLength(count);
-      for (const c of cards) {
-        expect(c).toMatch(/rounded-2xl border border-border bg-background/);
-        expect(c).not.toMatch(/shadow-(md|lg|xl)/);
-      }
+    const sections = sectionCards(markup);
+    for (const [id, count] of [['why', 3], ['how-it-works', 4], ['roles', 3], ['compare', 1], ['pricing', 3]] as const) {
+      const section = sections.find((x) => x.id === id)!;
+      expect(section.cards).toHaveLength(count);
+      expectCardsOnTone(section.tone, section.cards);
     }
+    // 흰 첫 화면의 업종 카드도 옅은 회색 바탕
+    expect(markup).toMatch(/<li class="relative flex flex-col gap-6 rounded-xl border border-border bg-muted/);
     // 단계 번호는 카드 안 위쪽, 좁은 화면 왼쪽 들여쓰기(pl-20) 없음
     const flow = /id="how-it-works".*?<\/section>/s.exec(markup)![0];
     expect(flow).not.toMatch(/\bpl-20\b/);
@@ -247,13 +256,12 @@ describe('업종별 랜딩 공통', () => {
       expect(textOf(markup)).toContain('한 달이 이렇게 흘러가요');
     });
 
-    it(`${path}: 고민 3가지·한 달 흐름은 같은 흰 둥근 카드(옅은 색 섹션 위)`, () => {
-      const markup = html(path, page);
-      const sections = [...markup.matchAll(/<section[^>]*data-tone="(\w+)"[^>]*>(.*?)<\/section>/gs)];
-      for (const title of ['의 고민 3가지', '한 달이 이렇게 흘러가요']) {
-        const s = sections.find((m) => textOf(m[2]).includes(title))!;
-        expect(s[1]).not.toBe('plain');
-        expect((s[2].match(/data-card="" class="[^"]*rounded-2xl border border-border bg-background/g) ?? []).length).toBeGreaterThanOrEqual(3);
+    it(`${path}: 고민 3가지·한 달 흐름·요금은 같은 둥근 카드, 바탕은 섹션 배경에 맞춰`, () => {
+      const sections = sectionCards(html(path, page));
+      for (const title of ['의 고민 3가지', '한 달이 이렇게 흘러가요', '베타 기간에는 모든 기능이 무료예요']) {
+        const s = sections.find((x) => x.text.includes(title))!;
+        expect(s.cards.length).toBeGreaterThanOrEqual(3);
+        expectCardsOnTone(s.tone, s.cards);
       }
     });
 
@@ -332,5 +340,37 @@ describe('/academy: 학원 전용', () => {
   it('요금표에 학원과 맞지 않는 "출근 인증"(알바 매장 위치 인증)은 없다', () => {
     expect(textOf(markup())).not.toContain('출근 인증');
     expect(textOf(html('/store', <StoreLandingPage />))).toContain('매장 출근 인증');
+  });
+});
+
+describe('섹션 배경 리듬 (/, /store, /academy)', () => {
+  const PAGES = [['/', <LandingPage key="r" />], ['/store', <StoreLandingPage key="s" />], ['/academy', <AcademyLandingPage key="a" />]] as const;
+  /** 첫 화면(흰) + 배경이 있는 섹션들 + 마지막 시작하기(흰) */
+  const rhythm = (markup: string) => ['plain', ...sectionCards(markup).map((x) => x.tone), 'plain'];
+
+  for (const [path, page] of PAGES) {
+    it(`${path}: 색 섹션과 흰 섹션을 번갈아(색 섹션 연속 없음), 색은 보라 → 하늘 → 민트 순서`, () => {
+      const tones = rhythm(html(path, page));
+      for (let i = 1; i < tones.length; i++) expect(tones[i] !== 'plain' && tones[i - 1] !== 'plain').toBe(false);
+      for (let i = 1; i < tones.length; i++) expect(tones[i] === 'plain' && tones[i - 1] === 'plain').toBe(false);
+      const colors = tones.filter((t) => t !== 'plain');
+      colors.forEach((c, i) => expect(c).toBe(['violet', 'sky', 'mint'][i % 3]));
+    });
+
+    it(`${path}: 요금 섹션은 흰 배경 (추천 카드 보라 테두리가 잘 보이게)`, () => {
+      expect(sectionCards(html(path, page)).find((x) => x.id === 'pricing')!.tone).toBe('plain');
+    });
+  }
+
+  it('/: 다른 점(보라) → 한 달 흐름(흰) → 계산은 법대로(하늘) → 누가 어떤 화면(흰) → 비교표(민트) → 요금(흰) → FAQ(보라)', () => {
+    expect(sectionCards(html('/', <LandingPage />)).map((x) => [x.id, x.tone])).toEqual([
+      ['why', 'violet'], ['how-it-works', 'plain'], ['law', 'sky'], ['roles', 'plain'], ['compare', 'mint'], ['pricing', 'plain'], ['faq', 'violet'],
+    ]);
+  });
+
+  it('toneAt: 섹션을 몇 개 더해도 색 섹션이 붙지 않고 색은 차례로 돈다', () => {
+    const tones = Array.from({ length: 20 }, (_, i) => toneAt(i));
+    for (let i = 1; i < tones.length; i++) expect(tones[i] === 'plain' || tones[i - 1] === 'plain').toBe(true);
+    expect(tones.filter((t) => t !== 'plain').slice(0, 6)).toEqual(['violet', 'sky', 'mint', 'violet', 'sky', 'mint']);
   });
 });

@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { Link } from 'react-router';
 import { ArrowUpRight, Check, Clock, type LucideIcon } from 'lucide-react';
 import { DemoZoom } from '@/components/landing/demos';
@@ -47,13 +48,17 @@ export function HeroTitle({ light, strong }: { light: string; strong: string }) 
 
 export interface Pain { title: string; body: string; icon?: LucideIcon }
 
+/** 카드가 놓인 섹션의 배경 (Section이 내려 준다) */
+const SectionTone = createContext<Tone>('plain');
+
 /**
- * 랜딩 공통 카드: 흰 바탕, 둥근 모서리(rounded-2xl), 1px 테두리, 넉넉한 안쪽 여백, 그림자 없음.
- * 옅은 색 섹션 배경 위에 놓는다 (고민·한 달 흐름·누가 어떤 화면·비교표·요금)
+ * 랜딩 공통 카드: 둥근 모서리(rounded-2xl), 1px 테두리, 넉넉한 안쪽 여백, 그림자 없음 (고민·한 달 흐름·다른 점·누가 어떤 화면·비교표·요금).
+ * 바탕은 옅은 색 섹션 위에서는 흰색, 흰 섹션 위에서는 아주 옅은 회색(muted)으로 배경과 구분한다
  */
 export function LandingCard({ className = '', padded = true, children }: { className?: string; padded?: boolean; children: React.ReactNode }) {
+  const tone = useContext(SectionTone);
   return (
-    <div data-card="" className={`rounded-2xl border border-border bg-background ${padded ? 'p-6 md:p-8' : ''} ${className}`}>
+    <div data-card="" className={`rounded-2xl border border-border ${tone === 'plain' ? 'bg-muted' : 'bg-background'} ${padded ? 'p-6 md:p-8' : ''} ${className}`}>
       {children}
     </div>
   );
@@ -453,7 +458,7 @@ export function Section({ id, eyebrow, title, description, tone = 'plain', child
           <h2 className="text-4xl font-bold leading-tight tracking-tight md:text-5xl">{title}</h2>
           {description && <p className="text-lg text-muted-foreground">{description}</p>}
         </Reveal>
-        {children}
+        <SectionTone.Provider value={tone}>{children}</SectionTone.Provider>
       </div>
     </section>
   );
