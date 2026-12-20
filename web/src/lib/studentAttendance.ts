@@ -149,3 +149,20 @@ export function monthGrid(month: string): (string | null)[][] {
   while (cells.length % 7 !== 0) cells.push(null);
   return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
 }
+
+/** 보드에 나오는 소속 반 (이름 순, 중복 없이). 소속 반이 없는 학생은 넣지 않는다 */
+export function boardGroups(sessions: BoardSession[]): { groupId: number; name: string }[] {
+  const byId = new Map<number, string>();
+  for (const s of sessions.flatMap((session) => session.students)) {
+    if (s.groupId !== null && s.groupName !== null) byId.set(s.groupId, s.groupName);
+  }
+  return [...byId.entries()].map(([groupId, name]) => ({ groupId, name })).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+}
+
+/** 소속 반으로 거른 보드: 그 반 학생만 남기고, 남는 학생이 없는 수업은 뺀다. null이면 그대로 */
+export function filterBoardByGroup(sessions: BoardSession[], groupId: number | null): BoardSession[] {
+  if (groupId === null) return sessions;
+  return sessions
+    .map((session) => ({ ...session, students: session.students.filter((s) => s.groupId === groupId) }))
+    .filter((session) => session.students.length > 0);
+}

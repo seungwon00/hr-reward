@@ -9,7 +9,8 @@ import { hrefs, markup, textOf } from '@/test/markup';
 const issued: StudentPin = {
   pin: '5821',
   student: {
-    studentId: 7, name: '김민수', grade: 'E3', status: 'ACTIVE', pinIssuedAt: '2027-03-02T10:00:00', leftAt: null,
+    studentId: 7, name: '김민수', grade: 'E3', birthDate: null, age: null, group: null, status: 'ACTIVE',
+    pinIssuedAt: '2027-03-02T10:00:00', leftAt: null,
     purgeAfter: null, classes: [],
   },
 };
@@ -27,13 +28,18 @@ describe('PIN 카드', () => {
 
 describe('보호자 동의서', () => {
   it('문안 버전과 퇴원 후 보유 기간, 철회·거부 권리', () => {
-    const text = textOf(markup(<ConsentFormDocument form={{ academyName: '한빛학원', consentVersion: '2026-12-v1', retentionDaysAfterLeave: 365 }} />));
-    expect(text).toContain('동의서 문안 2026-12-v1');
+    const text = textOf(markup(<ConsentFormDocument form={{ academyName: '한빛학원', consentVersion: '2026-12-v2', retentionDaysAfterLeave: 365 }} />));
+    expect(text).toContain('동의서 문안 2026-12-v2');
     expect(text).toContain('퇴원 후 1년');
     expect(text).toContain('제22조의2');
     expect(text).toContain('동의 철회');
     expect(text).toContain('동의 거부 권리');
-    expect(text).toContain('생년월일·연락처·사진은 받지 않습니다');
+    // v2: 생년월일은 선택 항목, 이용 목적에 나이 확인·보호자 동의 필요 여부 확인 (설계 academy.md 15.2)
+    expect(text).toContain('생년월일(선택)');
+    expect(text).toContain('나이 확인 및 보호자 동의 필요 여부 확인');
+    expect(text).toContain('학생 생년월일 (선택)');
+    expect(text).toContain('연락처·사진은 받지 않습니다');
+    expect(text).not.toContain('생년월일·연락처·사진은 받지 않습니다');
   });
 });
 

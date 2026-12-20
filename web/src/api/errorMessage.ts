@@ -36,6 +36,7 @@ const FIELD_LABELS: Record<string, string> = {
   deductionType: '공제 방식',
   weeklyHoliday: '주휴일',
   grade: '학년',
+  birthDate: '생년월일',
   'consent.received': '서면 동의 확인',
   'consent.guardianName': '보호자 이름',
   'consent.evidenceNote': '동의서 보관 위치',

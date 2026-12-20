@@ -8,9 +8,13 @@ import com.seungwon.hrreward.student.domain.AcademyClass;
 import com.seungwon.hrreward.student.domain.ClassEnrollment;
 import com.seungwon.hrreward.student.domain.IssuedPin;
 import com.seungwon.hrreward.student.domain.Student;
+import com.seungwon.hrreward.student.domain.ConsentForm;
+import com.seungwon.hrreward.student.domain.ConsentKind;
 import com.seungwon.hrreward.student.domain.StudentConsent;
+import com.seungwon.hrreward.student.domain.StudentGroup;
 import com.seungwon.hrreward.student.domain.StudentStatus;
 import com.seungwon.hrreward.student.dto.request.ConsentWithdrawRequest;
+import com.seungwon.hrreward.student.dto.request.PaperConsentRequest;
 import com.seungwon.hrreward.student.dto.request.StudentRegisterRequest;
 import com.seungwon.hrreward.student.dto.request.StudentUpdateRequest;
 import com.seungwon.hrreward.student.dto.response.ClassRef;
@@ -54,6 +58,7 @@ public class StudentService {
     private final AcademySettingsService settingsService;
     private final StudentPinIssuer pinIssuer;
     private final StudentPinHasher pinHasher;
+    private final StudentGroupService groupService;
     private final StoreService storeService;
     private final UserService userService;
     private final Clock clock;
@@ -62,32 +67,36 @@ public class StudentService {
     public StudentPinResponse register(Long storeId, Long userId, StudentRegisterRequest request) {
         Store store = storeService.requireAcademy(storeId);
         List<AcademyClass> classes = findActiveClasses(storeId, request.classIds());
+        StudentGroup group = findGroup(storeId, request.groupId());
         LocalDateTime now = LocalDateTime.now(clock);
 
         IssuedPin pin = issuePin(storeId);
         Student student = Student.registerWithConsent(store, request.name(), request.grade(),
                 userService.getReference(userId), pin, now);
+        student.changeDetails(request.birthDate(), group, now.toLocalDate());
         savePinHolder(student);
         consentRepository.save(StudentConsent.paperGrant(student, request.consent().guardianName(),
                 userService.getReference(userId), request.consent().evidenceNote(), now));
         LocalDate today = now.toLocalDate();
         enrollmentRepository.saveAll(classes.stream().map(c -> ClassEnrollment.start(c, student, today)).toList());
 
-        return new StudentPinResponse(StudentResponse.of(student, classes.stream().map(ClassRef::from).toList()),
+        return new StudentPinResponse(StudentResponse.of(student, classes.stream().map(ClassRef::from).toList(), today),
                 pin.pin());
     }
 
     /**
      * @param status 비우면 수강 중(ACTIVE)만
      * @param classId 있으면 그 반을 수강 중인 학생만
+     * @param groupId 있으면 그 소속 반 학생만
      */
-    public List<StudentResponse> getStudents(Long storeId, StudentStatus status, Long classId, String q) {
+    public List<StudentResponse> getStudents(Long storeId, StudentStatus status, Long classId, Long groupId, String q) {
         storeService.requireAcademy(storeId);
         List<Student> students = studentRepository.search(storeId, List.of(status == null ? StudentStatus.ACTIVE : status),
-                q == null || q.isBlank() ? null : q.strip());
+                q == null || q.isBlank() ? null : q.strip(), groupId);
         Map<Long, List<ClassRef>> classes = ongoingClasses(students);
+        LocalDate today = LocalDate.now(clock);
         return students.stream()
-                .map(s -> StudentResponse.of(s, classes.getOrDefault(s.getId(), List.of())))
+                .map(s -> StudentResponse.of(s, classes.getOrDefault(s.getId(), List.of()), today))
                 .filter(r -> classId == null || r.classes().stream().anyMatch(c -> c.classId().equals(classId)))
                 .toList();
     }
@@ -101,8 +110,27 @@ public class StudentService {
     public StudentResponse update(Long storeId, Long studentId, StudentUpdateRequest request) {
         storeService.requireAcademy(storeId);
         Student student = getStudentOf(storeId, studentId);
+        // 생년월일은 그것을 수집 항목에 넣은 동의서(v2 이상)로 동의를 받은 학생만 (비우기는 언제든)
+        if (request.birthDate() != null && !birthDateConsented(student)) {
+            throw new BusinessException(ErrorCode.STUDENT_BIRTH_DATE_CONSENT_REQUIRED);
+        }
         student.rename(request.name(), request.grade());
+        student.changeDetails(request.birthDate(), findGroup(storeId, request.groupId()), LocalDate.now(clock));
         return toResponse(student);
+    }
+
+    /**
+     * 보호자 서면 동의를 다시 기록한다 (지금 문안 버전으로). 동의서 문안이 바뀌어 새 동의서를 받았을 때 —
+     * 예: 생년월일 항목이 없는 v1 동의 학생에게 v2 동의서를 받으면 생년월일을 입력할 수 있다
+     */
+    @Transactional
+    public StudentDetailResponse recordConsent(Long storeId, Long studentId, Long userId, PaperConsentRequest request) {
+        storeService.requireAcademy(storeId);
+        Student student = lockStudent(storeId, studentId);
+        student.requireActive();
+        consentRepository.save(StudentConsent.paperGrant(student, request.guardianName(),
+                userService.getReference(userId), request.evidenceNote(), LocalDateTime.now(clock)));
+        return toDetail(student);
     }
 
     // PIN을 잃어버렸거나 남이 알게 됐을 때. 예전 PIN은 바로 못 쓴다
@@ -125,7 +153,7 @@ public class StudentService {
         LocalDateTime now = LocalDateTime.now(clock);
         student.leave(now, settingsService.getOrDefault(storeId).getRetentionDaysAfterLeave());
         endEnrollments(student, now.toLocalDate());
-        return StudentResponse.of(student, List.of());
+        return StudentResponse.of(student, List.of(), now.toLocalDate());
     }
 
     // 보호자 동의 철회: 즉시 사용 중지(PIN 삭제, 수강 종료)하고 파기 대상으로 (설계 8.4)
@@ -150,7 +178,7 @@ public class StudentService {
 
     /** 수강 중인 학생 (이름 순) */
     public List<Student> getActiveStudentEntities(Long storeId) {
-        return studentRepository.search(storeId, List.of(StudentStatus.ACTIVE), null);
+        return studentRepository.search(storeId, List.of(StudentStatus.ACTIVE), null, null);
     }
 
     /** 다른 도메인(학생 출석)에서 학생 확인. 다른 학원 학생이면 404 */
@@ -197,6 +225,11 @@ public class StudentService {
         return classes;
     }
 
+    // 고른 소속 반 (선택). 다른 학원 반 404, 닫은 반 409
+    private StudentGroup findGroup(Long storeId, Long groupId) {
+        return groupId == null ? null : groupService.getOpenGroup(storeId, groupId);
+    }
+
     private void endEnrollments(Student student, LocalDate lastDate) {
         enrollmentRepository.findOngoingByStudents(List.of(student.getId())).forEach(e -> e.end(lastDate));
     }
@@ -212,13 +245,27 @@ public class StudentService {
     }
 
     private StudentResponse toResponse(Student student) {
-        return StudentResponse.of(student, ongoingClasses(List.of(student)).getOrDefault(student.getId(), List.of()));
+        return StudentResponse.of(student, ongoingClasses(List.of(student)).getOrDefault(student.getId(), List.of()),
+                LocalDate.now(clock));
     }
 
     private StudentDetailResponse toDetail(Student student) {
-        return new StudentDetailResponse(toResponse(student),
-                consentRepository.findByStudentIdOrderByOccurredAtAscIdAsc(student.getId()).stream()
-                        .map(ConsentResponse::from).toList());
+        List<StudentConsent> consents = consentRepository.findByStudentIdOrderByOccurredAtAscIdAsc(student.getId());
+        return new StudentDetailResponse(toResponse(student), consents.stream().map(ConsentResponse::from).toList(),
+                coversBirthDate(consents));
+    }
+
+    private boolean birthDateConsented(Student student) {
+        return coversBirthDate(consentRepository.findByStudentIdOrderByOccurredAtAscIdAsc(student.getId()));
+    }
+
+    // 가장 최근 동의(GRANT) 기록의 문안 버전이 생년월일을 포함하는가
+    private static boolean coversBirthDate(List<StudentConsent> consents) {
+        return consents.reversed().stream()
+                .filter(c -> c.getKind() == ConsentKind.GRANT)
+                .findFirst()
+                .map(c -> ConsentForm.coversBirthDate(c.getConsentVersion()))
+                .orElse(false);
     }
 
     // 다른 학원의 학생이면 존재를 드러내지 않도록 404

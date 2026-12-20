@@ -64,8 +64,9 @@ export function ConsentFormDocument({ form }: { form: ConsentFormInfo }) {
       <table className="w-full border-collapse">
         <tbody>
           {[
-            ['수집·이용 목적', '학원 출석(등원·하원) 확인, 지각·결석 관리, 출석 보상(포인트·쿠폰) 운영, 보호자 출석 조회'],
-            ['수집 항목', '학생 이름, 학년, 소속 반, 등원·하원 기록, 출석 보상 내역. 생년월일·연락처·사진은 받지 않습니다'],
+            ['수집·이용 목적', '학원 출석(등원·하원) 확인, 지각·결석 관리, 출석 보상(포인트·쿠폰) 운영, 보호자 출석 조회, '
+              + '나이 확인 및 보호자 동의 필요 여부 확인'],
+            ['수집 항목', '학생 이름, 학년, 소속 반, 등원·하원 기록, 출석 보상 내역, 생년월일(선택). 연락처·사진은 받지 않습니다'],
             ['보유·이용 기간', `수강 기간 동안, 그리고 퇴원 후 ${retention}. 기간이 지나면 지체 없이 파기합니다`],
             ['동의 철회', '언제든 학원에 철회를 요청할 수 있으며, 요청 즉시 출석 PIN 사용을 멈추고 학생 정보를 파기합니다'],
             ['처리 위탁', '출석·보상 기록의 보관과 처리를 HR Reward 서비스에 맡깁니다'],
@@ -81,6 +82,7 @@ export function ConsentFormDocument({ form }: { form: ConsentFormInfo }) {
       <p className="font-medium">위 내용을 확인했고, 학생의 개인정보 수집·이용에 동의합니다. &nbsp; □ 동의함 &nbsp; □ 동의하지 않음</p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3">
         <dt>학생 이름</dt><dd className="border-b border-border">&nbsp;</dd>
+        <dt>학생 생년월일 (선택)</dt><dd className="border-b border-border">&nbsp;</dd>
         <dt>보호자(법정대리인) 이름</dt><dd className="border-b border-border">&nbsp;</dd>
         <dt>학생과의 관계</dt><dd className="border-b border-border">&nbsp;</dd>
         <dt>날짜 · 서명</dt><dd className="border-b border-border">&nbsp;</dd>

@@ -8,6 +8,13 @@ import java.util.List;
 public record SessionRoster(PlannedSession session, Long teacherMemberId, String teacherName,
                            List<RosterStudent> students) {
 
-    public record RosterStudent(Long studentId, String name, Grade grade) {
+    /** 강사도 받는 값이라 생년월일은 넣지 않는다 (소속 반은 이름만) */
+    public record RosterStudent(Long studentId, String name, Grade grade, Long groupId, String groupName) {
+
+        public static RosterStudent of(Student student) {
+            StudentGroup group = student.getGroup();
+            return new RosterStudent(student.getId(), student.getName(), student.getGrade(),
+                    group == null ? null : group.getId(), group == null ? null : group.getName());
+        }
     }
 }

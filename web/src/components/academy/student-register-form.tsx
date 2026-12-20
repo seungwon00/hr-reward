@@ -1,26 +1,34 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router';
-import { registerStudent, type AcademyClass, type Grade, type StudentPin } from '@/api/academy';
+import { registerStudent, type AcademyClass, type Grade, type StudentGroup, type StudentPin } from '@/api/academy';
 import type { ErrorView } from '@/api/errorMessage';
+import { StudentExtraFields } from '@/components/academy/student-extra-fields';
 import { INPUT } from '@/components/coupon/coupon-shared';
 import { FormError } from '@/components/ui/auth-shared';
 import { Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
-import { GRADES } from '@/lib/academy';
+import { GRADES, recommendGrade } from '@/lib/academy';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
 /**
  * 학생 등록 = 보호자 서면 동의 기록과 함께 (설계 8.3). "서면 동의서를 받았습니다" 확인이 있어야 등록되고,
  * 등록되면 바로 PIN이 발급된다
  */
-export function StudentRegisterForm({ storeId, classes, onRegistered }: {
+export function StudentRegisterForm({ storeId, classes, groups, today, onRegistered }: {
   storeId: number;
   classes: AcademyClass[];
+  groups: StudentGroup[];
+  /** "YYYY-MM-DD" (Asia/Seoul) — 학년 추천 기준 */
+  today: string;
   onRegistered: (issued: StudentPin) => void;
 }) {
   const handleError = useApiErrorHandler();
   const [name, setName] = useState('');
   const [grade, setGrade] = useState<Grade>('E1');
+  // 원장님이 학년을 직접 고르기 전에는 생년월일로 추천 학년을 바로 넣는다
+  const [gradeTouched, setGradeTouched] = useState(false);
+  const [birthDate, setBirthDate] = useState('');
+  const [groupId, setGroupId] = useState<number | ''>('');
   const [classIds, setClassIds] = useState<number[]>([]);
   const [guardianName, setGuardianName] = useState('');
   const [evidenceNote, setEvidenceNote] = useState('');
@@ -37,10 +45,13 @@ export function StudentRegisterForm({ storeId, classes, onRegistered }: {
     setError(null);
     try {
       const issued = await registerStudent(storeId, {
-        name: name.trim(), grade, classIds,
+        name: name.trim(), grade, birthDate: birthDate || null, groupId: groupId === '' ? null : groupId, classIds,
         consent: { received, guardianName: guardianName.trim(), ...(evidenceNote.trim() && { evidenceNote: evidenceNote.trim() }) },
       });
       setName('');
+      setGradeTouched(false);
+      setBirthDate('');
+      setGroupId('');
       setClassIds([]);
       setGuardianName('');
       setEvidenceNote('');
@@ -51,6 +62,12 @@ export function StudentRegisterForm({ storeId, classes, onRegistered }: {
     } finally {
       setBusy(false);
     }
+  };
+
+  const changeBirthDate = (value: string) => {
+    setBirthDate(value);
+    const recommended = value ? recommendGrade(value, today) : null;
+    if (recommended && !gradeTouched) setGrade(recommended);
   };
 
   const toggleClass = (id: number) =>
@@ -66,11 +83,16 @@ export function StudentRegisterForm({ storeId, classes, onRegistered }: {
           </div>
           <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
             <label htmlFor="register-grade">학년</label>
-            <select id="register-grade" value={grade} onChange={(e) => setGrade(e.target.value as Grade)} className={`${INPUT} text-foreground`}>
+            <select id="register-grade" value={grade} onChange={(e) => {
+              setGrade(e.target.value as Grade);
+              setGradeTouched(true);
+            }} className={`${INPUT} text-foreground`}>
               {GRADES.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
             </select>
           </div>
         </div>
+        <StudentExtraFields idPrefix="register" today={today} birthDate={birthDate} onBirthDateChange={changeBirthDate}
+          grade={grade} onApplyGrade={setGrade} groups={groups} groupId={groupId} onGroupChange={setGroupId} />
         {classes.length > 0 && (
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 text-sm font-medium text-muted-foreground">반 (선택)</legend>

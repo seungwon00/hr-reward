@@ -154,6 +154,11 @@ public enum ErrorCode {
     STUDENT_SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "E018", "그날 이 학생의 수업이 없습니다."),
     SESSION_MARK_NOT_FOUND(HttpStatus.NOT_FOUND, "E019", "결석·출석 처리 기록을 찾을 수 없습니다."),
     STUDENT_VISIT_VOIDED(HttpStatus.CONFLICT, "E020", "무효 처리된 출석 기록입니다."),
+    STUDENT_GROUP_NOT_FOUND(HttpStatus.NOT_FOUND, "E021", "소속 반을 찾을 수 없습니다."),
+    STUDENT_GROUP_NAME_DUPLICATE(HttpStatus.CONFLICT, "E022", "같은 이름의 소속 반이 이미 있습니다."),
+    STUDENT_GROUP_CLOSED(HttpStatus.CONFLICT, "E023", "닫은 소속 반입니다."),
+    STUDENT_BIRTH_DATE_INVALID(HttpStatus.BAD_REQUEST, "E024", "생년월일은 오늘보다 이전이어야 합니다."),
+    STUDENT_BIRTH_DATE_CONSENT_REQUIRED(HttpStatus.BAD_REQUEST, "E025", "새 동의서를 받은 뒤 입력할 수 있어요."),
 
     // Points (학생 포인트)
     INSUFFICIENT_POINTS(HttpStatus.CONFLICT, "B001", "포인트가 부족합니다."),

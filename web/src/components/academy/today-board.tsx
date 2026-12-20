@@ -12,7 +12,7 @@ import { LoadingBlock } from '@/components/ui/skeleton';
 import { Stat, StatRow } from '@/components/ui/stat';
 import { gradeLabel, hhmm } from '@/lib/academy';
 import { dayLabel } from '@/lib/schedule';
-import { boardSummary, presenceLabel, sessionSummary } from '@/lib/studentAttendance';
+import { boardGroups, boardSummary, filterBoardByGroup, presenceLabel, sessionSummary } from '@/lib/studentAttendance';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
 const REFRESH_MS = 30_000;
@@ -20,6 +20,7 @@ const REFRESH_MS = 30_000;
 /**
  * 오늘 출석 보드: 수업(반·시간)마다 학생별 지금 상태(학원에 있음·하원함·아직 안 옴)와 그 수업 판정 배지.
  * 위 숫자: 등원(오늘 방문 있음) / 아직 안 옴 / 미등원(수업 시작 후 미연결) / 지각. 강사는 담당 반만 온다 (서버).
+ * 학생마다 소속 반 이름을 보여 주고, 소속 반으로 거를 수 있다 (거르면 숫자도 그 반 기준).
  * 태블릿 입력이 바로 보이게 30초마다 다시 불러온다
  */
 export function TodayBoardPanel({ storeId, emptyAction }: { storeId: number; emptyAction?: ReactNode }) {
@@ -59,22 +60,38 @@ export function TodayBoardPanel({ storeId, emptyAction }: { storeId: number; emp
 }
 
 export function TodayBoardView({ board, emptyAction }: { board: TodayBoard; emptyAction?: ReactNode }) {
+  const [groupId, setGroupId] = useState<number | null>(null);
   if (board.sessions.length === 0) {
     return (
       <EmptyState illustration={EmptyTimetable} title="오늘은 수업이 없어요."
         description="반·시간표에서 수업 요일과 시간을 정하면 여기에 학생 출석이 나와요." action={emptyAction} />
     );
   }
-  const total = boardSummary(board.sessions);
+  const groups = boardGroups(board.sessions);
+  // 보드를 다시 불러와 고른 소속 반이 사라졌으면 전체로
+  const selected = groups.some((g) => g.groupId === groupId) ? groupId : null;
+  const sessions = filterBoardByGroup(board.sessions, selected);
+  const total = boardSummary(sessions);
   return (
     <div className="flex flex-col gap-4">
+      {groups.length > 0 && (
+        <div className="flex items-center gap-2 text-sm">
+          <label htmlFor="board-group-filter" className="text-muted-foreground">소속 반</label>
+          <select id="board-group-filter" value={selected ?? ''}
+            onChange={(e) => setGroupId(e.target.value === '' ? null : Number(e.target.value))}
+            className="rounded-xl border border-border bg-background px-3 py-1.5 text-sm">
+            <option value="">전체</option>
+            {groups.map((g) => <option key={g.groupId} value={g.groupId}>{g.name}</option>)}
+          </select>
+        </div>
+      )}
       <StatRow label="오늘 출석 요약">
         <Stat label="등원" value={total.arrived} unit="명" tone="accent" />
         <Stat label="아직 안 옴" value={total.notYet} unit="명" />
         <Stat label="미등원" value={total.notArrived} unit="명" />
         <Stat label="지각" value={total.late} unit="명" />
       </StatRow>
-      {board.sessions.map((session) => {
+      {sessions.map((session) => {
         const summary = sessionSummary(session);
         return (
           <section key={session.scheduleId} className="rounded-2xl border border-border p-4" data-testid="board-session">
@@ -96,6 +113,7 @@ export function TodayBoardView({ board, emptyAction }: { board: TodayBoard; empt
                 <li key={s.studentId} className="flex items-center gap-2 rounded-xl bg-foreground/[0.03] px-3 py-2 text-sm">
                   <span className="font-medium">{s.name}</span>
                   <span className="text-xs text-muted-foreground">{gradeLabel(s.grade)}</span>
+                  {s.groupName && <span className="rounded-md bg-foreground/5 px-1.5 py-0.5 text-xs" data-testid="board-group">{s.groupName}</span>}
                   <span className={`ml-auto text-xs tabular-nums ${s.presence.state === 'IN_ACADEMY'
                     ? 'font-medium text-emerald-700 dark:text-emerald-300' : 'text-muted-foreground'}`} data-testid="presence">
                     {presenceLabel(s.presence)}

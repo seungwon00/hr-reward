@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { AcademyClass, ClassSchedule } from '@/api/academy';
 import {
-  gradeLabel, isoDayOf, retentionLabel, schedulesOn, slotsError, slotsFromSchedules, timetableSummary, todaysClasses,
+  birthLabel, GRADES, gradeLabel, isoDayOf, recommendGrade, retentionLabel, schedulesOn, slotsError, slotsFromSchedules,
+  timetableSummary, todaysClasses,
 } from '@/lib/academy';
 
 const schedule = (over: Partial<ClassSchedule>): ClassSchedule => ({
@@ -89,5 +90,51 @@ describe('slotsFromSchedules / retentionLabel', () => {
     expect(retentionLabel(365)).toBe('1년');
     expect(retentionLabel(730)).toBe('2년');
     expect(retentionLabel(90)).toBe('90일');
+  });
+});
+
+describe('학년 확장 (설계 academy.md 15.1)', () => {
+  it('유치부 5·6·7세가 목록 맨 앞, 표기는 "5세"·"6세"·"7세"', () => {
+    expect(GRADES.slice(0, 4).map((g) => g.label)).toEqual(['5세', '6세', '7세', '초1']);
+    expect(gradeLabel('KINDER_7')).toBe('7세');
+  });
+});
+
+describe('recommendGrade: 생년월일로 학년 추천 (학년도는 3월 시작)', () => {
+  it('2026년 3월 기준: 2019년생 초1, 2014년생 초6, 2013년생 중1, 2008년생 고3, 2007년생 기타', () => {
+    const today = '2026-03-02';
+    expect(recommendGrade('2019-12-31', today)).toBe('E1');
+    expect(recommendGrade('2019-01-01', today)).toBe('E1');
+    expect(recommendGrade('2014-06-01', today)).toBe('E6');
+    expect(recommendGrade('2013-06-01', today)).toBe('M1');
+    expect(recommendGrade('2010-06-01', today)).toBe('H1');
+    expect(recommendGrade('2008-06-01', today)).toBe('H3');
+    expect(recommendGrade('2007-06-01', today)).toBe('ETC');
+  });
+
+  it('1~2월은 전 학년도: 2027년 2월에도 2019년생은 아직 초1, 3월에 초2', () => {
+    expect(recommendGrade('2019-05-01', '2027-02-28')).toBe('E1');
+    expect(recommendGrade('2019-05-01', '2027-03-01')).toBe('E2');
+  });
+
+  it('초1보다 어리면 한국식 나이로 유치부 5·6·7세, 4세 이하는 추천 없음', () => {
+    const today = '2026-03-02';
+    expect(recommendGrade('2020-05-01', today)).toBe('KINDER_7');
+    expect(recommendGrade('2021-05-01', today)).toBe('KINDER_6');
+    expect(recommendGrade('2022-05-01', today)).toBe('KINDER_5');
+    expect(recommendGrade('2023-05-01', today)).toBeNull();
+  });
+
+  it('오늘이나 미래 날짜, 잘못된 값은 추천 없음', () => {
+    expect(recommendGrade('2026-03-02', '2026-03-02')).toBeNull();
+    expect(recommendGrade('2030-01-01', '2026-03-02')).toBeNull();
+    expect(recommendGrade('', '2026-03-02')).toBeNull();
+  });
+});
+
+describe('birthLabel', () => {
+  it('"2019년생 · 만 7세", 만 나이가 없으면 출생연도만', () => {
+    expect(birthLabel('2019-05-01', 7)).toBe('2019년생 · 만 7세');
+    expect(birthLabel('2019-05-01', null)).toBe('2019년생');
   });
 });

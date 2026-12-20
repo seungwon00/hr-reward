@@ -68,6 +68,7 @@ public abstract class StoreApiTestSupport {
         jdbcTemplate.update("DELETE FROM classes");
         jdbcTemplate.update("DELETE FROM student_consents");
         jdbcTemplate.update("DELETE FROM students");
+        jdbcTemplate.update("DELETE FROM student_groups");
         jdbcTemplate.update("DELETE FROM academy_settings");
         jdbcTemplate.update("DELETE FROM payroll_statement_lines");
         jdbcTemplate.update("DELETE FROM payroll_statements");

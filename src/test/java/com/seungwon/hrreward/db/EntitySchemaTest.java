@@ -32,6 +32,7 @@ import com.seungwon.hrreward.student.domain.ClassEnrollment;
 import com.seungwon.hrreward.student.domain.ClassSchedule;
 import com.seungwon.hrreward.student.domain.Student;
 import com.seungwon.hrreward.student.domain.StudentConsent;
+import com.seungwon.hrreward.student.domain.StudentGroup;
 import com.seungwon.hrreward.studentattendance.domain.StudentAttendanceClosing;
 import com.seungwon.hrreward.studentattendance.domain.StudentClosingSummary;
 import com.seungwon.hrreward.studentattendance.domain.StudentSessionMark;
@@ -77,7 +78,7 @@ class EntitySchemaTest {
             Coupon.class, RewardRule.class, RewardCandidate.class, Terms.class, UserTermsAgreement.class,
             ShiftSwapRequest.class, MinimumWage.class, PublicHoliday.class, SocialInsuranceRate.class,
             StorePaySettings.class, HourlyWage.class, MemberPayProfile.class, PayrollStatement.class,
-            PayrollStatementLine.class, AcademySettings.class, Student.class, StudentConsent.class,
+            PayrollStatementLine.class, AcademySettings.class, Student.class, StudentGroup.class, StudentConsent.class,
             AcademyClass.class, ClassSchedule.class, ClassEnrollment.class, AcademyHoliday.class,
             KioskDevice.class, StudentVisit.class, StudentSessionMark.class,
             StudentRewardRule.class, PointLedgerEntry.class, PointExchangeItem.class, StudentAttendanceClosing.class,
