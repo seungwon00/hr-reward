@@ -36,6 +36,10 @@ const expectCardsOnTone = (tone: string, cards: string[]) => {
     expect(c).not.toMatch(/shadow-(md|lg|xl)/);
   }
 };
+/** 업종 고르기 카드: 카드 전체가 링크(<a>) 하나 */
+const choiceCards = (markup: string) => [...markup.matchAll(/<li class="flex"><a ([^>]*)>(.*?)<\/a><\/li>/gs)].map((m) => ({
+  attrs: m[1], className: /class="([^"]*)"/.exec(m[1])![1], tone: /data-tone="(\w+)"/.exec(m[1])![1], inner: m[2],
+}));
 /** 표 칸의 표시: 그림 표시(role="img")는 aria-label, 아니면 글자 */
 const mark = (cell: string) => /aria-label="([^"]+)"/.exec(cell)?.[1] ?? textOf(cell);
 /** 준비 중 섹션(점선 카드)의 글자 */
@@ -54,7 +58,7 @@ describe('첫 화면 / (설계 7.1)', () => {
   it('업종 카드: lg(1024px) 이상은 사물 그림 55% | 화면 조각 45%로 나란히(겹치지 않게), lg 미만은 그림만. 그 아래 제목·대표 기능 3개', () => {
     const markup = html('/', <LandingPage />);
     expect(withoutLogo(markup)).not.toMatch(/bg-gradient|bg-clip-text|blur-3xl|<img/);
-    const cards = [...markup.matchAll(/<li class="relative flex flex-col gap-6 rounded-xl[^"]*">(.*?)<\/li><\/ul><\/li>/gs)].map((m) => m[1]);
+    const cards = choiceCards(markup).map((c) => c.inner);
     expect(cards).toHaveLength(2);
     expect(cards.map((c) => [...c.matchAll(/<figcaption[^>]*>(.*?)<\/figcaption>/g)].map((m) => textOf(m[1])))).toEqual([
       ['예시 화면 · 사장님의 오늘 출퇴근 현황'], ['예시 화면 · 학원 입구 태블릿'],
@@ -62,10 +66,49 @@ describe('첫 화면 / (설계 7.1)', () => {
     for (const c of cards) {
       expect(c).toMatch(/<svg[^>]*class="il-scene[^"]*"[^>]*aria-hidden="true"|<svg[^>]*aria-hidden="true"[^>]*class="il-scene/);
       expect((c.match(/<li class="flex items-start gap-2">/g) ?? []).length).toBe(3);
-      expect(c).toMatch(/class="grid [^"]*lg:grid-cols-\[minmax\(0,55fr\)_minmax\(0,45fr\)\][^"]*bg-pal-(yellow|sky)-soft/);
+      expect(c).toMatch(/class="grid [^"]*lg:grid-cols-\[minmax\(0,55fr\)_minmax\(0,45fr\)\][^"]*bg-scene-(store|academy)/);
       expect(c).not.toMatch(/\bmd:grid-cols/);
       expect(c).not.toMatch(/il-scene[^"]*absolute/);
       expect(c).toMatch(/<div class="hidden min-w-0 lg:block"><figure/);
+    }
+  });
+
+  it('업종 카드 강조: 두 카드 같은 규칙, 브랜드 보라 하나 (흰 바탕·연회색 1px → hover·focus-visible 보라 2px·옅은 보라 그림자·위로)', () => {
+    const cards = choiceCards(html('/', <LandingPage />));
+    expect(cards.map((c) => c.tone)).toEqual(['store', 'academy']);
+    expect(cards[0].className).toBe(cards[1].className);
+    for (const c of cards) {
+      const classes = c.className.split(' ');
+      // 평소: 흰 바탕, 연회색 1px (md 미만은 hover가 없어 한 단계 진한 회색)
+      expect(classes).toEqual(expect.arrayContaining(['bg-background', 'border', 'border-foreground/20', 'md:border-border']));
+      // hover·focus-visible: 보라 테두리 + 1px ring = 2px, 아주 옅은 보라 그림자, 위로(motion-safe만), 보라 포커스 링
+      for (const state of ['hover', 'focus-visible']) {
+        expect(classes).toEqual(expect.arrayContaining([`${state}:border-accent-strong`, `${state}:ring-1`, `${state}:ring-accent-strong`,
+          `${state}:shadow-[0_14px_24px_-16px]`, `${state}:shadow-accent-strong/25`, `motion-safe:${state}:-translate-y-1`]));
+      }
+      expect(classes).toEqual(expect.arrayContaining(['focus-visible:outline-accent-strong', 'focus-visible:outline-2', 'duration-200']));
+      expect(classes.filter((x) => x.includes('translate') && !x.startsWith('motion-safe:'))).toEqual([]);
+      // 업종 색 테두리·회색 바탕 층 없음
+      expect(c.className).not.toMatch(/pal-(yellow|sky)|bg-muted/);
+      // 화살표: 회색 테두리 원(늘 보임) → 보라로 채워지며 오른쪽으로 4px
+      const arrow = /<span aria-hidden="true" data-testid="choice-arrow" class="([^"]*)"/.exec(c.inner)![1].split(' ');
+      expect(arrow).toEqual(expect.arrayContaining(['border-border', 'text-muted-foreground', 'group-hover:bg-accent-strong',
+        'group-focus-visible:bg-accent-strong', 'motion-safe:group-hover:translate-x-1', 'motion-safe:group-focus-visible:translate-x-1']));
+      expect(arrow.join(' ')).not.toMatch(/pal-|\bhidden\b|opacity-0/);
+    }
+    // 업종 구분은 그림 바탕 톤으로만 (채도 낮은 아이보리 / 라벤더 회색)
+    expect(cards.map((c) => /class="grid [^"]*(bg-scene-\w+)/.exec(c.inner)![1])).toEqual(['bg-scene-store', 'bg-scene-academy']);
+  });
+
+  it('업종 카드는 링크 하나: 안쪽에 다른 링크·버튼 없음, 이름은 제목·설명은 한 줄 소개 (Tab으로 카드에 포커스)', () => {
+    const cards = choiceCards(html('/', <LandingPage />));
+    for (const c of cards) {
+      expect(c.inner).not.toMatch(/<(a|button)\b/);
+      expect(c.attrs).not.toMatch(/tabindex="-1"/);
+      const title = /aria-labelledby="([^"]+)"/.exec(c.attrs)![1];
+      const sub = /aria-describedby="([^"]+)"/.exec(c.attrs)![1];
+      expect(c.inner).toMatch(new RegExp(`<h2 id="${title}"[^>]*>${c.tone === 'store' ? '매장이에요' : '학원이에요'}</h2>`));
+      expect(c.inner).toContain(`<p id="${sub}"`);
     }
   });
 
@@ -162,8 +205,8 @@ describe('첫 화면 / (설계 7.1)', () => {
       expect(section.cards).toHaveLength(count);
       expectCardsOnTone(section.tone, section.cards);
     }
-    // 흰 첫 화면의 업종 카드도 옅은 회색 바탕
-    expect(markup).toMatch(/<li class="relative flex flex-col gap-6 rounded-xl border border-border bg-muted/);
+    // 업종 카드는 흰 바탕 (그림 칸만 낮은 채도 톤)
+    for (const c of choiceCards(markup)) expect(c.className).toContain('bg-background');
     // 단계 번호는 카드 안 위쪽, 좁은 화면 왼쪽 들여쓰기(pl-20) 없음
     const flow = /id="how-it-works".*?<\/section>/s.exec(markup)![0];
     expect(flow).not.toMatch(/\bpl-20\b/);
