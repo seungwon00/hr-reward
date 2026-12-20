@@ -287,7 +287,7 @@ export function PricingSection({ loggedIn, note, tone, common = false, footer }:
             buttonNote="베타 기간에는 무료예요" />
         </Reveal>
         <Reveal delay={200} className="order-1 h-full xl:order-3">
-          <PlanCard name="프로 연간" tagline={`${josa(terms.member, '이')} 늘어도 보상까지 자동으로`} recommended featured
+          <PlanCard name="프로 연간" tagline={`${josa(terms.member, '이')} 늘어도 보상까지 자동으로`} featured
             price="99,000원" period="/ 년" priceBadge="2개월 무료" note={`${terms.org}당 · 월 8,250원꼴`}
             features={proFeatures(terms, common)}
             button={<StartButton {...planCta('프로 연간으로 시작하기')} className="justify-center py-3" />}
@@ -367,7 +367,7 @@ export function LandingFooter({ loggedIn, nav }: { loggedIn: boolean; nav: Landi
 }
 
 function PlanCard({
-  name, tagline, price, period, priceBadge, note, subnote, recommended = false, featured = false,
+  name, tagline, price, period, priceBadge, note, subnote, featured = false,
   features, button, buttonNote,
 }: {
   name: string;
@@ -379,27 +379,26 @@ function PlanCard({
   note?: string;
   /** 가격 아래 더 작은 안내 ("언제든 해지 가능") */
   subnote?: string;
-  recommended?: boolean;
-  /** 가장 강조하는 카드: 보라 테두리 */
+  /**
+   * 추천 카드(프로 연간)만 예외로 강조: 로고와 같은 보라→파랑 그라데이션 2px 테두리, 아래쪽 옅은 보라 그림자,
+   * 위쪽 테두리에 걸친 "추천" 배지, 보라 가격, 3열(xl)에서 살짝 위로
+   */
   featured?: boolean;
   features: PlanFeature[];
   button: React.ReactNode;
   /** 버튼 아래 작은 안내 ("카드 등록 필요 없음") */
   buttonNote: string;
 }) {
-  return (
-    // 공통 카드. 추천 카드는 보라 테두리로만 강조한다
-    <LandingCard className={`flex h-full flex-col gap-6 ${featured ? 'border-accent-strong!' : ''}`}>
+  const card = (
+    // 공통 카드. 추천 카드는 바깥 틀의 2px 그라데이션이 테두리가 된다
+    <LandingCard className={`flex h-full flex-col gap-6 ${featured ? 'rounded-[14px]! border-0!' : ''}`}>
       <div className="flex flex-col gap-1">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xl font-semibold tracking-tight">{name}</h3>
-          {recommended && <span className="rounded-md border border-accent-strong px-2 py-0.5 text-xs font-medium text-accent-strong">추천</span>}
-        </div>
+        <h3 className="text-xl font-semibold tracking-tight">{name}</h3>
         <p className="text-sm text-muted-foreground">{tagline}</p>
       </div>
       <div className="flex flex-col gap-1">
         <p className="flex flex-wrap items-baseline gap-x-1.5">
-          <span className="text-4xl font-semibold tracking-tight tabular-nums">{price}</span>
+          <span className={`text-4xl font-semibold tracking-tight tabular-nums ${featured ? 'text-accent-strong' : ''}`}>{price}</span>
           {period && <span className="text-muted-foreground">{period}</span>}
           {priceBadge && <span className="ml-1 self-center text-xs font-medium text-accent-strong">{priceBadge}</span>}
         </p>
@@ -428,6 +427,15 @@ function PlanCard({
         <p className="text-center text-xs text-muted-foreground">{buttonNote}</p>
       </div>
     </LandingCard>
+  );
+  if (!featured) return card;
+  return (
+    // 그라데이션은 로고와 이 카드만 예외 (테스트 예외 목록: data-gradient-exception)
+    <div data-gradient-exception="" data-featured-plan=""
+      className="relative h-full rounded-2xl bg-gradient-to-br from-violet-600 to-sky-400 p-[2px] shadow-[0_14px_24px_-18px] shadow-violet-600/60 xl:-translate-y-3">
+      <span className="absolute -top-3 left-6 z-10 rounded-full bg-accent-strong px-3 py-1 text-xs font-semibold text-accent-strong-foreground">추천</span>
+      {card}
+    </div>
   );
 }
 

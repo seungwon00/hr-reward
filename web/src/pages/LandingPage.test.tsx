@@ -18,8 +18,12 @@ const html = (path: string, page: React.ReactElement) =>
 const bigWorkplaceButton = (markup: string) =>
   [...markup.matchAll(/<a\b[^>]*>/g)].some((m) => m[0].includes('href="/stores"') && m[0].includes('text-lg'));
 const hrefs = (markup: string) => [...markup.matchAll(/<a[^>]*\bhref="([^"]*)"/g)].map((m) => m[1]);
-/** 로고는 원래 브랜드 로고(그라데이션)를 그대로 쓰므로 시각 규칙 검사에서 뺀다 */
-const withoutLogo = (markup: string) => markup.replace(/<a[^>]*aria-label="HR Reward 홈"[^>]*>.*?<\/a>/gs, '');
+/**
+ * 그라데이션 예외 목록: 원래 브랜드 로고, 추천 요금 카드(프로 연간)의 테두리. 시각 규칙 검사에서 이 둘만 뺀다
+ */
+const withoutLogo = (markup: string) => markup
+  .replace(/<a[^>]*aria-label="HR Reward 홈"[^>]*>.*?<\/a>/gs, '')
+  .replace(/<div data-gradient-exception="" data-featured-plan="" class="[^"]*"/g, '<div');
 const LOGO = /<a[^>]*aria-label="HR Reward 홈"[^>]*><span class="([^"]*)"/g;
 /** 섹션별 배경과 그 안 둥근 카드의 클래스 */
 const sectionCards = (markup: string) => [...markup.matchAll(/<section(?: id="([^"]*)")?[^>]*data-tone="(\w+)"[^>]*>(.*?)<\/section>/gs)]
@@ -177,8 +181,8 @@ describe('첫 화면 / (설계 7.1)', () => {
     expect(text).not.toContain('출근 인증');
     const cards = [...pricing.matchAll(/data-card="" class="([^"]*)"/g)].map((m) => m[1]);
     expect(cards).toHaveLength(3);
-    // 추천 카드는 보라 테두리로만
-    expect(cards.filter((c) => c.includes('border-accent-strong'))).toHaveLength(1);
+    // 추천 카드는 프로 연간 하나 (강조 모양은 아래 "추천 카드" 테스트)
+    expect([...pricing.matchAll(/data-featured-plan=""/g)]).toHaveLength(1);
     expect(hrefs(pricing)).toEqual(expect.arrayContaining(['/store#pricing', '/academy#pricing']));
   });
 
@@ -373,4 +377,36 @@ describe('섹션 배경 리듬 (/, /store, /academy)', () => {
     for (let i = 1; i < tones.length; i++) expect(tones[i] === 'plain' || tones[i - 1] === 'plain').toBe(true);
     expect(tones.filter((t) => t !== 'plain').slice(0, 6)).toEqual(['violet', 'sky', 'mint', 'violet', 'sky', 'mint']);
   });
+});
+
+describe('요금 "프로 연간(추천)" 카드만 예외로 강조 (/, /store, /academy 공통)', () => {
+  const PAGES = [['/', <LandingPage key="r" />], ['/store', <StoreLandingPage key="s" />], ['/academy', <AcademyLandingPage key="a" />]] as const;
+  for (const [path, page] of PAGES) {
+    it(`${path}: 로고와 같은 보라→파랑 2px 그라데이션 테두리, 아래쪽 옅은 보라 그림자, 위쪽에 걸친 보라 "추천" 배지, 보라 가격, 3열에서 살짝 위로`, () => {
+      const pricing = /<section id="pricing".*?<\/section>/s.exec(html(path, page))![0];
+      const featured = /<div data-gradient-exception="" data-featured-plan="" class="([^"]*)"><span class="([^"]*)">추천<\/span>(.*)/s.exec(pricing)!;
+      const [, frame, badge, rest] = featured;
+      expect(frame).toContain('bg-gradient-to-br from-violet-600 to-sky-400');
+      expect(frame).toContain('p-[2px]');
+      expect(frame).toMatch(/shadow-\[0_\d+px_\d+px_-\d+px\] shadow-violet-600\/\d+/);
+      expect(frame).toContain('xl:-translate-y-3');
+      expect(frame).not.toMatch(/blur/);
+      expect(badge).toMatch(/absolute -top-3/);
+      expect(badge).toContain('bg-accent-strong');
+      expect(badge).toContain('text-accent-strong-foreground');
+      expect(rest).toMatch(/<h3[^>]*>프로 연간<\/h3>/);
+      expect(rest).toMatch(/<span class="[^"]*text-accent-strong">99,000원<\/span>/);
+    });
+
+    it(`${path}: 무료·프로 월간은 그대로 (그라데이션·그림자·보라 가격 없음), 그라데이션은 로고와 추천 카드에만`, () => {
+      const markup = html(path, page);
+      const pricing = /<section id="pricing".*?<\/section>/s.exec(markup)![0];
+      for (const price of ['0원', '9,900원']) {
+        expect(pricing).toMatch(new RegExp(`<span class="text-4xl font-semibold tracking-tight tabular-nums ">${price}</span>`));
+      }
+      expect((pricing.match(/bg-gradient/g) ?? []).length).toBe(1);
+      const logos = [...markup.matchAll(/aria-label="HR Reward 홈"/g)].length;
+      expect((markup.match(/bg-gradient/g) ?? []).length).toBe(logos + 1);
+    });
+  }
 });
