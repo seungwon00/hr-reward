@@ -34,7 +34,7 @@ export default function CouponPage() {
   }
 
   const shell = (children: React.ReactNode) => (
-    <AppShell title={store.name} description={<StoreNav store={store} current="coupons" />} storeType={store.type} wide>{children}</AppShell>
+    <AppShell title={store.name} nav={<StoreNav store={store} current="coupons" />} storeType={store.type} wide>{children}</AppShell>
   );
 
   if (!canManageStore(store.role, store.status)) {

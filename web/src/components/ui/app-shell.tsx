@@ -14,9 +14,14 @@ import { useOrgTerms } from '@/lib/useOrgTerms';
 
 // 로그인 이후 화면 공통 레이아웃과 작은 UI 조각. 로그인 화면과 같은 톤(rounded-2xl, violet 포인트)을 쓴다
 
-export function AppShell({ title, description, wide = false, storeType, children }: {
-  title: React.ReactNode;
+export function AppShell({ title, description, header, nav, wide = false, storeType, children }: {
+  /** 기존 제목 줄. header를 넘기면 쓰지 않는다 */
+  title?: React.ReactNode;
   description?: React.ReactNode;
+  /** 공통 페이지 헤더(PageHeader). 넘기면 title·description 대신 그린다 (설계 ui-refresh 3.1) */
+  header?: React.ReactNode;
+  /** 매장 하위 메뉴(StoreNav). 제목 위에 그린다 */
+  nav?: React.ReactNode;
   /** 카드 그리드처럼 넓게 쓰는 화면 */
   wide?: boolean;
   /** 매장 하위 화면이면 그 조직 종류. 아래 컴포넌트의 화면 용어(매장/학원, 직원/강사)를 정한다 */
@@ -54,7 +59,8 @@ export function AppShell({ title, description, wide = false, storeType, children
 
   return (
     <OrgTermsProvider type={storeType}>
-    <div className="min-h-[100dvh] font-geist">
+    {/* 모바일 하단 탭(data-bottom-nav)이 있으면 본문이 가리지 않게 아래 여백 */}
+    <div className="min-h-[100dvh] font-geist has-[[data-bottom-nav]]:pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:has-[[data-bottom-nav]]:pb-0 print:pb-0">
       {confirmDialog}
       {/* 인쇄(임금명세서)에는 머리글·제목을 빼고 본문만 */}
       <header className="border-b border-border print:hidden">
@@ -76,10 +82,13 @@ export function AppShell({ title, description, wide = false, storeType, children
       </header>
       <EmailVerificationBanner me={me} width={width} />
       <main className={`mx-auto flex ${width} flex-col gap-8 px-6 py-10 print:py-0`}>
-        <div className="flex flex-col gap-2 print:hidden">
-          <h1 className="text-4xl font-light tracking-tighter">{title}</h1>
-          {description && <p className="text-muted-foreground">{description}</p>}
-        </div>
+        {nav}
+        {header ?? (
+          <div className="flex flex-col gap-2 print:hidden">
+            <h1 className="text-4xl font-light tracking-tighter">{title}</h1>
+            {description && <p className="text-muted-foreground">{description}</p>}
+          </div>
+        )}
         {children}
       </main>
     </div>

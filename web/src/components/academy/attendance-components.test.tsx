@@ -107,8 +107,20 @@ describe('오늘 출석 보드', () => {
     expect(text).toContain('이서연초4아직 안 옴미등원');
   });
 
-  it('수업이 없는 날', () => {
-    expect(textOf(markup(<TodayBoardView board={{ date: '2027-03-03', sessions: [] }} />))).toContain('오늘은 수업이 없어요');
+  it('위쪽 숫자 요약 (학생 단위)', () => {
+    const html = markup(<TodayBoardView board={board} />);
+    expect(html).toContain('aria-label="오늘 출석 요약"');
+    expect(textOf(html)).toContain('등원2명아직 안 옴1명미등원1명지각1명');
+  });
+
+  it('수업이 없는 날: 일러스트 + 안내 + 다음 행동', () => {
+    const html = markup(<TodayBoardView board={{ date: '2027-03-03', sessions: [] }}
+      emptyAction={<a href="/stores/3/classes">반·시간표 정하기</a>} />);
+    expect(textOf(html)).toContain('오늘은 수업이 없어요');
+    expect(html).toContain('data-testid="empty-state"');
+    expect(html).toMatch(/<svg[^>]*aria-hidden="true"/);
+    expect(html).toContain('href="/stores/3/classes"');
+    expect(html).not.toContain('aria-label="오늘 출석 요약"');
   });
 });
 

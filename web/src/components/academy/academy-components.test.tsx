@@ -43,10 +43,10 @@ describe('학원 메뉴 (StoreNav)', () => {
     availableCouponCount: null,
   });
 
-  it('원장: 강사 관리 화면이면 하위 탭이 보인다', () => {
+  it('원장: 강사 묶음 화면이면 페이지 탭이 보인다 (2단 메뉴 대신)', () => {
     const html = markup(<StoreNav store={store('OWNER')} current="attendance" />);
-    expect(textOf(html)).toContain('강사 관리');
-    expect(html).toContain('aria-label="강사 관리 메뉴"');
+    expect(html).toContain('aria-label="강사 화면"');
+    expect(html).not.toContain('강사 관리');
     expect(hrefs(html)).toEqual(expect.arrayContaining(['/stores/3/today', '/stores/3/students', '/stores/3/classes',
       '/stores/3/schedules', '/stores/3/payroll', '/stores/3/coupons']));
   });

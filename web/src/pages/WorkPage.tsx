@@ -36,7 +36,7 @@ export default function WorkPage() {
   }
 
   return (
-    <AppShell title={store.name} description={<StoreNav store={store} current="work" />} storeType={store.type}>
+    <AppShell title={store.name} nav={<StoreNav store={store} current="work" />} storeType={store.type}>
       <WorkContent storeId={storeId} canEditSchedules={canManageStore(store.role, store.status)}
         showRewards={store.role !== 'OWNER'} />
     </AppShell>

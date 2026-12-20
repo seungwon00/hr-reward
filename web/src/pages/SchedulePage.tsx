@@ -52,7 +52,7 @@ export default function SchedulePage() {
   }
 
   return (
-    <AppShell title={store.name} description={<StoreNav store={store} current="schedules" />} storeType={store.type} wide>
+    <AppShell title={store.name} nav={<StoreNav store={store} current="schedules" />} storeType={store.type} wide>
       <WeeklyBoard storeId={storeId} />
     </AppShell>
   );

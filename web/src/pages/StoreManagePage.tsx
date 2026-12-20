@@ -46,7 +46,7 @@ export default function StoreManagePage() {
   return (
     <AppShell
       title={store.name}
-      description={<StoreNav store={store} current="manage" />}
+      nav={<StoreNav store={store} current="manage" />}
       storeType={store.type}
     >
       {store.type === 'ACADEMY' && <KioskDevicesPanel storeId={storeId} />}

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { lazy, type ReactNode, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 import { isLoggedIn } from '@/api/auth';
 import { loginPath } from '@/lib/nextPath';
@@ -27,6 +27,9 @@ import StudentsPage from '@/pages/StudentsPage';
 import TermsPage from '@/pages/TermsPage';
 import VerifyEmailPage from '@/pages/VerifyEmailPage';
 import WorkPage from '@/pages/WorkPage';
+
+// 개발 모드 전용 일러스트 미리보기. 운영 빌드에서는 import.meta.env.DEV가 false라 이 화면과 경로가 빠진다
+const DevIllustrationsPage = import.meta.env.DEV ? lazy(() => import('@/pages/dev/IllustrationsPage')) : null;
 
 // 시작할 때(main.tsx) 쿠키로 재발급해 Access Token이 메모리에 있으면 로그인 상태로 본다.
 // 로그인이 안 돼 있으면 로그인 후 지금 주소로 돌아오게 ?next=를 붙인다
@@ -67,6 +70,9 @@ export default function App() {
         <Route path="/stores/:storeId/classes" element={<RequireAuth><ClassesPage /></RequireAuth>} />
         <Route path="/stores/:storeId/points" element={<RequireAuth><AcademyPointsPage /></RequireAuth>} />
         <Route path="/stores/:storeId/my-classes" element={<RequireAuth><MyClassesPage /></RequireAuth>} />
+        {DevIllustrationsPage && (
+          <Route path="/dev/illustrations" element={<Suspense fallback={null}><DevIllustrationsPage /></Suspense>} />
+        )}
         {/* 이전 임시 홈 주소 */}
         <Route path="/home" element={<Navigate to="/stores" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />

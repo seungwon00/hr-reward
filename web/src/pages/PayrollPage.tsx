@@ -44,7 +44,7 @@ export default function PayrollPage() {
     );
   }
   return (
-    <AppShell title={access.storeName} description={<StoreNav store={access.store} current="payroll" />} wide={access.kind === 'owner'}
+    <AppShell title={access.storeName} nav={<StoreNav store={access.store} current="payroll" />} wide={access.kind === 'owner'}
       storeType={access.store.type}>
       {access.kind === 'owner' ? <OwnerPayroll storeId={storeId} /> : <MyStatementsPanel storeId={storeId} />}
     </AppShell>
