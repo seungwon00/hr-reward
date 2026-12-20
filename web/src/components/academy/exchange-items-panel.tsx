@@ -72,7 +72,7 @@ export function ExchangeItemsPanel({ storeId, couponsHref }: { storeId: number; 
       {promptDialog}
       <div className="flex flex-col gap-4">
         <p className="text-sm text-muted-foreground">
-          상품은 <Link to={couponsHref} className="text-violet-600 hover:underline">쿠폰 종류</Link>에서 만든 것을 골라요. 교환한 쿠폰은 쿠폰 사용 처리 화면에서 코드로 쓸 수 있어요.
+          상품은 <Link to={couponsHref} className="text-violet-600 hover:underline">쿠폰 종류</Link>에서 만든 것을 골라요. 교환한 쿠폰은 <Link to={couponsHref} className="text-violet-600 hover:underline">쿠폰 관리</Link>의 지급 내역에서 코드로 사용 처리해요.
         </p>
         <form className="flex flex-wrap items-end gap-3" onSubmit={add}>
           <Field id="exchange-template" label="쿠폰 종류">

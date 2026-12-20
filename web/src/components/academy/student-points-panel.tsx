@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import type { ErrorView } from '@/api/errorMessage';
 import {
   adjustPoints, cancelExchangeCoupon, exchangePoints, getExchangeItems, getStudentBalances, getStudentPoints,
-  type ExchangeItem, type StudentBalance, type StudentPoints,
+  type ExchangeItem, type LedgerEntry, type StudentBalance, type StudentPoints,
 } from '@/api/studentPoints';
 import { Field } from '@/components/academy/reward-rules-panel';
 import { INPUT } from '@/components/coupon/coupon-shared';
@@ -161,7 +161,7 @@ function StudentPointsDetail({ storeId, studentId, onChanged, onClose }: {
         {notice && <p role="status" className="rounded-2xl bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-300">{notice}</p>}
         <FormError message={error?.message} details={error?.details} />
         <div className="grid gap-4 lg:grid-cols-2">
-          <form className="flex flex-wrap items-end gap-2 rounded-2xl border border-border p-3" onSubmit={exchange}>
+          <form className="flex flex-wrap content-start items-end gap-2 rounded-2xl border border-border p-3" onSubmit={exchange}>
             <Field id="points-exchange-item" label="교환">
               <select id="points-exchange-item" value={itemId} required
                 onChange={(e) => setItemId(e.target.value === '' ? '' : Number(e.target.value))} className={`${INPUT} text-foreground`}>
@@ -176,7 +176,7 @@ function StudentPointsDetail({ storeId, studentId, onChanged, onClose }: {
             <button type="submit" disabled={busy || itemId === ''} className={buttonStyles.primarySmall}>교환</button>
             {points.balance < 0 && <p className="w-full text-xs text-destructive">포인트가 0보다 적어 교환할 수 없어요.</p>}
           </form>
-          <form className="flex flex-wrap items-end gap-2 rounded-2xl border border-border p-3" onSubmit={adjust}>
+          <form className="flex flex-wrap content-start items-end gap-2 rounded-2xl border border-border p-3" onSubmit={adjust}>
             <Field id="points-adjust-amount" label="직접 지급(+)·차감(−)">
               <input id="points-adjust-amount" type="number" min={-100000} max={100000} value={amount}
                 onChange={(e) => setAmount(e.target.value)} required placeholder="예: 50 또는 -20" className={`${INPUT} w-36 text-foreground`} />
@@ -212,20 +212,30 @@ function StudentPointsDetail({ storeId, studentId, onChanged, onClose }: {
         <section className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold">포인트 내역</h3>
           {points.ledger.length === 0 && <p className="text-sm text-muted-foreground">아직 내역이 없어요.</p>}
-          <ul className="flex flex-col divide-y divide-border text-sm" data-testid="point-ledger">
-            {points.ledger.map((e) => (
-              <li key={e.entryId} className="flex items-center gap-3 py-2">
-                <span className="w-24 shrink-0 text-xs text-muted-foreground">{when(e.createdAt)}</span>
-                <span className="text-xs text-muted-foreground">{LEDGER_TYPE_LABEL[e.type]}</span>
-                <span className={e.reversed ? 'line-through text-muted-foreground' : ''}>{e.memo}</span>
-                <span className={`ml-auto tabular-nums font-semibold ${e.amount < 0 ? 'text-destructive' : 'text-emerald-700 dark:text-emerald-300'} ${e.reversed ? 'line-through opacity-60' : ''}`}>
-                  {signedPoints(e.amount)}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <PointLedgerList ledger={points.ledger} />
         </section>
       </div>
     </Panel>
+  );
+}
+
+/** 포인트 내역: 되돌려진 행은 줄을 긋고, 교환 취소(환불) 행에는 취소 사유를 붙인다 */
+export function PointLedgerList({ ledger }: { ledger: LedgerEntry[] }) {
+  return (
+    <ul className="flex flex-col divide-y divide-border text-sm" data-testid="point-ledger">
+      {ledger.map((e) => (
+        <li key={e.entryId} className="flex items-center gap-3 py-2">
+          <span className="w-24 shrink-0 text-xs text-muted-foreground">{when(e.createdAt)}</span>
+          <span className="text-xs text-muted-foreground">{LEDGER_TYPE_LABEL[e.type]}</span>
+          <span className={e.reversed ? 'line-through text-muted-foreground' : ''}>
+            {e.memo}
+            {e.cancelReason && <span className="text-xs text-muted-foreground"> · 사유: {e.cancelReason}</span>}
+          </span>
+          <span className={`ml-auto tabular-nums font-semibold ${e.amount < 0 ? 'text-destructive' : 'text-emerald-700 dark:text-emerald-300'} ${e.reversed ? 'line-through opacity-60' : ''}`}>
+            {signedPoints(e.amount)}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

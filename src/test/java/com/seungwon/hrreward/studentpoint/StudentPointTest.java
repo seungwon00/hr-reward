@@ -185,18 +185,73 @@ class StudentPointTest extends StudentPointApiTestSupport {
         Long couponId = ((Number) JsonPath.read(coupon, "$.couponId")).longValue();
         assertThat(balance(minjun.studentId())).isZero();
 
-        // 직원 쿠폰 화면에서는 보이지도 취소되지도 않는다 (환불 없이 취소되면 안 된다)
-        getAs(owner, base(storeId) + "/coupons").andExpect(jsonPath("$.items", hasSize(0)));
+        // 쿠폰 관리 지급 내역에는 보이지만 거기서 취소되지는 않는다 (환불 없이 취소되면 안 된다)
+        getAs(owner, base(storeId) + "/coupons")
+                .andExpect(jsonPath("$.items", hasSize(1)))
+                .andExpect(jsonPath("$.items[0].studentName").value("김민준"));
         postAs(owner, base(storeId) + "/coupons/" + couponId + "/cancel", "{}").andExpect(status().isNotFound());
 
+        // 취소 사유는 쿠폰에 저장되고, 포인트 내역의 환불 줄에도 붙는다
         postAs(owner, pointsUrl().replace("/points", "/coupons/" + couponId + "/cancel"), "{\"reason\":\"잘못 교환\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.balance").value(100))
-                .andExpect(jsonPath("$.coupons[0].status").value("CANCELLED"));
+                .andExpect(jsonPath("$.coupons[0].status").value("CANCELLED"))
+                .andExpect(jsonPath("$.coupons[0].cancelReason").value("잘못 교환"))
+                .andExpect(jsonPath("$.ledger[0].type").value("REVERSAL"))
+                .andExpect(jsonPath("$.ledger[0].cancelReason").value("잘못 교환"))
+                .andExpect(jsonPath("$.ledger[1].type").value("SPEND_EXCHANGE"))
+                .andExpect(jsonPath("$.ledger[1].cancelReason").value(nullValue()));
         assertThat(balance(minjun.studentId())).isEqualTo(100).isEqualTo(ledgerSum(minjun.studentId()));
         // 두 번 취소할 수 없다
         postAs(owner, pointsUrl().replace("/points", "/coupons/" + couponId + "/cancel"), "{}")
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void cancellingWithoutAReasonLeavesTheRefundLineWithoutOne() throws Exception {
+        Long item = exchangeItem(storeId, owner, "과자 1봉", 50);
+        postAs(owner, pointsUrl() + "/adjust", "{\"amount\":50,\"memo\":\"칭찬\"}").andExpect(status().isOk());
+        Long couponId = ((Number) JsonPath.read(postAs(owner, exchangeUrl(), "{\"itemId\":" + item + "}")
+                .andReturn().getResponse().getContentAsString(), "$.couponId")).longValue();
+
+        postAs(owner, pointsUrl().replace("/points", "/coupons/" + couponId + "/cancel"), "{\"reason\":\"  \"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ledger[0].type").value("REVERSAL"))
+                .andExpect(jsonPath("$.ledger[0].cancelReason").value(nullValue()));
+    }
+
+    @Test
+    void issuedListShowsStudentCouponsAndFiltersByRecipient() throws Exception {
+        Long teacher = createUser();
+        Long teacherMemberId = addActiveEmployee(storeId, owner, teacher);
+        Long template = ((Number) JsonPath.read(postAs(owner, base(storeId) + "/coupon-templates",
+                "{\"name\":\"음료\",\"validDays\":7}").andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.templateId")).longValue();
+        postAs(owner, base(storeId) + "/coupons",
+                "{\"templateId\":" + template + ",\"memberIds\":[" + teacherMemberId + "],\"quantity\":1}")
+                .andExpect(status().isCreated());
+        Long item = exchangeItem(storeId, owner, "과자 1봉", 50);
+        postAs(owner, pointsUrl() + "/adjust", "{\"amount\":50,\"memo\":\"칭찬\"}").andExpect(status().isOk());
+        postAs(owner, exchangeUrl(), "{\"itemId\":" + item + "}").andExpect(status().isCreated());
+
+        getAs(owner, base(storeId) + "/coupons").andExpect(jsonPath("$.items", hasSize(2)));
+        getAs(owner, base(storeId) + "/coupons?studentId=" + minjun.studentId())
+                .andExpect(jsonPath("$.items", hasSize(1)))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].studentName").value("김민준"))
+                .andExpect(jsonPath("$.items[0].memberName").value(nullValue()));
+        getAs(owner, base(storeId) + "/coupons?memberId=" + teacherMemberId)
+                .andExpect(jsonPath("$.items", hasSize(1)))
+                .andExpect(jsonPath("$.items[0].memberId").value(teacherMemberId))
+                .andExpect(jsonPath("$.items[0].studentId").value(nullValue()));
+        getAs(owner, base(storeId) + "/coupons?status=AVAILABLE&studentId=" + minjun.studentId())
+                .andExpect(jsonPath("$.items", hasSize(1)));
+
+        // 다른 학원의 학생 id로는 아무것도 안 나온다
+        Long otherOwner = createUser();
+        Long otherStore = createAcademy(otherOwner);
+        getAs(otherOwner, base(otherStore) + "/coupons?studentId=" + minjun.studentId())
+                .andExpect(jsonPath("$.items", hasSize(0)));
     }
 
     @Test

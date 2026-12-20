@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { ChevronLeft, ChevronRight, Ticket } from 'lucide-react';
+import { getStudents, type Student } from '@/api/academy';
 import {
   cancelCoupon, markCouponUsed, redeemCoupon, searchCoupons, type Coupon, type CouponPage, type CouponStatus,
 } from '@/api/coupon';
@@ -15,7 +17,7 @@ import { dayLabel } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useConfirm } from '@/lib/useConfirm';
 import { usePrompt } from '@/lib/usePrompt';
-import { josa } from '@/lib/orgTerms';
+import { josa, type OrgTerms } from '@/lib/orgTerms';
 import { useOrgTerms } from '@/lib/useOrgTerms';
 
 /** 서버 CouponCancelRequest.reason @Size(max = 100)와 같게 */
@@ -31,9 +33,17 @@ const usedNotice = (c: Coupon) => (
 );
 const STATUS_FILTERS: (CouponStatus | '')[] = ['', 'AVAILABLE', 'USED', 'EXPIRED', 'CANCELLED'];
 
+/** 받은 사람 필터 값: '' (전체), 'm:{memberId}' (직원·강사), 's:{studentId}' (학원 학생) */
+type RecipientFilter = '' | `m:${number}` | `s:${number}`;
+
+/** 쿠폰 코드 입력 라벨: 학원은 학생이 포인트로 바꾼 쿠폰도 여기서 쓴다 */
+export const redeemCodeLabel = (terms: OrgTerms) =>
+  terms.type === 'ACADEMY' ? `${terms.member}·학생이 보여 준 쿠폰 코드` : `${josa(terms.member, '이')} 보여 준 쿠폰 코드`;
+
 /**
- * 지급 내역 (MANAGER 이상): 코드로 사용 처리, 상태·직원 필터, 줄마다 사용 처리·지급 취소.
- * 본인이 받은 쿠폰은 다른 관리자만 사용 처리할 수 있다 (서버가 거절, 버튼은 숨긴다)
+ * 지급 내역 (MANAGER 이상): 코드로 사용 처리, 상태·받은 사람 필터, 줄마다 사용 처리·지급 취소.
+ * 본인이 받은 쿠폰은 다른 관리자만 사용 처리할 수 있다 (서버가 거절, 버튼은 숨긴다).
+ * 학원은 학생이 포인트로 바꾼 쿠폰도 함께 나온다 (취소는 포인트 환불과 함께 포인트 화면에서)
  */
 export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
   storeId: number;
@@ -46,10 +56,11 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
   const [confirm, confirmDialog] = useConfirm();
   const [prompt, promptDialog] = usePrompt();
   const [status, setStatus] = useState<CouponStatus | ''>('');
-  const [memberId, setMemberId] = useState<number | ''>('');
+  const [recipient, setRecipient] = useState<RecipientFilter>('');
   const [page, setPage] = useState(0);
   const [result, setResult] = useState<CouponPage | null>(null);
   const [members, setMembers] = useState<StoreMember[]>([]);
+  const [students, setStudents] = useState<Student[]>([]);
   const [code, setCode] = useState('');
   const [busyId, setBusyId] = useState<number | 'redeem' | null>(null);
   const [error, setError] = useState<ErrorView | null>(null);
@@ -57,8 +68,11 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
   const [notice, setNotice] = useState<React.ReactNode>(null);
 
   const query = useCallback(() => searchCoupons(storeId, {
-    status: status || undefined, memberId: memberId || undefined, page, size: PAGE_SIZE,
-  }), [storeId, status, memberId, page]);
+    status: status || undefined,
+    memberId: recipient.startsWith('m:') ? Number(recipient.slice(2)) : undefined,
+    studentId: recipient.startsWith('s:') ? Number(recipient.slice(2)) : undefined,
+    page, size: PAGE_SIZE,
+  }), [storeId, status, recipient, page]);
 
   useEffect(() => {
     let ignore = false;
@@ -76,10 +90,16 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
     Promise.all([getMembers(storeId, 'ACTIVE'), getMembers(storeId, 'LEFT')])
       .then(([active, left]) => !ignore && setMembers([...active, ...left]))
       .catch(() => undefined);
+    // 학원: 학생 교환 쿠폰도 찾을 수 있게 수강 중·퇴원 학생을 필터에 둔다
+    if (terms.type === 'ACADEMY') {
+      Promise.all([getStudents(storeId, { status: 'ACTIVE' }), getStudents(storeId, { status: 'LEFT' })])
+        .then(([active, left]) => !ignore && setStudents([...active, ...left]))
+        .catch(() => undefined);
+    }
     return () => {
       ignore = true;
     };
-  }, [storeId]);
+  }, [storeId, terms.type]);
 
   const run = async (key: number | 'redeem', action: () => Promise<Coupon>, done: (c: Coupon) => React.ReactNode) => {
     setError(null);
@@ -135,7 +155,7 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
         <form className="flex flex-wrap items-end gap-2 rounded-2xl bg-violet-500/5 p-4"
           onSubmit={(e) => { e.preventDefault(); void redeem(); }}>
           <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-            {josa(terms.member, '이')} 보여 준 쿠폰 코드
+            {redeemCodeLabel(terms)}
             <input required value={code} onChange={(e) => setCode(e.target.value)} maxLength={20}
               placeholder="ABCDE-23456" autoComplete="off"
               className={`${INPUT} w-48 font-mono uppercase tracking-wider text-foreground`} />
@@ -157,11 +177,8 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
               </button>
             ))}
           </div>
-          <select aria-label={terms.member} value={memberId} onChange={(e) => filter(() => setMemberId(e.target.value === '' ? '' : Number(e.target.value)))}
-            className={`${INPUT} py-2`}>
-            <option value="">모든 {terms.member}</option>
-            {members.map((m) => <option key={m.memberId} value={m.memberId}>{m.name}{m.status === 'LEFT' ? ' (퇴사)' : ''}</option>)}
-          </select>
+          <RecipientSelect terms={terms} members={members} students={students} value={recipient}
+            onChange={(v) => filter(() => setRecipient(v))} />
         </div>
 
         {result === null && !error && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
@@ -198,9 +215,16 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
                         사용 처리
                       </button>
                     )}
-                    <button type="button" disabled={busyId !== null} className={buttonStyles.danger} onClick={() => cancel(c)}>
-                      지급 취소
-                    </button>
+                    {c.studentId === null ? (
+                      <button type="button" disabled={busyId !== null} className={buttonStyles.danger} onClick={() => cancel(c)}>
+                        지급 취소
+                      </button>
+                    ) : (
+                      // 학생 교환 쿠폰은 포인트를 돌려줘야 해서 포인트 화면에서 교환 취소한다
+                      <Link to={`/stores/${storeId}/points`} className="self-center text-xs text-violet-600 hover:underline">
+                        교환 취소는 포인트 화면에서
+                      </Link>
+                    )}
                   </div>
                 )}
               </li>
@@ -220,5 +244,35 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
         )}
       </div>
     </Panel>
+  );
+}
+
+/** 받은 사람 필터. 학원이면 강사·학생을 묶어 보여 준다 */
+export function RecipientSelect({ terms, members, students, value, onChange }: {
+  terms: OrgTerms;
+  members: StoreMember[];
+  students: Student[];
+  value: RecipientFilter;
+  onChange: (value: RecipientFilter) => void;
+}) {
+  const memberOptions = members.map((m) => (
+    <option key={`m${m.memberId}`} value={`m:${m.memberId}`}>{m.name}{m.status === 'LEFT' ? ' (퇴사)' : ''}</option>
+  ));
+  const academy = terms.type === 'ACADEMY';
+  return (
+    <select aria-label={academy ? '받은 사람' : terms.member} value={value}
+      onChange={(e) => onChange(e.target.value as RecipientFilter)} className={`${INPUT} py-2`}>
+      <option value="">{academy ? `모든 ${terms.member}·학생` : `모든 ${terms.member}`}</option>
+      {academy ? (
+        <>
+          <optgroup label={terms.member}>{memberOptions}</optgroup>
+          <optgroup label="학생">
+            {students.map((s) => (
+              <option key={`s${s.studentId}`} value={`s:${s.studentId}`}>{s.name}{s.status === 'LEFT' ? ' (퇴원)' : ''}</option>
+            ))}
+          </optgroup>
+        </>
+      ) : memberOptions}
+    </select>
   );
 }

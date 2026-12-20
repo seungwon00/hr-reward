@@ -29,13 +29,15 @@ public interface CouponRepository extends JpaRepository<Coupon, Long> {
     Optional<Coupon> findByCodeAndStoreIdForUpdate(@Param("code") String code, @Param("storeId") Long storeId);
 
     /**
-     * 지급 내역. status가 null이면 전체.
+     * 지급 내역 (직원 쿠폰 + 학원 학생의 교환 쿠폰). status가 null이면 전체.
+     * memberId·studentId로 받은 사람을 거른다 (둘 다 null이면 전체).
      * aliveAt: expires_at > aliveAt (만료 전), deadAt: expires_at <= deadAt (만료) — 둘 다 null이면 만료 조건 없음
      */
     @Query(value = """
-            select c from Coupon c join fetch c.member m join fetch m.user join fetch c.issuedBy
-              left join fetch c.usedBy left join fetch c.cancelledBy
+            select c from Coupon c left join fetch c.member m left join fetch m.user left join fetch c.student s
+              join fetch c.issuedBy left join fetch c.usedBy left join fetch c.cancelledBy
             where c.store.id = :storeId and (:memberId is null or m.id = :memberId)
+              and (:studentId is null or s.id = :studentId)
               and (:status is null or c.status = :status)
               and (:aliveAt is null or c.expiresAt > :aliveAt)
               and (:deadAt is null or c.expiresAt <= :deadAt)
@@ -44,12 +46,13 @@ public interface CouponRepository extends JpaRepository<Coupon, Long> {
             countQuery = """
             select count(c) from Coupon c
             where c.store.id = :storeId and (:memberId is null or c.member.id = :memberId)
+              and (:studentId is null or c.student.id = :studentId)
               and (:status is null or c.status = :status)
               and (:aliveAt is null or c.expiresAt > :aliveAt)
               and (:deadAt is null or c.expiresAt <= :deadAt)
             """)
     Page<Coupon> search(@Param("storeId") Long storeId, @Param("memberId") Long memberId,
-                        @Param("status") CouponStatus status, @Param("aliveAt") LocalDateTime aliveAt,
+                        @Param("studentId") Long studentId, @Param("status") CouponStatus status, @Param("aliveAt") LocalDateTime aliveAt,
                         @Param("deadAt") LocalDateTime deadAt, Pageable pageable);
 
     // 내 쿠폰함 (이 매장에서 받은 것 전체). 탭 분류는 서비스에서 조회 시점 기준으로 한다

@@ -43,9 +43,10 @@ public class CouponController {
     public CouponPageResponse search(@PathVariable Long storeId,
                                      @RequestParam(required = false) CouponView status,
                                      @RequestParam(required = false) Long memberId,
+                                     @RequestParam(required = false) Long studentId,
                                      @RequestParam(defaultValue = "0") int page,
                                      @RequestParam(defaultValue = "20") int size) {
-        return couponService.search(storeId, status, memberId, page, size);
+        return couponService.search(storeId, status, memberId, studentId, page, size);
     }
 
     @PostMapping("/redeem")

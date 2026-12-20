@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import {
-  Briefcase, CalendarDays, ChevronRight, FileText, Gift, GraduationCap, KeyRound, Plus, School, Settings, Users, Wallet,
+  Briefcase, CalendarDays, ChevronRight, Coins, FileText, Gift, GraduationCap, KeyRound, Plus, School, Settings, Users, Wallet,
 } from 'lucide-react';
 import type { ErrorView } from '@/api/errorMessage';
 import { getFormerStores, type FormerStore } from '@/api/payroll';
@@ -182,6 +182,7 @@ function AcademyCardLinks({ store }: { store: MyStore }) {
       { to: 'today', label: '오늘 출석', icon: CalendarDays },
       { to: 'students', label: '학생', icon: GraduationCap },
       { to: 'classes', label: '반·시간표', icon: School },
+      { to: 'points', label: '포인트', icon: Coins },
       { to: 'schedules', label: '강사 관리', icon: Users },
       { to: 'manage', label: '학원 관리', icon: Settings },
     ]

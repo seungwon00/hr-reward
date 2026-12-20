@@ -41,6 +41,8 @@ export interface LedgerEntry {
   refId: number | null;
   /** 나중에 되돌려진 행 */
   reversed: boolean;
+  /** 교환 취소(환불) 행: 쿠폰을 취소하며 남긴 사유 */
+  cancelReason: string | null;
   createdAt: string;
 }
 
