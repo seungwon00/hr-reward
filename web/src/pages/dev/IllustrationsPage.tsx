@@ -57,7 +57,7 @@ export default function IllustrationsPage() {
         <div className="flex flex-col gap-1">
           <h2 className="text-xl font-semibold">랜딩 장면 그림 (2개)</h2>
           <p className="text-sm text-muted-foreground">
-            components/illustrations/scene-*.tsx. 사람 없이 물건으로, 선 1.5px, 면은 회색 3단계(--illust-g1~3), 보라는 두 군데만. 1개 8KB 이하.
+            components/illustrations/scene-*.tsx. 사람 없이 물건으로, 선 1.5px, 면은 팔레트 단색(--illust-yellow·sky·mint·violet), 회색은 보조 면에만. 1개 8KB 이하.
           </p>
         </div>
         <div className="grid gap-6 lg:grid-cols-2">
@@ -65,8 +65,10 @@ export default function IllustrationsPage() {
             const Scene = Art as typeof SceneStore;
             return (
               <div key={name as string} className="flex flex-col gap-2">
-                <div className="rounded-xl bg-muted p-6"><Scene className="h-auto w-full text-foreground/60" /></div>
-                <div className="dark rounded-xl bg-muted p-6"><Scene className="h-auto w-full text-foreground/60" /></div>
+                {/* 색 입힌 그림: 랜딩 카드와 같은 옅은 팔레트 배경 / 흰 배경 / 다크 */}
+                <div className={`rounded-xl p-6 ${(name as string).startsWith('SceneStore') ? 'bg-pal-yellow-soft' : 'bg-pal-sky-soft'}`}><Scene className="h-auto w-full text-foreground/70" /></div>
+                <div className="rounded-xl border bg-card p-6"><Scene className="h-auto w-full text-foreground/70" /></div>
+                <div className="dark rounded-xl bg-background p-6 text-foreground"><Scene className="h-auto w-full text-foreground/70" /></div>
                 <p className="font-mono text-xs">{name as string}</p>
               </div>
             );

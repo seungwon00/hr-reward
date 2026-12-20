@@ -26,9 +26,9 @@ const CHOICES = [
     sub: '카페·음식점·편의점 같은 알바 매장',
     points: ['근무표와 주휴 대상 표시', '휴대폰 출퇴근과 지각·조퇴 판정', '급여·임금명세서와 보상 쿠폰'],
     Scene: SceneStore,
-    // 화면 조각 하나: 사장님의 오늘 출퇴근 현황 (휴대폰, 원래 크기로 읽히게)
+    bg: 'bg-pal-yellow-soft',
+    // 화면 조각 하나: 사장님의 오늘 출퇴근 현황 (휴대폰)
     demo: <StoreTodayDemo eager maxHeight={290} />,
-    demoBox: 'sm:w-60',
   },
   {
     to: '/academy',
@@ -36,8 +36,9 @@ const CHOICES = [
     sub: '보습·예체능 학원과 공부방',
     points: ['입구 태블릿 출석(PIN)', '출석 포인트와 간식 쿠폰 교환', '반·시간표와 강사 근무·급여'],
     Scene: SceneAcademy,
-    demo: <AcademyKioskDemo eager />,
-    demoBox: 'sm:w-[20rem]',
+    bg: 'bg-pal-sky-soft',
+    // 벽에 세로로 단 입구 태블릿 (좁은 칸에서도 글씨가 읽히게 세로형)
+    demo: <AcademyKioskDemo eager portrait />,
   },
 ];
 
@@ -124,10 +125,11 @@ export default function LandingPage() {
             <ul className="grid gap-5 md:grid-cols-2">
               {CHOICES.map(({ Scene, ...c }) => (
                 <li key={c.to} className="relative flex flex-col gap-6 rounded-xl border border-border bg-background p-5 transition-colors hover:border-foreground/40 md:p-6">
-                  {/* 사물 그림 위에 실제 화면 조각 하나를 겹친다. 두 카드 높이를 맞추려고 그림 칸 높이를 고정 */}
-                  <div className="relative flex flex-col gap-4 overflow-hidden rounded-lg bg-muted p-4 sm:h-[21rem] sm:p-0">
-                    <Scene className="h-auto w-full text-foreground/60 sm:absolute sm:top-6 sm:left-4 sm:w-[72%]" />
-                    <div className={`sm:absolute sm:right-4 sm:bottom-4 ${c.demoBox}`}>{c.demo}</div>
+                  {/* 넓은 화면: 왼쪽 사물 그림(약 55%) | 오른쪽 화면 조각(약 45%), 겹치지 않게. 두 카드 높이를 맞추려고 칸 높이 고정.
+                      좁은 화면(md 미만): 그림만 */}
+                  <div className={`grid items-center gap-4 rounded-lg p-4 md:h-[21rem] md:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] ${c.bg}`}>
+                    <Scene className="h-auto w-full text-foreground/70" />
+                    <div className="hidden min-w-0 md:block">{c.demo}</div>
                   </div>
                   <div className="flex items-end justify-between gap-3">
                     <div className="flex flex-col gap-1">
@@ -153,7 +155,7 @@ export default function LandingPage() {
         </section>
 
         {/* c. 한 달 흐름 + 단계별 작은 예시 화면 */}
-        <FlowSection steps={FLOW} tone="muted" />
+        <FlowSection steps={FLOW} tone="violet" />
 
         {/* d. 매장 vs 학원 비교 */}
         <Section id="compare" eyebrow="기능 비교" title="매장과 학원, 이렇게 달라요">
@@ -188,7 +190,7 @@ export default function LandingPage() {
         </Section>
 
         {/* e. 계산은 법대로 */}
-        <Section id="law" eyebrow="법정 기준" title="계산은 법대로" tone="muted"
+        <Section id="law" eyebrow="법정 기준" title="계산은 법대로" tone="sky"
           description="자주 헷갈리는 근로기준법 항목을 기능에 넣었어요. 4대보험·세금 신고를 대신하지는 않아요.">
           <ol className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {LAW.map((l, i) => (
@@ -219,7 +221,7 @@ export default function LandingPage() {
         </Section>
 
         {/* g. 요금 요약 + FAQ + 시작하기 */}
-        <Section id="pricing" eyebrow="요금" title="베타 기간에는 모든 기능이 무료예요" description="정식 출시 후 적용될 요금이에요." tone="muted">
+        <Section id="pricing" eyebrow="요금" title="베타 기간에는 모든 기능이 무료예요" description="정식 출시 후 적용될 요금이에요." tone="mint">
           <Reveal className="flex flex-col gap-6">
             <dl className="grid max-w-3xl gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-3">
               {[['무료', '0원', '작게 시작하기 좋아요'], ['프로 월간', '9,900원 / 월', '매장·학원당'], ['프로 연간', '99,000원 / 년', '2개월 무료 · 월 8,250원꼴']].map(([name, price, note]) => (

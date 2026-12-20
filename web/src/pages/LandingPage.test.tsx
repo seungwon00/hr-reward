@@ -5,6 +5,7 @@ import AcademyLandingPage from '@/pages/AcademyLandingPage';
 import LandingPage from '@/pages/LandingPage';
 import StoreLandingPage from '@/pages/StoreLandingPage';
 import { textOf } from '@/test/markup';
+import { toneAt } from '@/lib/landing';
 
 const auth = vi.hoisted(() => ({ isLoggedIn: vi.fn(() => false) }));
 vi.mock('@/api/auth', async (original) => ({ ...(await original<typeof import('@/api/auth')>()), isLoggedIn: auth.isLoggedIn }));
@@ -30,7 +31,7 @@ describe('첫 화면 / (설계 7.1)', () => {
     expect(hrefs(markup)).toEqual(expect.arrayContaining(['/signup', '/login']));
   });
 
-  it('업종 카드: 사물 그림(사람 없음, aria-hidden) 위에 화면 조각 하나, 그 아래 제목·대표 기능 3개', () => {
+  it('업종 카드: 넓은 화면은 사물 그림 55% | 화면 조각 45%로 나란히(겹치지 않게), 좁은 화면은 그림만. 그 아래 제목·대표 기능 3개', () => {
     const markup = html('/', <LandingPage />);
     expect(markup).not.toMatch(/bg-gradient|bg-clip-text|blur-3xl|<img/);
     const cards = [...markup.matchAll(/<li class="relative flex flex-col gap-6 rounded-xl[^"]*">(.*?)<\/li><\/ul><\/li>/gs)].map((m) => m[1]);
@@ -41,7 +42,19 @@ describe('첫 화면 / (설계 7.1)', () => {
     for (const c of cards) {
       expect(c).toMatch(/<svg[^>]*class="il-scene[^"]*"[^>]*aria-hidden="true"|<svg[^>]*aria-hidden="true"[^>]*class="il-scene/);
       expect((c.match(/<li class="flex items-start gap-2">/g) ?? []).length).toBe(3);
+      expect(c).toMatch(/class="grid [^"]*md:grid-cols-\[minmax\(0,55fr\)_minmax\(0,45fr\)\][^"]*bg-pal-(yellow|sky)-soft/);
+      expect(c).not.toMatch(/il-scene[^"]*absolute/);
+      expect(c).toMatch(/<div class="hidden min-w-0 md:block"><figure/);
     }
+  });
+
+  it('색: 첫 화면 뒤 섹션 배경은 옅은 보라·하늘·민트 단색, 예시 화면 상태 칩은 색과 글자를 함께', () => {
+    const markup = html('/', <LandingPage />);
+    const tones = [...markup.matchAll(/<section[^>]*data-tone="(\w+)"/g)].map((m) => m[1]);
+    expect(tones).toEqual(expect.arrayContaining(['violet', 'sky', 'mint']));
+    expect(markup).toMatch(/bg-ok-soft text-ok[^"]*">대상</);
+    expect(markup).toMatch(/bg-warn-soft text-warn[^"]*">지각</);
+    expect(markup).toMatch(/bg-pal-violet-soft text-accent-strong[^"]*">근무 중</);
   });
 
   it('첫 화면 다음 섹션: 한 달 흐름(단계마다 작은 예시 화면) → 비교표 → 계산은 법대로 → 누가 어떤 화면 → 요금 요약 → FAQ', () => {
@@ -122,13 +135,13 @@ describe('업종별 랜딩 공통', () => {
       expect(heroText).not.toContain('text-center');
     });
 
-    it(`${path}: 기능 띠(marquee) 없음, 섹션 배경은 옅은 회색/흰색 번갈아, 고민은 큰 번호 01·02·03`, () => {
+    it(`${path}: 기능 띠(marquee) 없음, 섹션 배경은 옅은 보라·하늘·민트 단색과 흰색 번갈아, 고민은 큰 번호 01·02·03`, () => {
       const markup = html(path, page);
       expect(markup).not.toContain('marquee');
       const tones = [...markup.matchAll(/<section[^>]*data-tone="(\w+)"/g)].map((m) => m[1]);
       expect(tones.length).toBeGreaterThanOrEqual(6);
-      tones.forEach((t, i) => expect(t).toBe(i % 2 === 0 ? 'muted' : 'plain'));
-      expect(markup).toMatch(/<span aria-hidden="true" class="[^"]*text-foreground\/15[^"]*text-6xl">01<\/span>/);
+      tones.forEach((t, i) => expect(t).toBe(toneAt(i)));
+      expect(markup).toMatch(/<span aria-hidden="true" class="[^"]*text-accent-strong\/25[^"]*text-6xl">01<\/span>/);
       expect(textOf(markup)).toContain('한 달이 이렇게 흘러가요');
     });
 

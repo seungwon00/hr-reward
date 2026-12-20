@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { Check, Delete } from 'lucide-react';
 import {
   DEMO_CLOSING, DEMO_EXCHANGE_ITEM, DEMO_HOURLY_WAGE, DEMO_MEMBER, DEMO_PAYSLIP, DEMO_REWARD, DEMO_RULE, DEMO_SCHEDULE,
@@ -11,7 +11,7 @@ import { useDemoSteps, useNearViewport } from '@/lib/useDemoSteps';
 // 기기 틀은 1px 선 + 옅은 그림자만 (화면 내용이 눈에 띄게). 화면 안은 장식(aria-hidden, inert)이고
 // 아래 작은 회색 캡션("예시 화면 · …")과 본문 글자가 설명을 맡는다
 
-type Kind = 'phone' | 'tablet' | 'panel';
+type Kind = 'phone' | 'tablet' | 'portrait' | 'panel';
 
 /**
  * 설계 크기(px). 이 너비로 그리고 자리 너비에 맞춰 비율로 줄인다 (글자가 넘치지 않게).
@@ -20,8 +20,18 @@ type Kind = 'phone' | 'tablet' | 'panel';
 const SIZE: Record<Kind, { w: number; h: number; auto: boolean; radius: string }> = {
   phone: { w: 240, h: 420, auto: true, radius: 'rounded-[2rem]' },
   tablet: { w: 540, h: 360, auto: false, radius: 'rounded-2xl' },
+  // 벽에 세로로 단 입구 태블릿
+  portrait: { w: 300, h: 400, auto: false, radius: 'rounded-2xl' },
   panel: { w: 280, h: 300, auto: true, radius: 'rounded-xl' },
 };
+
+/** 휴대폰 예시 화면을 원래 크기보다 키울 배율 (넓은 자리, 예: 기능 블록). 1이면 그대로 */
+const PhoneZoom = createContext(1);
+
+/** 이 안의 휴대폰 예시 화면을 zoom배까지 키운다 (자리가 좁으면 그만큼만) */
+export function DemoZoom({ zoom, children }: { zoom: number; children: React.ReactNode }) {
+  return <PhoneZoom.Provider value={zoom}>{children}</PhoneZoom.Provider>;
+}
 
 /** 예시 화면 틀. eager가 아니면 화면 가까이 왔을 때 내용을 그린다 */
 export function Device({ kind, caption, eager = false, maxHeight, className = '', children }: {
@@ -34,6 +44,8 @@ export function Device({ kind, caption, eager = false, maxHeight, className = ''
   children: React.ReactNode;
 }) {
   const size = SIZE[kind];
+  const phoneZoom = useContext(PhoneZoom);
+  const zoom = kind === 'phone' ? phoneZoom : 1;
   const max = maxHeight ?? size.h;
   const { ref, near } = useNearViewport<HTMLDivElement>(eager);
   const [box, setBox] = useState<HTMLDivElement | null>(null);
@@ -45,12 +57,12 @@ export function Device({ kind, caption, eager = false, maxHeight, className = ''
   useEffect(() => {
     if (!box || typeof ResizeObserver === 'undefined') return;
     // 2px: 테두리·그림자가 잘리지 않게 둔 여백(p-px)
-    const update = () => setScale(Math.min(1, (box.clientWidth - 2) / size.w) || 1);
+    const update = () => setScale(Math.min(zoom, (box.clientWidth - 2) / size.w) || 1);
     update();
     const observer = new ResizeObserver(update);
     observer.observe(box);
     return () => observer.disconnect();
-  }, [box, size.w]);
+  }, [box, size.w, zoom]);
 
   useEffect(() => {
     if (!size.auto || !content || typeof ResizeObserver === 'undefined') return;
@@ -67,10 +79,10 @@ export function Device({ kind, caption, eager = false, maxHeight, className = ''
   return (
     // min-w-0: 그리드·플렉스 안에서 설계 크기만큼 칸이 늘어나지 않게. 줄인 뒤 남는 레이아웃 너비는 잘라 낸다
     <figure className={`flex w-full min-w-0 flex-col items-center gap-2 ${className}`} data-testid="demo">
-      <div ref={setBox} className="w-full min-w-0" style={{ maxWidth: size.w + 2 }}>
+      <div ref={setBox} className="w-full min-w-0" style={{ maxWidth: size.w * zoom + 2 }}>
         <div className="overflow-hidden p-px" style={{ height: height * scale + 2 }}>
           <div ref={ref} aria-hidden="true" inert data-device={kind}
-            style={{ width: size.w, height, transform: scale < 1 ? `scale(${scale})` : undefined, transformOrigin: 'top left' }}
+            style={{ width: size.w, height, transform: scale !== 1 ? `scale(${scale})` : undefined, transformOrigin: 'top left' }}
             className={`${size.radius} select-none overflow-hidden border border-border bg-background text-foreground shadow-sm`}>
             {/* 흐림은 틀 높이의 층에, 높이는 그 안의 내용에서 잰다 (흐림이 높이를 바꾸지 않게) */}
             <div className={`h-full overflow-hidden ${clipped ? 'fade-bottom' : ''}`}>
@@ -86,9 +98,26 @@ export function Device({ kind, caption, eager = false, maxHeight, className = ''
   );
 }
 
-const Tag = ({ children, strong = false }: { children: React.ReactNode; strong?: boolean }) => (
-  <span className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-medium leading-none ${
-    strong ? 'border-accent-strong/30 text-accent-strong' : 'border-border text-muted-foreground'}`}>
+type TagTone = 'ok' | 'warn' | 'bad' | 'working' | 'idle';
+
+/** 상태 칩 색: 완료=초록, 지각·조퇴=주황, 결근(미등원)=빨강, 근무 중=보라, 출근 전=회색 (앱 칩과 같은 기준, 색 + 글자) */
+const TAG_TONE: Record<TagTone, string> = {
+  ok: 'bg-ok-soft text-ok',
+  warn: 'bg-warn-soft text-warn',
+  bad: 'bg-bad-soft text-bad',
+  working: 'bg-pal-violet-soft text-accent-strong',
+  idle: 'bg-foreground/[0.05] text-muted-foreground',
+};
+
+const TONE_OF: Record<string, TagTone> = {
+  '근무 중': 'working', 출근: 'ok', 퇴근: 'ok', 출석: 'ok', 주휴: 'ok', '주휴 대상': 'ok', 대상: 'ok', 지급함: 'ok',
+  지각: 'warn', 조퇴: 'warn', '수정 요청': 'warn',
+  결근: 'bad', 미등원: 'bad',
+  '출근 전': 'idle', '아직 안 옴': 'idle', '대상 아님': 'idle',
+};
+
+const Tag = ({ children, tone }: { children: string; tone?: TagTone }) => (
+  <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold leading-none ${TAG_TONE[tone ?? TONE_OF[children] ?? 'idle']}`}>
     {children}
   </span>
 );
@@ -145,7 +174,7 @@ export function StoreTodayDemo({ eager = false, maxHeight }: { eager?: boolean; 
                     <span className="text-[10px] text-muted-foreground">{done ? r.time : r.before ?? r.time}</span>
                   </div>
                   <span className="ml-auto flex gap-1">
-                    {r.name === '직원 A' && step >= 3 && <Tag strong>수정 요청</Tag>}
+                    {r.name === '직원 A' && step >= 3 && <Tag>수정 요청</Tag>}
                     <Tag>{done ? r.tag : '출근 전'}</Tag>
                   </span>
                 </li>
@@ -178,7 +207,7 @@ export function StoreScheduleDemo({ eager = false }: { eager?: boolean }) {
               ))}
               <span className="flex flex-col items-center gap-0.5">
                 <span className="font-semibold tabular-nums">{row.weeklyLabel}</span>
-                {row.eligible && <Tag strong>주휴</Tag>}
+                {row.eligible && <Tag>주휴</Tag>}
               </span>
             </div>
           ))}
@@ -204,7 +233,7 @@ export function StoreClockInDemo({ eager = false }: { eager?: boolean }) {
             <span className="text-[10px] text-muted-foreground">{DEMO_MEMBER.breakLabel}</span>
           </div>
           <div className={`rounded-xl px-3 py-3 text-center text-sm font-semibold transition-colors duration-500 ${
-            working ? 'border border-border text-foreground' : 'bg-accent-strong text-accent-strong-foreground'}`}>
+            working ? 'bg-pal-violet-soft text-accent-strong' : 'bg-accent-strong text-accent-strong-foreground'}`}>
             {working ? '근무 중 · 09:00 출근' : '출근하기'}
           </div>
           <div className="mt-auto flex items-center justify-between rounded-xl border border-border px-3 py-2.5">
@@ -212,7 +241,7 @@ export function StoreClockInDemo({ eager = false }: { eager?: boolean }) {
               <span className="text-[10px] text-muted-foreground">이번 주 근무</span>
               <span className="text-base font-semibold tabular-nums">{DEMO_MEMBER.weeklyLabel}</span>
             </div>
-            {DEMO_MEMBER.eligible && <Tag strong>주휴 대상</Tag>}
+            {DEMO_MEMBER.eligible && <Tag>주휴 대상</Tag>}
           </div>
         </Screen>
       </div>
@@ -283,7 +312,7 @@ export function StoreRewardDemo({ eager = false }: { eager?: boolean }) {
                 <span className="w-14 font-medium">{row.name}</span>
                 <span className="tabular-nums text-muted-foreground">누적 {row.monthlyHours}시간</span>
                 <span className="ml-auto">
-                  {row.eligible ? <Tag strong={approved}>{approved ? '지급함' : '대상'}</Tag> : <Tag>대상 아님</Tag>}
+                  {row.eligible ? <Tag>{approved ? '지급함' : '대상'}</Tag> : <Tag>대상 아님</Tag>}
                 </span>
               </li>
             ))}
@@ -304,16 +333,16 @@ const KIOSK_STEPS = [1200, 450, 450, 450, 700, 3200];
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'];
 
 /** 입구 태블릿: PIN 4자리를 누르면 등원 결과와 포인트 */
-export function AcademyKioskDemo({ eager = false }: { eager?: boolean }) {
+export function AcademyKioskDemo({ eager = false, portrait = false }: { eager?: boolean; portrait?: boolean }) {
   const { ref, step } = useDemoSteps<HTMLDivElement>(KIOSK_STEPS);
   const s = DEMO_STUDENT;
   const typed = Math.min(step, 4);
   const pressing = step >= 1 && step <= 4 ? s.pin[step - 1] : null;
   return (
-    <Device kind="tablet" caption="학원 입구 태블릿" eager={eager}>
+    <Device kind={portrait ? 'portrait' : 'tablet'} caption="학원 입구 태블릿" eager={eager}>
       <div ref={ref} className="h-full">
         {step < KIOSK_STEPS.length - 1 ? (
-          <div className="grid h-full grid-cols-2 items-center gap-4 p-5">
+          <div className={`grid h-full items-center gap-4 p-5 ${portrait ? 'grid-rows-[auto_1fr] content-center' : 'grid-cols-2'}`}>
             <div className="flex flex-col items-center gap-3">
               <p className="text-base font-semibold tracking-tight">출석 번호를 눌러 주세요</p>
               <div className="flex gap-2">
@@ -332,15 +361,15 @@ export function AcademyKioskDemo({ eager = false }: { eager?: boolean }) {
             </div>
           </div>
         ) : (
-          <div className="grid h-full grid-cols-2 items-center gap-4 p-5 text-center">
+          <div className={`grid h-full items-center gap-4 p-5 text-center ${portrait ? 'grid-rows-2 content-center' : 'grid-cols-2'}`}>
             <div className="flex flex-col items-center gap-2">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-foreground">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-ok-soft text-ok">
                 <Check className="h-6 w-6" strokeWidth={3} />
               </span>
               <p className="text-xl font-semibold tracking-tight">{s.name}</p>
               <p className="text-xs text-muted-foreground">등원했어요 · {s.checkInAt}</p>
             </div>
-            <div className="flex flex-col items-center gap-2 border-l border-border pl-4">
+            <div className={`flex flex-col items-center gap-2 border-border ${portrait ? 'border-t pt-4' : 'border-l pl-4'}`}>
               <p className="text-3xl font-bold tabular-nums tracking-tight text-accent-strong">+{s.earnedNow}점</p>
               <p className="text-sm font-medium">내 포인트 <span className="tabular-nums">{s.balance}점</span></p>
               <p className="text-xs text-muted-foreground">{DEMO_RULE.name}까지 {s.remaining}번 남았어요</p>
@@ -550,7 +579,7 @@ export function MiniClosingDemo() {
           </div>
         ))}
       </div>
-      <span className="self-start"><Tag strong>마감됨 · 기록 잠김</Tag></span>
+      <span className="self-start"><Tag tone="working">마감됨 · 기록 잠김</Tag></span>
     </Panel>
   );
 }
@@ -563,7 +592,7 @@ export function MiniRewardDemo() {
       {r.rows.map((row) => (
         <div key={row.name} className="flex items-center justify-between">
           <span><span className="font-medium">{row.name}</span> <span className="tabular-nums text-muted-foreground">{row.monthlyHours}시간</span></span>
-          <Tag strong={row.eligible}>{row.eligible ? '대상' : '대상 아님'}</Tag>
+          <Tag>{row.eligible ? '대상' : '대상 아님'}</Tag>
         </div>
       ))}
     </Panel>

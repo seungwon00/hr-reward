@@ -1,4 +1,4 @@
-import { Bell, UserRound } from 'lucide-react';
+import { Bell, CalendarDays, Gift, Smartphone, Tablet, UserRound, Wallet } from 'lucide-react';
 import {
   AcademyKioskDemo, AcademyPointsDemo, AcademyStaffPayDemo, AcademyTeacherDemo, AcademyTimetableDemo, AcademyTodayDemo,
 } from '@/components/landing/demos';
@@ -21,24 +21,28 @@ const CONTENT: IndustryContent = {
   ],
   features: [
     {
+      icon: Tablet,
       title: '태블릿 출석',
       body: '학생은 입구 태블릿에 출석 번호(PIN)만 누르면 등원·하원이 기록돼요. 학생 계정은 필요 없어요.',
       points: ['반 시간표로 지각·미등원 자동 판정', '원장님은 오늘 출석 화면에서 등원·아직 안 옴·미등원을 한눈에', '사유 결석 표시와 출석 기록 수정'],
       demo: <AcademyTodayDemo />,
     },
     {
+      icon: Gift,
       title: '학생 포인트·교환',
       body: '"출석 3번마다 10점", "한 달 개근" 같은 규칙을 정해 두면 포인트가 저절로 쌓이고, 간식 쿠폰 같은 상품으로 바꿔요.',
       points: ['태블릿 결과 화면에 받은 포인트와 "간식까지 N번" 표시', '학생이 쿠폰 코드를 보여 주면 원장님·실장님이 사용 처리', '원장님이 직접 지급·차감, 교환을 취소하면 포인트 환불'],
       demo: <AcademyPointsDemo />,
     },
     {
+      icon: CalendarDays,
       title: '반·시간표',
       body: '반을 만들고 요일·시간과 담당 강사를 정하면 출석 판정과 오늘 출석 화면에 그대로 쓰여요.',
       points: ['휴원일을 정하면 그날은 출석을 따지지 않음', '월 마감으로 학생별 출석 요약을 남기고 개근 포인트 적립', '강사는 자기 담당 반 학생만 조회'],
       demo: <AcademyTimetableDemo />,
     },
     {
+      icon: Wallet,
       title: '강사 근무·급여',
       body: '강사 근무표와 출퇴근, 대타, 급여 계산까지. 월 마감하면 임금명세서가 만들어져요.',
       points: ['주 15시간 이상이면 주휴 대상으로 자동 표시', '못 나오는 날은 동료 강사에게 대타 요청', '강사별 시급·공제 방식(4대보험 / 3.3%), 임금명세서 PDF'],
@@ -55,6 +59,7 @@ const CONTENT: IndustryContent = {
     eyebrow: '강사에게는',
     title: '내 근무와 급여가 눈에 보여요',
     feature: {
+      icon: Smartphone,
       title: '휴대폰 하나로',
       body: '강사는 휴대폰으로 출퇴근하고, 이번 달 근무와 예상 급여, 대타 요청을 바로 확인해요.',
       points: ['오늘 수업 일정과 출근 버튼이 첫 화면에', '이번 달 예상 급여와 계산 근거', '담당 반 학생과 자기 임금명세서'],

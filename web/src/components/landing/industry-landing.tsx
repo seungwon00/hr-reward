@@ -7,7 +7,7 @@ import {
 } from '@/components/landing/landing-blocks';
 import { LandingHeader } from '@/components/landing/landing-header';
 import { OrgTermsProvider } from '@/components/ui/org-terms-provider';
-import { INDUSTRY_SECTIONS } from '@/lib/landing';
+import { INDUSTRY_SECTIONS, type Tone, toneAt } from '@/lib/landing';
 
 export interface IndustryContent {
   type: StoreType;
@@ -45,19 +45,19 @@ export function IndustryLanding({ content }: { content: IndustryContent }) {
     if (INDUSTRY_SECTIONS.some((s) => s.section === id)) document.getElementById(id)?.scrollIntoView();
   }, []);
 
-  // 첫 화면 다음부터 옅은 회색 / 흰색을 번갈아 (없는 섹션은 건너뛴다)
-  const sections: { key: string; node: (tone: 'plain' | 'muted') => React.ReactNode }[] = [
+  // 첫 화면 다음부터 옅은 색(보라·하늘·민트 차례) / 흰색을 번갈아 (없는 섹션은 건너뛴다)
+  const sections: { key: string; node: (tone: Tone) => React.ReactNode }[] = [
     { key: 'pains', node: (tone) => <PainSection pains={content.pains} tone={tone} /> },
     { key: 'features', node: (tone) => <FeatureSection id="features" eyebrow="주요 기능" title="이렇게 쓰세요" features={content.features} tone={tone} /> },
     { key: 'flow', node: (tone) => <FlowSection steps={content.steps} tone={tone} /> },
     ...(content.member ? [{
       key: 'member',
-      node: (tone: 'plain' | 'muted') => (
+      node: (tone: Tone) => (
         <FeatureSection eyebrow={content.member!.eyebrow} title={content.member!.title} features={[content.member!.feature]}
           start={content.features.length + 1} tone={tone} />
       ),
     }] : []),
-    ...(content.upcoming.length > 0 ? [{ key: 'soon', node: (tone: 'plain' | 'muted') => <ComingSoonSection items={content.upcoming} tone={tone} /> }] : []),
+    ...(content.upcoming.length > 0 ? [{ key: 'soon', node: (tone: Tone) => <ComingSoonSection items={content.upcoming} tone={tone} /> }] : []),
     { key: 'pricing', node: (tone) => <PricingSection loggedIn={loggedIn} note={content.pricingNote} tone={tone} /> },
     { key: 'faq', node: (tone) => <FaqSection faqs={content.faqs} tone={tone} /> },
   ];
@@ -82,7 +82,7 @@ export function IndustryLanding({ content }: { content: IndustryContent }) {
             </div>
           </section>
 
-          {sections.map(({ key, node }, i) => <div key={key}>{node(i % 2 === 0 ? 'muted' : 'plain')}</div>)}
+          {sections.map(({ key, node }, i) => <div key={key}>{node(toneAt(i))}</div>)}
           <FinalCta loggedIn={loggedIn} title={content.finalTitle} body={content.finalBody} />
         </main>
       </OrgTermsProvider>

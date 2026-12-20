@@ -1,16 +1,17 @@
 import { Link } from 'react-router';
 import { ArrowUpRight, Check, Clock, type LucideIcon } from 'lucide-react';
+import { DemoZoom } from '@/components/landing/demos';
 import { StartButton } from '@/components/landing/landing-header';
 import { Reveal } from '@/components/landing/reveal';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { BrandLogo } from '@/components/ui/brand-logo';
-import { type LandingNavItem, scrollToSection, startCta } from '@/lib/landing';
+import { type LandingNavItem, scrollToSection, startCta, type Tone } from '@/lib/landing';
 import { josa, type OrgTerms } from '@/lib/orgTerms';
 import { useOrgTerms } from '@/lib/useOrgTerms';
 
 // 랜딩 페이지(/, /store, /academy) 공통 조각. 업종별 내용은 각 페이지가 넘긴다.
-// 시각 규칙: 중립색(흰색·검정·회색) 위주, 강조색(보라, --accent-strong)은 버튼·링크·핵심 숫자에만.
-// 그라데이션·흐린 색 덩어리·그림자 카드 없이 얇은 선(border)과 넉넉한 여백으로 나눈다
+// 시각 규칙: 평평한 단색 팔레트(보라 메인 + 하늘·민트·노랑, index.css --pal-*), 핵심 숫자·버튼은 보라.
+// 그라데이션·흐린 색 덩어리·반짝이 배지·사람 그림 없이 얇은 선(border)과 넉넉한 여백으로 나눈다
 
 const COPYRIGHT_YEAR = new Date().getFullYear();
 
@@ -48,7 +49,7 @@ export interface Pain { title: string; body: string; icon?: LucideIcon }
 
 /** 큰 번호(옅은 회색) — 고민·기능·단계 앞에 쓴다 */
 const BigNumber = ({ n, className = '' }: { n: number; className?: string }) => (
-  <span aria-hidden="true" className={`font-bold leading-none tabular-nums tracking-tight text-foreground/15 ${className}`}>
+  <span aria-hidden="true" className={`font-bold leading-none tabular-nums tracking-tight text-accent-strong/25 ${className}`}>
     {String(n).padStart(2, '0')}
   </span>
 );
@@ -73,7 +74,16 @@ export function PainSection({ pains, tone }: { pains: Pain[]; tone?: Tone }) {
   );
 }
 
+/** 기능 아이콘 원 색: 팔레트 연한 색 + 같은 계열 선 아이콘 (줄마다 돌아가며) */
+const ICON_TONES = [
+  'bg-pal-violet-soft text-accent-strong',
+  'bg-pal-sky-soft text-pal-sky',
+  'bg-pal-mint-soft text-pal-mint',
+  'bg-pal-yellow-soft text-pal-yellow',
+];
+
 export interface Feature {
+  icon: LucideIcon;
   title: string;
   body: string;
   points: string[];
@@ -105,7 +115,12 @@ export function FeatureSection({ id, eyebrow, title, features, start = 1, tone }
                 flip ? 'md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]' : 'md:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]'}`}>
                 <div className={`flex flex-col gap-4 ${flip ? 'md:order-2' : ''}`}>
                   <BigNumber n={start + i} className="text-5xl md:text-6xl" />
-                  <h3 className="text-3xl font-bold tracking-tight md:text-4xl">{f.title}</h3>
+                  <div className="flex items-center gap-3">
+                    <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${ICON_TONES[(start + i - 1) % ICON_TONES.length]}`}>
+                      <f.icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                    </span>
+                    <h3 className="text-3xl font-bold tracking-tight md:text-4xl">{f.title}</h3>
+                  </div>
                   <p className="text-lg text-muted-foreground">{f.body}</p>
                   <ul className="mt-2 flex flex-col gap-2 border-t border-border pt-4">
                     {f.points.map((point) => (
@@ -115,7 +130,8 @@ export function FeatureSection({ id, eyebrow, title, features, start = 1, tone }
                     ))}
                   </ul>
                 </div>
-                <div className="flex min-w-0 flex-wrap items-start justify-center gap-6">{f.demo}</div>
+                {/* 넓은 자리에서는 휴대폰 예시 화면을 1.3배까지 키운다 */}
+                <div className="flex min-w-0 flex-wrap items-start justify-center gap-6"><DemoZoom zoom={1.3}>{f.demo}</DemoZoom></div>
               </div>
             </Reveal>
           );
@@ -142,7 +158,7 @@ export function FlowSection({ steps, tone, id = 'how-it-works' }: {
         <span aria-hidden="true" className="absolute top-0 bottom-0 left-7 w-px bg-border md:hidden" />
         {steps.map((s, i) => (
           <li key={s.title} className="relative flex flex-col gap-4 pl-20 md:pl-0">
-            <span className="absolute top-0 left-0 flex h-14 w-14 items-center justify-center rounded-full border border-border bg-background text-2xl font-bold tabular-nums md:static">
+            <span className="absolute top-0 left-0 flex h-14 w-14 items-center justify-center rounded-full border border-border bg-background text-2xl font-bold tabular-nums text-accent-strong md:static">
               {i + 1}
             </span>
             <h3 className="text-xl font-bold tracking-tight">{s.title}</h3>
@@ -375,8 +391,13 @@ function PlanCard({
   );
 }
 
-/** 섹션 배경: 흰색 / 아주 옅은 회색(muted 변수)을 번갈아 쓴다 */
-export type Tone = 'plain' | 'muted';
+const TONE_BG: Record<Tone, string> = {
+  plain: '',
+  violet: 'bg-pal-violet-soft',
+  sky: 'bg-pal-sky-soft',
+  mint: 'bg-pal-mint-soft',
+};
+
 
 /** 섹션: 작은 회색 라벨 + 큰 굵은 제목, 왼쪽 정렬, 위아래 여백 넉넉하게 */
 export function Section({ id, eyebrow, title, description, tone = 'plain', children }: {
@@ -390,7 +411,7 @@ export function Section({ id, eyebrow, title, description, tone = 'plain', child
   return (
     // scroll-mt: 고정 헤더에 제목이 가려지지 않게
     <section id={id} data-tone={tone}
-      className={`scroll-mt-20 px-5 py-24 md:scroll-mt-24 md:px-8 md:py-36 ${tone === 'muted' ? 'bg-muted' : ''}`}>
+      className={`scroll-mt-20 px-5 py-24 md:scroll-mt-24 md:px-8 md:py-36 ${TONE_BG[tone]}`}>
       <div className="mx-auto flex max-w-6xl flex-col gap-14 md:gap-20">
         <Reveal className="flex max-w-3xl flex-col gap-4">
           <p className="text-sm font-medium text-muted-foreground">{eyebrow}</p>
