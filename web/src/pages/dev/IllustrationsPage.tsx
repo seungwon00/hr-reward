@@ -1,6 +1,7 @@
 import { ILLUSTRATIONS } from '@/components/illustrations';
 import { EmptyState } from '@/components/ui/empty-state';
 import { EmptyRoster } from '@/components/illustrations/empty-roster';
+import { LANDING_ART } from '@/lib/landing';
 
 // 개발 모드 전용 (/dev/illustrations): 직접 그린 일러스트를 한 화면에서 본다.
 // 직접 제작을 유지할지, 라이선스가 명확한 외부 세트로 바꿀지 정할 때 쓴다 (설계 ui-refresh D8). 운영 빌드에는 없다
@@ -46,6 +47,22 @@ export default function IllustrationsPage() {
       </div>
       <Board dark={false} />
       <Board dark />
+      <section className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-xl font-semibold">랜딩 그림 ({Object.keys(LANDING_ART).length}개)</h2>
+          <p className="text-sm text-muted-foreground">
+            public/landing/*.svg. 장면 그림과 휴대폰·태블릿 목업. 랜딩에서는 장식(aria-hidden), 첫 화면 밖은 loading="lazy", 1개 30KB 이하.
+          </p>
+        </div>
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {Object.entries(LANDING_ART).map(([key, art]) => (
+            <li key={key} className="flex flex-col items-center gap-2 rounded-2xl border border-border p-4 text-center">
+              <img src={art.src} alt="" width={art.width} height={art.height} className="h-auto max-h-72 w-auto max-w-full" />
+              <p className="font-mono text-xs">{art.src}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
     </main>
   );
 }

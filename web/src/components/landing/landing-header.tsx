@@ -3,13 +3,13 @@ import { Link } from 'react-router';
 import { ArrowUpRight, Menu } from 'lucide-react';
 import { BrandLogo } from '@/components/ui/brand-logo';
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { LANDING_SECTIONS, scrollToSection, startCta } from '@/lib/landing';
+import { type LandingNavItem, scrollToSection, startCta } from '@/lib/landing';
 
 /**
- * 랜딩 상단 메뉴: 로고 / 알약 모양 섹션 메뉴 / 로그인 + 시작 버튼.
+ * 랜딩 상단 메뉴: 로고 / 알약 모양 메뉴(섹션 스크롤 또는 다른 랜딩 주소) / 로그인 + 시작 버튼.
  * 늘 위에 고정되고, 스크롤을 내리면 반투명 배경이 생긴다. 모바일은 햄버거 → 오른쪽 시트
  */
-export function LandingHeader({ loggedIn }: { loggedIn: boolean }) {
+export function LandingHeader({ loggedIn, nav }: { loggedIn: boolean; nav: LandingNavItem[] }) {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   // 시트가 닫힌 뒤(스크롤 잠금이 풀린 뒤) 이동할 섹션
@@ -37,12 +37,11 @@ export function LandingHeader({ loggedIn }: { loggedIn: boolean }) {
 
         <nav aria-label="랜딩 메뉴" className="hidden md:block">
           <ul className="flex items-center gap-1 rounded-full border border-border bg-background/60 p-1 backdrop-blur">
-            {LANDING_SECTIONS.map((s) => (
-              <li key={s.id}>
-                <a href={`#${s.id}`} onClick={(e) => goTo(e, s.id)}
-                  className="block rounded-full px-4 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground">
-                  {s.label}
-                </a>
+            {nav.map((item) => (
+              <li key={item.label}>
+                {item.section ? (
+                  <a href={`#${item.section}`} onClick={(e) => goTo(e, item.section!)} className={PILL}>{item.label}</a>
+                ) : <Link to={item.to!} className={PILL}>{item.label}</Link>}
               </li>
             ))}
           </ul>
@@ -69,20 +68,22 @@ export function LandingHeader({ loggedIn }: { loggedIn: boolean }) {
               scrollToSection(id);
             }}>
             <SheetTitle className="sr-only">메뉴</SheetTitle>
-            <SheetDescription className="sr-only">이동할 섹션을 고르세요</SheetDescription>
+            <SheetDescription className="sr-only">이동할 곳을 고르세요</SheetDescription>
             <BrandLogo />
             <nav aria-label="랜딩 메뉴" className="mt-4">
               <ul className="flex flex-col gap-1">
-                {LANDING_SECTIONS.map((s) => (
-                  <li key={s.id}>
-                    <a href={`#${s.id}`} className="block rounded-2xl px-3 py-3 text-base font-medium hover:bg-foreground/5"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        pendingSection.current = s.id;
-                        setMenuOpen(false);
-                      }}>
-                      {s.label}
-                    </a>
+                {nav.map((item) => (
+                  <li key={item.label}>
+                    {item.section ? (
+                      <a href={`#${item.section}`} className={SHEET_ITEM}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          pendingSection.current = item.section!;
+                          setMenuOpen(false);
+                        }}>
+                        {item.label}
+                      </a>
+                    ) : <Link to={item.to!} className={SHEET_ITEM} onClick={() => setMenuOpen(false)}>{item.label}</Link>}
                   </li>
                 ))}
               </ul>
@@ -101,6 +102,9 @@ export function LandingHeader({ loggedIn }: { loggedIn: boolean }) {
     </header>
   );
 }
+
+const PILL = 'block rounded-full px-4 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground';
+const SHEET_ITEM = 'block rounded-2xl px-3 py-3 text-base font-medium hover:bg-foreground/5';
 
 /** "무료로 시작하기 ↗" / "내 일터로 ↗" */
 const START_BUTTON_STYLE = {

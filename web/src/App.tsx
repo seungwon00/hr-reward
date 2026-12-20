@@ -2,6 +2,7 @@ import { lazy, type ReactNode, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 import { isLoggedIn } from '@/api/auth';
 import { loginPath } from '@/lib/nextPath';
+import AcademyLandingPage from '@/pages/AcademyLandingPage';
 import AcademyPointsPage from '@/pages/AcademyPointsPage';
 import AcademyTodayPage from '@/pages/AcademyTodayPage';
 import AttendancePage from '@/pages/AttendancePage';
@@ -20,6 +21,7 @@ import ResetPasswordPage from '@/pages/ResetPasswordPage';
 import SignUpPage from '@/pages/SignUpPage';
 import StoreCreatePage from '@/pages/StoreCreatePage';
 import StoreJoinPage from '@/pages/StoreJoinPage';
+import StoreLandingPage from '@/pages/StoreLandingPage';
 import StoreManagePage from '@/pages/StoreManagePage';
 import SchedulePage from '@/pages/SchedulePage';
 import StoreSelectPage from '@/pages/StoreSelectPage';
@@ -43,7 +45,10 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
+        {/* 랜딩: 첫 화면(고르기)과 업종별 소개. 예전 /?for=academy는 LandingPage가 /academy로 바꿔 준다 */}
         <Route path="/" element={<LandingPage />} />
+        <Route path="/store" element={<StoreLandingPage />} />
+        <Route path="/academy" element={<AcademyLandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignUpPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
