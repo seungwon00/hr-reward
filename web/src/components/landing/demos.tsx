@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Check, Delete } from 'lucide-react';
 import {
-  DEMO_EXCHANGE_ITEM, DEMO_HOURLY_WAGE, DEMO_MEMBER, DEMO_PAYSLIP, DEMO_REWARD, DEMO_RULE, DEMO_SCHEDULE, DEMO_STUDENT, DEMO_TEACHER,
+  DEMO_CLOSING, DEMO_EXCHANGE_ITEM, DEMO_HOURLY_WAGE, DEMO_MEMBER, DEMO_PAYSLIP, DEMO_REWARD, DEMO_RULE, DEMO_SCHEDULE,
+  DEMO_STAFF_PAY, DEMO_STUDENT, DEMO_TEACHER,
   DEMO_WEEK, won,
 } from '@/lib/landingDemo';
 import { useDemoSteps, useNearViewport } from '@/lib/useDemoSteps';
@@ -10,26 +11,36 @@ import { useDemoSteps, useNearViewport } from '@/lib/useDemoSteps';
 // 기기 틀은 1px 선 + 옅은 그림자만 (화면 내용이 눈에 띄게). 화면 안은 장식(aria-hidden, inert)이고
 // 아래 작은 회색 캡션("예시 화면 · …")과 본문 글자가 설명을 맡는다
 
-type Kind = 'phone' | 'tablet';
+type Kind = 'phone' | 'tablet' | 'panel';
 
-/** 설계 크기(px). 이 크기로 그리고 자리 너비에 맞춰 비율로 줄인다 (글자가 넘치지 않게) */
-const SIZE: Record<Kind, { w: number; h: number; radius: string }> = {
-  phone: { w: 240, h: 420, radius: 'rounded-[2rem]' },
-  tablet: { w: 540, h: 360, radius: 'rounded-2xl' },
+/**
+ * 설계 크기(px). 이 너비로 그리고 자리 너비에 맞춰 비율로 줄인다 (글자가 넘치지 않게).
+ * auto: 높이를 내용에 맞추고 h를 넘으면 아래를 잘라 흐리게 끝낸다 (빈 아래 공간이 생기지 않게)
+ */
+const SIZE: Record<Kind, { w: number; h: number; auto: boolean; radius: string }> = {
+  phone: { w: 240, h: 420, auto: true, radius: 'rounded-[2rem]' },
+  tablet: { w: 540, h: 360, auto: false, radius: 'rounded-2xl' },
+  panel: { w: 280, h: 300, auto: true, radius: 'rounded-xl' },
 };
 
 /** 예시 화면 틀. eager가 아니면 화면 가까이 왔을 때 내용을 그린다 */
-export function Device({ kind, caption, eager = false, className = '', children }: {
+export function Device({ kind, caption, eager = false, maxHeight, className = '', children }: {
   kind: Kind;
   caption: string;
   eager?: boolean;
+  /** 휴대폰·패널의 최대 높이(설계 px). 넘으면 아래를 흐리게 자른다 */
+  maxHeight?: number;
   className?: string;
   children: React.ReactNode;
 }) {
   const size = SIZE[kind];
+  const max = maxHeight ?? size.h;
   const { ref, near } = useNearViewport<HTMLDivElement>(eager);
   const [box, setBox] = useState<HTMLDivElement | null>(null);
+  const [content, setContent] = useState<HTMLDivElement | null>(null);
   const [scale, setScale] = useState(1);
+  // 내용 높이 (재기 전·서버 렌더에서는 최대 높이로 둔다)
+  const [contentHeight, setContentHeight] = useState(max);
 
   useEffect(() => {
     if (!box || typeof ResizeObserver === 'undefined') return;
@@ -41,15 +52,32 @@ export function Device({ kind, caption, eager = false, className = '', children 
     return () => observer.disconnect();
   }, [box, size.w]);
 
+  useEffect(() => {
+    if (!size.auto || !content || typeof ResizeObserver === 'undefined') return;
+    const update = () => setContentHeight(content.offsetHeight || max);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [content, max, size.auto]);
+
+  const height = size.auto ? Math.min(contentHeight, max) : size.h;
+  const clipped = size.auto && contentHeight > max;
+
   return (
     // min-w-0: 그리드·플렉스 안에서 설계 크기만큼 칸이 늘어나지 않게. 줄인 뒤 남는 레이아웃 너비는 잘라 낸다
     <figure className={`flex w-full min-w-0 flex-col items-center gap-2 ${className}`} data-testid="demo">
-      <div ref={setBox} className="w-full min-w-0" style={{ maxWidth: size.w }}>
-        <div className="overflow-hidden p-px" style={{ height: size.h * scale + 2 }}>
+      <div ref={setBox} className="w-full min-w-0" style={{ maxWidth: size.w + 2 }}>
+        <div className="overflow-hidden p-px" style={{ height: height * scale + 2 }}>
           <div ref={ref} aria-hidden="true" inert data-device={kind}
-            style={{ width: size.w, height: size.h, transform: scale < 1 ? `scale(${scale})` : undefined, transformOrigin: 'top left' }}
+            style={{ width: size.w, height, transform: scale < 1 ? `scale(${scale})` : undefined, transformOrigin: 'top left' }}
             className={`${size.radius} select-none overflow-hidden border border-border bg-background text-foreground shadow-sm`}>
-            {near && children}
+            {/* 흐림은 틀 높이의 층에, 높이는 그 안의 내용에서 잰다 (흐림이 높이를 바꾸지 않게) */}
+            <div className={`h-full overflow-hidden ${clipped ? 'fade-bottom' : ''}`}>
+              <div ref={setContent} className={size.auto ? '' : 'h-full'}>
+                {near && children}
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -89,7 +117,7 @@ const Screen = ({ title, sub, children }: { title: string; sub?: string; childre
 const TODAY_STEPS = [1600, 1600, 1600, 2600];
 
 /** 사장님 휴대폰: 오늘 출퇴근 현황. 직원이 출근할 때마다 숫자가 바뀐다 */
-export function StoreTodayDemo({ eager = false }: { eager?: boolean }) {
+export function StoreTodayDemo({ eager = false, maxHeight }: { eager?: boolean; maxHeight?: number }) {
   const { ref, step } = useDemoSteps<HTMLDivElement>(TODAY_STEPS);
   const rows = [
     { name: '직원 A', time: '08:56 출근', tag: '근무 중', at: 0 },
@@ -99,7 +127,7 @@ export function StoreTodayDemo({ eager = false }: { eager?: boolean }) {
   ];
   const worked = rows.filter((r) => r.at <= step).length;
   return (
-    <Device kind="phone" caption="사장님의 오늘 출퇴근 현황" eager={eager}>
+    <Device kind="phone" caption="사장님의 오늘 출퇴근 현황" eager={eager} maxHeight={maxHeight}>
       <div ref={ref} className="h-full">
         <Screen title="오늘" sub="출퇴근 현황">
           <div className="grid grid-cols-3 gap-1.5">
@@ -447,5 +475,157 @@ export function AcademyTeacherDemo({ eager = false }: { eager?: boolean }) {
         </div>
       </Screen>
     </Device>
+  );
+}
+
+/** 원장님 태블릿: 강사별 12월 예상 급여 (강사 A는 강사 화면과 같은 값) */
+export function AcademyStaffPayDemo({ eager = false }: { eager?: boolean }) {
+  return (
+    <Device kind="tablet" caption="원장님의 강사 급여" eager={eager}>
+      <Screen title="강사 급여" sub="12월 예상">
+        <ul className="flex flex-col divide-y divide-border rounded-xl border border-border px-3">
+          {DEMO_STAFF_PAY.map((r) => (
+            <li key={r.name} className="flex items-center gap-3 py-2.5">
+              <span className="w-14 font-medium">{r.name}</span>
+              <span className="tabular-nums text-muted-foreground">{r.hours}시간 × {won(DEMO_HOURLY_WAGE)}</span>
+              <span className="ml-auto font-semibold tabular-nums">{won(r.pay)}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="flex items-baseline justify-between px-1">
+          <span className="text-muted-foreground">합계</span>
+          <span className="text-lg font-semibold tabular-nums text-accent-strong">{won(DEMO_STAFF_PAY.reduce((sum, r) => sum + r.pay, 0))}</span>
+        </div>
+      </Screen>
+    </Device>
+  );
+}
+
+// ---------------- 작은 예시 화면 (첫 화면 /의 흐름·역할 섹션) ----------------
+
+const Panel = ({ caption, title, children }: { caption: string; title: string; children: React.ReactNode }) => (
+  <Device kind="panel" caption={caption}>
+    <div className="flex flex-col gap-2.5 p-4 text-[11px]">
+      <p className="text-xs font-semibold tracking-tight">{title}</p>
+      {children}
+    </div>
+  </Device>
+);
+
+/** 흐름 1: 근무·출석이 기록된다 */
+export function MiniRecordDemo() {
+  return (
+    <Panel caption="출퇴근·출석 기록" title="오늘 기록">
+      <div className="flex items-center justify-between rounded-lg border border-border px-2.5 py-2">
+        <span><span className="font-medium">직원 A</span> <span className="text-muted-foreground">출근</span></span>
+        <span className="tabular-nums">08:56</span>
+      </div>
+      <div className="flex items-center justify-between rounded-lg border border-border px-2.5 py-2">
+        <span><span className="font-medium">직원 B</span> <span className="text-muted-foreground">출근</span></span>
+        <span className="flex items-center gap-1.5 tabular-nums">09:12 <Tag>지각</Tag></span>
+      </div>
+      <div className="flex items-center justify-between rounded-lg border border-border px-2.5 py-2">
+        <span><span className="font-medium">{DEMO_STUDENT.name}</span> <span className="text-muted-foreground">등원</span></span>
+        <span className="tabular-nums">{DEMO_STUDENT.checkInAt}</span>
+      </div>
+    </Panel>
+  );
+}
+
+/** 흐름 2: 월 마감 (근무표 × 4주로 계산한 요약) */
+export function MiniClosingDemo() {
+  return (
+    <Panel caption="월 근태 마감" title="12월 근태 마감">
+      <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 gap-y-1.5 tabular-nums">
+        <span className="text-[10px] text-muted-foreground">이름</span>
+        <span className="text-[10px] text-muted-foreground">근무일</span>
+        <span className="text-[10px] text-muted-foreground">실근무</span>
+        <span className="text-[10px] text-muted-foreground">지각</span>
+        {DEMO_CLOSING.map((r) => (
+          <div key={r.name} className="contents">
+            <span className="font-medium">{r.name}</span>
+            <span>{r.days}일</span>
+            <span>{r.hours}시간</span>
+            <span>{r.late}</span>
+          </div>
+        ))}
+      </div>
+      <span className="self-start"><Tag strong>마감됨 · 기록 잠김</Tag></span>
+    </Panel>
+  );
+}
+
+/** 흐름 3: 보상 계산 (누적 근무 규칙) */
+export function MiniRewardDemo() {
+  const r = DEMO_REWARD;
+  return (
+    <Panel caption="보상 대상 계산" title={`누적 ${r.thresholdHours}시간 → ${r.coupon}`}>
+      {r.rows.map((row) => (
+        <div key={row.name} className="flex items-center justify-between">
+          <span><span className="font-medium">{row.name}</span> <span className="tabular-nums text-muted-foreground">{row.monthlyHours}시간</span></span>
+          <Tag strong={row.eligible}>{row.eligible ? '대상' : '대상 아님'}</Tag>
+        </div>
+      ))}
+    </Panel>
+  );
+}
+
+/** 흐름 4: 쿠폰이 직원 쿠폰함에 들어간다 */
+export function MiniCouponDemo() {
+  return (
+    <Panel caption="쿠폰 지급" title="직원 A의 쿠폰함">
+      <div className="flex flex-col gap-1 rounded-lg border border-border p-3">
+        <span className="text-sm font-semibold">{DEMO_REWARD.coupon}</span>
+        <span className="text-[10px] text-muted-foreground">사장님 지급 · 누적 근무 보상</span>
+        <span className="font-mono text-sm font-semibold tracking-wider">ABCDE-23456</span>
+      </div>
+    </Panel>
+  );
+}
+
+/** 역할 1: 사장님·원장님 관리 화면 */
+export function MiniOwnerDemo() {
+  return (
+    <Panel caption="사장님·원장님 관리 화면" title="오늘">
+      <div className="grid grid-cols-3 gap-1.5">
+        <Num label="출근" value={3} unit="명" accent />
+        <Num label="지각" value={1} unit="명" />
+        <Num label="승인 대기" value={1} unit="건" />
+      </div>
+      <p className="text-muted-foreground">근무표 · 출퇴근 · 급여 · 쿠폰 · 설정</p>
+    </Panel>
+  );
+}
+
+/** 역할 2: 직원·강사 휴대폰 */
+export function MiniMemberDemo() {
+  return (
+    <Panel caption="직원·강사 휴대폰" title="내 근무">
+      <div className="flex items-baseline justify-between">
+        <span className="text-base font-semibold tabular-nums">{DEMO_MEMBER.today}</span>
+        <span className="text-[10px] text-muted-foreground">{DEMO_MEMBER.breakLabel}</span>
+      </div>
+      <div className="rounded-lg bg-accent-strong py-2 text-center font-semibold text-accent-strong-foreground">출근하기</div>
+      <p className="text-muted-foreground">이번 주 {DEMO_MEMBER.weeklyLabel} · 쿠폰 · 명세서</p>
+    </Panel>
+  );
+}
+
+/** 역할 3: 학생 입구 태블릿 */
+export function MiniKioskDemo() {
+  const st = DEMO_STUDENT;
+  return (
+    <Panel caption="학생 입구 태블릿" title="출석 번호를 눌러 주세요">
+      <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5">
+        <div className="flex flex-col">
+          <span className="text-sm font-semibold">{st.name}</span>
+          <span className="text-[10px] text-muted-foreground">등원했어요 · {st.checkInAt}</span>
+        </div>
+        <div className="flex flex-col items-end">
+          <span className="text-lg font-bold tabular-nums text-accent-strong">+{st.earnedNow}점</span>
+          <span className="text-[10px] text-muted-foreground">내 포인트 {st.balance}점</span>
+        </div>
+      </div>
+    </Panel>
   );
 }

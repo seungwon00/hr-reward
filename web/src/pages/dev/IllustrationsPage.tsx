@@ -2,9 +2,12 @@ import { ILLUSTRATIONS } from '@/components/illustrations';
 import { EmptyState } from '@/components/ui/empty-state';
 import { EmptyRoster } from '@/components/illustrations/empty-roster';
 import {
-  AcademyKioskDemo, AcademyPointsDemo, AcademyTeacherDemo, AcademyTimetableDemo, AcademyTodayDemo, StoreClockInDemo,
-  StoreCouponsDemo, StorePayslipDemo, StoreRewardDemo, StoreScheduleDemo, StoreTodayDemo,
+  AcademyKioskDemo, AcademyPointsDemo, AcademyStaffPayDemo, AcademyTeacherDemo, AcademyTimetableDemo, AcademyTodayDemo,
+  MiniClosingDemo, MiniCouponDemo, MiniKioskDemo, MiniMemberDemo, MiniOwnerDemo, MiniRecordDemo, MiniRewardDemo,
+  StoreClockInDemo, StoreCouponsDemo, StorePayslipDemo, StoreRewardDemo, StoreScheduleDemo, StoreTodayDemo,
 } from '@/components/landing/demos';
+import { SceneAcademy } from '@/components/illustrations/scene-academy';
+import { SceneStore } from '@/components/illustrations/scene-store';
 
 // 개발 모드 전용 (/dev/illustrations): 직접 그린 일러스트를 한 화면에서 본다.
 // 직접 제작을 유지할지, 라이선스가 명확한 외부 세트로 바꿀지 정할 때 쓴다 (설계 ui-refresh D8). 운영 빌드에는 없다
@@ -52,7 +55,25 @@ export default function IllustrationsPage() {
       <Board dark />
       <section className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <h2 className="text-xl font-semibold">랜딩 예시 화면 (11개)</h2>
+          <h2 className="text-xl font-semibold">랜딩 장면 그림 (2개)</h2>
+          <p className="text-sm text-muted-foreground">
+            components/illustrations/scene-*.tsx. 사람 없이 물건으로, 선 1.5px, 면은 회색 3단계(--illust-g1~3), 보라는 두 군데만. 1개 8KB 이하.
+          </p>
+        </div>
+        <div className="grid gap-6 lg:grid-cols-2">
+          {[['SceneStore · 매장', SceneStore], ['SceneAcademy · 학원', SceneAcademy]].map(([name, Art]) => {
+            const Scene = Art as typeof SceneStore;
+            return (
+              <div key={name as string} className="flex flex-col gap-2">
+                <div className="rounded-xl bg-muted p-6"><Scene className="h-auto w-full text-foreground/60" /></div>
+                <div className="dark rounded-xl bg-muted p-6"><Scene className="h-auto w-full text-foreground/60" /></div>
+                <p className="font-mono text-xs">{name as string}</p>
+              </div>
+            );
+          })}
+        </div>
+        <div className="flex flex-col gap-1">
+        <h2 className="text-xl font-semibold">랜딩 예시 화면 (20개)</h2>
           <p className="text-sm text-muted-foreground">
             components/landing/demos. 숫자는 lib/landingDemo(실제 계산 함수). 움직이는 화면은 보일 때만 돌고, 움직임 줄이기 설정이면 마지막 화면에서 멈춰요.
           </p>
@@ -73,6 +94,17 @@ export default function IllustrationsPage() {
           <AcademyTimetableDemo eager />
           <AcademyPointsDemo eager />
           <AcademyTeacherDemo eager />
+          <AcademyStaffPayDemo eager />
+        </div>
+        <h3 className="font-semibold">작은 예시 화면 (첫 화면 / 의 흐름·역할)</h3>
+        <div className="grid items-start gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <MiniRecordDemo />
+          <MiniClosingDemo />
+          <MiniRewardDemo />
+          <MiniCouponDemo />
+          <MiniOwnerDemo />
+          <MiniMemberDemo />
+          <MiniKioskDemo />
         </div>
       </section>
     </main>

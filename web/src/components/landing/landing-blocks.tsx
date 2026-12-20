@@ -1,4 +1,3 @@
-import { useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ArrowUpRight, Check, Clock, type LucideIcon } from 'lucide-react';
 import { StartButton } from '@/components/landing/landing-header';
@@ -45,23 +44,31 @@ export function HeroTitle({ light, strong }: { light: string; strong: string }) 
   );
 }
 
-export interface Pain { icon: LucideIcon; title: string; body: string }
+export interface Pain { title: string; body: string; icon?: LucideIcon }
 
-export function PainSection({ pains }: { pains: Pain[] }) {
+/** 큰 번호(옅은 회색) — 고민·기능·단계 앞에 쓴다 */
+const BigNumber = ({ n, className = '' }: { n: number; className?: string }) => (
+  <span aria-hidden="true" className={`font-bold leading-none tabular-nums tracking-tight text-foreground/15 ${className}`}>
+    {String(n).padStart(2, '0')}
+  </span>
+);
+
+/** 고민 3가지: 큰 번호 + 굵은 한 줄 + 설명, 3단 (모바일은 세로) */
+export function PainSection({ pains, tone }: { pains: Pain[]; tone?: Tone }) {
   const terms = useOrgTerms();
   return (
-    <Section eyebrow="이런 고민 있으신가요?" title={`${terms.owner}의 고민 ${pains.length}가지`}>
-      <div className="grid gap-4 md:grid-cols-3">
+    <Section eyebrow="이런 고민 있으신가요?" title={`${terms.owner}의 고민 ${pains.length}가지`} tone={tone}>
+      <ol className="grid gap-10 md:grid-cols-3 md:gap-8">
         {pains.map((p, i) => (
-          <Reveal key={p.title} delay={i * 100} className="h-full">
-            <div className="flex h-full flex-col gap-3 rounded-xl border border-border p-6">
-              <p.icon className="h-5 w-5 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
-              <h3 className="text-lg font-semibold tracking-tight">{p.title}</h3>
+          <li key={p.title}>
+            <Reveal delay={i * 100} className="flex h-full flex-col gap-4 border-t border-border pt-6">
+              <BigNumber n={i + 1} className="text-6xl" />
+              <h3 className="text-xl font-bold tracking-tight">{p.title}</h3>
               <p className="text-muted-foreground">{p.body}</p>
-            </div>
-          </Reveal>
+            </Reveal>
+          </li>
         ))}
-      </div>
+      </ol>
     </Section>
   );
 }
@@ -74,53 +81,91 @@ export interface Feature {
   demo: React.ReactNode;
 }
 
-/** 기능 한 줄: 번호 "01" + 제목·설명·체크리스트(왼쪽 정렬) + 예시 화면. 줄마다 좌우를 바꾼다 */
-export function FeatureSection({ id, eyebrow, title, features, start = 1 }: {
+/**
+ * 기능 블록: 큰 번호 → 굵은 제목 → 설명 → 체크리스트, 옆에 예시 화면(너비 약 57%).
+ * 줄마다 좌우를 바꾼다
+ */
+export function FeatureSection({ id, eyebrow, title, features, start = 1, tone }: {
   id?: string;
   eyebrow: string;
   title: string;
   features: Feature[];
   /** 번호 시작 (직원 화면 소개처럼 이어지는 섹션) */
   start?: number;
+  tone?: Tone;
 }) {
   return (
-    <Section id={id} eyebrow={eyebrow} title={title}>
-      <div className="flex flex-col gap-20 md:gap-28">
-        {features.map((f, i) => (
-          <Reveal key={f.title}>
-            <div className="grid items-center gap-10 md:grid-cols-2 md:gap-16" data-testid="feature">
-              <div className={`flex flex-col gap-4 ${i % 2 === 1 ? 'md:order-2' : ''}`}>
-                <span className="font-mono text-sm text-muted-foreground">{String(start + i).padStart(2, '0')}</span>
-                <h3 className="text-2xl font-semibold tracking-tight md:text-3xl">{f.title}</h3>
-                <p className="text-muted-foreground md:text-lg">{f.body}</p>
-                <ul className="flex flex-col gap-2 border-t border-border pt-4">
-                  {f.points.map((point) => (
-                    <li key={point} className="flex items-start gap-2 text-sm">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" /> {point}
-                    </li>
-                  ))}
-                </ul>
+    <Section id={id} eyebrow={eyebrow} title={title} tone={tone}>
+      <div className="flex flex-col gap-24 md:gap-32">
+        {features.map((f, i) => {
+          const flip = i % 2 === 1;
+          return (
+            <Reveal key={f.title}>
+              <div data-testid="feature" className={`grid items-center gap-10 md:gap-16 ${
+                flip ? 'md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]' : 'md:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]'}`}>
+                <div className={`flex flex-col gap-4 ${flip ? 'md:order-2' : ''}`}>
+                  <BigNumber n={start + i} className="text-5xl md:text-6xl" />
+                  <h3 className="text-3xl font-bold tracking-tight md:text-4xl">{f.title}</h3>
+                  <p className="text-lg text-muted-foreground">{f.body}</p>
+                  <ul className="mt-2 flex flex-col gap-2 border-t border-border pt-4">
+                    {f.points.map((point) => (
+                      <li key={point} className="flex items-start gap-2">
+                        <Check className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" /> {point}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="flex min-w-0 flex-wrap items-start justify-center gap-6">{f.demo}</div>
               </div>
-              <div className="flex min-w-0 flex-wrap items-start justify-center gap-6">{f.demo}</div>
-            </div>
-          </Reveal>
-        ))}
+            </Reveal>
+          );
+        })}
       </div>
     </Section>
   );
 }
 
-/** 아직 없는 기능: 점선 카드 + "준비 중" (있는 것처럼 쓰지 않는다) */
-export function ComingSoonSection({ items }: { items: Pain[] }) {
+/**
+ * "한 달이 이렇게 흘러가요": 4단계를 가로로(모바일은 세로) 잇는 선 + 큰 단계 번호.
+ * demo가 있으면 단계마다 작은 예시 화면을 붙인다
+ */
+export function FlowSection({ steps, tone, id = 'how-it-works' }: {
+  steps: { title: string; body: string; demo?: React.ReactNode }[];
+  tone?: Tone;
+  id?: string;
+}) {
   return (
-    <Section eyebrow="준비 중" title="이런 기능도 준비하고 있어요" description="아직 쓸 수 없는 기능이에요. 나오면 알려 드릴게요.">
+    <Section id={id} eyebrow="이용 방법" title="한 달이 이렇게 흘러가요" tone={tone}>
+      <ol className="relative grid gap-12 md:grid-cols-4 md:gap-8">
+        {/* 넓은 화면: 번호를 잇는 가로선. 좁은 화면: 왼쪽 세로선 */}
+        <span aria-hidden="true" className="absolute top-7 right-0 left-0 hidden h-px bg-border md:block" />
+        <span aria-hidden="true" className="absolute top-0 bottom-0 left-7 w-px bg-border md:hidden" />
+        {steps.map((s, i) => (
+          <li key={s.title} className="relative flex flex-col gap-4 pl-20 md:pl-0">
+            <span className="absolute top-0 left-0 flex h-14 w-14 items-center justify-center rounded-full border border-border bg-background text-2xl font-bold tabular-nums md:static">
+              {i + 1}
+            </span>
+            <h3 className="text-xl font-bold tracking-tight">{s.title}</h3>
+            <p className="text-muted-foreground">{s.body}</p>
+            {s.demo && <div className="mt-2 flex justify-start">{s.demo}</div>}
+          </li>
+        ))}
+      </ol>
+    </Section>
+  );
+}
+
+/** 아직 없는 기능: 점선 카드 + "준비 중" (있는 것처럼 쓰지 않는다) */
+export function ComingSoonSection({ items, tone }: { items: Pain[]; tone?: Tone }) {
+  return (
+    <Section eyebrow="준비 중" title="이런 기능도 준비하고 있어요" description="아직 쓸 수 없는 기능이에요. 나오면 알려 드릴게요." tone={tone}>
       <ul className="grid gap-4 md:grid-cols-3" data-testid="coming-soon">
         {items.map((u, i) => (
           <li key={u.title}>
             <Reveal delay={i * 100} className="h-full">
-              <div className="flex h-full flex-col gap-3 rounded-xl border border-dashed border-border p-6">
+              <div className="flex h-full flex-col gap-3 rounded-xl border border-dashed border-border bg-background p-6">
                 <span className="flex items-center justify-between gap-2">
-                  <u.icon className="h-5 w-5 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
+                  {u.icon && <u.icon className="h-5 w-5 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />}
                   <span className="rounded-md border border-border px-1.5 py-0.5 text-xs text-muted-foreground">준비 중</span>
                 </span>
                 <h3 className="text-lg font-semibold tracking-tight">{u.title}</h3>
@@ -167,14 +212,14 @@ const proFeatures = (t: OrgTerms): PlanFeature[] => [
 
 
 /** 요금: 무료 | 프로 월간 | 프로 연간. 1280px 이상 3열, 좁으면 세로로 쌓고 프로 연간 → 프로 월간 → 무료 순서 */
-export function PricingSection({ loggedIn, note }: { loggedIn: boolean; note?: string }) {
+export function PricingSection({ loggedIn, note, tone }: { loggedIn: boolean; note?: string; tone?: Tone }) {
   const terms = useOrgTerms();
   const cta = startCta(loggedIn);
   // 요금 카드 버튼: 로그인 전에는 카드별 문구로 회원가입, 로그인 후에는 "내 일터로"
   const planCta = (label: string) => (loggedIn ? cta : { label, to: cta.to });
   return (
     <Section id="pricing" eyebrow="요금" title="베타 기간에는 모든 기능이 무료예요"
-      description="정식 출시 후 적용될 요금이에요." tinted>
+      description="정식 출시 후 적용될 요금이에요." tone={tone}>
       <div className="grid w-full max-w-md items-stretch gap-5 xl:max-w-none xl:grid-cols-3">
         <Reveal className="order-3 h-full xl:order-1">
           <PlanCard name="무료" tagline={`작은 ${terms.org}에서 시작하기 좋아요`} price="0원" features={freeFeatures(terms)}
@@ -200,11 +245,11 @@ export function PricingSection({ loggedIn, note }: { loggedIn: boolean; note?: s
   );
 }
 
-export function FaqSection({ faqs }: { faqs: { q: string; a: string }[] }) {
+export function FaqSection({ faqs, tone }: { faqs: { q: string; a: string }[]; tone?: Tone }) {
   return (
-    <Section id="faq" eyebrow="FAQ" title="자주 묻는 질문">
+    <Section id="faq" eyebrow="FAQ" title="자주 묻는 질문" tone={tone}>
       <Reveal className="w-full max-w-3xl">
-        <Accordion type="single" collapsible className="rounded-xl border border-border px-6 md:px-8">
+        <Accordion type="single" collapsible className="rounded-xl border border-border bg-background px-6 md:px-8">
           {faqs.map((f, i) => (
             <AccordionItem key={f.q} value={`faq-${i}`}>
               <AccordionTrigger className="py-6 text-base hover:no-underline md:text-lg">{f.q}</AccordionTrigger>
@@ -330,106 +375,30 @@ function PlanCard({
   );
 }
 
-export function Section({ id, eyebrow, title, description, tinted = false, children }: {
+/** 섹션 배경: 흰색 / 아주 옅은 회색(muted 변수)을 번갈아 쓴다 */
+export type Tone = 'plain' | 'muted';
+
+/** 섹션: 작은 회색 라벨 + 큰 굵은 제목, 왼쪽 정렬, 위아래 여백 넉넉하게 */
+export function Section({ id, eyebrow, title, description, tone = 'plain', children }: {
   id?: string;
   eyebrow: string;
   title: string;
   description?: string;
-  /** 섹션 구분용 옅은 배경 */
-  tinted?: boolean;
+  tone?: Tone;
   children: React.ReactNode;
 }) {
   return (
     // scroll-mt: 고정 헤더에 제목이 가려지지 않게
-    <section id={id} className={`scroll-mt-20 px-5 py-24 md:scroll-mt-24 md:px-8 md:py-32 ${tinted ? 'border-y border-border bg-foreground/[0.02]' : ''}`}>
-      <div className="mx-auto flex max-w-6xl flex-col gap-14">
-        <Reveal className="flex max-w-2xl flex-col gap-3">
+    <section id={id} data-tone={tone}
+      className={`scroll-mt-20 px-5 py-24 md:scroll-mt-24 md:px-8 md:py-36 ${tone === 'muted' ? 'bg-muted' : ''}`}>
+      <div className="mx-auto flex max-w-6xl flex-col gap-14 md:gap-20">
+        <Reveal className="flex max-w-3xl flex-col gap-4">
           <p className="text-sm font-medium text-muted-foreground">{eyebrow}</p>
-          <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">{title}</h2>
-          {description && <p className="text-muted-foreground md:text-lg">{description}</p>}
+          <h2 className="text-4xl font-bold leading-tight tracking-tight md:text-5xl">{title}</h2>
+          {description && <p className="text-lg text-muted-foreground">{description}</p>}
         </Reveal>
         {children}
       </div>
     </section>
-  );
-}
-
-/** 띠가 흐르는 속도(px/s). 화면 너비와 상관없이 같은 속도로 읽히게 한다 */
-const MARQUEE_PX_PER_SECOND = 15;
-
-/**
- * 기능 키워드가 흘러가는 띠.
- * - 단위: "• 근무표 • 출퇴근 • … • 개근 보상" 6개. 점 뒤·키워드 뒤의 오른쪽 padding으로 간격을 만들어서
- *   세트 안(점→키워드)과 세트 사이(키워드→다음 점) 간격이 이음새를 포함해 어디서나 같다. 마지막 "개근 보상" 뒤에는 빈 칸(index.css --marquee-unit-gap)을 둬서
- *   다음 단위의 "• 근무표"가 나오기 전에 한 박자 쉰다.
- * - 줄: 단위를 화면 너비 이상이 될 때까지 반복한다. 단위를 늘이거나(min-width·justify) gap을 쓰지 않아서
- *   이음새에도 빈 공간이 생기지 않는다.
- * - 같은 줄 두 개를 이어 붙이고 트랙을 -50%(줄 하나)만큼 흘린 뒤 처음으로 돌아가 끊김 없이 반복한다.
- *   줄 길이로 시간을 정해 속도를 일정하게 하고, 글꼴이 늦게 로드되거나 화면 크기가 바뀌면 다시 잰다.
- * - 넓은 화면에서는 마스크로 오른쪽 약 1/4을 가려서 글자가 약 70% 지점에서 서서히 나타난다.
- *   가린 구간에도 글자는 실제로 흐르고 있다.
- * - 화면 읽기 프로그램에는 키워드를 한 번만 읽히고, 흘러가는 띠는 장식으로 뺀다
- */
-export function KeywordBand({ keywords }: { keywords: string[] }) {
-  const bandRef = useRef<HTMLDivElement>(null);
-  const unitRef = useRef<HTMLDivElement>(null);
-  const [layout, setLayout] = useState({ repeat: 1, unitWidth: 0 });
-
-  // 그리기 전에 재서 반복 횟수가 1에서 바뀌는 순간이 보이지 않게 한다
-  useLayoutEffect(() => {
-    const band = bandRef.current;
-    const unit = unitRef.current;
-    if (!band || !unit) return;
-    const update = () => {
-      const unitWidth = unit.getBoundingClientRect().width;
-      if (unitWidth === 0) return;
-      // 줄 하나가 화면보다 길어야 -50%까지 흐르는 동안 오른쪽 끝이 비지 않는다
-      const repeat = Math.max(1, Math.ceil(Math.max(band.clientWidth, window.innerWidth) / unitWidth));
-      setLayout((prev) => (prev.repeat === repeat && Math.abs(prev.unitWidth - unitWidth) < 1 ? prev : { repeat, unitWidth }));
-    };
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(band);
-    observer.observe(unit);
-    return () => observer.disconnect();
-  }, []);
-
-  const lane = (copy: boolean) => (
-    <div className={`marquee-lane flex shrink-0 ${copy ? 'marquee-copy' : ''}`}>
-      {Array.from({ length: layout.repeat }, (_, r) => (
-        <div key={r} ref={!copy && r === 0 ? unitRef : undefined}
-          className={`marquee-unit flex shrink-0 items-center ${r > 0 ? 'marquee-repeat' : ''}`}>
-          {/* 점을 뒤의 키워드와 묶어 두면 줄바꿈(움직임 줄이기)할 때 "• 근무표"처럼 함께 넘어간다.
-              묶음 자체에는 여백이 없고 간격은 키워드·점의 padding이 만든다 */}
-          {keywords.map((k) => (
-            <span key={k} className="flex shrink-0 items-center">
-              <span className="marquee-sep flex items-center">
-                <span className="h-1 w-1 rounded-full bg-foreground/25" />
-              </span>
-              <span className="marquee-word whitespace-nowrap text-base font-medium text-muted-foreground md:text-lg">{k}</span>
-            </span>
-          ))}
-          {/* 마지막 "개근 보상" 뒤에는 빈 칸을 둬서 다음 단위가 나오기 전에 한 박자 쉰다 */}
-          <span className="marquee-sep marquee-unit-end invisible flex items-center"><span /></span>
-        </div>
-      ))}
-    </div>
-  );
-
-  const duration = layout.unitWidth > 0 ? (layout.repeat * layout.unitWidth) / MARQUEE_PX_PER_SECOND : undefined;
-  return (
-    <div ref={bandRef} className="marquee overflow-hidden border-y border-border py-5">
-      <ul className="sr-only" aria-label="주요 기능">
-        {keywords.map((k) => <li key={k}>{k}</li>)}
-      </ul>
-      {/* 흐림 마스크는 위아래 테두리선까지 지우지 않게 안쪽에 씌운다 (index.css .marquee-mask) */}
-      <div className="marquee-mask overflow-hidden">
-        <div aria-hidden className="marquee-track flex w-max"
-          style={duration ? { animationDuration: `${duration}s` } : undefined}>
-          {lane(false)}
-          {lane(true)}
-        </div>
-      </div>
-    </div>
   );
 }

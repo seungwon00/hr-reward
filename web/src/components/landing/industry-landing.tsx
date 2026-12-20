@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { isLoggedIn } from '@/api/auth';
 import type { StoreType } from '@/api/store';
 import {
-  ComingSoonSection, FaqSection, type Feature, FeatureSection, FinalCta, HeroActions, HeroTitle, KeywordBand, LandingFooter,
+  ComingSoonSection, FaqSection, type Feature, FeatureSection, FinalCta, FlowSection, HeroActions, HeroTitle, LandingFooter,
   type Pain, PainSection, PricingSection,
 } from '@/components/landing/landing-blocks';
 import { LandingHeader } from '@/components/landing/landing-header';
@@ -18,9 +18,10 @@ export interface IndustryContent {
   lead: string;
   /** 첫 화면 오른쪽의 움직이는 예시 화면 (eager로 그린다) */
   hero: React.ReactNode;
-  keywords: string[];
   pains: Pain[];
   features: Feature[];
+  /** "한 달이 이렇게 흘러가요" 4단계 */
+  steps: { title: string; body: string }[];
   /** 직원·강사 화면 소개 (선택) */
   member?: { eyebrow: string; title: string; feature: Feature };
   /** 아직 없는 기능만 */
@@ -32,8 +33,8 @@ export interface IndustryContent {
 }
 
 /**
- * 업종별 랜딩 (/store, /academy). 순서는 설계 ui-refresh 7.1: 고민 → 기능 → (직원 화면) → 준비 중 → 요금 → FAQ.
- * 로그인 상태면 첫 화면 버튼이 크게 "내 일터로"
+ * 업종별 랜딩 (/store, /academy). 순서는 설계 ui-refresh 7.1: 고민 → 기능 → 한 달 흐름 → 직원 화면 → 준비 중 → 요금 → FAQ.
+ * 섹션 배경은 흰색 / 옅은 회색을 번갈아 쓴다. 로그인 상태면 첫 화면 버튼이 크게 "내 일터로"
  */
 export function IndustryLanding({ content }: { content: IndustryContent }) {
   const loggedIn = isLoggedIn();
@@ -43,6 +44,23 @@ export function IndustryLanding({ content }: { content: IndustryContent }) {
     const id = window.location.hash.slice(1);
     if (INDUSTRY_SECTIONS.some((s) => s.section === id)) document.getElementById(id)?.scrollIntoView();
   }, []);
+
+  // 첫 화면 다음부터 옅은 회색 / 흰색을 번갈아 (없는 섹션은 건너뛴다)
+  const sections: { key: string; node: (tone: 'plain' | 'muted') => React.ReactNode }[] = [
+    { key: 'pains', node: (tone) => <PainSection pains={content.pains} tone={tone} /> },
+    { key: 'features', node: (tone) => <FeatureSection id="features" eyebrow="주요 기능" title="이렇게 쓰세요" features={content.features} tone={tone} /> },
+    { key: 'flow', node: (tone) => <FlowSection steps={content.steps} tone={tone} /> },
+    ...(content.member ? [{
+      key: 'member',
+      node: (tone: 'plain' | 'muted') => (
+        <FeatureSection eyebrow={content.member!.eyebrow} title={content.member!.title} features={[content.member!.feature]}
+          start={content.features.length + 1} tone={tone} />
+      ),
+    }] : []),
+    ...(content.upcoming.length > 0 ? [{ key: 'soon', node: (tone: 'plain' | 'muted') => <ComingSoonSection items={content.upcoming} tone={tone} /> }] : []),
+    { key: 'pricing', node: (tone) => <PricingSection loggedIn={loggedIn} note={content.pricingNote} tone={tone} /> },
+    { key: 'faq', node: (tone) => <FaqSection faqs={content.faqs} tone={tone} /> },
+  ];
 
   return (
     // 색 번짐 장식이 화면 밖으로 나가도 가로 스크롤이 생기지 않게 자른다 (clip은 sticky·fixed를 깨지 않는다)
@@ -64,16 +82,7 @@ export function IndustryLanding({ content }: { content: IndustryContent }) {
             </div>
           </section>
 
-          <KeywordBand keywords={content.keywords} />
-          <PainSection pains={content.pains} />
-          <FeatureSection id="features" eyebrow="주요 기능" title="이렇게 쓰세요" features={content.features} />
-          {content.member && (
-            <FeatureSection eyebrow={content.member.eyebrow} title={content.member.title} features={[content.member.feature]}
-              start={content.features.length + 1} />
-          )}
-          {content.upcoming.length > 0 && <ComingSoonSection items={content.upcoming} />}
-          <PricingSection loggedIn={loggedIn} note={content.pricingNote} />
-          <FaqSection faqs={content.faqs} />
+          {sections.map(({ key, node }, i) => <div key={key}>{node(i % 2 === 0 ? 'muted' : 'plain')}</div>)}
           <FinalCta loggedIn={loggedIn} title={content.finalTitle} body={content.finalBody} />
         </main>
       </OrgTermsProvider>

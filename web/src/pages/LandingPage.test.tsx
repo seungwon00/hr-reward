@@ -30,14 +30,48 @@ describe('첫 화면 / (설계 7.1)', () => {
     expect(hrefs(markup)).toEqual(expect.arrayContaining(['/signup', '/login']));
   });
 
-  it('첫 화면도 왼쪽 정렬, 카드마다 그 업종의 실제 화면 조각 두 개', () => {
+  it('업종 카드: 사물 그림(사람 없음, aria-hidden) 위에 화면 조각 하나, 그 아래 제목·대표 기능 3개', () => {
     const markup = html('/', <LandingPage />);
-    expect(markup).not.toMatch(/gradient|bg-clip-text|blur-3xl|<img/);
-    const captions = [...markup.matchAll(/<figcaption[^>]*>(.*?)<\/figcaption>/g)].map((m) => textOf(m[1]));
-    expect(captions).toEqual([
-      '예시 화면 · 주간 근무표', '예시 화면 · 사장님의 오늘 출퇴근 현황',
-      '예시 화면 · 학원 입구 태블릿', '예시 화면 · 원장님의 오늘 출석',
+    expect(markup).not.toMatch(/bg-gradient|bg-clip-text|blur-3xl|<img/);
+    const cards = [...markup.matchAll(/<li class="relative flex flex-col gap-6 rounded-xl[^"]*">(.*?)<\/li><\/ul><\/li>/gs)].map((m) => m[1]);
+    expect(cards).toHaveLength(2);
+    expect(cards.map((c) => [...c.matchAll(/<figcaption[^>]*>(.*?)<\/figcaption>/g)].map((m) => textOf(m[1])))).toEqual([
+      ['예시 화면 · 사장님의 오늘 출퇴근 현황'], ['예시 화면 · 학원 입구 태블릿'],
     ]);
+    for (const c of cards) {
+      expect(c).toMatch(/<svg[^>]*class="il-scene[^"]*"[^>]*aria-hidden="true"|<svg[^>]*aria-hidden="true"[^>]*class="il-scene/);
+      expect((c.match(/<li class="flex items-start gap-2">/g) ?? []).length).toBe(3);
+    }
+  });
+
+  it('첫 화면 다음 섹션: 한 달 흐름(단계마다 작은 예시 화면) → 비교표 → 계산은 법대로 → 누가 어떤 화면 → 요금 요약 → FAQ', () => {
+    const markup = html('/', <LandingPage />);
+    const text = textOf(markup);
+    const order = ['한 달이 이렇게 흘러가요', '매장과 학원, 이렇게 달라요', '계산은 법대로', '누가 어떤 화면을 쓰나요', '베타 기간에는 모든 기능이 무료예요', '자주 묻는 질문']
+      .map((t) => text.indexOf(t));
+    expect(order.every((i) => i > 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    const flow = /id="how-it-works".*?<\/section>/s.exec(markup)![0];
+    expect((flow.match(/data-testid="demo"/g) ?? []).length).toBe(4);
+    const roles = /id="roles".*?<\/section>/s.exec(markup)![0];
+    expect((roles.match(/data-testid="demo"/g) ?? []).length).toBe(3);
+  });
+
+  it('비교표: 학원만 기능과 준비 중 표시가 맞다', () => {
+    const rows = [...html('/', <LandingPage />).matchAll(/<tr class="border-b border-border"><th scope="row"[^>]*>(.*?)<\/th><td[^>]*>(.*?)<\/td><td[^>]*>(.*?)<\/td><\/tr>/gs)]
+      .map((m) => [textOf(m[1]), textOf(m[2]), textOf(m[3])]);
+    expect(rows).toContainEqual(['입구 태블릿 출석 (PIN)', '없음', '있음']);
+    expect(rows).toContainEqual(['학생 포인트 · 교환', '없음', '있음']);
+    expect(rows).toContainEqual(['위치 출근 인증', '준비 중', '없음']);
+    expect(rows).toContainEqual(['학부모 조회·알림', '없음', '준비 중']);
+    expect(rows).toContainEqual(['급여 계산 · 임금명세서', '있음', '있음']);
+  });
+
+  it('계산은 법대로: 과장 없이 (4대보험은 근사치, 신고를 대신하지 않음, "노무사" 같은 말 없음)', () => {
+    const text = textOf(html('/', <LandingPage />));
+    expect(text).toContain('4대보험은 근사치로 계산해요');
+    expect(text).toContain('4대보험·세금 신고를 대신하지는 않아요');
+    expect(text).not.toMatch(/노무사|검토|인증받|보장/);
   });
 
   it('로그인한 사용자에게는 "내 일터로" 버튼을 크게', () => {
@@ -79,13 +113,23 @@ describe('업종별 랜딩 공통', () => {
 
     it(`${path}: 시각 규칙 - 그라데이션·흐린 색 덩어리·반짝이 배지·이미지 없음, 첫 화면은 왼쪽 정렬과 굵기 대비 제목`, () => {
       const markup = html(path, page);
-      expect(markup).not.toMatch(/gradient|bg-clip-text|blur-3xl|rounded-3xl|<img/);
+      expect(markup).not.toMatch(/bg-gradient|bg-clip-text|blur-3xl|rounded-3xl|<img/);
       expect(markup).not.toContain('lucide-sparkles');
       expect(markup).toMatch(/<h1[^>]*><span class="block font-light[^"]*">[^<]+<\/span><span class="block font-bold">/);
       // 첫 화면 글 영역(제목이 든 칸)은 왼쪽 정렬
       const heroText = /<section[^>]*>.*?<div class="([^"]*)"><p[^>]*>[^<]*<\/p><h1/s.exec(markup)![1];
       expect(heroText).toContain('items-start');
       expect(heroText).not.toContain('text-center');
+    });
+
+    it(`${path}: 기능 띠(marquee) 없음, 섹션 배경은 옅은 회색/흰색 번갈아, 고민은 큰 번호 01·02·03`, () => {
+      const markup = html(path, page);
+      expect(markup).not.toContain('marquee');
+      const tones = [...markup.matchAll(/<section[^>]*data-tone="(\w+)"/g)].map((m) => m[1]);
+      expect(tones.length).toBeGreaterThanOrEqual(6);
+      tones.forEach((t, i) => expect(t).toBe(i % 2 === 0 ? 'muted' : 'plain'));
+      expect(markup).toMatch(/<span aria-hidden="true" class="[^"]*text-foreground\/15[^"]*text-6xl">01<\/span>/);
+      expect(textOf(markup)).toContain('한 달이 이렇게 흘러가요');
     });
 
     it(`${path}: 요금표의 출퇴근 수정 요청·승인은 "준비 중"이 아니다`, () => {

@@ -2,15 +2,18 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import LandingPage from '@/pages/LandingPage';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let root: Root | null = null;
+// 첫 화면의 Reveal(스크롤 등장)이 쓰는 IntersectionObserver (jsdom에는 없다)
+beforeEach(() => vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} }));
 afterEach(() => {
   act(() => root?.unmount());
   document.body.innerHTML = '';
+  vi.unstubAllGlobals();
 });
 
 function Where() {

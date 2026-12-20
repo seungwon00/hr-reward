@@ -101,3 +101,21 @@ export const DEMO_REWARD = (() => {
     }),
   };
 })();
+
+/** 월 근태 마감 요약 (근무표 × 4주). 지각은 직원 B 한 번 (오늘 출퇴근 현황의 09:12 출근) */
+export const DEMO_CLOSING = DEMO_SCHEDULE.map((r) => ({
+  name: r.name,
+  days: r.shifts.filter(Boolean).length * 4,
+  hours: (r.weekly / 60) * 4,
+  late: r.name === '직원 B' ? 1 : 0,
+}));
+
+/** 원장님이 보는 강사 급여 (12월 예상). 강사 A는 강사 화면의 예상 급여와 같다 */
+export const DEMO_STAFF_PAY = [
+  { name: '강사 A', shift: shift('14:00', '22:00'), days: 16 },
+  { name: '강사 B', shift: shift('17:00', '21:00'), days: 16 },
+  { name: '강사 C', shift: shift('15:00', '19:00'), days: 8 },
+].map(({ name, shift: s, days }) => {
+  const hours = (worked(s) / 60) * days;
+  return { name, hours, pay: Math.round(hours * DEMO_HOURLY_WAGE) };
+});
