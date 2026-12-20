@@ -11,13 +11,13 @@ import { CouponStatusBadge, INPUT } from '@/components/coupon/coupon-shared';
 import { Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
-import { cancelledByLabel, COUPON_STATUS_LABEL, formatCouponCode, recipientName } from '@/lib/coupon';
+import { cancelledByLabel, COUPON_STATUS_LABEL, formatCouponCode, recipientName, redeemCodeLabel } from '@/lib/coupon';
 import { dateTimeLabel } from '@/lib/closing';
 import { dayLabel } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useConfirm } from '@/lib/useConfirm';
 import { usePrompt } from '@/lib/usePrompt';
-import { josa, type OrgTerms } from '@/lib/orgTerms';
+import type { OrgTerms } from '@/lib/orgTerms';
 import { useOrgTerms } from '@/lib/useOrgTerms';
 
 /** 서버 CouponCancelRequest.reason @Size(max = 100)와 같게 */
@@ -35,10 +35,6 @@ const STATUS_FILTERS: (CouponStatus | '')[] = ['', 'AVAILABLE', 'USED', 'EXPIRED
 
 /** 받은 사람 필터 값: '' (전체), 'm:{memberId}' (직원·강사), 's:{studentId}' (학원 학생) */
 type RecipientFilter = '' | `m:${number}` | `s:${number}`;
-
-/** 쿠폰 코드 입력 라벨: 학원은 학생이 포인트로 바꾼 쿠폰도 여기서 쓴다 */
-export const redeemCodeLabel = (terms: OrgTerms) =>
-  terms.type === 'ACADEMY' ? `${terms.member}·학생이 보여 준 쿠폰 코드` : `${josa(terms.member, '이')} 보여 준 쿠폰 코드`;
 
 /**
  * 지급 내역 (MANAGER 이상): 코드로 사용 처리, 상태·받은 사람 필터, 줄마다 사용 처리·지급 취소.

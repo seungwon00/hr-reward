@@ -2,8 +2,9 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Coupon } from '@/api/coupon';
-import { IssuedPanel, redeemCodeLabel } from '@/components/coupon/issued-panel';
+import { IssuedPanel } from '@/components/coupon/issued-panel';
 import { OrgTermsProvider } from '@/components/ui/org-terms-provider';
+import { redeemCodeLabel } from '@/lib/coupon';
 import { termsFor } from '@/lib/orgTerms';
 import { button, cleanup, render, textOf, waitFor } from '@/test/dom';
 
