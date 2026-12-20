@@ -36,6 +36,10 @@ const expectCardsOnTone = (tone: string, cards: string[]) => {
     expect(c).not.toMatch(/shadow-(md|lg|xl)/);
   }
 };
+/** 업종 고르기 카드: 카드 전체가 링크(<a>) 하나 */
+const choiceCards = (markup: string) => [...markup.matchAll(/<li class="flex"><a ([^>]*)>(.*?)<\/a><\/li>/gs)].map((m) => ({
+  attrs: m[1], className: /class="([^"]*)"/.exec(m[1])![1], tone: /data-tone="(\w+)"/.exec(m[1])![1], inner: m[2],
+}));
 /** 표 칸의 표시: 그림 표시(role="img")는 aria-label, 아니면 글자 */
 const mark = (cell: string) => /aria-label="([^"]+)"/.exec(cell)?.[1] ?? textOf(cell);
 /** 준비 중 섹션(점선 카드)의 글자 */
@@ -54,7 +58,7 @@ describe('첫 화면 / (설계 7.1)', () => {
   it('업종 카드: lg(1024px) 이상은 사물 그림 55% | 화면 조각 45%로 나란히(겹치지 않게), lg 미만은 그림만. 그 아래 제목·대표 기능 3개', () => {
     const markup = html('/', <LandingPage />);
     expect(withoutLogo(markup)).not.toMatch(/bg-gradient|bg-clip-text|blur-3xl|<img/);
-    const cards = [...markup.matchAll(/<li class="relative flex flex-col gap-6 rounded-xl[^"]*">(.*?)<\/li><\/ul><\/li>/gs)].map((m) => m[1]);
+    const cards = choiceCards(markup).map((c) => c.inner);
     expect(cards).toHaveLength(2);
     expect(cards.map((c) => [...c.matchAll(/<figcaption[^>]*>(.*?)<\/figcaption>/g)].map((m) => textOf(m[1])))).toEqual([
       ['예시 화면 · 사장님의 오늘 출퇴근 현황'], ['예시 화면 · 학원 입구 태블릿'],
@@ -66,6 +70,42 @@ describe('첫 화면 / (설계 7.1)', () => {
       expect(c).not.toMatch(/\bmd:grid-cols/);
       expect(c).not.toMatch(/il-scene[^"]*absolute/);
       expect(c).toMatch(/<div class="hidden min-w-0 lg:block"><figure/);
+    }
+  });
+
+  it('업종 카드 강조: 평소 업종 색 1.5px 테두리(모바일은 한 단계 진하게), hover·focus-visible에 진한 2px·위로·업종 색 그림자, 움직임은 motion-safe만', () => {
+    const cards = choiceCards(html('/', <LandingPage />));
+    expect(cards.map((c) => c.tone)).toEqual(['store', 'academy']);
+    for (const c of cards) {
+      const color = c.tone === 'store' ? 'pal-yellow' : 'pal-sky';
+      const classes = c.className.split(' ');
+      // 평소: 1.5px 업종 색, md 미만은 진하게(80%), md 이상은 옅게(45%)
+      expect(classes).toEqual(expect.arrayContaining(['border-[1.5px]', `border-${color}/80`, `md:border-${color}/45`]));
+      // hover·focus-visible: 진한 업종 색 테두리 + 0.5px ring = 2px, 아래쪽 업종 색 그림자, 업종 색 포커스 링
+      for (const state of ['hover', 'focus-visible']) {
+        expect(classes).toEqual(expect.arrayContaining([`${state}:border-${color}`, `${state}:ring-[0.5px]`, `${state}:ring-${color}`,
+          `${state}:shadow-[0_14px_24px_-16px]`, `${state}:shadow-${color}/50`, `motion-safe:${state}:-translate-y-1`]));
+      }
+      expect(classes).toEqual(expect.arrayContaining([`focus-visible:outline-${color}`, 'focus-visible:outline-2', 'duration-200']));
+      // 이동은 motion-safe에서만 (움직임 줄이기면 색만 바뀐다)
+      expect(classes.filter((x) => x.includes('translate') && !x.startsWith('motion-safe:'))).toEqual([]);
+      // 화살표 원: 늘 보이고 hover·포커스에서 업종 색으로 채워지며 오른쪽으로 4px
+      const arrow = /<span aria-hidden="true" data-testid="choice-arrow" class="([^"]*)"/.exec(c.inner)![1].split(' ');
+      expect(arrow).toEqual(expect.arrayContaining([`group-hover:bg-${color}`, `group-focus-visible:bg-${color}`,
+        'motion-safe:group-hover:translate-x-1', 'motion-safe:group-focus-visible:translate-x-1']));
+      expect(arrow.some((x) => /^(hidden|md:hidden|md:flex|opacity-0)$/.test(x))).toBe(false);
+    }
+  });
+
+  it('업종 카드는 링크 하나: 안쪽에 다른 링크·버튼 없음, 이름은 제목·설명은 한 줄 소개 (Tab으로 카드에 포커스)', () => {
+    const cards = choiceCards(html('/', <LandingPage />));
+    for (const c of cards) {
+      expect(c.inner).not.toMatch(/<(a|button)\b/);
+      expect(c.attrs).not.toMatch(/tabindex="-1"/);
+      const title = /aria-labelledby="([^"]+)"/.exec(c.attrs)![1];
+      const sub = /aria-describedby="([^"]+)"/.exec(c.attrs)![1];
+      expect(c.inner).toMatch(new RegExp(`<h2 id="${title}"[^>]*>${c.tone === 'store' ? '매장이에요' : '학원이에요'}</h2>`));
+      expect(c.inner).toContain(`<p id="${sub}"`);
     }
   });
 
@@ -163,7 +203,7 @@ describe('첫 화면 / (설계 7.1)', () => {
       expectCardsOnTone(section.tone, section.cards);
     }
     // 흰 첫 화면의 업종 카드도 옅은 회색 바탕
-    expect(markup).toMatch(/<li class="relative flex flex-col gap-6 rounded-xl border border-border bg-muted/);
+    for (const c of choiceCards(markup)) expect(c.className).toContain('bg-muted');
     // 단계 번호는 카드 안 위쪽, 좁은 화면 왼쪽 들여쓰기(pl-20) 없음
     const flow = /id="how-it-works".*?<\/section>/s.exec(markup)![0];
     expect(flow).not.toMatch(/\bpl-20\b/);

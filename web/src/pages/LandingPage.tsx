@@ -28,6 +28,7 @@ const CHOICES = [
     points: ['근무표와 주휴 대상 표시', '휴대폰 출퇴근과 지각·조퇴 판정', '급여·임금명세서와 보상 쿠폰'],
     Scene: SceneStore,
     bg: 'bg-pal-yellow-soft',
+    tone: 'store' as const,
     // 화면 조각 하나: 사장님의 오늘 출퇴근 현황 (휴대폰)
     demo: <StoreTodayDemo eager maxHeight={290} />,
   },
@@ -38,10 +39,43 @@ const CHOICES = [
     points: ['입구 태블릿 출석(PIN)', '출석 포인트와 간식 쿠폰 교환', '반·시간표와 강사 근무·급여'],
     Scene: SceneAcademy,
     bg: 'bg-pal-sky-soft',
+    tone: 'academy' as const,
     // 벽에 세로로 단 입구 태블릿 (좁은 칸에서도 글씨가 읽히게 세로형)
     demo: <AcademyKioskDemo eager portrait />,
   },
 ];
+
+/**
+ * 업종 카드 강조 색 (평평한 단색, 기존 팔레트 변수): 매장 = 노랑·주황(pal-yellow), 학원 = 하늘(pal-sky).
+ * 평소 1.5px 업종 색 테두리(md 미만은 hover가 없어 한 단계 진하게) → hover·focus-visible에서 진한 업종 색 2px
+ * (테두리 1.5px + 바깥 0.5px ring이라 내용이 밀리지 않는다), 살짝 위로 + 아래쪽 옅은 업종 색 그림자.
+ * 움직임은 motion-safe에서만, 움직임 줄이기면 색만 바뀐다
+ */
+const CHOICE_CARD = [
+  'group flex w-full flex-col gap-6 rounded-xl border-[1.5px] bg-muted p-5 md:p-6',
+  'transition-[border-color,box-shadow,transform] duration-200',
+  'hover:shadow-[0_14px_24px_-16px] hover:ring-[0.5px] focus-visible:shadow-[0_14px_24px_-16px] focus-visible:ring-[0.5px]',
+  'focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-4 motion-safe:hover:-translate-y-1 motion-safe:focus-visible:-translate-y-1',
+].join(' ');
+const CHOICE_ARROW = [
+  'flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-[1.5px]',
+  'transition-[background-color,color,transform] duration-200',
+  'motion-safe:group-hover:translate-x-1 motion-safe:group-focus-visible:translate-x-1',
+].join(' ');
+const CHOICE_TONE = {
+  store: {
+    card: 'border-pal-yellow/80 md:border-pal-yellow/45 hover:border-pal-yellow hover:ring-pal-yellow hover:shadow-pal-yellow/50 '
+      + 'focus-visible:border-pal-yellow focus-visible:ring-pal-yellow focus-visible:shadow-pal-yellow/50 focus-visible:outline-pal-yellow',
+    arrow: 'border-pal-yellow text-pal-yellow group-hover:bg-pal-yellow group-hover:text-neutral-900 '
+      + 'group-focus-visible:bg-pal-yellow group-focus-visible:text-neutral-900',
+  },
+  academy: {
+    card: 'border-pal-sky/80 md:border-pal-sky/45 hover:border-pal-sky hover:ring-pal-sky hover:shadow-pal-sky/50 '
+      + 'focus-visible:border-pal-sky focus-visible:ring-pal-sky focus-visible:shadow-pal-sky/50 focus-visible:outline-pal-sky',
+    arrow: 'border-pal-sky text-pal-sky group-hover:bg-pal-sky group-hover:text-white '
+      + 'group-focus-visible:bg-pal-sky group-focus-visible:text-white',
+  },
+};
 
 // 다른 점: 실제 있는 기능만. 비교는 "엑셀·메신저로 관리할 때"까지만 (다른 서비스 이름은 쓰지 않는다)
 const DIFFERENCES = [
@@ -291,30 +325,36 @@ export default function LandingPage() {
 
             <ul className="grid gap-5 md:grid-cols-2">
               {CHOICES.map(({ Scene, ...c }) => (
-                <li key={c.to} className="relative flex flex-col gap-6 rounded-xl border border-border bg-muted p-5 transition-colors hover:border-foreground/40 md:p-6">
-                  {/* lg(1024px) 이상: 왼쪽 사물 그림(약 55%) | 오른쪽 화면 조각(약 45%), 겹치지 않게. 두 카드 높이를 맞추려고 칸 높이 고정.
-                      lg 미만: 그림만 */}
-                  <div className={`grid items-center gap-4 rounded-lg p-4 lg:h-[21rem] lg:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] ${c.bg}`}>
-                    <Scene className="h-auto w-full text-foreground/70" />
-                    <div className="hidden min-w-0 lg:block">{c.demo}</div>
-                  </div>
-                  <div className="flex items-end justify-between gap-3">
-                    <div className="flex flex-col gap-1">
-                      {/* 카드 전체를 누를 수 있게 링크를 늘린다 (after:absolute) */}
-                      <h2 className="text-2xl font-bold tracking-tight md:text-3xl">
-                        <Link to={c.to} data-testid="industry-choice" className="after:absolute after:inset-0 after:content-['']">{c.title}</Link>
-                      </h2>
-                      <p className="text-muted-foreground">{c.sub}</p>
+                <li key={c.to} className="flex">
+                  {/* 카드 전체가 링크 하나 (안쪽에 다른 링크·버튼 없음). 이름은 제목, 설명은 한 줄 소개 */}
+                  <Link to={c.to} data-testid="industry-choice" data-tone={c.tone}
+                    aria-labelledby={`choice-${c.tone}-title`} aria-describedby={`choice-${c.tone}-sub`}
+                    className={`${CHOICE_CARD} ${CHOICE_TONE[c.tone].card}`}>
+                    {/* lg(1024px) 이상: 왼쪽 사물 그림(약 55%) | 오른쪽 화면 조각(약 45%), 겹치지 않게. 두 카드 높이를 맞추려고 칸 높이 고정.
+                        lg 미만: 그림만 */}
+                    <div className={`grid items-center gap-4 rounded-lg p-4 lg:h-[21rem] lg:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] ${c.bg}`}>
+                      <Scene className="h-auto w-full text-foreground/70" />
+                      <div className="hidden min-w-0 lg:block">{c.demo}</div>
                     </div>
-                    <ArrowRight className="h-6 w-6 shrink-0 text-accent-strong" aria-hidden="true" />
-                  </div>
-                  <ul className="flex flex-col gap-1.5 border-t border-border pt-4 text-sm">
-                    {c.points.map((p) => (
-                      <li key={p} className="flex items-start gap-2">
-                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" /> {p}
-                      </li>
-                    ))}
-                  </ul>
+                    <div className="flex items-end justify-between gap-3">
+                      <div className="flex flex-col gap-1">
+                        <h2 id={`choice-${c.tone}-title`} className="text-2xl font-bold tracking-tight md:text-3xl">{c.title}</h2>
+                        <p id={`choice-${c.tone}-sub`} className="text-muted-foreground">{c.sub}</p>
+                      </div>
+                      {/* 화살표 원: 늘 보이고(모바일 포함), hover·포커스에서 업종 색으로 채워지며 오른쪽으로 4px */}
+                      <span aria-hidden="true" data-testid="choice-arrow"
+                        className={`${CHOICE_ARROW} ${CHOICE_TONE[c.tone].arrow}`}>
+                        <ArrowRight className="h-5 w-5" />
+                      </span>
+                    </div>
+                    <ul className="flex flex-col gap-1.5 border-t border-border pt-4 text-sm">
+                      {c.points.map((p) => (
+                        <li key={p} className="flex items-start gap-2">
+                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" /> {p}
+                        </li>
+                      ))}
+                    </ul>
+                  </Link>
                 </li>
               ))}
             </ul>
