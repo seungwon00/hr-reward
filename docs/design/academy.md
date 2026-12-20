@@ -96,7 +96,7 @@
 
 ## 3. 테이블 (Flyway)
 
-다음 번호는 **V16**. PR 순서(12장)대로 번호를 붙인다. PR 3(학생)·PR 4(태블릿)가 PR 2(GPS)보다 먼저 들어가 V18·V19를 썼으므로, PR 2의 마이그레이션은 V17이 아니라 **머지 시점의 다음 빈 번호**(V20 이후)로 만든다(Flyway는 이미 적용된 번호보다 작은 새 버전을 거부한다). 모든 표는 InnoDB·utf8mb4, 시각은 `DATETIME(6)`(Asia/Seoul 로컬), 기존처럼 마이그레이션마다 `V{n}MigrationTest`.
+다음 번호는 **V16**. PR 순서(12장)대로 번호를 붙인다. PR 3(학생)·PR 4(태블릿)가 PR 2(GPS)보다 먼저 들어가 V18·V19를 썼으므로, PR 2의 마이그레이션은 V17이 아니라 **머지 시점의 다음 빈 번호**(V20 이후)로 만든다(Flyway는 이미 적용된 번호보다 작은 새 버전을 거부한다). 이후 마이그레이션(GPS, 보호자 포함)도 번호를 미리 예약하지 않고 **머지 시점의 다음 빈 번호**를 쓴다. 모든 표는 InnoDB·utf8mb4, 시각은 `DATETIME(6)`(Asia/Seoul 로컬), 기존처럼 마이그레이션마다 `V{n}MigrationTest`.
 
 ### 3.1 V16 `store_type.sql`
 | 테이블.컬럼 | 타입 | 설명 |
@@ -283,7 +283,7 @@ PR 5 구현 메모 (V20):
 - 규칙의 지표·횟수·기간은 만든 뒤 바꾸지 않는다(이름·점수만). 개근 규칙은 횟수 1·달마다로 고정(CHECK)
 - summary 컬럼 이름은 `attended_count`(출석·지각·조퇴·출석 인정), `attendance_days`, `perfect`를 더했다
 
-### 3.6 V21 `guardians.sql`
+### 3.6 `guardians.sql` (번호: 머지 시점의 다음 빈 번호)
 **guardian_links**
 | 컬럼 | 타입 | 설명 |
 |---|---|---|
@@ -679,7 +679,7 @@ GET `/attendance?month`, `/points`, `/coupons`. 쓰기 없음.
 - 동의: 동의 없으면 PIN 없음·태블릿 실패, 철회 → 즉시 차단, 파기 배치 후 행 삭제(철회 증거 행만 남음)
 - STORE 종류에서 학원 API 404, 강사 담당 반만 조회
 - GPS: presence 저장, 꺼진 매장은 무시, 잘못된 값 400
-- 마이그레이션: V16~V21 각각 `V{n}MigrationTest`(기본값·CHECK·생성 컬럼 UNIQUE), `EntitySchemaTest`
+- 마이그레이션: 학원 마이그레이션마다(V16, V18~V20, 이후 보호자 등은 머지 시점 번호) 각각 `V{n}MigrationTest`(기본값·CHECK·생성 컬럼 UNIQUE), `EntitySchemaTest`
 
 ---
 
@@ -714,7 +714,7 @@ GET `/attendance?month`, `/points`, `/coupons`. 쓰기 없음.
 3. **PR 3 `feat/academy-students`** — V18, 학생·반·시간표·수강·휴원일·설정·동의 기록·PIN 발급(해시), 원장 화면, 동의서 인쇄
 4. **PR 4 `feat/kiosk-attendance`** — V19, 단말 인증 필터·페어링·폐기·잠금, PIN 조회·확정, 학생 방문, `StudentSessionPolicy`, 출석 보드·수정·사유 결석, 태블릿 화면(포인트 없이 이름·등원 시각)
 5. **PR 5 `feat/student-points`** — V20, 보상 규칙·포인트 원장·교환 상품·쿠폰 받는 사람 일반화·학생 월 마감·개근, 태블릿 결과 화면에 포인트·남은 횟수
-6. **PR 6 `feat/guardian`** — V21, 연결 코드·연결·학부모 API·앱 동의/철회·알림 목록·자녀 화면, 철회 파기 배치
+6. **PR 6 `feat/guardian`** — 머지 시점의 다음 빈 번호, 연결 코드·연결·학부모 API·앱 동의/철회·알림 목록·자녀 화면, 철회 파기 배치
 7. **후속 `feat/student-account`** — `students.user_id`, CHILD 계정(학부모가 생성), 14세 이상 본인 가입·동의, 학생 화면 (별도 설계 확정 후)
 
 ---

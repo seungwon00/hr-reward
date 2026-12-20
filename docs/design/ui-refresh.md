@@ -1,6 +1,6 @@
 # UI 개편 설계 (메뉴 1단 · 공통 틀 · 일러스트 · 쿠폰 아이콘 · 랜딩 분리)
 
-> 상태: 초안 (구현 전). 이 문서는 코드를 바꾸지 않는다. 구현은 12장의 PR 1~3에서 한다.
+> 상태: 리뷰 반영 (구현 전). 이 문서는 코드를 바꾸지 않는다. 구현은 12장의 PR 1, 2, 3a~3d에서 한다. 결정 사항은 14장.
 > 기준 커밋: `cb4f424` (PR #66 머지 후 main)
 
 ## 0. 요약
@@ -14,8 +14,10 @@
   3. 저작권 문제가 없는 일러스트·아이콘을 넣는다.
   4. 쿠폰 종류에 아이콘을 고르는 기능을 넣는다.
   5. 랜딩을 매장용과 학원용으로 나눈다.
-- **범위 밖**: 기능·API 동작 변경. 예외는 `coupon_templates.icon_key` 필드 추가 하나뿐(6장).
-  새 화면도 기존 API만 조합한다.
+- **범위 밖**
+  - 기능·API 동작 변경. 예외는 아이콘 필드 추가뿐이다: `coupon_templates.icon_key`, `student_reward_rules.icon_key`(6장). 새 화면도 기존 API만 조합한다.
+  - 다크 모드 켜기(전환 버튼·시스템 설정 연동). 4단계 품질 작업에서 한다. 이번에는 새 코드가 CSS 변수만 쓰는 규칙만 지킨다(3.9).
+  - 내 일터 카드 배지 개선(승인 대기, 사용 가능 쿠폰). 나중에 한다(2.1).
 
 ---
 
@@ -101,9 +103,10 @@
 2. **페이지 안 탭은 같은 대상을 다르게 볼 때만 쓴다.** 예: 근무표 1주/2주/월. 탭 상태는 `?tab=`으로 URL에 남겨 새로고침·공유해도 유지한다.
 3. **하는 일 기준으로 묶는다.** 사람(강사) 기준으로 묶지 않는다. 학생 쿠폰 처리는 "포인트·쿠폰"에 둔다.
 4. **역할별로 메뉴를 고정한다.** 같은 메뉴 자리에 역할마다 다른 이름이 오지 않게 한다. 지금은 "급여"와 "내 명세서"가 같은 자리를 바꿔 씀.
-5. **매장 선택 카드는 메뉴를 복제하지 않는다.** 카드에는 "들어가기" + 배지(승인 대기, 사용 가능 쿠폰)만 둔다. 메뉴 정의는 `storeNav.ts` 한 곳에만 둔다.
+5. **매장 선택 카드는 메뉴를 복제하지 않는다.** PR 1에서 카드는 **"들어가기" + 역할 표시**(사장님/원장님/매니저/실장님/직원/강사)만 둔다. 들어가기는 `homePathOf`로 역할별 첫 화면에 간다. 메뉴 정의는 `storeNav.ts` 한 곳에만 둔다.
+   - 배지(승인 대기, 사용 가능 쿠폰)는 이번 범위가 아니다(**나중에**). 지금 있는 배지는 손대지 않고 그대로 둔다.
 
-### 2.2 역할별 메뉴 (제안)
+### 2.2 역할별 메뉴
 
 **학원**
 
@@ -125,19 +128,20 @@
 
 | 순서 | 사장님 (OWNER) | 매니저 (MANAGER) | 직원 (EMPLOYEE) |
 |---|---|---|---|
-| 1 | 오늘 | 오늘 | 내 근무 `work` |
+| 1 | 오늘 (PR 1: `attendance` 오늘 탭, PR 3d: `today`) | 오늘 (같음) | 내 근무 `work` |
 | 2 | 근무표 `schedules` | 근무표 `schedules` | 내 쿠폰 `coupons` |
 | 3 | 출퇴근 `attendance` | 출퇴근 `attendance` | 내 명세서 `payroll` |
 | 4 | 급여 `payroll` | 쿠폰 `coupons` | — |
 | 5 | 쿠폰 `coupons` | 내 근무·명세서 `work` | — |
 | 6 | 설정 `manage` | 설정 `manage` | — |
 
-- **오늘**: 오늘 근무자, 출근·지각·미출근 숫자, 승인 대기 건수, (매니저) 내 출퇴근 버튼. 기존 API(출퇴근 현황·수정 대기·내 근무)만 조합한다.
-  새 페이지로 할지, 출퇴근의 "오늘" 탭을 첫 화면으로 쓸지는 **결정 필요 D2**.
-- 매니저의 "내 근무·명세서"는 `work` 페이지 안 탭(일정·기록 / 명세서)으로 묶는다. 매니저는 메뉴 6개를 넘기지 않는다.
+- **오늘** (D2)
+  - PR 1: 사장님·매니저의 첫 화면과 "오늘" 메뉴는 기존 출퇴근 화면의 **"오늘" 탭**(`/stores/:id/attendance?tab=today`)이다. 이때 "출퇴근" 메뉴는 같은 화면의 승인 대기·근태 마감 탭으로 간다.
+  - PR 3d: 매장 **"오늘" 요약 페이지**(`/stores/:id/today`를 매장에도 연다)를 만든다. 오늘 근무자, 출근·지각·미출근 숫자, 승인 대기 건수, (매니저) 내 출퇴근 버튼을 보여 주고, 기존 API(출퇴근 현황·수정 대기·내 근무)만 조합한다. 이때 "오늘" 메뉴와 `homePathOf`를 `today`로 바꾼다.
+- 매니저의 "내 근무·명세서"는 `work` 페이지 안 탭(일정·기록 / 명세서)으로 묶는다(D9). 매니저는 메뉴 6개를 넘기지 않는다.
 - **쿠폰** 페이지 탭 순서: 사용 처리(코드 입력 + 지급 내역) / 지급 / 쿠폰 종류 / 보상 규칙 / (매니저) 내 쿠폰
 
-### 2.3 모바일 내비게이션: 하단 탭 (추천)
+### 2.3 모바일 내비게이션: 하단 탭 (D1)
 
 | 기준 | 하단 탭 | 햄버거 |
 |---|---|---|
@@ -146,13 +150,18 @@
 | 매장 현장(카운터에서 코드 처리) | 쿠폰 탭 바로 누름 | 두 번 눌러야 함 |
 | 메뉴 6개 | 4개 + "더보기" 시트 필요 | 제한 없음 |
 
-**하단 탭**을 고른다. 역할별 자주 쓰는 4개를 앞에 두고, 나머지는 "더보기" 시트에 넣는다. 시트는 기존 `web/src/components/ui/sheet.tsx`(radix Dialog)를 재사용한다.
+**하단 탭**을 쓴다. 하단 탭은 **5칸 고정**이다: 역할별 자주 쓰는 앞 4개 + "더보기". 나머지는 "더보기" 시트에 넣는다. 시트는 기존 `web/src/components/ui/sheet.tsx`(radix Dialog)를 재사용한다.
 - `md`(768px) 이상: 상단 가로 메뉴(지금 자리)
 - `md` 미만: 하단 고정 탭(높이 56px + `env(safe-area-inset-bottom)`). 본문에 같은 높이만큼 아래 여백을 둔다.
-- 앞 4개 + 더보기
-  - 학원 원장·실장: 오늘·학생·포인트·쿠폰·더보기(반·시간표, 강사, 설정)
-  - 매장 사장님: 오늘·근무표·출퇴근·쿠폰·더보기(급여, 설정)
-  - 직원·강사: 메뉴가 4개 이하라 더보기 없음
+- 앞 4개 + 더보기 (5칸)
+
+| 역할 | 1 | 2 | 3 | 4 | 5: 더보기 시트 |
+|---|---|---|---|---|---|
+| 학원 원장·실장 | 오늘 | 학생 | 반·시간표 | 포인트·쿠폰 | 강사, 설정 |
+| 매장 사장님 | 오늘 | 근무표 | 출퇴근 | 쿠폰 | 급여, 설정 |
+| 매장 매니저 | 오늘 | 근무표 | 출퇴근 | 쿠폰 | 내 근무·명세서, 설정 |
+| 직원·강사 | (메뉴 4개 이하: 더보기 없이 그대로) | | | | — |
+
 - 태블릿(`/kiosk`)과 인쇄(명세서·동의서)에서는 숨긴다(`print:hidden`).
 
 ### 2.4 URL
@@ -164,8 +173,8 @@
 | `/?for=academy` | `/academy` | 리다이렉트(`replace`) |
 | `/?for=store` | `/store` | 리다이렉트(`replace`) |
 | `/` | `/` (짧은 소개 + 고르기) | 그대로 |
-| `/stores/:id/today` | 학원: 그대로. 매장: D2에서 새 페이지를 고르면 매장에도 연다 | 경로 유지 |
-| 학원 `/stores/:id/coupons` (학생 쿠폰 처리) | `/stores/:id/points?tab=coupons` | 쿠폰 화면은 그대로 두고, 학생 쿠폰은 포인트·쿠폰에서도 처리(D3) |
+| `/stores/:id/today` | 학원: 그대로. 매장: PR 3d부터 매장에도 연다(그 전 PR 1~3c에서는 매장 "오늘" = `attendance?tab=today`) | 경로 유지 |
+| 학원 `/stores/:id/coupons` (학생 쿠폰 처리) | `/stores/:id/points?tab=coupons` 추가 | 쿠폰 화면(강사 아래)에서도 계속 처리하고, 포인트·쿠폰에도 입구를 둔다(D3: 둘 다) |
 | `/home` | `/stores` | 이미 리다이렉트 중, 유지 |
 
 내부 링크 문구도 바꾼다. 예: `KioskHint`의 "학원 관리 → 출석 태블릿" → "설정 → 출석 태블릿"
@@ -243,7 +252,7 @@
 
 - 구성: 일러스트(`aria-hidden`) + 제목 1줄 + 설명 1줄 + 버튼 0~1개
 - 권한이 없으면 버튼 대신 "원장님께 요청하세요" 같은 안내를 쓴다.
-- 1.1 C4의 31곳을 PR 3에서 바꾼다. 필터 결과가 없는 경우("이 조건의 쿠폰이 없어요")는 일러스트 없이 한 줄만 쓴다.
+- 1.1 C4의 31곳을 PR 3c(학원)·3d(매장·직원)에서 바꾼다. 필터 결과가 없는 경우("이 조건의 쿠폰이 없어요")는 일러스트 없이 한 줄만 쓴다.
 
 ### 3.7 로딩
 
@@ -261,12 +270,12 @@
 
 화면 위에 잠깐 뜨는 토스트는 쓰지 않는다. 결과 옆에 남는 메시지가 놓치기 어렵기 때문이다. 쿠폰 사용 처리의 "○○ 님의 …" 큰 이름 표시(`usedNotice`)는 이 규칙의 좋은 예라 그대로 둔다.
 
-### 3.9 다크 모드
+### 3.9 색 (다크 모드 대비)
 
-- 색은 `index.css`의 CSS 변수(`--background`, `--foreground`, `--muted` …)만 쓴다. 새 코드에는 `text-violet-700 dark:text-violet-300` 같은 직접 지정을 늘리지 않는다. 강조색 변수(`--accent-strong` 등)를 PR 1에서 추가한다.
-- 일러스트는 `currentColor` + CSS 변수로 칠해 라이트/다크를 자동으로 맞춘다(4.4).
-- 켜는 방법: 지금은 `.dark` 클래스를 켜는 코드가 없다. 시스템 설정을 따를지, 전환 버튼을 둘지는 **결정 필요 D7**.
-- 대비: 본문 4.5:1, 큰 글씨·아이콘 3:1 이상. PR마다 라이트·다크 둘 다 확인한다(12장 체크리스트).
+- **다크 모드 켜기는 범위 밖이다**(4단계 품질 작업). 지금은 `.dark` 클래스를 켜는 코드가 없고, 이번에도 만들지 않는다.
+- 규칙 하나만 지킨다: **새 코드는 `index.css`의 CSS 변수**(`--background`, `--foreground`, `--muted` …)만 쓴다. `text-violet-700 dark:text-violet-300` 같은 직접 지정을 늘리지 않는다. 강조색 변수(`--accent-strong` 등)를 PR 1에서 추가한다.
+- 일러스트도 `currentColor` + CSS 변수로 칠한다(4.4). 나중에 다크 모드를 켜면 따로 손대지 않아도 맞게 하기 위해서다.
+- 대비: 본문 4.5:1, 큰 글씨·아이콘 3:1 이상(라이트 기준).
 
 ---
 
@@ -277,7 +286,7 @@
 | 종류 | 출처 | 라이선스 |
 |---|---|---|
 | UI 아이콘 | `lucide-react` (이미 의존성) | ISC (`node_modules/lucide-react/LICENSE`) |
-| 빈 화면·랜딩·태블릿 일러스트 | **직접 그린 단순 SVG** (선 + 면 2~3색) | 이 저장소의 라이선스 |
+| 빈 화면·랜딩·태블릿 일러스트 | **직접 그린 단순 SVG** (선 + 면 2~3색, D8). PR 1 화면 확인 뒤 어색하면 라이선스가 명확한 외부 세트로 바꾼다 | 이 저장소의 라이선스 (외부 세트면 그 라이선스를 13장에 기록) |
 | 외부 일러스트 세트 (쓰는 경우) | 라이선스가 명확한 것만 | 파일 머리 주석과 `docs/design/ui-refresh.md` 13장에 이름·URL·라이선스 기록 |
 
 - 금지: 실존 캐릭터, 브랜드 로고(배달 앱, 카드사, 편의점 등), 출처 불명 이미지, AI 생성 이미지 중 특정 작가 화풍을 흉내 낸 것
@@ -337,27 +346,27 @@
 | 테이블.컬럼 | 타입 | 설명 |
 |---|---|---|
 | coupon_templates.icon_key | VARCHAR(30) NULL | 허용 목록 키. NULL이면 기본 쿠폰 아이콘 |
+| student_reward_rules.icon_key | VARCHAR(30) NULL | 같은 허용 목록. 태블릿 "간식까지 N번"에 쓴다(D4 (a)). NULL이면 기본 별 아이콘 |
 
 - 서버
   - `coupon/domain/CouponIcon` enum으로 허용 목록을 둔다.
   - `CouponTemplateRequest.iconKey`는 선택값이다. 목록 밖 값이면 400(`INVALID_INPUT`).
   - 엔티티 `CouponTemplate.changeIcon(CouponIcon)` 도메인 메서드를 둔다(@Setter 금지 규칙).
+  - 보상 규칙도 같다: `RewardRuleRequest`·`RewardRuleUpdateRequest.iconKey`(선택), `StudentRewardRule.changeIcon`, `RewardRuleResponse.iconKey`, 태블릿 `KioskPoints.nextReward.iconKey`.
   - 응답(`CouponTemplateResponse`, `ExchangeItemResponse`, `CouponResponse`)에 `iconKey`를 추가한다. 쿠폰은 발급 시점 스냅샷을 하지 않고 종류의 현재 아이콘을 따른다. 아이콘은 법적 의미가 없는 표시용이기 때문이다.
 - DB에 CHECK 제약은 두지 않는다. 목록이 늘 때마다 마이그레이션이 필요해지기 때문이다. 서버 enum이 검증한다.
 - 기존 API 호환: `iconKey`를 보내지 않으면 지금과 똑같이 동작한다(NULL).
 
 ### 6.2 마이그레이션 번호
 
-- 지금 적용된 마지막 번호는 **V20**이다(`V17`은 비어 있음). 설계상 예약은 다음과 같다.
-  - V21: 보호자(`docs/design/academy.md` 3.6)
-  - GPS(PR 2): 원래 V17이었지만 "머지 시점의 다음 빈 번호"를 쓰기로 함
-- 규칙: **머지 순서 기준으로 작업 시점의 다음 빈 번호**를 쓴다. 보호자 V21을 건너뛰어야 하므로 이 작업은 **V22 이상**이다.
-- 주의: Flyway는 이미 적용된 번호보다 작은 새 버전을 거부한다(`outOfOrder` 꺼짐). 아이콘(V22)이 보호자(V21)보다 **먼저** 머지되면 보호자 PR이 V21을 쓸 수 없다. 머지 순서는 **결정 필요 D5**.
+- 번호는 **예약하지 않는다.** 규칙은 하나다: **머지 시점의 다음 빈 번호**를 쓴다. 지금 마지막 번호는 V20이므로, 아이콘(PR 3a)이 먼저 머지되면 **V21**이다.
+- 보호자·GPS 등 다른 PR도 같은 규칙이다(`docs/design/academy.md` 3장 같은 규칙으로 수정함). 먼저 머지되는 쪽이 다음 번호를 쓰고, 늦게 머지되는 PR은 머지 직전에 main을 받아 번호를 다시 매긴다.
+- 이유: Flyway는 이미 적용된 번호보다 작은 새 버전을 거부한다(`outOfOrder` 꺼짐). 그래서 예약해 두면 오히려 머지 순서가 묶인다.
 - 테스트: 기존 관례대로 `V{n}MigrationTest`(컬럼 존재·NULL 허용·기존 행 NULL) + `EntitySchemaTest` 통과
 
 ### 6.3 아이콘 목록 (26개)
 
-lucide 이름은 후보다. **PR 3에서 설치된 `lucide-react` 버전에 실제로 있는지 확인**한다(이 문서를 쓰는 동안 `node_modules`는 읽지 못했다). 없으면 직접 그린 SVG로 바꾼다.
+lucide 이름은 후보다. **PR 3b에서 설치된 `lucide-react` 버전에 실제로 있는지 확인**한다(이 문서를 쓰는 동안 `node_modules`는 읽지 못했다). 없으면 직접 그린 SVG로 바꾼다.
 
 | key | 화면 이름 | lucide 후보 | 주 사용처 |
 |---|---|---|---|
@@ -390,7 +399,7 @@ lucide 이름은 후보다. **PR 3에서 설치된 `lucide-react` 버전에 실�
 
 - 기본(키 없음): `Ticket`
 - 선택 UI: 쿠폰 종류 만들기·수정 폼에 아이콘 격자(라디오 그룹 `role="radiogroup"`, 각 칸에 `aria-label`=화면 이름). 사진 업로드는 없다.
-- 아이콘 색: 키별로 정한 배경색 칩(라이트/다크 변수)
+- 아이콘 색: 키별로 정한 배경색 칩(CSS 변수)
 
 ### 6.4 아이콘이 보이는 곳
 
@@ -401,12 +410,10 @@ lucide 이름은 후보다. **PR 3에서 설치된 `lucide-react` 버전에 실�
 | 학생 포인트 상세 (교환 선택·교환한 쿠폰) | `components/academy/student-points-panel.tsx` | ○ |
 | 직원 쿠폰함 | `components/coupon/my-coupons.tsx` | ○ (카드 왼쪽 큰 아이콘) |
 | 지급 내역 | `components/coupon/issued-panel.tsx` | ○ (작게) |
-| 태블릿 "간식까지 N번" | `pages/KioskPage.tsx` | **D4 결정 후**. 아래 주의 참고 |
+| 태블릿 "간식까지 N번" | `pages/KioskPage.tsx` | ○ 보상 규칙의 아이콘 (PR 3d, 아래 참고) |
 | 임금명세서 | `components/payroll/*` | ✕ (넣지 않음) |
 
-**주의**: 태블릿의 "간식까지 N번"은 쿠폰이 아니라 **보상 규칙** 이름이다(`student_reward_rules`, `KioskPoints.nextReward.ruleName`). 규칙은 포인트를 주고, 쿠폰 종류와 이어져 있지 않다. 그래서 쿠폰 아이콘을 바로 쓸 데이터가 없다. 선택지는 다음과 같다(D4).
-- (a) 보상 규칙에도 `icon_key`를 둔다(같은 `CouponIcon` 목록, 같은 마이그레이션). 추천.
-- (b) 태블릿은 항상 기본 별 아이콘을 쓴다(데이터 변경 없음).
+**주의**: 태블릿의 "간식까지 N번"은 쿠폰이 아니라 **보상 규칙** 이름이다(`student_reward_rules`, `KioskPoints.nextReward.ruleName`). 규칙은 포인트를 주고, 쿠폰 종류와 이어져 있지 않다. 그래서 쿠폰 아이콘을 바로 쓸 데이터가 없다. **D4 (a)로 결정**: 보상 규칙에도 `icon_key`를 둔다(같은 `CouponIcon` 목록, 같은 마이그레이션, 6.1). 보상 규칙 화면(`components/academy/reward-rules-panel.tsx`)에도 같은 선택 격자를 둔다.
 
 ---
 
@@ -469,7 +476,7 @@ lucide 이름은 후보다. **PR 3에서 설치된 `lucide-react` 버전에 실�
 
 ## 10. 지켜야 할 것
 
-1. **기능·API 동작은 바꾸지 않는다.** 예외는 `icon_key` 필드 추가 하나뿐이고, D4에서 (a)를 고르면 보상 규칙 `icon_key`도 포함한다. 권한 판단·검증·문구 의미를 그대로 둔다.
+1. **기능·API 동작은 바꾸지 않는다.** 예외는 아이콘 필드 추가뿐이다(`coupon_templates.icon_key`, `student_reward_rules.icon_key`). 권한 판단·검증·문구 의미를 그대로 둔다.
 2. **lint 규칙 유지**: oxlint `no-alert`(확인은 `useConfirm`/`usePrompt`), `jsx-a11y/label-has-associated-control`, `jsx-a11y/control-has-associated-label`. 새 아이콘 버튼·격자는 모두 `aria-label`을 단다. PR마다 `npm run lint` error 0.
 3. **법정 문구는 그대로 둔다**: 임금명세서(`pay-statement-view`, `printable-statement`), 보호자 동의서(`ConsentFormPage`), 약관·개인정보. 글자·순서·표를 바꾸지 않고 꾸미지 않는다. 공통 헤더만 적용하고 인쇄 결과는 지금과 같게 한다.
 4. **태블릿**: 큰 글씨·큰 버튼, 애니메이션 300ms 이하 + `motion-safe`.
@@ -485,70 +492,154 @@ lucide 이름은 후보다. **PR 3에서 설치된 `lucide-react` 버전에 실�
 | 메뉴 이동으로 사용자가 길을 잃음 | URL을 유지하고, 첫 접속 때 한 번 "메뉴가 바뀌었어요" 안내(닫으면 localStorage에 기억) |
 | 일러스트 저작권 | 4.1 규칙과 13장 기록. PR 리뷰 때 출처 확인 |
 | 번들 증가 | 4.4 예산, PR마다 build 크기 기록 |
-| `/store`와 `/stores` 혼동 | D6 |
-| 마이그레이션 번호 충돌 | 6.2, D5 |
+| `/store`와 `/stores` 혼동 | D6: `/store`·`/academy` 유지. 로그인 사용자에게는 랜딩에 "내 일터로" 버튼을 크게 |
+| 마이그레이션 번호 충돌 | 6.2: 예약 없이 머지 시점의 다음 빈 번호 |
 
 ---
 
 ## 12. PR 나누기
 
+순서: **PR 1 → PR 2 → 3a → 3b → 3c → 3d**. PR 2와 3a는 PR 1에 기대지 않아 따로 먼저 내도 된다. 3b는 3a 뒤, 3c·3d는 PR 1 뒤에 낸다.
+
+**모든 PR 공통 확인**
+- [ ] `npm run lint` error 0 (`no-alert`, `jsx-a11y/label-has-associated-control`, `jsx-a11y/control-has-associated-label`)
+- [ ] `npx vitest run`, `npx tsc -b` 통과. 백엔드를 건드리면 `./gradlew test` 통과
+- [ ] 375px(모바일)·768px(태블릿)·1280px(데스크톱)에서 화면이 깨지지 않는다
+- [ ] 임금명세서·동의서·약관 화면 글자가 바뀌지 않았다(해당 화면을 건드린 PR만)
+
 ### PR 1 `feat/ui-foundation` — 공통 기반
 
 바뀌는 파일 (예상)
-- 새 파일: `components/ui/page-header.tsx`, `section.tsx`, `empty-state.tsx`, `stat.tsx`, `skeleton.tsx`, `bottom-nav.tsx`, `components/illustrations/*.tsx`(빈 화면 세트 5~6개, 태블릿 2개)
-- 수정: `components/ui/app-shell.tsx`(헤더 구조, 하단 탭 자리), `components/store/store-nav.tsx`, `lib/storeNav.ts`(1단 메뉴·역할별 표·`priority`, `secondary` 제거), `pages/StoreSelectPage.tsx`(카드 링크 → 들어가기 + 배지), `index.css`(강조색 변수)
-- 테스트: `lib/storeNav.test.ts`(역할 6종 × 메뉴 순서·URL), `empty-state`/`page-header` 마크업 테스트, `bottom-nav`(더보기 시트 열림, `aria-current`)
+- 새 파일
+  - `components/ui/page-header.tsx`, `section.tsx`, `empty-state.tsx`, `stat.tsx`, `skeleton.tsx`, `bottom-nav.tsx`
+  - `components/illustrations/*.tsx`: 빈 화면 세트 5~6개, 태블릿 2개 (D8: 직접 제작)
+- 수정
+  - `lib/storeNav.ts`: 1단 메뉴·역할별 표(2.2), 하단 탭 앞 4개 순서, `secondary` 제거. `homePathOf`: 매장 사장님·매니저는 `attendance?tab=today`
+  - `components/store/store-nav.tsx`, `components/ui/app-shell.tsx`: 헤더 구조, 상단 메뉴/하단 탭 자리
+  - `pages/AttendancePage.tsx`: `?tab=` 읽기만 추가(동작 같음)
+  - `pages/StoreSelectPage.tsx`: 카드 = 들어가기 + 역할 표시. `AcademyCardLinks`와 매장 링크 목록 제거. 기존 배지는 그대로
+  - `index.css`: 강조색 변수
+  - "메뉴가 바뀌었어요" 첫 안내(D10, 닫으면 localStorage에 기억)
+- 테스트
+  - `lib/storeNav.test.ts`: 역할 6종 × 메뉴 순서·URL, 하단 탭 앞 4개
+  - `page-header`/`empty-state` 마크업 테스트
+  - `bottom-nav`: 5칸, 더보기 시트 열림, `aria-current`
 
 화면 확인 체크리스트
-- [ ] 역할 6종(매장 사장님·매니저·직원, 학원 원장·실장·강사)으로 로그인해 2.2 표대로 메뉴가 나온다
-- [ ] 375px: 하단 탭 4개 + 더보기, 본문이 탭에 가리지 않는다. 768px 이상: 상단 메뉴
-- [ ] 학원 "강사" 안 탭에서 기존 URL(`schedules`, `attendance`, `payroll`, `coupons`, `work`)로 이동한다
-- [ ] 라이트·다크 둘 다 글자 대비가 괜찮다
-- [ ] `npm run lint` error 0, `npx vitest run`, `npx tsc -b`, `./gradlew test` 통과
-- [ ] `npm run build` 번들 크기 증가를 PR 본문에 기록
+- [ ] 역할 6종(매장 사장님·매니저·직원, 학원 원장·실장·강사)으로 로그인하면 2.2 표대로 메뉴가 나온다
+- [ ] 375px: 하단 탭 5칸(앞 4개 + 더보기)이 2.3 표대로 나오고, 본문이 탭에 가리지 않는다. 768px 이상이면 상단 메뉴
+- [ ] 더보기 시트가 열리고 닫힌다(Esc, 바깥 누르기). 키보드로도 이동된다
+- [ ] 학원 "강사" 안 탭이 기존 URL(`schedules`, `attendance`, `payroll`, `coupons`, `work`)로 이동하고, 2단 메뉴 줄이 없다
+- [ ] 매장 사장님·매니저가 들어가면 출퇴근 "오늘" 탭이 열린다. "오늘"·"출퇴근" 메뉴가 같은 화면의 다른 탭으로 간다
+- [ ] 내 일터 카드는 들어가기 + 역할만 있고, 메뉴 링크 목록이 없다. 기존 배지는 그대로 보인다
+- [ ] "메뉴가 바뀌었어요" 안내가 처음 한 번만 뜬다
+- [ ] 일러스트 세트가 어색하지 않은지 본다. 어색하면 외부 세트로 교체할지 이 PR에서 결정하고 13장에 기록한다(D8)
+- [ ] `npm run build` 번들 크기 증가를 PR 본문에 기록(4.4 예산 30KB gzip)
 
 ### PR 2 `feat/landing-split` — 랜딩 분리
 
 바뀌는 파일 (예상)
 - 새 파일: `pages/StoreLandingPage.tsx`, `pages/AcademyLandingPage.tsx`, `components/landing/device-mockup.tsx`, `public/landing/*.svg`
-- 수정: `pages/LandingPage.tsx`(고르기 화면으로 축소), `App.tsx`(라우트 `/store`, `/academy`, `?for=` 리다이렉트), `components/landing/landing-header.tsx`, `pages/LandingPage.test.tsx`(나눠 옮김)
+- 수정
+  - `pages/LandingPage.tsx`: 고르기 화면으로 줄임
+  - `App.tsx`: 라우트 `/store`, `/academy`, `?for=` 리다이렉트
+  - `components/landing/landing-header.tsx`
+  - `pages/LandingPage.test.tsx`: 나눠 옮김
 - 삭제 후보: `components/landing/previews.tsx`(목업으로 대체)
 
 화면 확인 체크리스트
-- [ ] `/?for=academy` → `/academy`, `/?for=store` → `/store` (뒤로 가기 때 다시 리다이렉트되지 않음 = `replace`)
-- [ ] 학원 랜딩에서 태블릿 출석·포인트가 본 기능으로 나오고, 준비 중은 학부모 조회 등 실제로 없는 것만
-- [ ] 목업·일러스트가 `aria-hidden`이고 설명은 본문 글자로 있다
-- [ ] 375px / 1280px, 라이트·다크
-- [ ] Lighthouse 성능 점수가 지금보다 떨어지지 않음(첫 화면 이미지 지연 로딩)
-- [ ] lint·vitest·tsc 통과
+- [ ] `/?for=academy` → `/academy`, `/?for=store` → `/store`. 뒤로 가기를 눌러도 다시 리다이렉트되지 않는다(`replace`)
+- [ ] 학원 랜딩에서 태블릿 출석·포인트가 본 기능으로 나온다. 준비 중은 학부모 조회 등 실제로 없는 것만 있다
+- [ ] 목업·일러스트는 `aria-hidden`이고, 설명은 본문 글자로 있다
+- [ ] 로그인한 사용자에게 "내 일터로" 버튼이 크게 보인다(D6)
+- [ ] 요금·FAQ가 페이지마다 그 업종 내용만 있다
+- [ ] Lighthouse 성능 점수가 지금보다 떨어지지 않는다(첫 화면 밖 이미지는 지연 로딩)
 
-### PR 3 `feat/ui-apply-coupon-icons` — 앱 화면 적용 + 쿠폰 아이콘
-
-필요하면 `-backend`/`-web`로 나눈다(기존 관례).
+### PR 3a `feat/coupon-icon-backend` — 아이콘 백엔드 (마이그레이션 + API)
 
 바뀌는 파일 (예상)
-- 백엔드
-  - `db/migration/V{n}__coupon_template_icon.sql`(6.2, D4가 (a)면 `student_reward_rules.icon_key`도)
-  - `coupon/domain/CouponIcon.java`, `CouponTemplate.java`(`changeIcon`)
-  - `CouponTemplateRequest/Response`, `CouponResponse`, `ExchangeItemResponse`, (D4a) `KioskPoints`·규칙 DTO
-  - 테스트: `V{n}MigrationTest`, `CouponTemplate` 컨트롤러 테스트(허용 키·잘못된 키 400·생략 시 NULL)
-- 웹
-  - `lib/couponIcons.ts`(키 → 아이콘·이름·색), `components/coupon/coupon-icon.tsx`, `icon-picker.tsx`
-  - 6.4 표의 화면들
-  - 페이지마다 `PageHeader`·`Section`·`EmptyState`·`Stat` 적용(1장 화면 전부)
-  - 학원 포인트·쿠폰 탭에 학생 쿠폰 사용 처리 추가(D3)
-  - 표 → 모바일 카드(3.5)
-  - 태블릿 애니메이션 시간 조정(8장)
+- `db/migration/V{n}__coupon_and_rule_icons.sql`: `coupon_templates.icon_key`, `student_reward_rules.icon_key`. 번호는 머지 시점의 다음 빈 번호(6.2)
+- `coupon/domain/CouponIcon.java`(허용 목록), `CouponTemplate.java`(`changeIcon`)
+- `coupon/dto/request/CouponTemplateRequest.java`, `dto/response/CouponTemplateResponse.java`, `CouponResponse.java`
+- `studentpoint/domain/StudentRewardRule.java`(`changeIcon`), `dto/request/RewardRuleRequest.java`·`RewardRuleUpdateRequest.java`, `dto/response/RewardRuleResponse.java`·`ExchangeItemResponse.java`·`KioskPoints.java`(`nextReward.iconKey`)
+- 테스트
+  - `V{n}MigrationTest`: 두 컬럼 존재, NULL 허용, 기존 행 NULL
+  - `EntitySchemaTest`
+  - 쿠폰 종류·보상 규칙 컨트롤러 테스트: 허용 키 저장, 잘못된 키 400, 생략 시 NULL·기존 값 유지
+  - 태블릿 결과의 `nextReward.iconKey`
+
+확인 체크리스트 (화면 없음, API)
+- [ ] `iconKey` 없이 보낸 기존 요청이 지금과 똑같이 동작한다(응답에 `iconKey: null`만 추가)
+- [ ] 쿠폰 종류 응답, 교환 상품 응답, 쿠폰 응답(직원 쿠폰함·지급 내역·학생 교환 쿠폰), 보상 규칙 응답, 태블릿 결과에 `iconKey`가 실린다
+- [ ] 다른 매장의 쿠폰 종류·규칙은 여전히 404·403이다(권한 동작 같음)
+- [ ] `./gradlew test` 통과, 로컬 MySQL에 Flyway가 마이그레이션을 적용한다
+
+### PR 3b `feat/coupon-icon-web` — 아이콘 웹 (선택 격자 + 6.4 화면)
+
+바뀌는 파일 (예상)
+- 새 파일: `lib/couponIcons.ts`(키 → 아이콘·이름·색), `components/coupon/coupon-icon.tsx`, `components/coupon/icon-picker.tsx`
+- 수정
+  - `api/coupon.ts`, `api/studentPoints.ts`, `api/kiosk.ts`: 타입에 `iconKey`
+  - `components/coupon/template-panel.tsx`: 선택 격자
+  - `components/academy/reward-rules-panel.tsx`: 선택 격자
+  - `components/academy/exchange-items-panel.tsx`, `components/academy/student-points-panel.tsx`, `components/coupon/my-coupons.tsx`, `components/coupon/issued-panel.tsx`: 아이콘 표시
+- 태블릿 화면의 아이콘 표시는 3d에서 한다(태블릿 개편과 함께)
+- 테스트: `icon-picker`(라디오 그룹, 키보드 선택, 칸마다 `aria-label`), `coupon-icon`(키 없음·모르는 키 → 기본 아이콘), 6.4 화면 마크업 테스트
 
 화면 확인 체크리스트
-- [ ] 쿠폰 종류에서 아이콘을 고르고 저장 → 목록·교환 상품·학생 포인트·직원 쿠폰함·지급 내역에 같은 아이콘. 아이콘이 없는 기존 종류는 기본 쿠폰 아이콘
-- [ ] 임금명세서·동의서·약관 화면과 인쇄 결과가 이전과 같다(글자 비교)
-- [ ] 1장 표의 빈 화면 31곳이 `EmptyState`이고, 권한 없는 역할에게 버튼이 안 보인다
-- [ ] 학원: 학생 교환 쿠폰 코드를 포인트·쿠폰 화면에서 사용 처리할 수 있다
-- [ ] 태블릿: 등원 성공 그림 + 글자, 애니메이션 300ms 이하, 시스템 "동작 줄이기"에서는 움직이지 않음
-- [ ] 375px에서 표 화면이 카드 목록으로 바뀐다
-- [ ] 라이트·다크, 역할 6종
-- [ ] `./gradlew test`(마이그레이션 테스트 포함), lint·vitest·tsc 통과
+- [ ] 쿠폰 종류를 만들고 고칠 때 아이콘을 고르고 저장하면, 목록·교환 상품·학생 포인트 상세·직원 쿠폰함·지급 내역에 같은 아이콘이 나온다
+- [ ] 아이콘이 없는 기존 쿠폰 종류는 기본 쿠폰 아이콘(`Ticket`)으로 나온다
+- [ ] 보상 규칙에서 아이콘을 고를 수 있고, 없으면 기본 별 아이콘이다
+- [ ] 6.3의 lucide 후보 이름이 설치된 버전에 모두 있다. 없는 것은 직접 그린 SVG로 바꿨다
+- [ ] 임금명세서에는 아이콘이 없다
+- [ ] 격자를 키보드(Tab·방향키·Space)만으로 고를 수 있고, 화면 읽기 프로그램이 아이콘 이름을 읽는다
+
+### PR 3c `feat/ui-academy` — 학원 화면 공통 틀 적용
+
+바뀌는 파일 (예상)
+- `pages/AcademyTodayPage.tsx`, `StudentsPage.tsx`, `ClassesPage.tsx`, `AcademyPointsPage.tsx`, `MyClassesPage.tsx`: `PageHeader`·`Section`·`EmptyState`·`Stat`·스켈레톤
+- `components/academy/*`: 빈 화면·메시지 위치(3.8), `ClosingSummaryTable`과 학생 목록은 모바일 카드(3.5)
+- `AcademyPointsPage`에 탭(학생 포인트 / 쿠폰 사용 처리 / 교환 상품 / 보상 규칙 / 월 마감). 쿠폰 사용 처리 탭은 기존 `IssuedPanel`의 코드 입력·학생 필터를 재사용한다(D3: 쿠폰 화면에서도 계속 가능)
+- `components/academy/academy-shell.tsx`, `today-board.tsx`(위쪽 숫자 요약), `KioskHint` 문구("설정 → 출석 태블릿")
+- `pages/ConsentFormPage.tsx`: 헤더만. 동의서 본문은 그대로
+- 테스트: 학원 빈 화면 마크업(권한별 버튼 보임/숨김), 포인트·쿠폰 탭 전환(`?tab=`), 학생 쿠폰 코드 사용 처리가 포인트·쿠폰 탭에서 되는지
+
+화면 확인 체크리스트
+- [ ] 학원 원장·실장·강사로 1.3·1.4 학원 화면을 모두 열어 헤더(제목·한 줄 설명·주요 버튼 1개)가 3.1대로 나온다
+- [ ] 학생·반·교환 상품·보상 규칙이 없는 새 학원에서 빈 화면에 일러스트 + 안내 + 다음 행동 버튼이 있다. 강사에게는 버튼 대신 안내가 나온다
+- [ ] 학생 교환 쿠폰 코드를 포인트·쿠폰 → 쿠폰 사용 처리에서 처리할 수 있고, 강사 → 강사 쿠폰에서도 처리된다
+- [ ] 375px에서 학생 목록·월 마감 요약이 카드 목록으로 바뀐다
+- [ ] 성공 메시지는 누른 섹션 맨 위에, 오류는 폼 위에 나온다
+- [ ] 동의서 인쇄 결과가 이전과 같다(글자 비교)
+
+### PR 3d `feat/ui-store-staff` — 매장·직원 화면 공통 틀 + 매장 "오늘" + 태블릿
+
+바뀌는 파일 (예상)
+- 새 파일: `pages/StoreTodayPage.tsx`, 또는 `AcademyTodayPage`와 같은 경로에서 종류별로 나눔(`/stores/:id/today`)
+- 수정
+  - `App.tsx`: 매장에도 `today` 열기
+  - `lib/storeNav.ts`: 매장 "오늘" → `today`, `homePathOf` 변경
+  - `pages/WorkPage.tsx`, `SchedulePage.tsx`, `AttendancePage.tsx`, `CouponPage.tsx`, `PayrollPage.tsx`, `StoreManagePage.tsx`, `StoreCreatePage.tsx`, `StoreJoinPage.tsx`: 공통 틀·빈 화면·`Stat`
+  - 매니저 `work` 안 탭(일정·기록 / 명세서)(D9)
+  - 설정 화면 섹션 순서·목차(3.2)
+  - 근무표·인건비 표 → 모바일 카드
+  - `pages/PayStatementPage.tsx`: 헤더만. 명세서 본문은 그대로
+  - `pages/KioskPage.tsx`: 등원·하원 성공 그림(4.2), 보상 규칙 아이콘(`nextReward.iconKey`), 애니메이션 300ms·bounce 1회(8장)
+- 테스트
+  - `storeNav.test.ts`: 매장 오늘 = `today`
+  - 매장 오늘 페이지: 숫자 요약·승인 대기 링크·권한별 표시
+  - 태블릿: 성공 그림 `role="img"`+`aria-label`, 보상 아이콘, `motion-safe` 클래스
+  - 근무표 모바일 카드 마크업
+
+화면 확인 체크리스트
+- [ ] 매장 사장님·매니저가 들어가면 "오늘" 요약 페이지가 열린다. 출근·지각·미출근·승인 대기 숫자가 출퇴근 화면 숫자와 같다
+- [ ] "출퇴근" 메뉴가 출퇴근 화면으로 가고, 예전 `attendance?tab=today` 주소도 그대로 열린다
+- [ ] 매장 사장님·매니저·직원으로 1.2·1.4 화면을 모두 열어 공통 틀이 적용됐다
+- [ ] 매니저 메뉴가 6개 이하이고, 내 근무·명세서가 `work` 안 탭으로 있다
+- [ ] 375px에서 근무표(주간)·인건비가 카드 목록으로 바뀐다
+- [ ] 임금명세서 화면과 인쇄 결과가 이전과 같다(글자 비교)
+- [ ] 태블릿: 등원 성공 그림과 글자가 함께 나오고, "간식까지 N번"에 규칙 아이콘이 있다(없으면 별). 애니메이션은 300ms 이하이고, 시스템 "동작 줄이기"에서는 움직이지 않는다. 글씨·버튼 크기는 전과 같거나 크다
+- [ ] 결과 화면이 자동으로 닫히는 시간이 전과 같다
 
 ---
 
@@ -562,17 +653,20 @@ lucide 이름은 후보다. **PR 3에서 설치된 `lucide-react` 버전에 실�
 
 ---
 
-## 14. 결정 필요
+## 14. 결정됨
 
-| # | 질문 | 선택지 | 추천 |
+리뷰(PR #67)에서 정한 내용이다. 남은 "결정 필요"는 없다.
+
+| # | 질문 | 결정 | 반영 |
 |---|---|---|---|
-| D1 | 모바일 내비게이션 | 하단 탭 / 햄버거 | **하단 탭** (2.3) |
-| D2 | 매장 "오늘" | 새 요약 페이지(`/stores/:id/today`를 매장에도) / 출퇴근 "오늘" 탭을 첫 화면으로 | 새 요약 페이지 (기존 API 조합만) |
-| D3 | 학원 학생 쿠폰 사용 처리 위치 | 포인트·쿠폰으로 완전히 이동 / 포인트·쿠폰 + 강사 쿠폰 화면 둘 다 | 둘 다 (코드 입력은 어느 쿠폰이든 처리하므로 막을 이유 없음, 학생 쪽 입구를 추가) |
-| D4 | 태블릿 "간식까지 N번" 아이콘 | (a) 보상 규칙에도 `icon_key` / (b) 기본 별 아이콘 | (a) |
-| D5 | 아이콘 마이그레이션과 보호자 V21 순서 | 보호자 먼저 머지 → 아이콘 V22 / 아이콘 먼저 → 보호자 번호를 다음 빈 번호로 재지정 | 머지 시점에 먼저 들어가는 쪽이 다음 빈 번호. 문서 `academy.md` 3장 규칙과 같게 |
-| D6 | 랜딩 URL `/store`가 앱 `/stores`와 헷갈림 | `/store`·`/academy` 유지 / `/for-store`·`/for-academy` / `/biz/store` | 요청대로 `/store`·`/academy`. 대신 로그인 사용자는 `/store`에서 "내 일터로" 버튼을 크게 |
-| D7 | 다크 모드 켜기 | 시스템 설정 따름 / 전환 버튼(시스템·라이트·다크) / 지금처럼 없음 | 시스템 설정 따름 + 사용자 메뉴에 전환 |
-| D8 | 일러스트 출처 | 직접 제작 / 라이선스 명확한 외부 세트 | 직접 제작 (단순 선화, 4KB 이하) |
-| D9 | 매니저 메뉴 6개 초과 | "내 근무·명세서"를 `work` 안 탭으로 묶기 / 7개 허용 | 묶기 (2.2) |
-| D10 | 첫 접속 "메뉴가 바뀌었어요" 안내 | 넣기 / 안 넣기 | 넣기 (한 번만) |
+| D1 | 모바일 내비게이션 | **하단 탭**: 앞 4개 + 더보기 = 5칸 | 2.3 |
+| D2 | 매장 "오늘" | PR 1은 사장님·매니저 첫 화면을 **출퇴근 "오늘" 탭**으로 둔다. 매장 **"오늘" 요약 페이지는 PR 3d**에서 만든다 | 2.2, 2.4, 12장 PR 1·3d |
+| D3 | 학원 학생 쿠폰 사용 처리 위치 | **둘 다**: 포인트·쿠폰 탭에 입구를 추가하고, 강사 쿠폰 화면에서도 계속 처리 | 2.2, 2.4, 12장 PR 3c |
+| D4 | 태블릿 "간식까지 N번" 아이콘 | **(a)** 보상 규칙에도 `icon_key`(같은 허용 목록) | 6.1, 6.4, 12장 PR 3a·3b·3d |
+| D5 | 마이그레이션 번호 | **예약 없음.** 머지 시점의 다음 빈 번호만 규칙으로 쓴다. 아이콘이 먼저 머지되면 V21이다. `academy.md`의 보호자 V21 예약 문구도 같은 규칙으로 수정함 | 6.2 |
+| D6 | 랜딩 URL | **`/store`·`/academy` 유지.** 로그인 사용자에게는 "내 일터로" 버튼을 크게 | 7.1, 11장 |
+| D7 | 다크 모드 켜기 | **범위 밖**(4단계 품질 작업). 새 코드는 CSS 변수만 쓰는 규칙만 유지하고, 체크리스트에서 라이트·다크 확인은 뺀다 | 0장, 3.9 |
+| D8 | 일러스트 출처 | **직접 제작.** PR 1 화면 확인 뒤 어색하면 라이선스가 명확한 외부 세트로 바꾸고 13장에 기록 | 4.1, 12장 PR 1 |
+| D9 | 매니저 메뉴 6개 초과 | **묶기**: "내 근무·명세서"를 `work` 안 탭으로 | 2.2, 12장 PR 3d |
+| D10 | "메뉴가 바뀌었어요" 첫 안내 | **넣기**(한 번만, localStorage) | 11장, 12장 PR 1 |
+| — | 내 일터 카드 배지(승인 대기, 사용 가능 쿠폰) | **나중에.** PR 1은 들어가기 + 역할 표시만. 지금 있는 배지는 그대로 둔다 | 0장, 2.1 |
