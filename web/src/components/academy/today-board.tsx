@@ -1,14 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import type { ErrorView } from '@/api/errorMessage';
 import { getTodayBoard, type TodayBoard } from '@/api/studentAttendance';
 import { AttendanceChip } from '@/components/academy/attendance-chip';
-import { Panel } from '@/components/ui/app-shell';
+import { EmptyTimetable } from '@/components/illustrations/empty-timetable';
 import { FormError } from '@/components/ui/auth-shared';
 import { buttonStyles } from '@/components/ui/button-styles';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Section } from '@/components/ui/section';
+import { LoadingBlock } from '@/components/ui/skeleton';
+import { Stat, StatRow } from '@/components/ui/stat';
 import { gradeLabel, hhmm } from '@/lib/academy';
 import { dayLabel } from '@/lib/schedule';
-import { presenceLabel, sessionSummary } from '@/lib/studentAttendance';
+import { boardSummary, presenceLabel, sessionSummary } from '@/lib/studentAttendance';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
 const REFRESH_MS = 30_000;
@@ -18,7 +22,7 @@ const REFRESH_MS = 30_000;
  * 위 숫자: 등원(오늘 방문 있음) / 아직 안 옴 / 미등원(수업 시작 후 미연결) / 지각. 강사는 담당 반만 온다 (서버).
  * 태블릿 입력이 바로 보이게 30초마다 다시 불러온다
  */
-export function TodayBoardPanel({ storeId }: { storeId: number }) {
+export function TodayBoardPanel({ storeId, emptyAction }: { storeId: number; emptyAction?: ReactNode }) {
   const handleError = useApiErrorHandler();
   const [board, setBoard] = useState<TodayBoard | null>(null);
   const [error, setError] = useState<ErrorView | null>(null);
@@ -43,21 +47,33 @@ export function TodayBoardPanel({ storeId }: { storeId: number }) {
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
 
   return (
-    <Panel title={board ? `오늘 출석 · ${dayLabel(board.date)}` : '오늘 출석'}
+    <Section title={board ? `오늘 수업 · ${dayLabel(board.date)}` : '오늘 수업'}
       action={<button type="button" className={buttonStyles.secondary} onClick={refresh} aria-label="새로고침">
         <RefreshCw className="h-4 w-4" />
       </button>}>
       <FormError message={error?.message} details={error?.details} />
-      {board === null && !error && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
-      {board && <TodayBoardView board={board} />}
-    </Panel>
+      {board === null && !error && <LoadingBlock />}
+      {board && <TodayBoardView board={board} emptyAction={emptyAction} />}
+    </Section>
   );
 }
 
-export function TodayBoardView({ board }: { board: TodayBoard }) {
-  if (board.sessions.length === 0) return <p className="text-sm text-muted-foreground">오늘은 수업이 없어요.</p>;
+export function TodayBoardView({ board, emptyAction }: { board: TodayBoard; emptyAction?: ReactNode }) {
+  if (board.sessions.length === 0) {
+    return (
+      <EmptyState illustration={EmptyTimetable} title="오늘은 수업이 없어요."
+        description="반·시간표에서 수업 요일과 시간을 정하면 여기에 학생 출석이 나와요." action={emptyAction} />
+    );
+  }
+  const total = boardSummary(board.sessions);
   return (
     <div className="flex flex-col gap-4">
+      <StatRow label="오늘 출석 요약">
+        <Stat label="등원" value={total.arrived} unit="명" tone="accent" />
+        <Stat label="아직 안 옴" value={total.notYet} unit="명" />
+        <Stat label="미등원" value={total.notArrived} unit="명" />
+        <Stat label="지각" value={total.late} unit="명" />
+      </StatRow>
       {board.sessions.map((session) => {
         const summary = sessionSummary(session);
         return (

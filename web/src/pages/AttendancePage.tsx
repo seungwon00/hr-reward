@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Navigate, useParams } from 'react-router';
+import { Navigate, useParams, useSearchParams } from 'react-router';
 import { RefreshCw } from 'lucide-react';
 import { getPendingCorrections, getStoreRecords, getStoreToday, type WorkItem } from '@/api/attendance';
 import { getClosedPeriodsBetween, type ClosedPeriod } from '@/api/closing';
@@ -11,7 +11,7 @@ import { PendingCorrectionsPanel } from '@/components/attendance/pending-correct
 import { RecordHistorySheet } from '@/components/attendance/record-history-sheet';
 import { FlagBadges } from '@/components/attendance/work-badges';
 import { WorkRecordList } from '@/components/attendance/work-record-list';
-import { StoreNav } from '@/components/store/store-nav';
+import { StoreGroupTabs, StoreNav } from '@/components/store/store-nav';
 import { AppShell, Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
@@ -27,6 +27,11 @@ import { josa, type OrgTerms, termsFor } from '@/lib/orgTerms';
 import { useOrgTerms } from '@/lib/useOrgTerms';
 
 type Tab = 'today' | 'records' | 'pending' | 'closing';
+
+const TABS: Tab[] = ['today', 'records', 'pending', 'closing'];
+
+/** 주소의 ?tab= (메뉴 "오늘"·"출퇴근"이 탭을 골라 들어온다). 없거나 모르는 값이면 오늘 */
+const tabFromParam = (value: string | null): Tab => (TABS.includes(value as Tab) ? value as Tab : 'today');
 
 const tabsFor = (terms: OrgTerms): { key: Tab; label: string }[] => [
   { key: 'today', label: '오늘' },
@@ -51,7 +56,10 @@ const canManageRecordOf = (viewer: Viewer, memberId: number) => viewer.isOwner |
 export default function AttendancePage() {
   const storeId = Number(useParams().storeId);
   const { store, error } = useMyStore(storeId);
-  const [tab, setTab] = useState<Tab>('today');
+  // 탭은 주소(?tab=)에 둔다: 메뉴에서 탭을 골라 들어오고, 새로고침해도 유지된다
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = tabFromParam(searchParams.get('tab'));
+  const setTab = (next: Tab) => setSearchParams({ tab: next }, { replace: true });
   const handleError = useApiErrorHandler();
   const me = useCurrentUser();
   const [members, setMembers] = useState<StoreMember[]>([]);
@@ -112,6 +120,9 @@ export default function AttendancePage() {
     </div>
   );
 
+  // 매장은 오늘 탭이 메뉴 "오늘", 다른 탭이 "출퇴근". 학원은 모두 "강사" 묶음의 출퇴근
+  const section = store.type !== 'ACADEMY' && tab === 'today' ? 'today' : 'attendance';
+
   const viewer: Viewer = {
     isOwner: store.role === 'OWNER',
     myMemberId: members.find((m) => m.userId === me?.userId)?.memberId ?? null,
@@ -119,7 +130,8 @@ export default function AttendancePage() {
   };
 
   return (
-    <AppShell title={store.name} description={<StoreNav store={store} current="attendance" />} wide storeType={store.type}>
+    <AppShell title={store.name} nav={<StoreNav store={store} current={section} />}
+      tabs={<StoreGroupTabs store={store} current={section} />} wide storeType={store.type}>
       {tab === 'today' && <TodayPanel storeId={storeId} tabs={tabs} />}
       {tab === 'records' && (
         <RecordsPanel storeId={storeId} tabs={tabs} members={members} viewer={viewer} onChanged={refreshPending} />

@@ -12,14 +12,15 @@ const store = (type: StoreType, role: MyStore['role'] = 'OWNER'): MyStore => ({
 });
 
 describe('매장 하위 화면 용어 (매장/학원)', () => {
-  it('메뉴: 매장은 "매장 관리"·사장님, 학원은 "학원 관리"·원장님. 처음 링크는 "내 일터"', () => {
+  it('메뉴: 매장은 사장님, 학원은 원장님·강사. 관리 메뉴는 둘 다 "설정". 처음 링크는 "내 일터"', () => {
     const storeNav = textOf(markup(<StoreNav store={store('STORE')} current="work" />));
     const academyNav = textOf(markup(<StoreNav store={store('ACADEMY')} current="work" />));
 
-    expect(storeNav).toContain('매장 관리');
+    expect(storeNav).toContain('설정');
     expect(storeNav).toContain('사장님');
-    expect(academyNav).toContain('학원 관리');
+    expect(academyNav).toContain('설정');
     expect(academyNav).toContain('원장님');
+    expect(academyNav).toContain('강사');
     expect(academyNav).not.toContain('매장');
     expect(academyNav).toContain('내 일터');
   });

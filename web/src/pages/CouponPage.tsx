@@ -6,7 +6,7 @@ import { IssuedPanel } from '@/components/coupon/issued-panel';
 import { MyCoupons } from '@/components/coupon/my-coupons';
 import { RewardRulePanel } from '@/components/coupon/reward-rule-panel';
 import { TemplatePanel } from '@/components/coupon/template-panel';
-import { StoreNav } from '@/components/store/store-nav';
+import { StoreGroupTabs, StoreNav } from '@/components/store/store-nav';
 import { AppShell } from '@/components/ui/app-shell';
 import { FormError } from '@/components/ui/auth-shared';
 import { useCurrentUser } from '@/lib/currentUser';
@@ -34,7 +34,8 @@ export default function CouponPage() {
   }
 
   const shell = (children: React.ReactNode) => (
-    <AppShell title={store.name} description={<StoreNav store={store} current="coupons" />} storeType={store.type} wide>{children}</AppShell>
+    <AppShell title={store.name} nav={<StoreNav store={store} current="coupons" />}
+      tabs={<StoreGroupTabs store={store} current="coupons" />} storeType={store.type} wide>{children}</AppShell>
   );
 
   if (!canManageStore(store.role, store.status)) {

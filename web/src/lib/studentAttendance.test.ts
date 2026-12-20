@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/api/client';
 import type { BoardSession, DayPresence, SessionAttendance } from '@/api/studentAttendance';
 import {
-  attendanceLabel, canSubmitPin, clockOf, kioskErrorView, monthGrid, presenceLabel, pressDigit, sessionSummary,
+  attendanceLabel, boardSummary, canSubmitPin, clockOf, kioskErrorView, monthGrid, presenceLabel, pressDigit, sessionSummary,
   shiftMonth,
 } from '@/lib/studentAttendance';
 
@@ -36,6 +36,19 @@ describe('보드 요약', () => {
       ],
     } as BoardSession;
     expect(sessionSummary(session)).toEqual({ arrived: 3, notYet: 2, notArrived: 2, late: 1 });
+  });
+
+  it('화면 위쪽 숫자는 학생 한 명을 한 번만 센다 (두 수업을 들어도)', () => {
+    const minjun = (status: SessionAttendance['status'], late = false) =>
+      ({ studentId: 1, presence: inAcademy('2027-03-02T15:08:00'), attendance: attendance({ status, late }) });
+    const seoyeon = { studentId: 2, presence: notYet, attendance: attendance({ status: 'NOT_ARRIVED' }) };
+    const sessions = [
+      { students: [minjun('LATE', true), seoyeon] },
+      { students: [minjun('UPCOMING'), { ...seoyeon, attendance: attendance({ status: 'UPCOMING' }) }] },
+    ] as BoardSession[];
+
+    expect(boardSummary(sessions)).toEqual({ arrived: 1, notYet: 1, notArrived: 1, late: 1 });
+    expect(boardSummary([])).toEqual({ arrived: 0, notYet: 0, notArrived: 0, late: 0 });
   });
 
   it('지금 상태 문구', () => {

@@ -59,6 +59,24 @@ export function sessionSummary(session: BoardSession) {
   };
 }
 
+/**
+ * 오늘 출석 화면 위쪽 숫자: 학생 한 명은 한 번만 센다 (두 수업을 들어도).
+ * 미등원·지각은 어느 수업에서든 그랬으면 센다
+ */
+export function boardSummary(sessions: BoardSession[]) {
+  const byStudent = new Map<number, BoardSession['students'][number][]>();
+  for (const session of sessions) {
+    for (const s of session.students) byStudent.set(s.studentId, [...(byStudent.get(s.studentId) ?? []), s]);
+  }
+  const rows = [...byStudent.values()];
+  return {
+    arrived: rows.filter((r) => r[0].presence.state !== 'NOT_YET').length,
+    notYet: rows.filter((r) => r[0].presence.state === 'NOT_YET').length,
+    notArrived: rows.filter((r) => r.some((s) => s.attendance.status === 'NOT_ARRIVED')).length,
+    late: rows.filter((r) => r.some((s) => s.attendance.late)).length,
+  };
+}
+
 /** 지금 상태: "학원에 있음 00:07" / "하원함 17:05" / "아직 안 옴" */
 export function presenceLabel(p: DayPresence): string {
   if (p.state === 'IN_ACADEMY') return `학원에 있음 ${clockOf(p.checkInAt)}`;

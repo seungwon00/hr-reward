@@ -1,0 +1,87 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MyStore, StoreRole, StoreType } from '@/api/store';
+import StoreSelectPage from '@/pages/StoreSelectPage';
+import { cleanup, render, textOf, waitFor } from '@/test/dom';
+
+const api = vi.hoisted(() => ({ getMyStores: vi.fn(), getFormerStores: vi.fn(), getMe: vi.fn() }));
+vi.mock('@/api/store', async (original) => ({ ...(await original<typeof import('@/api/store')>()), getMyStores: api.getMyStores }));
+vi.mock('@/api/payroll', async (original) => ({ ...(await original<typeof import('@/api/payroll')>()), getFormerStores: api.getFormerStores }));
+vi.mock('@/api/user', () => ({ getMe: api.getMe }));
+
+const store = (storeId: number, type: StoreType, role: StoreRole, over: Partial<MyStore> = {}): MyStore => ({
+  storeId, name: `일터${storeId}`, type, role, status: 'ACTIVE', pendingCount: null, memberCount: null,
+  availableCouponCount: null, ...over,
+});
+
+beforeEach(() => {
+  localStorage.setItem('hr-reward.menu-notice.v1', 'seen');
+  api.getFormerStores.mockResolvedValue([]);
+  api.getMe.mockResolvedValue({ userId: 1, name: '김사장', email: 'a@example.com', emailVerified: true });
+});
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.clearAllMocks();
+});
+
+const cards = () => [...document.querySelectorAll<HTMLElement>('main ul > li')].filter((li) => !li.getAttribute('aria-hidden'));
+
+describe('내 일터 카드 (jsdom, 설계 2.1)', () => {
+  it('카드는 들어가기 + 역할. 들어가기는 역할별 첫 화면, 메뉴 링크 목록은 없다', async () => {
+    api.getMyStores.mockResolvedValue([
+      store(1, 'STORE', 'OWNER', { pendingCount: 2, memberCount: 5 }),
+      store(2, 'STORE', 'EMPLOYEE', { availableCouponCount: 3 }),
+      store(3, 'ACADEMY', 'MANAGER', { pendingCount: 0, memberCount: 4 }),
+      store(4, 'ACADEMY', 'EMPLOYEE'),
+    ]);
+    await render(<StoreSelectPage />);
+    await waitFor(() => document.querySelectorAll('[data-testid="enter-store"]').length === 4);
+
+    const enter = [...document.querySelectorAll('[data-testid="enter-store"]')].map((a) => a.getAttribute('href'));
+    expect(enter).toEqual(['/stores/1/attendance?tab=today', '/stores/2/work', '/stores/3/today', '/stores/4/work']);
+    expect(document.querySelector('nav[aria-label$="메뉴"]')).toBeNull();
+    expect(textOf(cards()[0])).toContain('사장님');
+    expect(textOf(cards()[2])).toContain('실장님');
+    expect(textOf(cards()[3])).toContain('강사');
+  });
+
+  it('기존 배지(구성원 수·승인 대기·사용 가능 쿠폰)는 그대로', async () => {
+    api.getMyStores.mockResolvedValue([
+      store(1, 'STORE', 'OWNER', { pendingCount: 2, memberCount: 5 }),
+      store(2, 'STORE', 'EMPLOYEE', { availableCouponCount: 3 }),
+    ]);
+    await render(<StoreSelectPage />);
+    await waitFor(() => document.querySelector('[data-testid="enter-store"]'));
+
+    expect(textOf(cards()[0])).toContain('직원 5명');
+    expect(textOf(cards()[0])).toContain('승인 대기 2명');
+    expect(document.querySelector('[data-testid="coupon-count"]')!.getAttribute('href')).toBe('/stores/2/coupons');
+  });
+
+  it('승인 전이면 들어가기 대신 안내', async () => {
+    api.getMyStores.mockResolvedValue([store(1, 'STORE', 'EMPLOYEE', { status: 'PENDING' })]);
+    await render(<StoreSelectPage />);
+    await waitFor(() => textOf(document.body).includes('관리자가 승인하면'));
+    expect(document.querySelector('[data-testid="enter-store"]')).toBeNull();
+  });
+
+  it('불러오는 중에는 자리 맞춤 블록, 소속이 없으면 빈 화면과 다음 행동', async () => {
+    let resolve: (stores: MyStore[]) => void = () => undefined;
+    api.getMyStores.mockReturnValue(new Promise((r) => { resolve = r; }));
+    await render(<StoreSelectPage />);
+    expect(document.querySelector('[data-testid="loading"]')!.getAttribute('aria-busy')).toBe('true');
+
+    resolve([]);
+    const empty = await waitFor(() => document.querySelector<HTMLElement>('[data-testid="empty-state"]'));
+    expect(textOf(empty)).toContain('아직 소속된 곳이 없어요');
+    expect([...empty.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/stores/new', '/stores/join']);
+    expect(empty.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('화면 이름은 h1 "내 일터"', async () => {
+    api.getMyStores.mockResolvedValue([]);
+    await render(<StoreSelectPage />);
+    expect(document.querySelector('h1')!.textContent).toBe('내 일터');
+  });
+});
