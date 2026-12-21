@@ -31,6 +31,7 @@ public interface CouponRepository extends JpaRepository<Coupon, Long> {
     /**
      * 지급 내역 (직원 쿠폰 + 학원 학생의 교환 쿠폰). status가 null이면 전체.
      * memberId·studentId로 받은 사람을 거른다 (둘 다 null이면 전체).
+     * onlyStudents·onlyMembers: 받은 사람 종류로 거른다 (학생 교환 쿠폰만 / 직원·강사 쿠폰만).
      * aliveAt: expires_at > aliveAt (만료 전), deadAt: expires_at <= deadAt (만료) — 둘 다 null이면 만료 조건 없음
      */
     @Query(value = """
@@ -38,6 +39,8 @@ public interface CouponRepository extends JpaRepository<Coupon, Long> {
               join fetch c.template join fetch c.issuedBy left join fetch c.usedBy left join fetch c.cancelledBy
             where c.store.id = :storeId and (:memberId is null or m.id = :memberId)
               and (:studentId is null or s.id = :studentId)
+              and (:onlyStudents = false or s.id is not null)
+              and (:onlyMembers = false or m.id is not null)
               and (:status is null or c.status = :status)
               and (:aliveAt is null or c.expiresAt > :aliveAt)
               and (:deadAt is null or c.expiresAt <= :deadAt)
@@ -47,12 +50,15 @@ public interface CouponRepository extends JpaRepository<Coupon, Long> {
             select count(c) from Coupon c
             where c.store.id = :storeId and (:memberId is null or c.member.id = :memberId)
               and (:studentId is null or c.student.id = :studentId)
+              and (:onlyStudents = false or c.student is not null)
+              and (:onlyMembers = false or c.member is not null)
               and (:status is null or c.status = :status)
               and (:aliveAt is null or c.expiresAt > :aliveAt)
               and (:deadAt is null or c.expiresAt <= :deadAt)
             """)
     Page<Coupon> search(@Param("storeId") Long storeId, @Param("memberId") Long memberId,
-                        @Param("studentId") Long studentId, @Param("status") CouponStatus status, @Param("aliveAt") LocalDateTime aliveAt,
+                        @Param("studentId") Long studentId, @Param("onlyStudents") boolean onlyStudents,
+                        @Param("onlyMembers") boolean onlyMembers, @Param("status") CouponStatus status, @Param("aliveAt") LocalDateTime aliveAt,
                         @Param("deadAt") LocalDateTime deadAt, Pageable pageable);
 
     // 내 쿠폰함 (이 매장에서 받은 것 전체). 탭 분류는 서비스에서 조회 시점 기준으로 한다
