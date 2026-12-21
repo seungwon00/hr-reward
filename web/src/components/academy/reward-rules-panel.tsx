@@ -4,10 +4,13 @@ import {
   createRewardRule, getRewardRules, setRewardRuleActive, updateRewardRule, type RewardMetric, type RewardRule,
   type RulePeriod,
 } from '@/api/studentPoints';
+import { CouponIcon } from '@/components/coupon/coupon-icon';
 import { INPUT } from '@/components/coupon/coupon-shared';
+import { IconPicker } from '@/components/coupon/icon-picker';
 import { Panel } from '@/components/ui/app-shell';
 import { FormError } from '@/components/ui/auth-shared';
 import { buttonStyles } from '@/components/ui/button-styles';
+import { iconKeyChange } from '@/lib/couponIcons';
 import { ruleSummary } from '@/lib/studentPoints';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { usePrompt } from '@/lib/usePrompt';
@@ -25,6 +28,9 @@ export function RewardRulesPanel({ storeId }: { storeId: number }) {
   const [threshold, setThreshold] = useState('10');
   const [period, setPeriod] = useState<RulePeriod>('MONTH');
   const [points, setPoints] = useState('100');
+  const [iconKey, setIconKey] = useState<string | null>(null);
+  /** 아이콘을 고치는 중인 규칙과 고른 값 */
+  const [iconEdit, setIconEdit] = useState<{ ruleId: number; value: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorView | null>(null);
   const [version, setVersion] = useState(0);
@@ -57,9 +63,24 @@ export function RewardRulesPanel({ storeId }: { storeId: number }) {
   const add = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     void run(() => createRewardRule(storeId, {
-      name: name.trim(), metric, points: Number(points),
+      name: name.trim(), metric, points: Number(points), iconKey: iconKey ?? undefined,
       ...(metric === 'ATTENDANCE_DAYS' ? { threshold: Number(threshold), period } : {}),
-    })).then((ok) => ok && setName(''));
+    })).then((ok) => {
+      if (!ok) return;
+      setName('');
+      setIconKey(null);
+    });
+  };
+
+  // 아이콘만 바꾼다. 그대로면 요청하지 않고, 지우면 ""를 보낸다
+  const saveIcon = (rule: RewardRule, value: string | null) => {
+    const change = iconKeyChange(rule.iconKey, value);
+    if (change === undefined) {
+      setIconEdit(null);
+      return;
+    }
+    void run(() => updateRewardRule(storeId, rule.ruleId, { name: rule.name, points: rule.points, iconKey: change }))
+      .then((ok) => ok && setIconEdit(null));
   };
 
   const rename = async (rule: RewardRule) => {
@@ -117,6 +138,9 @@ export function RewardRulesPanel({ storeId }: { storeId: number }) {
             <input id="rule-points" type="number" min={1} max={10000} value={points}
               onChange={(e) => setPoints(e.target.value)} required className={`${INPUT} w-24 text-foreground`} />
           </Field>
+          <div className="w-full">
+            <IconPicker label="아이콘 (태블릿에 함께 보여요)" kind="rule" value={iconKey} onChange={setIconKey} disabled={busy} />
+          </div>
           <button type="submit" disabled={busy || name.trim() === ''} className={buttonStyles.primarySmall}>규칙 추가</button>
         </form>
         <FormError message={error?.message} details={error?.details} />
@@ -125,17 +149,29 @@ export function RewardRulesPanel({ storeId }: { storeId: number }) {
           {rules?.map((r) => (
             <li key={r.ruleId} className={`flex flex-wrap items-center gap-3 rounded-2xl border border-border px-4 py-3 text-sm ${r.active ? '' : 'opacity-60'}`}
               data-testid="reward-rule">
-              <span className="font-medium">{r.name}</span>
+              <span className="flex items-center gap-2 font-medium"><CouponIcon iconKey={r.iconKey} kind="rule" size="sm" /> {r.name}</span>
               <span className="text-muted-foreground">{ruleSummary(r)}</span>
               {!r.active && <span className="rounded-full bg-foreground/5 px-2 py-0.5 text-xs text-muted-foreground">꺼짐</span>}
               <span className="ml-auto flex gap-1.5">
                 <button type="button" disabled={busy} className={buttonStyles.secondary} onClick={() => void rename(r)}>이름</button>
                 <button type="button" disabled={busy} className={buttonStyles.secondary} onClick={() => void changePoints(r)}>포인트</button>
+                <button type="button" disabled={busy} className={buttonStyles.secondary} aria-expanded={iconEdit?.ruleId === r.ruleId}
+                  onClick={() => setIconEdit(iconEdit?.ruleId === r.ruleId ? null : { ruleId: r.ruleId, value: r.iconKey })}>아이콘</button>
                 <button type="button" disabled={busy} className={buttonStyles.secondary}
                   onClick={() => void run(() => setRewardRuleActive(storeId, r.ruleId, !r.active))}>
                   {r.active ? '끄기' : '켜기'}
                 </button>
               </span>
+              {iconEdit?.ruleId === r.ruleId && (
+                <div className="flex w-full flex-col gap-3 border-t border-border pt-3" data-testid="rule-icon-editor">
+                  <IconPicker label={`${r.name} 아이콘`} kind="rule" value={iconEdit.value}
+                    onChange={(value) => setIconEdit({ ruleId: r.ruleId, value })} disabled={busy} />
+                  <span className="flex gap-2">
+                    <button type="button" disabled={busy} className={buttonStyles.primarySmall} onClick={() => saveIcon(r, iconEdit.value)}>저장</button>
+                    <button type="button" disabled={busy} className={buttonStyles.secondary} onClick={() => setIconEdit(null)}>취소</button>
+                  </span>
+                </div>
+              )}
             </li>
           ))}
         </ul>

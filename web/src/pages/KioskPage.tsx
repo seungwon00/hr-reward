@@ -4,6 +4,7 @@ import { ApiError } from '@/api/client';
 import {
   kioskCancel, kioskConfirm, kioskLookup, kioskMe, kioskPair, type KioskLookup, type KioskMe, type VisitResult,
 } from '@/api/kiosk';
+import { CouponIcon } from '@/components/coupon/coupon-icon';
 import {
   actionLabel, canSubmitPin, clockOf, kioskErrorView, pressDigit, RESULT_SECONDS, resultGreeting, type KioskView,
 } from '@/lib/studentAttendance';
@@ -218,9 +219,11 @@ export function KioskResult({ result }: { result: VisitResult }) {
           )}
           <p className="text-2xl font-semibold tabular-nums">내 포인트 {points.balance.toLocaleString()}점</p>
           {points.nextReward && (
-            <p className="text-2xl text-muted-foreground">
-              <span className="font-semibold text-foreground">{points.nextReward.ruleName}</span>까지{' '}
-              <span className="font-bold text-violet-600">{points.nextReward.remaining}번</span> 남았어요
+            <p className="flex flex-wrap items-center justify-center gap-x-2 text-2xl text-muted-foreground">
+              {/* 보상 규칙의 아이콘 (없으면 별). 이름 글자가 뜻을 전해서 그림은 장식 */}
+              <CouponIcon iconKey={points.nextReward.iconKey} kind="rule" size="lg" />
+              <span><span className="font-semibold text-foreground">{points.nextReward.ruleName}</span>까지{' '}
+              <span className="font-bold text-violet-600">{points.nextReward.remaining}번</span> 남았어요</span>
             </p>
           )}
         </div>

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, Gift, X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { getMyCoupons, type Coupon, type MyCouponTab } from '@/api/coupon';
 import type { ErrorView } from '@/api/errorMessage';
+import { CouponIcon } from '@/components/coupon/coupon-icon';
 import { CouponStatusBadge } from '@/components/coupon/coupon-shared';
 import { Panel } from '@/components/ui/app-shell';
 import { FormError } from '@/components/ui/auth-shared';
@@ -101,32 +102,36 @@ export function CouponGroupCard({ group, onOpen }: { group: CouponGroup; onOpen:
     <div className={`flex flex-col rounded-2xl border ${available ? 'border-violet-300 dark:border-violet-800' : 'border-border opacity-70'}`}>
       <button type="button" data-testid="my-coupon" aria-expanded={count > 1 ? expanded : undefined}
         onClick={() => (count > 1 ? setExpanded(!expanded) : onOpen(first))}
-        className="flex w-full flex-col gap-2 rounded-2xl p-4 text-left transition-colors hover:bg-foreground/5">
-        <div className="flex items-start justify-between gap-2">
-          <span className="flex items-center gap-2 font-semibold">
-            <Gift className="h-4 w-4 text-violet-500" /> {first.name}
-            {count > 1 && <span data-testid="coupon-count-in-group" className="tabular-nums text-violet-600">× {count}</span>}
-          </span>
-          {available && first.daysLeft !== null ? (
-            <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
-              isExpiringSoon(first) ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400' : 'bg-violet-500/10 text-violet-700 dark:text-violet-300'
-            }`}>
-              {remainingLabel(first.daysLeft)}
+        className="flex w-full items-start gap-3 rounded-2xl p-4 text-left transition-colors hover:bg-foreground/5">
+        {/* 카드 왼쪽 큰 아이콘 (쿠폰 종류의 지금 아이콘) */}
+        <CouponIcon iconKey={first.iconKey} size="lg" />
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <div className="flex items-start justify-between gap-2">
+            <span className="flex items-center gap-2 font-semibold">
+              {first.name}
+              {count > 1 && <span data-testid="coupon-count-in-group" className="tabular-nums text-violet-600">× {count}</span>}
             </span>
-          ) : <CouponStatusBadge status={first.status} />}
+            {available && first.daysLeft !== null ? (
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
+                isExpiringSoon(first) ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400' : 'bg-violet-500/10 text-violet-700 dark:text-violet-300'
+              }`}>
+                {remainingLabel(first.daysLeft)}
+              </span>
+            ) : <CouponStatusBadge status={first.status} />}
+          </div>
+          {first.reason && <p className="text-sm">“{first.reason}”</p>}
+          <p className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span>
+              {dayLabel(first.issuedAt.slice(0, 10))} · {first.issuedByName} 지급 · {available ? `${dayLabel(first.lastValidDate)}까지` : endedLabel(first)}
+            </span>
+            {count > 1 && (
+              <span className="flex shrink-0 items-center gap-0.5 font-medium text-violet-600">
+                {available ? `남은 ${count}장` : `${count}장`}
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+              </span>
+            )}
+          </p>
         </div>
-        {first.reason && <p className="text-sm">“{first.reason}”</p>}
-        <p className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span>
-            {dayLabel(first.issuedAt.slice(0, 10))} · {first.issuedByName} 지급 · {available ? `${dayLabel(first.lastValidDate)}까지` : endedLabel(first)}
-          </span>
-          {count > 1 && (
-            <span className="flex shrink-0 items-center gap-0.5 font-medium text-violet-600">
-              {available ? `남은 ${count}장` : `${count}장`}
-              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${expanded ? 'rotate-180' : ''}`} />
-            </span>
-          )}
-        </p>
       </button>
       {count > 1 && expanded && (
         <ul className="flex flex-col divide-y divide-border border-t border-border px-4">

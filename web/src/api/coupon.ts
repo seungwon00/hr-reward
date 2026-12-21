@@ -5,6 +5,8 @@ export interface CouponTemplate {
   templateId: number;
   name: string;
   description: string | null;
+  /** 아이콘 키 (lib/couponIcons). null이면 기본 아이콘, 모르는 키도 기본 아이콘으로 보인다 */
+  iconKey: string | null;
   /** 발급일 포함 N일 */
   validDays: number;
   active: boolean;
@@ -15,6 +17,8 @@ export interface CouponTemplateInput {
   name: string;
   description: string;
   validDays: number;
+  /** 만들 때: 고른 키(없으면 생략). 수정할 때: 생략이면 그대로, ""이면 지우기 (lib/couponIcons iconKeyChange) */
+  iconKey?: string;
 }
 
 /** 조회 시점 기준 상태 (만료 판정 포함) */
@@ -35,6 +39,8 @@ export interface Coupon {
   code: string;
   name: string;
   description: string | null;
+  /** 발급 때 스냅샷이 아니라 쿠폰 종류의 지금 아이콘 */
+  iconKey: string | null;
   source: 'MANUAL' | 'RULE' | 'EXCHANGE';
   reason: string | null;
   status: CouponStatus;

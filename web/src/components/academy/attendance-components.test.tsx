@@ -46,7 +46,7 @@ describe('태블릿 화면', () => {
   it('결과: 받은 포인트·총 포인트·다음 보상까지 크게, 축하 효과', () => {
     const html = markup(<KioskResult result={{
       studentName: '김민준', action: 'CHECK_IN', at: '2027-03-02T15:00:00',
-      points: { earned: 10, balance: 120, nextReward: { ruleName: '간식', remaining: 3 } },
+      points: { earned: 10, balance: 120, nextReward: { ruleName: '간식', iconKey: null, remaining: 3 } },
     }} />);
     const text = textOf(html);
     expect(text).toContain('+10점!');

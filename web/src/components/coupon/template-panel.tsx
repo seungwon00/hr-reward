@@ -4,11 +4,14 @@ import {
   createCouponTemplate, getCouponTemplates, setCouponTemplateActive, updateCouponTemplate, type CouponTemplate,
 } from '@/api/coupon';
 import type { ErrorView } from '@/api/errorMessage';
+import { CouponIcon } from '@/components/coupon/coupon-icon';
 import { CouponPolicyNotice, INPUT } from '@/components/coupon/coupon-shared';
+import { IconPicker } from '@/components/coupon/icon-picker';
 import { Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import { NumberFieldError, NumberInput } from '@/components/ui/number-input';
+import { iconKeyChange } from '@/lib/couponIcons';
 import { useNumberField } from '@/lib/numberField';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useConfirm } from '@/lib/useConfirm';
@@ -82,7 +85,7 @@ export function TemplatePanel({ storeId, tabs }: { storeId: number; tabs: React.
               <li key={t.templateId} data-testid="coupon-template"
                 className={`flex flex-col gap-2 rounded-2xl border border-border p-4 ${t.active ? '' : 'opacity-60'}`}>
                 <div className="flex items-start justify-between gap-2">
-                  <p className="font-semibold">{t.name}</p>
+                  <p className="flex items-center gap-2 font-semibold"><CouponIcon iconKey={t.iconKey} /> {t.name}</p>
                   {!t.active && <span className="shrink-0 rounded-full bg-foreground/5 px-2 py-0.5 text-xs text-muted-foreground">중지됨</span>}
                 </div>
                 {t.description && <p className="text-sm text-muted-foreground">{t.description}</p>}
@@ -114,6 +117,7 @@ function TemplateForm({ storeId, template, onClose, onSaved }: {
   const [name, setName] = useState(template?.name ?? '');
   const [description, setDescription] = useState(template?.description ?? '');
   const validDays = useNumberField(template?.validDays ?? DEFAULT_VALID_DAYS, { min: 1, max: 365, unit: '일' });
+  const [iconKey, setIconKey] = useState<string | null>(template?.iconKey ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorView | null>(null);
 
@@ -123,7 +127,10 @@ function TemplateForm({ storeId, template, onClose, onSaved }: {
     setBusy(true);
     try {
       const input = { name, description, validDays: validDays.value };
-      await (template ? updateCouponTemplate(storeId, template.templateId, input) : createCouponTemplate(storeId, input));
+      // 만들 때는 고른 것만, 고칠 때는 바뀐 것만 보낸다 (지우면 "", 그대로면 생략 → 서버가 그대로 둔다)
+      await (template
+        ? updateCouponTemplate(storeId, template.templateId, { ...input, iconKey: iconKeyChange(template.iconKey, iconKey) })
+        : createCouponTemplate(storeId, { ...input, iconKey: iconKey ?? undefined }));
       await onSaved();
     } catch (e) {
       setError(handleError(e));
@@ -154,7 +161,8 @@ function TemplateForm({ storeId, template, onClose, onSaved }: {
         </span>
         <NumberFieldError id="template-valid-days" field={validDays} />
       </div>
-      {template && <p className="text-xs text-muted-foreground">수정 내용은 앞으로 지급하는 쿠폰에만 적용돼요.</p>}
+      <IconPicker label="아이콘" value={iconKey} onChange={setIconKey} disabled={busy} />
+      {template && <p className="text-xs text-muted-foreground">수정 내용은 앞으로 지급하는 쿠폰에만 적용돼요. 아이콘은 이미 지급된 쿠폰에도 바로 바뀌어 보여요.</p>}
       <FormError message={error?.message} details={error?.details} />
       <div className="flex gap-2">
         <button type="submit" disabled={busy || validDays.error !== null} className={buttonStyles.primarySmall}>{busy ? '저장 중...' : '저장'}</button>

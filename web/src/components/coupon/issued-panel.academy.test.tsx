@@ -15,7 +15,7 @@ vi.mock('@/api/academy', async (original) => ({ ...(await original<typeof import
 
 const STUDENT_COUPON: Coupon = {
   couponId: 7, memberId: null, memberName: null, studentId: 31, studentName: '김민준', templateId: 1, code: 'ABCDE12345',
-  name: '과자 1봉', description: null, source: 'EXCHANGE', reason: null, status: 'AVAILABLE', issuedAt: '2030-01-05T10:00:00',
+  name: '과자 1봉', description: null, iconKey: null, source: 'EXCHANGE', reason: null, status: 'AVAILABLE', issuedAt: '2030-01-05T10:00:00',
   expiresAt: '2030-02-05T00:00:00', lastValidDate: '2030-02-04', daysLeft: 20, issuedByName: '원장', usedAt: null,
   usedByName: null, cancelledAt: null, cancelledByName: null, cancelReason: null,
 };

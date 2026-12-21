@@ -5,7 +5,7 @@ import { RuleForm } from '@/components/coupon/reward-rule-panel';
 import { inputTag, markup, textOf } from '@/test/markup';
 
 const TEMPLATES: CouponTemplate[] = [
-  { templateId: 3, name: '음료 1잔 무료', description: null, validDays: 30, active: true, createdAt: '2030-01-01T00:00:00' },
+  { templateId: 3, name: '음료 1잔 무료', description: null, iconKey: null, validDays: 30, active: true, createdAt: '2030-01-01T00:00:00' },
 ];
 
 const coverRule: RewardRule = {

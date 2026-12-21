@@ -7,6 +7,7 @@ import {
 } from '@/api/coupon';
 import type { ErrorView } from '@/api/errorMessage';
 import { getMembers, type StoreMember } from '@/api/store';
+import { CouponIcon } from '@/components/coupon/coupon-icon';
 import { CouponStatusBadge, INPUT } from '@/components/coupon/coupon-shared';
 import { Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
@@ -186,7 +187,7 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
                 <div className="flex min-w-0 flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="font-medium">{recipientName(c)}</span>
-                    <span>{c.name}</span>
+                    <span className="flex items-center gap-1.5"><CouponIcon iconKey={c.iconKey} size="sm" /> {c.name}</span>
                     <CouponStatusBadge status={c.status} />
                   </div>
                   <p className="text-xs text-muted-foreground">
