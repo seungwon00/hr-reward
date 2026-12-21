@@ -24,7 +24,7 @@ export interface KioskPoints {
   earned: number;
   balance: number;
   /** 다음 보상까지 가장 가까운 규칙 (규칙이 없으면 null) */
-  nextReward: { ruleName: string; remaining: number } | null;
+  nextReward: { ruleName: string; iconKey: string | null; remaining: number } | null;
 }
 
 /** 결과 화면 */

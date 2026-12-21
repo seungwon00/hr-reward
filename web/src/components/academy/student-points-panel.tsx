@@ -5,6 +5,7 @@ import {
   type ExchangeItem, type LedgerEntry, type StudentBalance, type StudentPoints,
 } from '@/api/studentPoints';
 import { Field } from '@/components/academy/reward-rules-panel';
+import { CouponIcon } from '@/components/coupon/coupon-icon';
 import { INPUT } from '@/components/coupon/coupon-shared';
 import { Panel } from '@/components/ui/app-shell';
 import { FormError } from '@/components/ui/auth-shared';
@@ -151,8 +152,9 @@ function StudentPointsDetail({ storeId, studentId, onChanged, onClose }: {
         {points.progress.length > 0 && (
           <ul className="flex flex-wrap gap-2 text-sm" data-testid="point-progress">
             {points.progress.map((p) => (
-              <li key={p.ruleId} className="rounded-2xl bg-violet-500/10 px-3 py-1.5">
-                <span className="font-medium">{p.name}</span>까지 <span className="font-semibold">{p.remaining}번</span>
+              <li key={p.ruleId} className="flex items-center gap-1.5 rounded-2xl bg-violet-500/10 px-3 py-1.5">
+                <CouponIcon iconKey={p.iconKey} kind="rule" size="sm" />
+                <span><span className="font-medium">{p.name}</span>까지</span> <span className="font-semibold">{p.remaining}번</span>
                 <span className="text-muted-foreground"> (지금 {p.count}번)</span>
               </li>
             ))}
@@ -173,6 +175,8 @@ function StudentPointsDetail({ storeId, studentId, onChanged, onClose }: {
                 ))}
               </select>
             </Field>
+            {/* 고른 상품의 아이콘 (select 목록 안에는 그림을 넣을 수 없다) */}
+            {itemId !== '' && <CouponIcon iconKey={items.find((i) => i.itemId === itemId)?.iconKey} className="mb-0.5" />}
             <button type="submit" disabled={busy || itemId === ''} className={buttonStyles.primarySmall}>교환</button>
             {points.balance < 0 && <p className="w-full text-xs text-destructive">포인트가 0보다 적어 교환할 수 없어요.</p>}
           </form>
@@ -196,7 +200,7 @@ function StudentPointsDetail({ storeId, studentId, onChanged, onClose }: {
             <ul className="flex flex-col gap-1.5 text-sm">
               {points.coupons.map((c) => (
                 <li key={c.couponId} className="flex flex-wrap items-center gap-2 rounded-2xl bg-foreground/[0.03] px-3 py-2">
-                  <span className="font-medium">{c.name}</span>
+                  <span className="flex items-center gap-2 font-medium"><CouponIcon iconKey={c.iconKey} size="sm" /> {c.name}</span>
                   <span className="font-mono text-xs">{formatCouponCode(c.code)}</span>
                   <span className="text-xs text-muted-foreground">{COUPON_STATUS_LABEL[c.status]} · {when(c.issuedAt)}</span>
                   {c.status === 'AVAILABLE' && (

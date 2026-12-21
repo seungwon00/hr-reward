@@ -6,6 +6,7 @@ import {
   changeExchangePrice, createExchangeItem, getExchangeItems, setExchangeItemActive, type ExchangeItem,
 } from '@/api/studentPoints';
 import { Field } from '@/components/academy/reward-rules-panel';
+import { CouponIcon } from '@/components/coupon/coupon-icon';
 import { INPUT } from '@/components/coupon/coupon-shared';
 import { Panel } from '@/components/ui/app-shell';
 import { FormError } from '@/components/ui/auth-shared';
@@ -94,7 +95,7 @@ export function ExchangeItemsPanel({ storeId, couponsHref }: { storeId: number; 
         <ul className="flex flex-col gap-2">
           {items?.map((i) => (
             <li key={i.itemId} className={`flex flex-wrap items-center gap-3 rounded-2xl border border-border px-4 py-3 text-sm ${i.available ? '' : 'opacity-60'}`}>
-              <span className="font-medium">{i.name}</span>
+              <span className="flex items-center gap-2 font-medium"><CouponIcon iconKey={i.iconKey} size="sm" /> {i.name}</span>
               <span className="tabular-nums text-muted-foreground">{i.price.toLocaleString()}점 · {i.validDays}일 동안 사용</span>
               {!i.available && <span className="rounded-full bg-foreground/5 px-2 py-0.5 text-xs text-muted-foreground">
                 {i.active ? '쿠폰 종류가 꺼짐' : '꺼짐'}</span>}

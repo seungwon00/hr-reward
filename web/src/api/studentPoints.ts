@@ -10,6 +10,8 @@ export type RulePeriod = 'MONTH' | 'ALL';
 export interface RewardRule {
   ruleId: number;
   name: string;
+  /** null·모르는 키면 기본 별 아이콘 */
+  iconKey: string | null;
   metric: RewardMetric;
   threshold: number;
   period: RulePeriod;
@@ -22,6 +24,8 @@ export interface ExchangeItem {
   templateId: number;
   name: string;
   description: string | null;
+  /** 쿠폰 종류의 아이콘 */
+  iconKey: string | null;
   validDays: number;
   price: number;
   active: boolean;
@@ -49,6 +53,7 @@ export interface LedgerEntry {
 export interface RuleProgress {
   ruleId: number;
   name: string;
+  iconKey: string | null;
   threshold: number;
   period: RulePeriod;
   points: number;
@@ -102,10 +107,11 @@ const base = (storeId: number) => `/api/v1/stores/${storeId}`;
 export const getRewardRules = (storeId: number) => apiRequest<RewardRule[]>(`${base(storeId)}/student-reward-rules`);
 
 export const createRewardRule = (storeId: number, body: {
-  name: string; metric: RewardMetric; threshold?: number; period?: RulePeriod; points: number;
+  name: string; metric: RewardMetric; threshold?: number; period?: RulePeriod; points: number; iconKey?: string;
 }) => apiRequest<RewardRule>(`${base(storeId)}/student-reward-rules`, { method: 'POST', body });
 
-export const updateRewardRule = (storeId: number, ruleId: number, body: { name: string; points: number }) =>
+/** iconKey: 생략이면 그대로, ""이면 지우기 */
+export const updateRewardRule = (storeId: number, ruleId: number, body: { name: string; points: number; iconKey?: string }) =>
   apiRequest<RewardRule>(`${base(storeId)}/student-reward-rules/${ruleId}`, { method: 'PATCH', body });
 
 export const setRewardRuleActive = (storeId: number, ruleId: number, active: boolean) =>

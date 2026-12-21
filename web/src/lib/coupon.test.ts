@@ -5,7 +5,7 @@ import {
 } from '@/lib/coupon';
 
 const coupon = (overrides: Partial<Coupon>): Coupon => ({
-  couponId: 1, memberId: 1, memberName: '직원', studentId: null, studentName: null, templateId: 7, code: 'ABCDE23456', name: '음료 1잔 무료', description: null,
+  couponId: 1, memberId: 1, memberName: '직원', studentId: null, studentName: null, templateId: 7, code: 'ABCDE23456', name: '음료 1잔 무료', description: null, iconKey: null,
   source: 'MANUAL', reason: '대타 고마워요', status: 'AVAILABLE', issuedAt: '2030-12-03T15:00:00',
   expiresAt: '2030-12-10T00:00:00', lastValidDate: '2030-12-09', daysLeft: 6, issuedByName: '사장',
   usedAt: null, usedByName: null, cancelledAt: null, cancelledByName: null, cancelReason: null,
