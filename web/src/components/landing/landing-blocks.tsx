@@ -1,4 +1,3 @@
-import { createContext, useContext } from 'react';
 import { Link } from 'react-router';
 import { ArrowUpRight, Check, Clock, type LucideIcon } from 'lucide-react';
 import { DemoZoom } from '@/components/landing/demos';
@@ -12,6 +11,7 @@ import { useOrgTerms } from '@/lib/useOrgTerms';
 
 // 랜딩 페이지(/, /store, /academy) 공통 조각. 업종별 내용은 각 페이지가 넘긴다.
 // 시각 규칙: 평평한 단색 팔레트(보라 메인 + 하늘·민트·노랑, index.css --pal-*), 핵심 숫자·버튼은 보라.
+// 페이지 바탕은 흰색, 색 섹션은 좌우 여백을 둔 둥근 패널(라벤더 / 회청색 두 가지만). 화면 끝까지 꽉 찬 색 띠는 쓰지 않는다.
 // 그라데이션·흐린 색 덩어리·반짝이 배지·사람 그림 없이 얇은 선(border)과 넉넉한 여백으로 나눈다
 
 const COPYRIGHT_YEAR = new Date().getFullYear();
@@ -48,17 +48,13 @@ export function HeroTitle({ light, strong }: { light: string; strong: string }) 
 
 export interface Pain { title: string; body: string; icon?: LucideIcon }
 
-/** 카드가 놓인 섹션의 배경 (Section이 내려 준다) */
-const SectionTone = createContext<Tone>('plain');
-
 /**
  * 랜딩 공통 카드: 둥근 모서리(rounded-2xl), 1px 테두리, 넉넉한 안쪽 여백, 그림자 없음 (고민·한 달 흐름·다른 점·누가 어떤 화면·비교표·요금).
- * 바탕은 옅은 색 섹션 위에서는 흰색, 흰 섹션 위에서는 아주 옅은 회색(muted)으로 배경과 구분한다
+ * 어느 섹션에서든 흰 바탕 + 연회색 1px 테두리
  */
 export function LandingCard({ className = '', padded = true, children }: { className?: string; padded?: boolean; children: React.ReactNode }) {
-  const tone = useContext(SectionTone);
   return (
-    <div data-card="" className={`rounded-2xl border border-border ${tone === 'plain' ? 'bg-muted' : 'bg-background'} ${padded ? 'p-6 md:p-8' : ''} ${className}`}>
+    <div data-card="" className={`rounded-2xl border border-border bg-background ${padded ? 'p-6 md:p-8' : ''} ${className}`}>
       {children}
     </div>
   );
@@ -317,21 +313,24 @@ export function FaqSection({ faqs, tone }: { faqs: { q: string; a: string }[]; t
   );
 }
 
-/** 마지막 행동 유도: 얇은 선 상자 안 왼쪽 정렬 */
+/**
+ * 마지막 행동 유도: 진한 보라 단색 패널(그라데이션 아님) + 흰 글씨 + 흰 버튼, 왼쪽 정렬.
+ * 색은 accent-strong / accent-strong-foreground 한 쌍이라 다크 모드에서는 둘이 함께 뒤집힌다
+ */
 export function FinalCta({ loggedIn, title, body }: { loggedIn: boolean; title: React.ReactNode; body: string }) {
   const cta = startCta(loggedIn);
   return (
-    <section className="px-5 pb-24 md:px-8 md:pb-32">
-      <Reveal className="mx-auto max-w-6xl">
-        <div className="flex flex-col items-start gap-5 rounded-xl border border-border px-6 py-12 md:px-12 md:py-16">
+    <section data-final-cta="" className={`${PANEL_OUTER} pb-16 md:pb-24`}>
+      <div data-panel="" className={`${PANEL} bg-accent-strong text-accent-strong-foreground`}>
+        <Reveal className="mx-auto flex max-w-6xl flex-col items-start gap-5">
           <h2 className="text-3xl font-semibold leading-tight tracking-tight md:text-4xl">{title}</h2>
-          <p className="text-muted-foreground">{body}</p>
+          <p className="text-accent-strong-foreground/85">{body}</p>
           <Link to={cta.to}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-accent-strong px-6 py-3 font-medium text-accent-strong-foreground transition-opacity hover:opacity-90">
+            className="inline-flex items-center gap-1.5 rounded-xl bg-accent-strong-foreground px-6 py-3 font-medium text-accent-strong transition-opacity hover:opacity-90">
             {cta.label} <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
           </Link>
-        </div>
-      </Reveal>
+        </Reveal>
+      </div>
     </section>
   );
 }
@@ -439,15 +438,20 @@ function PlanCard({
   );
 }
 
+/** 패널 색: 라벤더 / 회청색 두 가지만. 흰 섹션은 패널 바탕 없이 같은 틀 (내용 왼쪽 끝이 패널 섹션과 맞는다) */
 const TONE_BG: Record<Tone, string> = {
   plain: '',
   violet: 'bg-pal-violet-soft',
-  sky: 'bg-pal-sky-soft',
-  mint: 'bg-pal-mint-soft',
+  slate: 'bg-pal-slate-soft',
 };
 
+/** 섹션 바깥: 화면 가장자리와 패널 사이 여백(모바일 12px, md 24px, lg 32px) + 섹션 사이 간격 */
+const PANEL_OUTER = 'px-3 py-3 md:px-6 md:py-5 lg:px-8';
+/** 둥근 패널: 경계선 없이 색 면과 둥근 모서리로만 나눈다 */
+const PANEL = 'rounded-[2rem] px-5 py-20 md:px-8 md:py-28';
 
-/** 섹션: 작은 회색 라벨 + 큰 굵은 제목, 왼쪽 정렬, 위아래 여백 넉넉하게 */
+
+/** 섹션: 둥근 패널 안에 작은 회색 라벨 + 큰 굵은 제목, 왼쪽 정렬, 위아래 여백 넉넉하게 */
 export function Section({ id, eyebrow, title, description, tone = 'plain', children }: {
   id?: string;
   eyebrow: string;
@@ -458,15 +462,16 @@ export function Section({ id, eyebrow, title, description, tone = 'plain', child
 }) {
   return (
     // scroll-mt: 고정 헤더에 제목이 가려지지 않게
-    <section id={id} data-tone={tone}
-      className={`scroll-mt-20 px-5 py-24 md:scroll-mt-24 md:px-8 md:py-36 ${TONE_BG[tone]}`}>
-      <div className="mx-auto flex max-w-6xl flex-col gap-14 md:gap-20">
-        <Reveal className="flex max-w-3xl flex-col gap-4">
-          <p className="text-sm font-medium text-muted-foreground">{eyebrow}</p>
-          <h2 className="text-4xl font-bold leading-tight tracking-tight md:text-5xl">{title}</h2>
-          {description && <p className="text-lg text-muted-foreground">{description}</p>}
-        </Reveal>
-        <SectionTone.Provider value={tone}>{children}</SectionTone.Provider>
+    <section id={id} data-tone={tone} className={`scroll-mt-20 md:scroll-mt-24 ${PANEL_OUTER}`}>
+      <div data-panel="" className={`${PANEL} ${TONE_BG[tone]}`}>
+        <div className="mx-auto flex max-w-6xl flex-col gap-14 md:gap-20">
+          <Reveal className="flex max-w-3xl flex-col gap-4">
+            <p className="text-sm font-medium text-muted-foreground">{eyebrow}</p>
+            <h2 className="text-4xl font-bold leading-tight tracking-tight md:text-5xl">{title}</h2>
+            {description && <p className="text-lg text-muted-foreground">{description}</p>}
+          </Reveal>
+          {children}
+        </div>
       </div>
     </section>
   );

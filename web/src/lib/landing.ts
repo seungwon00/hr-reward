@@ -43,8 +43,8 @@ export function scrollToSection(id: string) {
   history.replaceState(null, '', `#${id}`);
 }
 
-/** 랜딩 섹션 배경: 흰색 사이사이에 아주 옅은 보라 / 하늘 / 민트 단색 */
-export type Tone = 'plain' | 'violet' | 'sky' | 'mint';
+/** 랜딩 섹션 배경: 흰 바탕 사이사이의 둥근 패널 색. 아주 옅은 라벤더(violet) / 아주 옅은 회청색(slate) 두 가지만 */
+export type Tone = 'plain' | 'violet' | 'slate';
 
-/** 섹션 순서(i)에 맞는 배경: 짝수 번째는 보라 → 하늘 → 민트를 돌아가며, 홀수 번째는 흰색 */
-export const toneAt = (i: number): Tone => (i % 2 === 1 ? 'plain' : (['violet', 'sky', 'mint'] as const)[(i / 2) % 3]);
+/** 섹션 순서(i)에 맞는 배경: 짝수 번째는 라벤더 → 회청색을 번갈아, 홀수 번째는 흰색 */
+export const toneAt = (i: number): Tone => (i % 2 === 1 ? 'plain' : (['violet', 'slate'] as const)[(i / 2) % 2]);

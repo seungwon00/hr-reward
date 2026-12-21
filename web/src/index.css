@@ -55,6 +55,8 @@
     --color-pal-mint-soft: var(--pal-mint-soft);
     --color-pal-yellow: var(--pal-yellow);
     --color-pal-yellow-soft: var(--pal-yellow-soft);
+    /* 랜딩 섹션 패널: 옅은 라벤더(--pal-violet-soft)와 번갈아 쓰는 아주 옅은 회청색 */
+    --color-pal-slate-soft: var(--pal-slate-soft);
     /* 첫 화면 업종 카드 그림 바탕 (채도 낮은 톤): 매장 = 아이보리·베이지, 학원 = 라벤더 회색 */
     --color-scene-store: var(--scene-store-bg);
     --color-scene-academy: var(--scene-academy-bg);
@@ -127,6 +129,7 @@
     --pal-mint-soft: oklch(0.965 0.03 170);
     --pal-yellow: oklch(0.72 0.14 75);
     --pal-yellow-soft: oklch(0.975 0.035 90);
+    --pal-slate-soft: oklch(0.97 0.008 250);
     --scene-store-bg: oklch(0.965 0.018 80);
     --scene-academy-bg: oklch(0.955 0.016 275);
     --status-ok: oklch(0.52 0.13 155);
@@ -192,6 +195,7 @@
     --pal-mint-soft: oklch(0.24 0.035 170);
     --pal-yellow: oklch(0.82 0.12 80);
     --pal-yellow-soft: oklch(0.25 0.035 85);
+    --pal-slate-soft: oklch(0.24 0.012 250);
     --scene-store-bg: oklch(0.27 0.015 70);
     --scene-academy-bg: oklch(0.26 0.018 275);
     --status-ok: oklch(0.78 0.13 155);

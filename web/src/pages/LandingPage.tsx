@@ -171,7 +171,7 @@ export default function LandingPage() {
   const redirect = landingRedirect(searchParams.get('for'));
   if (redirect) return <Navigate to={{ pathname: redirect, hash }} replace />;
 
-  // 첫 화면 다음 섹션. 배경은 목록 순서로 자동 배정 (lib/landing toneAt: 색 섹션과 흰 섹션을 번갈아, 색은 보라 → 하늘 → 민트)
+  // 첫 화면 다음 섹션. 배경은 목록 순서로 자동 배정 (lib/landing toneAt: 색 패널과 흰 섹션을 번갈아, 패널 색은 라벤더 → 회청색)
   const sections: { key: string; node: (tone: Tone) => React.ReactNode }[] = [
     // c. HR Reward가 다른 점 3가지
     { key: 'why', node: (tone) => (
@@ -298,7 +298,7 @@ export default function LandingPage() {
     <div className="min-h-[100dvh] overflow-x-clip font-geist">
       <LandingHeader loggedIn={loggedIn} nav={CHOOSER_NAV} />
       <main>
-        {/* a·b. 소개(무엇을 하는 서비스인지) + 업종 카드. 흰 섹션이라 카드 바탕은 옅은 회색 */}
+        {/* a·b. 소개(무엇을 하는 서비스인지) + 업종 카드 */}
         <section className="px-5 pt-24 pb-24 md:px-8 md:pt-28 md:pb-32">
           <div className="mx-auto flex max-w-6xl flex-col gap-10">
             <div className="flex flex-col items-start gap-5">
