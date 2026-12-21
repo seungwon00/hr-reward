@@ -36,3 +36,23 @@ describe('꺼진 버튼 스타일', () => {
     expect(block('  button:disabled')).toContain('cursor: not-allowed');
   });
 });
+
+describe('랜딩 섹션 띠 색 (보라·하늘·민트)', () => {
+  it('띠는 단색: 페이드 길이 변수가 없다', () => {
+    expect(css).not.toContain('--band-fade');
+  });
+
+  /** 라이트·다크 블록에서 --band-* 값을 oklch(L C H)로 */
+  const bands = (selector: string) => [...block(selector).matchAll(/--band-(violet|sky|mint): oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)/g)]
+    .map((m) => ({ name: m[1], l: m[2], c: m[3], h: m[4] }));
+
+  for (const selector of [':root', '.dark']) {
+    it(`${selector}: 세 띠 색은 밝기(L)·채도(C)가 같고 색상(H)만 다르다`, () => {
+      const list = bands(selector);
+      expect(list.map((b) => b.name).sort()).toEqual(['mint', 'sky', 'violet']);
+      expect(new Set(list.map((b) => b.l)).size).toBe(1);
+      expect(new Set(list.map((b) => b.c)).size).toBe(1);
+      expect(new Set(list.map((b) => b.h)).size).toBe(3);
+    });
+  }
+});
