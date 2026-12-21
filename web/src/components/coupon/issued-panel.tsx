@@ -3,7 +3,8 @@ import { Link } from 'react-router';
 import { ChevronLeft, ChevronRight, Ticket } from 'lucide-react';
 import { getStudents, type Student } from '@/api/academy';
 import {
-  cancelCoupon, markCouponUsed, redeemCoupon, searchCoupons, type Coupon, type CouponPage, type CouponStatus,
+  cancelCoupon, markCouponUsed, redeemCoupon, searchCoupons, type Coupon, type CouponPage, type CouponRecipient,
+  type CouponStatus,
 } from '@/api/coupon';
 import type { ErrorView } from '@/api/errorMessage';
 import { getMembers, type StoreMember } from '@/api/store';
@@ -40,13 +41,17 @@ type RecipientFilter = '' | `m:${number}` | `s:${number}`;
 /**
  * 지급 내역 (MANAGER 이상): 코드로 사용 처리, 상태·받은 사람 필터, 줄마다 사용 처리·지급 취소.
  * 본인이 받은 쿠폰은 다른 관리자만 사용 처리할 수 있다 (서버가 거절, 버튼은 숨긴다).
- * 학원은 학생이 포인트로 바꾼 쿠폰도 함께 나온다 (취소는 포인트 환불과 함께 포인트 화면에서)
+ * 학원은 학생이 포인트로 바꾼 쿠폰도 함께 나온다 (취소는 포인트 환불과 함께 포인트 화면에서).
+ * recipient="STUDENT": 학원 포인트·쿠폰의 "쿠폰 사용 처리" 탭. 목록은 학생 교환 쿠폰만(서버에서 거름), 받은 사람 필터는 학생만.
+ * 코드 입력은 그대로라 강사 쿠폰 코드도 처리된다
  */
-export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
+export function IssuedPanel({ storeId, myUserId, tabs, refreshKey, recipient: only, title = '지급 내역' }: {
   storeId: number;
   myUserId: number | null;
   tabs: React.ReactNode;
   refreshKey: number;
+  recipient?: CouponRecipient;
+  title?: string;
 }) {
   const terms = useOrgTerms();
   const handleError = useApiErrorHandler();
@@ -68,8 +73,9 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
     status: status || undefined,
     memberId: recipient.startsWith('m:') ? Number(recipient.slice(2)) : undefined,
     studentId: recipient.startsWith('s:') ? Number(recipient.slice(2)) : undefined,
+    recipient: only,
     page, size: PAGE_SIZE,
-  }), [storeId, status, recipient, page]);
+  }), [storeId, status, recipient, only, page]);
 
   useEffect(() => {
     let ignore = false;
@@ -145,7 +151,7 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
   };
 
   return (
-    <Panel title="지급 내역" action={tabs}>
+    <Panel title={title} action={tabs}>
     {confirmDialog}
     {promptDialog}
       <div className="flex flex-col gap-5">
@@ -174,12 +180,15 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
               </button>
             ))}
           </div>
-          <RecipientSelect terms={terms} members={members} students={students} value={recipient}
+          <RecipientSelect terms={terms} members={only === 'STUDENT' ? [] : members} students={students} value={recipient}
+            studentsOnly={only === 'STUDENT'}
             onChange={(v) => filter(() => setRecipient(v))} />
         </div>
 
         {result === null && !error && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
-        {result?.items.length === 0 && <p className="text-sm text-muted-foreground">지급 내역이 없어요.</p>}
+        {result?.items.length === 0 && (
+          <p className="text-sm text-muted-foreground">{only === 'STUDENT' ? '학생이 교환한 쿠폰이 없어요.' : '지급 내역이 없어요.'}</p>
+        )}
         {result && result.items.length > 0 && (
           <ul className="flex flex-col divide-y divide-border">
             {result.items.map((c) => (
@@ -245,17 +254,29 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey }: {
 }
 
 /** 받은 사람 필터. 학원이면 강사·학생을 묶어 보여 준다 */
-export function RecipientSelect({ terms, members, students, value, onChange }: {
+export function RecipientSelect({ terms, members, students, value, onChange, studentsOnly = false }: {
   terms: OrgTerms;
   members: StoreMember[];
   students: Student[];
   value: RecipientFilter;
   onChange: (value: RecipientFilter) => void;
+  /** 학생만 고르기 (학원 포인트·쿠폰의 쿠폰 사용 처리) */
+  studentsOnly?: boolean;
 }) {
   const memberOptions = members.map((m) => (
     <option key={`m${m.memberId}`} value={`m:${m.memberId}`}>{m.name}{m.status === 'LEFT' ? ' (퇴사)' : ''}</option>
   ));
   const academy = terms.type === 'ACADEMY';
+  if (studentsOnly) {
+    return (
+      <select aria-label="학생" value={value} onChange={(e) => onChange(e.target.value as RecipientFilter)} className={`${INPUT} py-2`}>
+        <option value="">모든 학생</option>
+        {students.map((s) => (
+          <option key={`s${s.studentId}`} value={`s:${s.studentId}`}>{s.name}{s.status === 'LEFT' ? ' (퇴원)' : ''}</option>
+        ))}
+      </select>
+    );
+  }
   return (
     <select aria-label={academy ? '받은 사람' : terms.member} value={value}
       onChange={(e) => onChange(e.target.value as RecipientFilter)} className={`${INPUT} py-2`}>

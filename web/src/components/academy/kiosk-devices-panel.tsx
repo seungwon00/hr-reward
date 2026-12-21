@@ -5,7 +5,8 @@ import {
   type KioskDeviceStatus, type KioskPairingCode,
 } from '@/api/kiosk';
 import { INPUT } from '@/components/coupon/coupon-shared';
-import { Panel } from '@/components/ui/app-shell';
+import { Section } from '@/components/ui/section';
+import { LoadingBlock } from '@/components/ui/skeleton';
 import { FormError } from '@/components/ui/auth-shared';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { dayLabel } from '@/lib/schedule';
@@ -79,14 +80,13 @@ export function KioskDevicesPanel({ storeId }: { storeId: number }) {
   };
 
   return (
-    <div id="kiosk-devices">
-      <Panel title="출석 태블릿">
+    <Section title="출석 태블릿" description={<>
+      학생은 입구 태블릿에 PIN을 눌러 등원·하원해요. 태블릿 브라우저에서 <span className="font-mono text-foreground">/kiosk</span>를 열고 연결 코드를 입력하세요.
+      태블릿은 원장님 눈에 보이는 곳에 두세요.
+    </>}>
         {confirmDialog}
         <div className="flex flex-col gap-4">
-          <p className="text-sm text-muted-foreground">
-            학생은 입구 태블릿에 PIN을 눌러 등원·하원해요. 태블릿 브라우저에서 <span className="font-mono text-foreground">/kiosk</span>를 열고 연결 코드를 입력하세요.
-            태블릿은 원장님 눈에 보이는 곳에 두세요.
-          </p>
+          <FormError message={error?.message} details={error?.details} />
           {issued && <PairingCodeNotice issued={issued} onClose={() => setIssued(null)} />}
           <form className="flex flex-wrap items-end gap-3" onSubmit={add}>
             <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
@@ -96,9 +96,8 @@ export function KioskDevicesPanel({ storeId }: { storeId: number }) {
             </div>
             <button type="submit" disabled={busy || name.trim() === ''} className={buttonStyles.primarySmall}>태블릿 추가</button>
           </form>
-          <FormError message={error?.message} details={error?.details} />
-          {devices === null && !error && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
-          {devices?.length === 0 && <p className="text-sm text-muted-foreground">아직 연결한 태블릿이 없어요.</p>}
+          {devices === null && !error && <LoadingBlock lines={2} />}
+          {devices?.length === 0 && <p className="text-sm text-muted-foreground">아직 연결한 태블릿이 없어요. 위에서 이름을 넣고 추가하면 연결 코드가 나와요.</p>}
           <ul className="flex flex-col gap-2">
             {devices?.map((d) => (
               <li key={d.deviceId} className="flex flex-wrap items-center gap-3 rounded-2xl border border-border px-4 py-3 text-sm"
@@ -138,8 +137,7 @@ export function KioskDevicesPanel({ storeId }: { storeId: number }) {
             ))}
           </ul>
         </div>
-      </Panel>
-    </div>
+    </Section>
   );
 }
 

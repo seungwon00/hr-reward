@@ -1,47 +1,29 @@
-import { useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router';
-import { FORBIDDEN_MESSAGE, type ErrorView } from '@/api/errorMessage';
-import { getMyStores, type MyStore } from '@/api/store';
-import { AcademySettingsPanel } from '@/components/academy/academy-settings-panel';
-import { KioskDevicesPanel } from '@/components/academy/kiosk-devices-panel';
-import { AttendanceSettingsPanel } from '@/components/store/attendance-settings-panel';
-import { InvitationPanel } from '@/components/store/invitation-panel';
-import { MemberPanel } from '@/components/store/member-panel';
-import { PaySettingsPanel } from '@/components/store/pay-settings-panel';
+import { FORBIDDEN_MESSAGE } from '@/api/errorMessage';
+import { settingsSections } from '@/components/store/settings-sections';
 import { StoreGroupTabs, StoreNav } from '@/components/store/store-nav';
 import { AppShell } from '@/components/ui/app-shell';
-import { FormError } from '@/components/ui/auth-shared';
+import { PageHeader } from '@/components/ui/page-header';
+import { ShellError, ShellLoading } from '@/components/ui/page-state';
+import { termsFor } from '@/lib/orgTerms';
 import { canManageStore } from '@/lib/storeRole';
-import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { useMyStore } from '@/lib/useMyStore';
 
-// 매장 관리 (MANAGER 이상). 내 역할은 /me/stores에서 확인해 화면을 미리 막고,
+// 설정 (MANAGER 이상). 내 역할은 /me/stores에서 확인해 화면을 미리 막고,
 // 그 사이 권한이 바뀌어도 각 API의 403(storeAuth)을 받으면 매장 선택 화면으로 돌아간다
 export default function StoreManagePage() {
-  const handleError = useApiErrorHandler();
   const storeId = Number(useParams().storeId);
-  // undefined: 불러오는 중, null: 소속 아님
-  const [store, setStore] = useState<MyStore | null | undefined>(undefined);
-  const [error, setError] = useState<ErrorView | null>(null);
+  const { store, error, retry } = useMyStore(storeId);
 
-  useEffect(() => {
-    let ignore = false;
-    getMyStores()
-      .then((stores) => !ignore && setStore(stores.find((s) => s.storeId === storeId) ?? null))
-      .catch((e: unknown) => !ignore && setError(handleError(e)));
-    return () => {
-      ignore = true;
-    };
-  }, [handleError, storeId]);
-
-  if (error) {
-    return <AppShell title="관리"><FormError message={error.message} details={error.details} /></AppShell>;
-  }
-  if (store === undefined) {
-    return <AppShell title="관리"><p className="text-muted-foreground">불러오는 중...</p></AppShell>;
-  }
+  if (error) return <ShellError title="설정" error={error} onRetry={retry} />;
+  if (store === undefined) return <ShellLoading />;
   if (store === null || !canManageStore(store.role, store.status)) {
     return <Navigate to="/stores" replace state={{ alert: FORBIDDEN_MESSAGE }} />;
   }
+
+  const terms = termsFor(store.type);
+  const sections = settingsSections(store);
+  const academy = store.type === 'ACADEMY';
 
   return (
     <AppShell
@@ -49,13 +31,29 @@ export default function StoreManagePage() {
       nav={<StoreNav store={store} current="manage" />}
       tabs={<StoreGroupTabs store={store} current="manage" />}
       storeType={store.type}
+      wide={academy}
+      header={<PageHeader eyebrow={store.name} title="설정"
+        description={`${terms.member} 초대·승인과 ${terms.org} 운영 설정을 바꿔요.`} />}
     >
-      {store.type === 'ACADEMY' && <KioskDevicesPanel storeId={storeId} />}
-      <InvitationPanel storeId={storeId} />
-      <MemberPanel storeId={storeId} myRole={store.role} />
-      {store.role === 'OWNER' && <AttendanceSettingsPanel storeId={storeId} />}
-      {store.role === 'OWNER' && <PaySettingsPanel storeId={storeId} />}
-      {store.role === 'OWNER' && store.type === 'ACADEMY' && <AcademySettingsPanel storeId={storeId} />}
+      {academy ? (
+        <div className="grid items-start gap-8 lg:grid-cols-[12rem_minmax(0,1fr)]">
+          {/* 데스크톱만: 섹션 목차 (모바일은 섹션이 바로 이어진다) */}
+          <nav aria-label="설정 목차" className="sticky top-6 hidden lg:block" data-testid="settings-toc">
+            <ul className="flex flex-col gap-1 text-sm">
+              {sections.map((s) => (
+                <li key={s.id}>
+                  <a href={`#${s.id}`} className="block rounded-xl px-3 py-1.5 text-muted-foreground hover:bg-foreground/5 hover:text-foreground">
+                    {s.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div className="flex min-w-0 flex-col gap-6 md:gap-8">
+            {sections.map((s) => <div key={s.id} id={s.id} className="scroll-mt-6" data-settings-section={s.id}>{s.node}</div>)}
+          </div>
+        </div>
+      ) : sections.map((s) => <div key={s.id} id={s.id} data-settings-section={s.id}>{s.node}</div>)}
     </AppShell>
   );
 }

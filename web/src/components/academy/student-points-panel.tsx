@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import type { ErrorView } from '@/api/errorMessage';
 import {
   adjustPoints, cancelExchangeCoupon, exchangePoints, getExchangeItems, getStudentBalances, getStudentPoints,
@@ -6,10 +7,14 @@ import {
 } from '@/api/studentPoints';
 import { Field } from '@/components/academy/reward-rules-panel';
 import { CouponIcon } from '@/components/coupon/coupon-icon';
+import { EmptyRoster } from '@/components/illustrations/empty-roster';
 import { INPUT } from '@/components/coupon/coupon-shared';
-import { Panel } from '@/components/ui/app-shell';
 import { FormError } from '@/components/ui/auth-shared';
 import { buttonStyles } from '@/components/ui/button-styles';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Section } from '@/components/ui/section';
+import { LoadingBlock } from '@/components/ui/skeleton';
+import { StatusNotice } from '@/components/ui/status-notice';
 import { gradeLabel } from '@/lib/academy';
 import { COUPON_STATUS_LABEL, formatCouponCode } from '@/lib/coupon';
 import { dayLabel } from '@/lib/schedule';
@@ -39,9 +44,14 @@ export function StudentPointsPanel({ storeId }: { storeId: number }) {
 
   return (
     <>
-      <Panel title="학생 포인트">
+      <Section title="학생 포인트" description="학생을 고르면 포인트 내역과 교환·직접 지급을 할 수 있어요.">
         <FormError message={error?.message} details={error?.details} />
-        {students?.length === 0 && <p className="text-sm text-muted-foreground">수강 중인 학생이 없어요.</p>}
+        {students === null && !error && <LoadingBlock />}
+        {students?.length === 0 && (
+          <EmptyState illustration={EmptyRoster} title="수강 중인 학생이 없어요"
+            description="학생을 등록하면 출석할 때마다 포인트가 쌓여요."
+            action={<Link to={`/stores/${storeId}/students`} className={buttonStyles.primarySmall}>학생 등록하러 가기</Link>} />
+        )}
         <ul className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
           {students?.map((s) => (
             <li key={s.studentId}>
@@ -54,7 +64,7 @@ export function StudentPointsPanel({ storeId }: { storeId: number }) {
             </li>
           ))}
         </ul>
-      </Panel>
+      </Section>
       {selected !== null && (
         <StudentPointsDetail key={selected} storeId={storeId} studentId={selected}
           onChanged={() => setVersion((v) => v + 1)} onClose={() => setSelected(null)} />
@@ -141,14 +151,17 @@ function StudentPointsDetail({ storeId, studentId, onChanged, onClose }: {
   };
 
   if (!points) {
-    return <Panel title="포인트"><FormError message={error?.message} details={error?.details} />
-      {!error && <p className="text-sm text-muted-foreground">불러오는 중...</p>}</Panel>;
+    return <Section title="포인트"><FormError message={error?.message} details={error?.details} />
+      {!error && <LoadingBlock />}</Section>;
   }
   return (
-    <Panel title={`${points.name} · ${points.balance.toLocaleString()}점`}
+    <Section title={`${points.name} · ${points.balance.toLocaleString()}점`}
       action={<button type="button" className={buttonStyles.secondary} onClick={onClose}>닫기</button>}>
       {promptDialog}
       <div className="flex flex-col gap-5">
+        {/* 성공은 섹션 맨 위, 오류는 그 아래 (설계 ui-refresh 3.8) */}
+        {notice && <StatusNotice key={notice}>{notice}</StatusNotice>}
+        <FormError message={error?.message} details={error?.details} />
         {points.progress.length > 0 && (
           <ul className="flex flex-wrap gap-2 text-sm" data-testid="point-progress">
             {points.progress.map((p) => (
@@ -160,8 +173,6 @@ function StudentPointsDetail({ storeId, studentId, onChanged, onClose }: {
             ))}
           </ul>
         )}
-        {notice && <p role="status" className="rounded-2xl bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-300">{notice}</p>}
-        <FormError message={error?.message} details={error?.details} />
         <div className="grid gap-4 lg:grid-cols-2">
           <form className="flex flex-wrap content-start items-end gap-2 rounded-2xl border border-border p-3" onSubmit={exchange}>
             <Field id="points-exchange-item" label="교환">
@@ -219,7 +230,7 @@ function StudentPointsDetail({ storeId, studentId, onChanged, onClose }: {
           <PointLedgerList ledger={points.ledger} />
         </section>
       </div>
-    </Panel>
+    </Section>
   );
 }
 

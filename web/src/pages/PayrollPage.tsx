@@ -9,6 +9,9 @@ import { StoreGroupTabs, StoreNav } from '@/components/store/store-nav';
 import { AppShell, Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
+import { PageHeader } from '@/components/ui/page-header';
+import { ShellError, ShellLoading } from '@/components/ui/page-state';
+import { LoadingBlock } from '@/components/ui/skeleton';
 import { addMonths, monthLabel, monthOf } from '@/lib/calendar';
 import { seoulToday } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
@@ -32,13 +35,14 @@ export default function PayrollPage() {
   const storeId = Number(useParams().storeId);
   const { access, error } = usePayrollAccess(storeId);
 
-  if (error) return <AppShell title="급여"><FormError message={error.message} details={error.details} /></AppShell>;
-  if (access.kind === 'loading') return <AppShell title="급여"><p className="text-muted-foreground">불러오는 중...</p></AppShell>;
+  if (error) return <ShellError title="급여" error={error} />;
+  if (access.kind === 'loading') return <ShellLoading />;
   if (access.kind === 'none') return <Navigate to="/stores" replace state={{ alert: FORBIDDEN_MESSAGE }} />;
 
   if (access.kind === 'former') {
     return (
-      <AppShell title={access.storeName} description={<span className="flex gap-2"><Link to="/stores" className="text-violet-500 hover:underline">내 일터</Link><span>· 퇴사한 곳</span></span>}>
+      <AppShell header={<PageHeader eyebrow={<span className="flex gap-2"><Link to="/stores" className="text-violet-500 hover:underline">내 일터</Link><span>· {access.storeName} (퇴사한 곳)</span></span>}
+        title="내 명세서" description="지난 임금명세서를 볼 수 있어요." />}>
         <MyStatementsPanel storeId={storeId} />
       </AppShell>
     );
@@ -46,7 +50,10 @@ export default function PayrollPage() {
   return (
     <AppShell title={access.storeName} nav={<StoreNav store={access.store} current="payroll" />}
       tabs={<StoreGroupTabs store={access.store} current="payroll" />} wide={access.kind === 'owner'}
-      storeType={access.store.type}>
+      storeType={access.store.type}
+      header={access.kind === 'owner'
+        ? <PageHeader eyebrow={access.storeName} title="급여" description="인건비를 확인하고 시급을 정해 임금명세서를 만들어요." />
+        : <PageHeader eyebrow={access.storeName} title="내 명세서" description="매달 받은 임금명세서를 봐요." />}>
       {access.kind === 'owner' ? <OwnerPayroll storeId={storeId} /> : <MyStatementsPanel storeId={storeId} />}
     </AppShell>
   );
@@ -109,7 +116,7 @@ function StoreStatements({ storeId }: { storeId: number }) {
       </div>
       <FormError message={error?.message} details={error?.details} />
       {statements === null
-        ? <p className="text-sm text-muted-foreground">불러오는 중...</p>
+        ? <LoadingBlock />
         : <StatementList storeId={storeId} statements={statements} showMember
             emptyText={`이 달 명세서가 없어요. 근태 마감을 하면 시급을 정한 ${terms.member}의 명세서가 만들어져요.`} />}
     </div>
@@ -138,7 +145,7 @@ function MyStatementsPanel({ storeId }: { storeId: number }) {
       <div className="flex flex-col gap-3">
         <FormError message={error?.message} details={error?.details} />
         {statements === null
-          ? <p className="text-sm text-muted-foreground">불러오는 중...</p>
+          ? <LoadingBlock />
           : <StatementList storeId={storeId} statements={statements} showMember={false}
               emptyText={`아직 확정된 명세서가 없어요. ${terms.owner}이 월 근태를 마감하면 만들어져요.`} />}
       </div>

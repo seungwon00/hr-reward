@@ -5,26 +5,30 @@ import type { ErrorView } from '@/api/errorMessage';
 import { StudentExtraFields } from '@/components/academy/student-extra-fields';
 import { INPUT } from '@/components/coupon/coupon-shared';
 import { FormError } from '@/components/ui/auth-shared';
-import { Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
+import { Section } from '@/components/ui/section';
 import { GRADES, recommendGrade } from '@/lib/academy';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+
+const INITIAL_GRADE: Grade = 'E1';
 
 /**
  * 학생 등록 = 보호자 서면 동의 기록과 함께 (설계 8.3). "서면 동의서를 받았습니다" 확인이 있어야 등록되고,
  * 등록되면 바로 PIN이 발급된다
  */
-export function StudentRegisterForm({ storeId, classes, groups, today, onRegistered }: {
+export function StudentRegisterForm({ storeId, classes, groups, today, onRegistered, onCancel }: {
   storeId: number;
   classes: AcademyClass[];
   groups: StudentGroup[];
   /** "YYYY-MM-DD" (Asia/Seoul) — 학년 추천 기준 */
   today: string;
   onRegistered: (issued: StudentPin) => void;
+  /** 있으면 "취소" 버튼 (학생 화면의 펼친 등록 폼 닫기) */
+  onCancel?: () => void;
 }) {
   const handleError = useApiErrorHandler();
   const [name, setName] = useState('');
-  const [grade, setGrade] = useState<Grade>('E1');
+  const [grade, setGrade] = useState<Grade>(INITIAL_GRADE);
   // 원장님이 학년을 직접 고르기 전에는 생년월일로 추천 학년을 바로 넣는다
   const [gradeTouched, setGradeTouched] = useState(false);
   const [birthDate, setBirthDate] = useState('');
@@ -48,7 +52,9 @@ export function StudentRegisterForm({ storeId, classes, groups, today, onRegiste
         name: name.trim(), grade, birthDate: birthDate || null, groupId: groupId === '' ? null : groupId, classIds,
         consent: { received, guardianName: guardianName.trim(), ...(evidenceNote.trim() && { evidenceNote: evidenceNote.trim() }) },
       });
+      // 등록하면 학년까지 모두 처음 값으로
       setName('');
+      setGrade(INITIAL_GRADE);
       setGradeTouched(false);
       setBirthDate('');
       setGroupId('');
@@ -74,8 +80,9 @@ export function StudentRegisterForm({ storeId, classes, groups, today, onRegiste
     setClassIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
 
   return (
-    <Panel title="학생 등록">
-      <form className="flex flex-col gap-4" onSubmit={submit}>
+    <Section title="학생 등록" description="보호자 서면 동의를 기록하면 바로 출석 PIN이 발급돼요.">
+      <form className="flex flex-col gap-4" onSubmit={submit} data-testid="student-register-form">
+        <FormError message={error?.message} details={error?.details} />
         <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
           <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
             <label htmlFor="register-name">학생 이름</label>
@@ -131,13 +138,13 @@ export function StudentRegisterForm({ storeId, classes, groups, today, onRegiste
             <span>보호자에게 <strong className="font-medium">서면 동의서</strong>를 받았습니다 (필수). 동의가 기록되면 바로 출석 PIN이 발급돼요.</span>
           </label>
         </fieldset>
-        <div className="flex items-start justify-between gap-3">
-          <FormError message={error?.message} details={error?.details} />
-          <button type="submit" disabled={!ready || busy} className={`${buttonStyles.primarySmall} ml-auto`}>
+        <div className="flex justify-end gap-2">
+          {onCancel && <button type="button" disabled={busy} className={buttonStyles.secondary} onClick={onCancel}>취소</button>}
+          <button type="submit" disabled={!ready || busy} className={buttonStyles.primarySmall}>
             {busy ? '등록 중...' : '등록하고 PIN 발급'}
           </button>
         </div>
       </form>
-    </Panel>
+    </Section>
   );
 }

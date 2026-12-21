@@ -9,13 +9,13 @@ import { MemoryRouter } from 'react-router';
 let root: Root | null = null;
 let host: HTMLElement | null = null;
 
-/** 라우터 안에 그린다. 다음 render 전이나 cleanup에서 지운다 */
-export async function render(element: ReactElement) {
+/** 라우터 안에 그린다 (path: 시작 주소). 다음 render 전이나 cleanup에서 지운다 */
+export async function render(element: ReactElement, { path = '/' }: { path?: string } = {}) {
   cleanup();
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
-  await act(async () => root!.render(<MemoryRouter>{element}</MemoryRouter>));
+  await act(async () => root!.render(<MemoryRouter initialEntries={[path]}>{element}</MemoryRouter>));
 }
 
 export function cleanup() {

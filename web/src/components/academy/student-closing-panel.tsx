@@ -3,9 +3,11 @@ import type { ErrorView } from '@/api/errorMessage';
 import {
   cancelStudentClosing, closeStudentMonth, getStudentClosing, getStudentClosings, type StudentClosing,
 } from '@/api/studentPoints';
-import { Panel } from '@/components/ui/app-shell';
 import { FormError } from '@/components/ui/auth-shared';
 import { buttonStyles } from '@/components/ui/button-styles';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Section } from '@/components/ui/section';
+import { LoadingBlock } from '@/components/ui/skeleton';
 import { previousMonth } from '@/lib/studentPoints';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useConfirm } from '@/lib/useConfirm';
@@ -73,18 +75,18 @@ export function StudentClosingPanel({ storeId, today }: { storeId: number; today
   };
 
   return (
-    <Panel title="학생 월 마감">
+    <Section title="학생 월 마감" description="끝난 달만 마감할 수 있어요. 마감하면 개근한 학생에게 개근 보상이 적립돼요."
+      action={!activeTarget && (
+        <button type="button" disabled={busy || closings === null} className={buttonStyles.primarySmall}
+          onClick={() => void close()}>{monthLabel(target)} 마감</button>
+      )}>
       {confirmDialog}
       <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm text-muted-foreground">끝난 달만 마감할 수 있어요.</p>
-          {!activeTarget && (
-            <button type="button" disabled={busy || closings === null} className={`${buttonStyles.primarySmall} ml-auto`}
-              onClick={() => void close()}>{monthLabel(target)} 마감</button>
-          )}
-        </div>
         <FormError message={error?.message} details={error?.details} />
-        {closings?.length === 0 && <p className="text-sm text-muted-foreground">아직 마감한 달이 없어요.</p>}
+        {closings === null && !error && <LoadingBlock lines={2} />}
+        {closings?.length === 0 && (
+          <EmptyState title="아직 마감한 달이 없어요" description={`${monthLabel(target)}이 끝났으면 위 버튼으로 마감하세요.`} />
+        )}
         <ul className="flex flex-col gap-2 text-sm">
           {closings?.map((c) => (
             <li key={c.closingId} className={`flex flex-wrap items-center gap-3 rounded-2xl border border-border px-4 py-2 ${c.cancelledAt ? 'opacity-60' : ''}`}>
@@ -104,13 +106,30 @@ export function StudentClosingPanel({ storeId, today }: { storeId: number; today
         </ul>
         {opened && <ClosingSummaryTable closing={opened} />}
       </div>
-    </Panel>
+    </Section>
   );
 }
 
+/** 월 마감 요약: md 이상 표, 그보다 좁으면 학생마다 카드 (설계 ui-refresh 3.5. 같은 데이터, 이름 → 출석 숫자 → 나머지) */
 export function ClosingSummaryTable({ closing }: { closing: StudentClosing }) {
   return (
-    <div className="overflow-x-auto" data-testid="closing-summary">
+    <div className="flex flex-col gap-2" data-testid="closing-summary">
+      <p className="font-semibold md:hidden">{monthLabel(closing.month)} 요약</p>
+      <ul className="flex flex-col gap-2 text-sm md:hidden" data-testid="closing-summary-cards">
+        {closing.summaries.length === 0 && <li className="text-muted-foreground">이 달에 수업한 학생이 없어요</li>}
+        {closing.summaries.map((s) => (
+          <li key={s.studentId} className="flex flex-col gap-1 rounded-2xl border border-border px-4 py-3">
+            <span className="flex items-baseline justify-between gap-2">
+              <span className="font-medium">{s.name}{s.perfect && <span className="ml-1.5 text-xs font-medium text-accent-strong">🏅 개근</span>}</span>
+              <span className="tabular-nums">출석 <strong className="font-semibold">{s.attendedCount}</strong>/{s.sessionCount}</span>
+            </span>
+            <span className="text-xs tabular-nums text-muted-foreground">
+              지각 {s.lateCount} · 조퇴 {s.earlyLeaveCount} · 결석 {s.absentCount} · 사유 결석 {s.excusedCount}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden overflow-x-auto md:block">
       <table className="w-full text-sm">
         <caption className="mb-2 text-left font-semibold">{monthLabel(closing.month)} 요약</caption>
         <thead className="text-xs text-muted-foreground">
@@ -145,6 +164,7 @@ export function ClosingSummaryTable({ closing }: { closing: StudentClosing }) {
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }

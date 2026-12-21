@@ -15,6 +15,9 @@ import { StoreGroupTabs, StoreNav } from '@/components/store/store-nav';
 import { AppShell, Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
+import { PageHeader } from '@/components/ui/page-header';
+import { ShellError, ShellLoading } from '@/components/ui/page-state';
+import { LoadingBlock } from '@/components/ui/skeleton';
 import { clockTime, groupByStatus, isPastStart, itemDate, seoulNow, TODAY_GROUPS } from '@/lib/attendance';
 import { isClosedDate } from '@/lib/closing';
 import { canAddToSchedule, canEditRecord } from '@/lib/correction';
@@ -55,7 +58,7 @@ const canManageRecordOf = (viewer: Viewer, memberId: number) => viewer.isOwner |
 // 출퇴근 현황 (MANAGER 이상)
 export default function AttendancePage() {
   const storeId = Number(useParams().storeId);
-  const { store, error } = useMyStore(storeId);
+  const { store, error, retry } = useMyStore(storeId);
   // 탭은 주소(?tab=)에 둔다: 메뉴에서 탭을 골라 들어오고, 새로고침해도 유지된다
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = tabFromParam(searchParams.get('tab'));
@@ -92,12 +95,8 @@ export default function AttendancePage() {
   }, [storeId, manager, pendingKey]);
   const refreshPending = useCallback(() => setPendingKey((k) => k + 1), []);
 
-  if (error) {
-    return <AppShell title="출퇴근 현황"><FormError message={error.message} details={error.details} /></AppShell>;
-  }
-  if (store === undefined) {
-    return <AppShell title="출퇴근 현황"><p className="text-muted-foreground">불러오는 중...</p></AppShell>;
-  }
+  if (error) return <ShellError title="출퇴근" error={error} onRetry={retry} wide />;
+  if (store === undefined) return <ShellLoading wide />;
   if (store === null || !canManageStore(store.role, store.status)) {
     return <Navigate to="/stores" replace state={{ alert: FORBIDDEN_MESSAGE }} />;
   }
@@ -131,7 +130,10 @@ export default function AttendancePage() {
 
   return (
     <AppShell title={store.name} nav={<StoreNav store={store} current={section} />}
-      tabs={<StoreGroupTabs store={store} current={section} />} wide storeType={store.type}>
+      tabs={<StoreGroupTabs store={store} current={section} />} wide storeType={store.type}
+      header={section === 'today'
+        ? <PageHeader eyebrow={store.name} title="오늘" description={`오늘 ${terms.member} 출근 현황이에요.`} />
+        : <PageHeader eyebrow={store.name} title="출퇴근" description="출퇴근 기록과 수정 요청, 근태 마감을 처리해요." />}>
       {tab === 'today' && <TodayPanel storeId={storeId} tabs={tabs} />}
       {tab === 'records' && (
         <RecordsPanel storeId={storeId} tabs={tabs} members={members} viewer={viewer} onChanged={refreshPending} />
@@ -193,7 +195,7 @@ function TodayPanel({ storeId, tabs }: { storeId: number; tabs: React.ReactNode 
     <Panel title="오늘 출근 현황" action={action}>
       <div className="flex flex-col gap-6">
         <FormError message={error?.message} details={error?.details} />
-        {groups === null && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
+        {groups === null && <LoadingBlock />}
         {items?.length === 0 && <p className="text-sm text-muted-foreground">오늘 근무 일정과 출근 기록이 없어요.</p>}
         {groups && items && items.length > 0 && (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

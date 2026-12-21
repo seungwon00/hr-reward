@@ -21,21 +21,17 @@ export default function AcademyTodayPage() {
   );
 }
 
+/** 태블릿 안내: 매일 보는 화면이라 한 줄로 작게 (자세한 연결 방법은 설정 → 출석 태블릿) */
 function KioskHint({ storeId }: { storeId: number }) {
   return (
-    <section className="flex items-start gap-4 rounded-3xl border border-dashed border-border p-6" data-testid="kiosk-hint">
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-foreground/5 text-muted-foreground">
-        <Tablet className="h-5 w-5" />
+    <p className="flex items-start gap-2 text-sm text-muted-foreground" data-testid="kiosk-hint">
+      <Tablet className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+      <span>
+        입구 태블릿은 <span className="font-mono text-foreground">/kiosk</span> 주소에서{' '}
+        <Link to={`/stores/${storeId}/manage#kiosk-devices`} className="text-violet-600 hover:underline">설정 → 출석 태블릿</Link>
+        의 연결 코드로 연결해요. 출석 기록 수정·사유 결석은{' '}
+        <Link to={`/stores/${storeId}/students`} className="text-violet-600 hover:underline">학생</Link> 화면에서 해요.
       </span>
-      <div className="flex flex-col gap-1 text-sm">
-        <p className="font-semibold">입구 태블릿으로 출석해요</p>
-        <p className="text-muted-foreground">
-          태블릿 브라우저에서 <span className="font-mono text-foreground">/kiosk</span> 주소를 열고,{' '}
-          <Link to={`/stores/${storeId}/manage#kiosk-devices`} className="text-violet-600 hover:underline">설정 → 출석 태블릿</Link>
-          에서 받은 연결 코드를 입력하세요. 출석 기록을 고치거나 사유 결석을 표시하려면{' '}
-          <Link to={`/stores/${storeId}/students`} className="text-violet-600 hover:underline">학생</Link> 화면에서 학생을 고르세요.
-        </p>
-      </div>
-    </section>
+    </p>
   );
 }

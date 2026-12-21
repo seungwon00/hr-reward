@@ -51,10 +51,10 @@ describe('포인트 내역', () => {
 });
 
 describe('교환 상품 안내', () => {
-  it('교환 쿠폰 사용 처리는 쿠폰 관리 링크로 안내', () => {
+  it('쿠폰 종류는 쿠폰 화면 링크로, 교환 쿠폰 사용 처리는 포인트·쿠폰의 쿠폰 사용 처리 탭으로 안내', () => {
     const html = markup(<ExchangeItemsPanel storeId={1} couponsHref="/stores/1/coupons" />);
-    expect(textOf(html)).toContain('쿠폰 관리의 지급 내역에서 코드로 사용 처리해요');
-    expect(hrefs(html).filter((h) => h === '/stores/1/coupons')).toHaveLength(2);
+    expect(textOf(html)).toContain('쿠폰 사용 처리에서 코드로 사용 처리해요');
+    expect(hrefs(html)).toEqual(['/stores/1/coupons', '/stores/1/points?tab=coupons']);
   });
 });
 
