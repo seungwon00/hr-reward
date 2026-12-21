@@ -34,7 +34,7 @@ export interface IndustryContent {
 
 /**
  * 업종별 랜딩 (/store, /academy). 순서는 설계 ui-refresh 7.1: 고민 → 기능 → 한 달 흐름 → 직원 화면 → 준비 중 → 요금 → FAQ.
- * 섹션은 흰 바탕과 둥근 색 패널(라벤더·회청색)을 번갈아 쓴다. 로그인 상태면 첫 화면 버튼이 크게 "내 일터로"
+ * 섹션은 흰색과 화면 끝까지 꽉 찬 색 띠(보라·하늘·민트, 위·아래 페이드)를 번갈아 쓴다. 로그인 상태면 첫 화면 버튼이 크게 "내 일터로"
  */
 export function IndustryLanding({ content }: { content: IndustryContent }) {
   const loggedIn = isLoggedIn();
@@ -45,7 +45,7 @@ export function IndustryLanding({ content }: { content: IndustryContent }) {
     if (INDUSTRY_SECTIONS.some((s) => s.section === id)) document.getElementById(id)?.scrollIntoView();
   }, []);
 
-  // 첫 화면 다음부터 색 패널(라벤더 → 회청색 차례) / 흰색을 번갈아, 마지막(FAQ)은 흰색 (없는 섹션은 건너뛴다)
+  // 첫 화면 다음부터 색 띠(보라 → 하늘 → 민트 차례) / 흰색을 번갈아, 마지막(FAQ)은 흰색 (없는 섹션은 건너뛴다)
   const sections: { key: string; node: (tone: Tone) => React.ReactNode }[] = [
     { key: 'pains', node: (tone) => <PainSection pains={content.pains} tone={tone} /> },
     { key: 'features', node: (tone) => <FeatureSection id="features" eyebrow="주요 기능" title="이렇게 쓰세요" features={content.features} tone={tone} /> },

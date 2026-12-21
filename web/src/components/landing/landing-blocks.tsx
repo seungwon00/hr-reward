@@ -5,14 +5,14 @@ import { StartButton } from '@/components/landing/landing-header';
 import { Reveal } from '@/components/landing/reveal';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { BrandLogo } from '@/components/ui/brand-logo';
-import { type LandingNavItem, scrollToSection, startCta, type Tone } from '@/lib/landing';
+import { bandBackground, type LandingNavItem, scrollToSection, startCta, type Tone } from '@/lib/landing';
 import { josa, type OrgTerms, termsFor } from '@/lib/orgTerms';
 import { useOrgTerms } from '@/lib/useOrgTerms';
 
 // 랜딩 페이지(/, /store, /academy) 공통 조각. 업종별 내용은 각 페이지가 넘긴다.
 // 시각 규칙: 평평한 단색 팔레트(보라 메인 + 하늘·민트·노랑, index.css --pal-*), 핵심 숫자·버튼은 보라.
-// 페이지 바탕은 흰색, 색 섹션은 좌우 여백을 둔 둥근 패널(라벤더 / 회청색 두 가지만). 화면 끝까지 꽉 찬 색 띠는 쓰지 않는다.
-// 그라데이션·흐린 색 덩어리·반짝이 배지·사람 그림 없이 얇은 선(border)과 넉넉한 여백으로 나눈다
+// 색 섹션은 화면 끝까지 꽉 찬 띠(보라·하늘·민트, 같은 밝기·채도)이고, 띠 위·아래는 흰색에서 세로로 페이드해 직선 경계가 없다.
+// 그 페이드 말고는 그라데이션·흐린 색 덩어리·반짝이 배지·사람 그림 없이 얇은 선(border)과 넉넉한 여백으로 나눈다
 
 const COPYRIGHT_YEAR = new Date().getFullYear();
 
@@ -320,8 +320,8 @@ export function FaqSection({ faqs, tone }: { faqs: { q: string; a: string }[]; t
 export function FinalCta({ loggedIn, title, body }: { loggedIn: boolean; title: React.ReactNode; body: string }) {
   const cta = startCta(loggedIn);
   return (
-    <section data-final-cta="" className={`${PANEL_OUTER} pb-16 md:pb-24`}>
-      <div data-panel="" className={`${PANEL} bg-accent-strong text-accent-strong-foreground`}>
+    <section data-final-cta="" className="px-3 pb-16 md:px-6 md:pb-24 lg:px-8">
+      <div data-panel="" className="rounded-[2rem] bg-accent-strong px-5 py-20 text-accent-strong-foreground md:px-8 md:py-28">
         <Reveal className="mx-auto flex max-w-6xl flex-col items-start gap-5">
           <h2 className="text-3xl font-semibold leading-tight tracking-tight md:text-4xl">{title}</h2>
           <p className="text-accent-strong-foreground/85">{body}</p>
@@ -438,20 +438,10 @@ function PlanCard({
   );
 }
 
-/** 패널 색: 라벤더 / 회청색 두 가지만. 흰 섹션은 패널 바탕 없이 같은 틀 (내용 왼쪽 끝이 패널 섹션과 맞는다) */
-const TONE_BG: Record<Tone, string> = {
-  plain: '',
-  violet: 'bg-pal-violet-soft',
-  slate: 'bg-pal-slate-soft',
-};
-
-/** 섹션 바깥: 화면 가장자리와 패널 사이 여백(모바일 12px, md 24px, lg 32px) + 섹션 사이 간격 */
-const PANEL_OUTER = 'px-3 py-3 md:px-6 md:py-5 lg:px-8';
-/** 둥근 패널: 경계선 없이 색 면과 둥근 모서리로만 나눈다 */
-const PANEL = 'rounded-[2rem] px-5 py-20 md:px-8 md:py-28';
-
-
-/** 섹션: 둥근 패널 안에 작은 회색 라벨 + 큰 굵은 제목, 왼쪽 정렬, 위아래 여백 넉넉하게 */
+/**
+ * 섹션: 작은 회색 라벨 + 큰 굵은 제목, 왼쪽 정렬. 색 섹션은 화면 끝까지 꽉 찬 띠(위·아래 페이드), 내용은 가운데 컨테이너.
+ * 위아래 여백(모바일 112px, md 160px)은 페이드 길이(64px / 96px)보다 커서 페이드 구간에 내용이 겹치지 않는다
+ */
 export function Section({ id, eyebrow, title, description, tone = 'plain', children }: {
   id?: string;
   eyebrow: string;
@@ -462,16 +452,15 @@ export function Section({ id, eyebrow, title, description, tone = 'plain', child
 }) {
   return (
     // scroll-mt: 고정 헤더에 제목이 가려지지 않게
-    <section id={id} data-tone={tone} className={`scroll-mt-20 md:scroll-mt-24 ${PANEL_OUTER}`}>
-      <div data-panel="" className={`${PANEL} ${TONE_BG[tone]}`}>
-        <div className="mx-auto flex max-w-6xl flex-col gap-14 md:gap-20">
-          <Reveal className="flex max-w-3xl flex-col gap-4">
-            <p className="text-sm font-medium text-muted-foreground">{eyebrow}</p>
-            <h2 className="text-4xl font-bold leading-tight tracking-tight md:text-5xl">{title}</h2>
-            {description && <p className="text-lg text-muted-foreground">{description}</p>}
-          </Reveal>
-          {children}
-        </div>
+    <section id={id} data-tone={tone} style={tone === 'plain' ? undefined : { backgroundImage: bandBackground(tone) }}
+      className="scroll-mt-20 px-5 py-28 md:scroll-mt-24 md:px-8 md:py-40">
+      <div className="mx-auto flex max-w-6xl flex-col gap-14 md:gap-20">
+        <Reveal className="flex max-w-3xl flex-col gap-4">
+          <p className="text-sm font-medium text-muted-foreground">{eyebrow}</p>
+          <h2 className="text-4xl font-bold leading-tight tracking-tight md:text-5xl">{title}</h2>
+          {description && <p className="text-lg text-muted-foreground">{description}</p>}
+        </Reveal>
+        {children}
       </div>
     </section>
   );

@@ -7,6 +7,7 @@ import StoreLandingPage from '@/pages/StoreLandingPage';
 
 // 화면 폭별(320·351·375·768·1280px) 가로 넘침 방지. 테스트 환경에는 레이아웃 계산이 없어서, 그 폭에 적용되는
 // 클래스(접두사 없음 + 그 폭 이하의 sm:·md:·lg:·xl: 접두사) 중 가로 자리를 고정으로 차지하는 것을 찾는다.
+// 색 띠는 화면 끝까지 꽉 차고(width·margin 없음) 배경만 칠하므로 가로 자리를 늘리지 않는다.
 // 351px에서 "한 달 흐름" 단계의 pl-20(80px) 때문에 scrollWidth가 412가 되던 버그를 막는다.
 // 예시 화면 안의 고정 너비(style width)는 overflow-hidden 틀 안에서 비율로 줄이므로 제외한다
 
@@ -14,8 +15,8 @@ const PAGES = [['/', <LandingPage key="r" />], ['/store', <StoreLandingPage key=
 const WIDTHS = [320, 351, 375, 768, 1280];
 /** Tailwind 화면 폭 접두사의 시작 폭 */
 const BREAKPOINTS: Record<string, number> = { sm: 640, md: 768, lg: 1024, xl: 1280 };
-/** 섹션 좌우 여백 합: 패널 바깥(px-3 / md:px-6 / lg:px-8) + 패널 안쪽(px-5 / md:px-8), 양쪽 */
-const sectionPadding = (width: number) => (width >= 1024 ? (32 + 32) * 2 : width >= 768 ? (24 + 32) * 2 : (12 + 20) * 2);
+/** 섹션 좌우 여백 합: 꽉 찬 띠 안쪽 px-5 / md:px-8, 양쪽 */
+const sectionPadding = (width: number) => (width >= 768 ? 32 * 2 : 20 * 2);
 
 const html = (path: string, page: React.ReactElement) =>
   renderToStaticMarkup(<MemoryRouter initialEntries={[path]}>{page}</MemoryRouter>);
@@ -52,7 +53,7 @@ function horizontalFixed(markup: string, width = 0) {
 describe('화면 폭별 가로 넘침 없음 (320 / 351 / 375 / 768 / 1280px)', () => {
   for (const [path, page] of PAGES) {
     for (const width of WIDTHS) {
-      it(`${path} @ ${width}px: 고정 너비가 패널 안 자리를 넘지 않고, 좁은 화면에 큰 좌우 들여쓰기가 없다`, () => {
+      it(`${path} @ ${width}px: 고정 너비가 섹션 안 자리를 넘지 않고, 좁은 화면에 큰 좌우 들여쓰기가 없다`, () => {
         const { widths, insets } = horizontalFixed(html(path, page), width);
         const room = width - sectionPadding(width);
         expect(widths.filter(([, w]) => w > room)).toEqual([]);

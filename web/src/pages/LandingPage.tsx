@@ -171,7 +171,7 @@ export default function LandingPage() {
   const redirect = landingRedirect(searchParams.get('for'));
   if (redirect) return <Navigate to={{ pathname: redirect, hash }} replace />;
 
-  // 첫 화면 다음 섹션. 배경은 목록 순서로 자동 배정 (lib/landing toneAt: 색 패널과 흰 섹션을 번갈아, 패널 색은 라벤더 → 회청색, 마지막은 흰색)
+  // 첫 화면 다음 섹션. 배경은 목록 순서로 자동 배정 (lib/landing toneAt: 색 띠와 흰 섹션을 번갈아, 띠 색은 보라 → 하늘 → 민트, 마지막은 흰색)
   const sections: { key: string; node: (tone: Tone) => React.ReactNode }[] = [
     // c. HR Reward가 다른 점 3가지
     { key: 'why', node: (tone) => (

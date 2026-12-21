@@ -21,9 +21,16 @@ const hrefs = (markup: string) => [...markup.matchAll(/<a[^>]*\bhref="([^"]*)"/g
 /**
  * 그라데이션 예외 목록: 원래 브랜드 로고, 추천 요금 카드(프로 연간)의 테두리. 시각 규칙 검사에서 이 둘만 뺀다
  */
-const withoutLogo = (markup: string) => markup
+const withoutLogo = (markup: string) => withoutBandFade(markup)
   .replace(/<a[^>]*aria-label="HR Reward 홈"[^>]*>.*?<\/a>/gs, '')
   .replace(/<div data-gradient-exception="" data-featured-plan="" class="[^"]*"/g, '<div');
+/**
+ * 섹션 띠 세로 페이드 예외: 색 섹션 <section>의 style 배경만, 색은 흰색(--background)과 그 섹션 띠 색(--band-<tone>) 두 개만.
+ * 규칙에 맞는 것만 지우므로, 남은 gradient는 모두 위반이다
+ */
+const BAND_FADE = /<section([^>]*) data-tone="(violet|sky|mint)" style="background-image:linear-gradient\(to bottom, var\(--background\), var\(--band-(\w+)\) var\(--band-fade\), var\(--band-\3\) calc\(100% - var\(--band-fade\)\), var\(--background\)\)"/g;
+const withoutBandFade = (markup: string) =>
+  markup.replace(BAND_FADE, (all, before: string, tone: string, band: string) => (tone === band ? `<section${before} data-tone="${tone}"` : all));
 const LOGO = /<a[^>]*aria-label="HR Reward 홈"[^>]*><span class="([^"]*)"/g;
 /** 섹션별 배경과 그 안 둥근 카드의 클래스 */
 const sectionCards = (markup: string) => [...markup.matchAll(/<section(?: id="([^"]*)")?[^>]*data-tone="(\w+)"[^>]*>(.*?)<\/section>/gs)]
@@ -36,11 +43,11 @@ const expectWhiteCards = (cards: string[]) => {
     expect(c).not.toMatch(/shadow-(md|lg|xl)/);
   }
 };
-/** 섹션마다 [배경 이름, <section> 클래스, 안쪽 둥근 패널 클래스] */
-const sectionPanels = (markup: string) => [...markup.matchAll(/<section[^>]*data-tone="(\w+)" class="([^"]*)"><div data-panel="" class="([^"]*)"/g)]
-  .map((m) => ({ tone: m[1], section: m[2], panel: m[3] }));
-/** 패널 바탕색 클래스 (bg-pal-*-soft) */
-const panelBg = (panel: string) => panel.split(/\s+/).filter((c) => /^bg-/.test(c));
+/** 섹션마다 [배경 이름, style, <section> 클래스] */
+const sectionBands = (markup: string) => [...markup.matchAll(/<section[^>]*data-tone="(\w+)"(?: style="([^"]*)")? class="([^"]*)"/g)]
+  .map((m) => ({ tone: m[1], style: m[2] ?? '', section: m[3] }));
+/** 배경 style에 쓰인 색 변수 (--band-fade는 길이라 뺀다) */
+const styleColors = (style: string) => [...new Set([...style.matchAll(/var\(--([\w-]+)\)/g)].map((m) => m[1]).filter((v) => v !== 'band-fade'))];
 /** 업종 고르기 카드: 카드 전체가 링크(<a>) 하나 */
 const choiceCards = (markup: string) => [...markup.matchAll(/<li class="flex"><a ([^>]*)>(.*?)<\/a><\/li>/gs)].map((m) => ({
   attrs: m[1], className: /class="([^"]*)"/.exec(m[1])![1], tone: /data-tone="(\w+)"/.exec(m[1])![1], inner: m[2],
@@ -62,7 +69,7 @@ describe('첫 화면 / (설계 7.1)', () => {
 
   it('업종 카드: lg(1024px) 이상은 사물 그림 55% | 화면 조각 45%로 나란히(겹치지 않게), lg 미만은 그림만. 그 아래 제목·대표 기능 3개', () => {
     const markup = html('/', <LandingPage />);
-    expect(withoutLogo(markup)).not.toMatch(/bg-gradient|bg-clip-text|blur-3xl|<img/);
+    expect(withoutLogo(markup)).not.toMatch(/gradient|bg-clip-text|blur-3xl|<img/);
     const cards = choiceCards(markup).map((c) => c.inner);
     expect(cards).toHaveLength(2);
     expect(cards.map((c) => [...c.matchAll(/<figcaption[^>]*>(.*?)<\/figcaption>/g)].map((m) => textOf(m[1])))).toEqual([
@@ -117,10 +124,10 @@ describe('첫 화면 / (설계 7.1)', () => {
     }
   });
 
-  it('색: 첫 화면 뒤 색 섹션은 라벤더·회청색 패널 두 가지, 예시 화면 상태 칩은 색과 글자를 함께', () => {
+  it('색: 첫 화면 뒤 색 섹션은 옅은 보라·하늘·민트 띠, 예시 화면 상태 칩은 색과 글자를 함께', () => {
     const markup = html('/', <LandingPage />);
     const tones = [...markup.matchAll(/<section[^>]*data-tone="(\w+)"/g)].map((m) => m[1]);
-    expect(new Set(tones)).toEqual(new Set(['plain', 'violet', 'slate']));
+    expect(new Set(tones)).toEqual(new Set(['plain', 'violet', 'sky', 'mint']));
     expect(markup).toMatch(/bg-ok-soft text-ok[^"]*">대상</);
     expect(markup).toMatch(/bg-warn-soft text-warn[^"]*">지각</);
     expect(markup).toMatch(/bg-pal-violet-soft text-accent-strong[^"]*">근무 중</);
@@ -289,7 +296,7 @@ describe('업종별 랜딩 공통', () => {
 
     it(`${path}: 시각 규칙 - 그라데이션·흐린 색 덩어리·반짝이 배지·이미지 없음, 첫 화면은 왼쪽 정렬과 굵기 대비 제목`, () => {
       const markup = html(path, page);
-      expect(withoutLogo(markup)).not.toMatch(/bg-gradient|bg-clip-text|blur-3xl|rounded-3xl|<img/);
+      expect(withoutLogo(markup)).not.toMatch(/gradient|bg-clip-text|blur-3xl|rounded-3xl|<img/);
       expect(markup).not.toContain('lucide-sparkles');
       expect(markup).toMatch(/<h1[^>]*><span class="block font-light[^"]*">[^<]+<\/span><span class="block font-bold">/);
       // 첫 화면 글 영역(제목이 든 칸)은 왼쪽 정렬
@@ -298,7 +305,7 @@ describe('업종별 랜딩 공통', () => {
       expect(heroText).not.toContain('text-center');
     });
 
-    it(`${path}: 기능 띠(marquee) 없음, 섹션은 색 패널(라벤더·회청색)과 흰색 번갈아, 고민은 큰 번호 01·02·03`, () => {
+    it(`${path}: 기능 띠(marquee) 없음, 섹션은 색 띠(보라·하늘·민트)와 흰색 번갈아, 고민은 큰 번호 01·02·03`, () => {
       const markup = html(path, page);
       expect(markup).not.toContain('marquee');
       const tones = [...markup.matchAll(/<section[^>]*data-tone="(\w+)"/g)].map((m) => m[1]);
@@ -401,14 +408,14 @@ describe('섹션 배경 리듬 (/, /store, /academy)', () => {
   const rhythm = (markup: string) => ['plain', ...sectionCards(markup).map((x) => x.tone), 'cta'];
 
   for (const [path, page] of PAGES) {
-    it(`${path}: 색 섹션과 흰 섹션을 번갈아(시작하기 패널까지 색 섹션 연속 없음), 색은 라벤더 → 회청색 순서`, () => {
+    it(`${path}: 색 섹션과 흰 섹션을 번갈아(시작하기 패널까지 색 섹션 연속 없음), 색은 보라 → 하늘 → 민트 순서`, () => {
       const tones = rhythm(html(path, page));
       for (let i = 1; i < tones.length; i++) expect(tones[i] !== 'plain' && tones[i - 1] !== 'plain').toBe(false);
       // 흰 섹션 연속은 시작하기 바로 앞(마지막 섹션을 흰색으로 맞춘 자리) 한 곳만
       const lastSection = tones.length - 2;
       for (let i = 1; i < lastSection; i++) expect(tones[i] === 'plain' && tones[i - 1] === 'plain').toBe(false);
       const colors = tones.slice(1, -1).filter((t) => t !== 'plain');
-      colors.forEach((c, i) => expect(c).toBe(['violet', 'slate'][i % 2]));
+      colors.forEach((c, i) => expect(c).toBe(['violet', 'sky', 'mint'][i % 3]));
     });
 
     it(`${path}: 시작하기(진한 보라) 바로 앞 FAQ는 흰 섹션`, () => {
@@ -420,24 +427,47 @@ describe('섹션 배경 리듬 (/, /store, /academy)', () => {
       expect(markup).toMatch(/<section id="faq"[^>]*>.*?<\/section>(?:<\/div>)?<section data-final-cta=""/s);
     });
 
-    it(`${path}: 페이지 바탕은 흰색, 색 섹션은 좌우 여백을 둔 둥근 패널, 패널 색은 두 가지만(하늘·민트 배경 없음)`, () => {
+    it(`${path}: 색 섹션은 화면 끝까지 꽉 찬 띠(좌우 여백·둥근 모서리 없음), 내용은 가운데 컨테이너`, () => {
       const markup = html(path, page);
-      const panels = sectionPanels(markup);
-      expect(panels).toHaveLength(sectionCards(markup).length);
-      for (const p of panels) {
-        // <section>은 색 없이 바깥 여백만 (모바일 12px, md 24px, lg 32px)
-        expect(p.section).not.toMatch(/(^|\s)bg-/);
-        expect(p.section).toMatch(/(^|\s)px-3(\s|$)/);
-        expect(p.section).toContain('md:px-6');
-        expect(p.section).toContain('lg:px-8');
-        expect(p.panel).toContain('rounded-[2rem]');
-        expect(p.panel).not.toMatch(/\bborder\b/);
-        expect(panelBg(p.panel)).toEqual(
-          { plain: [], violet: ['bg-pal-violet-soft'], slate: ['bg-pal-slate-soft'] }[p.tone as 'plain' | 'violet' | 'slate']);
+      const bands = sectionBands(markup);
+      expect(bands).toHaveLength(sectionCards(markup).length);
+      for (const b of bands) {
+        expect(b.section).not.toMatch(/rounded|(^|\s)(px-3|bg-)/);
+        expect(b.section).toMatch(/(^|\s)px-5(\s|$)/);
+        expect(b.section).toContain('md:px-8');
       }
-      expect(new Set(panels.flatMap((p) => panelBg(p.panel)))).toEqual(new Set(['bg-pal-violet-soft', 'bg-pal-slate-soft']));
-      expect(markup).not.toMatch(/<section[^>]*class="[^"]*bg-pal-(sky|mint)-soft/);
-      expect(markup).not.toMatch(/data-panel="" class="[^"]*bg-pal-(sky|mint)-soft/);
+      expect(markup).not.toContain('data-panel="" class="rounded-[2rem] px-5 py-20 md:px-8 md:py-28 bg-pal');
+      // 내용 컨테이너는 가운데 max-w-6xl
+      expect(markup).toMatch(/<section[^>]*data-tone="violet"[^>]*><div class="mx-auto flex max-w-6xl/);
+    });
+
+    it(`${path}: 띠 위·아래는 흰색 → 띠 색 세로 페이드 (색은 흰색과 그 띠 색 두 개만), 흰 섹션은 배경 없음`, () => {
+      const bands = sectionBands(html(path, page));
+      for (const b of bands) {
+        if (b.tone === 'plain') {
+          expect(b.style).toBe('');
+          continue;
+        }
+        expect(b.style).toMatch(/^background-image:linear-gradient\(to bottom, /);
+        expect(styleColors(b.style).sort()).toEqual(['background', `band-${b.tone}`].sort());
+        // 흰색으로 시작해 흰색으로 끝나고, 페이드 길이만큼만 바뀐다
+        expect(b.style).toContain('var(--background), var(--band-');
+        expect(b.style).toMatch(/var\(--background\)\)$/);
+        expect(b.style).toContain('var(--band-fade)');
+      }
+      // 페이드 구간(모바일 64px, md 96px)보다 위아래 여백(112px, 160px)이 커서 내용이 겹치지 않는다
+      for (const b of bands) {
+        expect(b.section).toMatch(/(^|\s)py-28(\s|$)/);
+        expect(b.section).toContain('md:py-40');
+      }
+    });
+
+    it(`${path}: 그라데이션 예외 검사가 규칙 밖 페이드는 잡는다`, () => {
+      const ok = '<section id="x" data-tone="sky" style="background-image:linear-gradient(to bottom, var(--background), var(--band-sky) var(--band-fade), var(--band-sky) calc(100% - var(--band-fade)), var(--background))" class="a">';
+      expect(withoutBandFade(ok)).not.toContain('gradient');
+      // 다른 띠 색이 섞이면 예외가 아니다
+      expect(withoutBandFade(ok.replace('data-tone="sky"', 'data-tone="mint"'))).toContain('gradient');
+      expect(withoutBandFade(ok.replace('var(--band-sky) calc', 'var(--band-mint) calc'))).toContain('gradient');
     });
 
     it(`${path}: 카드 바탕은 모두 흰색 (흰 섹션의 회색 카드 없음)`, () => {
@@ -464,9 +494,9 @@ describe('섹션 배경 리듬 (/, /store, /academy)', () => {
     });
   }
 
-  it('/: 다른 점(라벤더) → 한 달 흐름(흰) → 계산은 법대로(회청색) → 누가 어떤 화면(흰) → 비교표(라벤더) → 요금(흰) → FAQ(흰)', () => {
+  it('/: 다른 점(보라) → 한 달 흐름(흰) → 계산은 법대로(하늘) → 누가 어떤 화면(흰) → 비교표(민트) → 요금(흰) → FAQ(흰)', () => {
     expect(sectionCards(html('/', <LandingPage />)).map((x) => [x.id, x.tone])).toEqual([
-      ['why', 'violet'], ['how-it-works', 'plain'], ['law', 'slate'], ['roles', 'plain'], ['compare', 'violet'], ['pricing', 'plain'], ['faq', 'plain'],
+      ['why', 'violet'], ['how-it-works', 'plain'], ['law', 'sky'], ['roles', 'plain'], ['compare', 'mint'], ['pricing', 'plain'], ['faq', 'plain'],
     ]);
   });
 
@@ -475,9 +505,9 @@ describe('섹션 배경 리듬 (/, /store, /academy)', () => {
       const tones = Array.from({ length: count }, (_, i) => toneAt(i, count));
       for (let i = 1; i < count; i++) expect(tones[i] === 'plain' || tones[i - 1] === 'plain').toBe(true);
       expect(tones.at(-1)).toBe('plain');
-      tones.filter((t) => t !== 'plain').forEach((c, i) => expect(c).toBe(['violet', 'slate'][i % 2]));
+      tones.filter((t) => t !== 'plain').forEach((c, i) => expect(c).toBe(['violet', 'sky', 'mint'][i % 3]));
       // 마지막 말고는 원래 번갈아 배정 그대로
-      tones.slice(0, -1).forEach((t, i) => expect(t).toBe(i % 2 === 1 ? 'plain' : ['violet', 'slate'][(i / 2) % 2]));
+      tones.slice(0, -1).forEach((t, i) => expect(t).toBe(i % 2 === 1 ? 'plain' : ['violet', 'sky', 'mint'][(i / 2) % 3]));
     }
   });
 });
