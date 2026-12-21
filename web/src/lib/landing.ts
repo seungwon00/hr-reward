@@ -46,5 +46,10 @@ export function scrollToSection(id: string) {
 /** 랜딩 섹션 배경: 흰 바탕 사이사이의 둥근 패널 색. 아주 옅은 라벤더(violet) / 아주 옅은 회청색(slate) 두 가지만 */
 export type Tone = 'plain' | 'violet' | 'slate';
 
-/** 섹션 순서(i)에 맞는 배경: 짝수 번째는 라벤더 → 회청색을 번갈아, 홀수 번째는 흰색 */
-export const toneAt = (i: number): Tone => (i % 2 === 1 ? 'plain' : (['violet', 'slate'] as const)[(i / 2) % 2]);
+/**
+ * 섹션 순서(i, 전체 count개)에 맞는 배경: 짝수 번째는 라벤더 → 회청색을 번갈아, 홀수 번째는 흰색.
+ * 마지막 섹션은 늘 흰색: 바로 뒤가 진한 보라 시작하기 패널이라 색 패널이 붙지 않게 한다.
+ * 그 때문에 마지막 두 섹션이 흰색으로 이어질 수 있지만(색 섹션 연속은 생기지 않는다) 앞쪽 배정은 그대로 둔다
+ */
+export const toneAt = (i: number, count: number): Tone =>
+  (i % 2 === 1 || i === count - 1 ? 'plain' : (['violet', 'slate'] as const)[(i / 2) % 2]);

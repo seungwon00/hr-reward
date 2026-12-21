@@ -45,7 +45,7 @@ export function IndustryLanding({ content }: { content: IndustryContent }) {
     if (INDUSTRY_SECTIONS.some((s) => s.section === id)) document.getElementById(id)?.scrollIntoView();
   }, []);
 
-  // 첫 화면 다음부터 색 패널(라벤더 → 회청색 차례) / 흰색을 번갈아 (없는 섹션은 건너뛴다)
+  // 첫 화면 다음부터 색 패널(라벤더 → 회청색 차례) / 흰색을 번갈아, 마지막(FAQ)은 흰색 (없는 섹션은 건너뛴다)
   const sections: { key: string; node: (tone: Tone) => React.ReactNode }[] = [
     { key: 'pains', node: (tone) => <PainSection pains={content.pains} tone={tone} /> },
     { key: 'features', node: (tone) => <FeatureSection id="features" eyebrow="주요 기능" title="이렇게 쓰세요" features={content.features} tone={tone} /> },
@@ -82,7 +82,7 @@ export function IndustryLanding({ content }: { content: IndustryContent }) {
             </div>
           </section>
 
-          {sections.map(({ key, node }, i) => <div key={key}>{node(toneAt(i))}</div>)}
+          {sections.map(({ key, node }, i) => <div key={key}>{node(toneAt(i, sections.length))}</div>)}
           <FinalCta loggedIn={loggedIn} title={content.finalTitle} body={content.finalBody} />
         </main>
       </OrgTermsProvider>

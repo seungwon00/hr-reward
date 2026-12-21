@@ -171,7 +171,7 @@ export default function LandingPage() {
   const redirect = landingRedirect(searchParams.get('for'));
   if (redirect) return <Navigate to={{ pathname: redirect, hash }} replace />;
 
-  // 첫 화면 다음 섹션. 배경은 목록 순서로 자동 배정 (lib/landing toneAt: 색 패널과 흰 섹션을 번갈아, 패널 색은 라벤더 → 회청색)
+  // 첫 화면 다음 섹션. 배경은 목록 순서로 자동 배정 (lib/landing toneAt: 색 패널과 흰 섹션을 번갈아, 패널 색은 라벤더 → 회청색, 마지막은 흰색)
   const sections: { key: string; node: (tone: Tone) => React.ReactNode }[] = [
     // c. HR Reward가 다른 점 3가지
     { key: 'why', node: (tone) => (
@@ -352,7 +352,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {sections.map(({ key, node }, n) => <Fragment key={key}>{node(toneAt(n))}</Fragment>)}
+        {sections.map(({ key, node }, n) => <Fragment key={key}>{node(toneAt(n, sections.length))}</Fragment>)}
 
         <FinalCta loggedIn={loggedIn} title={<>성실한 사람이 오래 머무는 일터,<br />오늘 시작해 보세요</>}
           body="매장이나 학원을 만들고 초대 코드로 함께 일할 사람을 초대하면 바로 쓸 수 있어요." />

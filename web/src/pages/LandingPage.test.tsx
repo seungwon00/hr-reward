@@ -303,7 +303,7 @@ describe('업종별 랜딩 공통', () => {
       expect(markup).not.toContain('marquee');
       const tones = [...markup.matchAll(/<section[^>]*data-tone="(\w+)"/g)].map((m) => m[1]);
       expect(tones.length).toBeGreaterThanOrEqual(6);
-      tones.forEach((t, i) => expect(t).toBe(toneAt(i)));
+      tones.forEach((t, i) => expect(t).toBe(toneAt(i, tones.length)));
       expect(markup).toMatch(/<span aria-hidden="true" class="[^"]*text-accent-strong\/25[^"]*text-6xl">01<\/span>/);
       expect(textOf(markup)).toContain('한 달이 이렇게 흘러가요');
     });
@@ -397,16 +397,27 @@ describe('/academy: 학원 전용', () => {
 
 describe('섹션 배경 리듬 (/, /store, /academy)', () => {
   const PAGES = [['/', <LandingPage key="r" />], ['/store', <StoreLandingPage key="s" />], ['/academy', <AcademyLandingPage key="a" />]] as const;
-  /** 첫 화면(흰) + 배경이 있는 섹션들 + 마지막 시작하기(흰) */
-  const rhythm = (markup: string) => ['plain', ...sectionCards(markup).map((x) => x.tone), 'plain'];
+  /** 첫 화면(흰) + 배경이 있는 섹션들 + 마지막 시작하기(진한 보라 패널 = 색) */
+  const rhythm = (markup: string) => ['plain', ...sectionCards(markup).map((x) => x.tone), 'cta'];
 
   for (const [path, page] of PAGES) {
-    it(`${path}: 색 섹션과 흰 섹션을 번갈아(색 섹션 연속 없음), 색은 라벤더 → 회청색 순서`, () => {
+    it(`${path}: 색 섹션과 흰 섹션을 번갈아(시작하기 패널까지 색 섹션 연속 없음), 색은 라벤더 → 회청색 순서`, () => {
       const tones = rhythm(html(path, page));
       for (let i = 1; i < tones.length; i++) expect(tones[i] !== 'plain' && tones[i - 1] !== 'plain').toBe(false);
-      for (let i = 1; i < tones.length; i++) expect(tones[i] === 'plain' && tones[i - 1] === 'plain').toBe(false);
-      const colors = tones.filter((t) => t !== 'plain');
+      // 흰 섹션 연속은 시작하기 바로 앞(마지막 섹션을 흰색으로 맞춘 자리) 한 곳만
+      const lastSection = tones.length - 2;
+      for (let i = 1; i < lastSection; i++) expect(tones[i] === 'plain' && tones[i - 1] === 'plain').toBe(false);
+      const colors = tones.slice(1, -1).filter((t) => t !== 'plain');
       colors.forEach((c, i) => expect(c).toBe(['violet', 'slate'][i % 2]));
+    });
+
+    it(`${path}: 시작하기(진한 보라) 바로 앞 FAQ는 흰 섹션`, () => {
+      const markup = html(path, page);
+      const sections = sectionCards(markup);
+      expect(sections.at(-1)!.id).toBe('faq');
+      expect(sections.at(-1)!.tone).toBe('plain');
+      // FAQ 다음이 바로 시작하기 패널
+      expect(markup).toMatch(/<section id="faq"[^>]*>.*?<\/section>(?:<\/div>)?<section data-final-cta=""/s);
     });
 
     it(`${path}: 페이지 바탕은 흰색, 색 섹션은 좌우 여백을 둔 둥근 패널, 패널 색은 두 가지만(하늘·민트 배경 없음)`, () => {
@@ -453,16 +464,21 @@ describe('섹션 배경 리듬 (/, /store, /academy)', () => {
     });
   }
 
-  it('/: 다른 점(라벤더) → 한 달 흐름(흰) → 계산은 법대로(회청색) → 누가 어떤 화면(흰) → 비교표(라벤더) → 요금(흰) → FAQ(회청색)', () => {
+  it('/: 다른 점(라벤더) → 한 달 흐름(흰) → 계산은 법대로(회청색) → 누가 어떤 화면(흰) → 비교표(라벤더) → 요금(흰) → FAQ(흰)', () => {
     expect(sectionCards(html('/', <LandingPage />)).map((x) => [x.id, x.tone])).toEqual([
-      ['why', 'violet'], ['how-it-works', 'plain'], ['law', 'slate'], ['roles', 'plain'], ['compare', 'violet'], ['pricing', 'plain'], ['faq', 'slate'],
+      ['why', 'violet'], ['how-it-works', 'plain'], ['law', 'slate'], ['roles', 'plain'], ['compare', 'violet'], ['pricing', 'plain'], ['faq', 'plain'],
     ]);
   });
 
-  it('toneAt: 섹션을 몇 개 더해도 색 섹션이 붙지 않고 색은 차례로 돈다', () => {
-    const tones = Array.from({ length: 20 }, (_, i) => toneAt(i));
-    for (let i = 1; i < tones.length; i++) expect(tones[i] === 'plain' || tones[i - 1] === 'plain').toBe(true);
-    expect(tones.filter((t) => t !== 'plain').slice(0, 6)).toEqual(['violet', 'slate', 'violet', 'slate', 'violet', 'slate']);
+  it('toneAt: 섹션 수가 몇 개든 색 섹션이 붙지 않고, 색은 차례로 돌고, 마지막은 흰색', () => {
+    for (let count = 1; count <= 20; count++) {
+      const tones = Array.from({ length: count }, (_, i) => toneAt(i, count));
+      for (let i = 1; i < count; i++) expect(tones[i] === 'plain' || tones[i - 1] === 'plain').toBe(true);
+      expect(tones.at(-1)).toBe('plain');
+      tones.filter((t) => t !== 'plain').forEach((c, i) => expect(c).toBe(['violet', 'slate'][i % 2]));
+      // 마지막 말고는 원래 번갈아 배정 그대로
+      tones.slice(0, -1).forEach((t, i) => expect(t).toBe(i % 2 === 1 ? 'plain' : ['violet', 'slate'][(i / 2) % 2]));
+    }
   });
 });
 
