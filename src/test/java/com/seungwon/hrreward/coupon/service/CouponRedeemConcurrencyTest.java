@@ -43,7 +43,7 @@ class CouponRedeemConcurrencyTest extends AttendanceApiTestSupport {
             managers.add(manager);
         }
         now("2030-12-03T15:00:00");
-        Long templateId = templateService.create(storeId, owner, new CouponTemplateRequest("음료 1잔 무료", null, 7))
+        Long templateId = templateService.create(storeId, owner, new CouponTemplateRequest("음료 1잔 무료", null, 7, null))
                 .templateId();
         String code = couponService.issue(storeId, owner,
                 new CouponIssueRequest(templateId, List.of(employeeMemberId), "칭찬", null)).getFirst().code();

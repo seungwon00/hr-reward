@@ -1,5 +1,6 @@
 package com.seungwon.hrreward.studentpoint.service;
 
+import com.seungwon.hrreward.coupon.domain.CouponIcon;
 import com.seungwon.hrreward.coupon.domain.CouponTemplate;
 import com.seungwon.hrreward.coupon.service.CouponTemplateService;
 import com.seungwon.hrreward.global.exception.BusinessException;
@@ -45,9 +46,12 @@ public class PointCatalogService {
     @Transactional
     public RewardRuleResponse createRule(Long storeId, Long userId, RewardRuleRequest request) {
         Store store = storeService.requireAcademy(storeId);
-        return RewardRuleResponse.from(ruleRepository.save(StudentRewardRule.create(store, request.name(),
-                request.metric(), request.thresholdOrDefault(), request.periodOrDefault(), request.points(),
-                userService.getReference(userId))));
+        CouponIcon icon = CouponIcon.fromKey(request.iconKey());
+        StudentRewardRule rule = StudentRewardRule.create(store, request.name(), request.metric(),
+                request.thresholdOrDefault(), request.periodOrDefault(), request.points(),
+                userService.getReference(userId));
+        rule.changeIcon(icon);
+        return RewardRuleResponse.from(ruleRepository.save(rule));
     }
 
     @Transactional
@@ -55,6 +59,10 @@ public class PointCatalogService {
         storeService.requireAcademy(storeId);
         StudentRewardRule rule = getRule(storeId, ruleId);
         rule.change(request.name(), request.points());
+        // 생략하면 아이콘은 그대로 (빈 문자열 = 지우기)
+        if (request.iconKey() != null) {
+            rule.changeIcon(CouponIcon.fromKey(request.iconKey()));
+        }
         return RewardRuleResponse.from(rule);
     }
 

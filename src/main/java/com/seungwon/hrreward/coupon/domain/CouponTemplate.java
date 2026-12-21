@@ -6,6 +6,7 @@ import com.seungwon.hrreward.global.exception.ErrorCode;
 import com.seungwon.hrreward.store.domain.Store;
 import com.seungwon.hrreward.user.domain.User;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -21,6 +22,7 @@ import lombok.NoArgsConstructor;
 /**
  * 매장 쿠폰 종류 (매장 혜택: 음료, 식사 등). 지급된 쿠폰은 이름·설명을 스냅샷으로 가지므로
  * 여기를 고치거나 중지해도 이미 받은 쿠폰은 그대로다. 삭제하지 않고 중지만 한다.
+ * 아이콘만 예외로 스냅샷하지 않는다: 표시용이라 지급된 쿠폰·교환 상품도 종류의 현재 아이콘을 따른다.
  */
 @Getter
 @Entity
@@ -43,6 +45,11 @@ public class CouponTemplate extends BaseTimeEntity {
 
     @Column(name = "description", length = 200)
     private String description;
+
+    // null이면 기본 쿠폰 아이콘. 목록 밖 키는 null로 읽는다 (CouponIconConverter)
+    @Convert(converter = CouponIconConverter.class)
+    @Column(name = "icon_key", length = 30)
+    private CouponIcon icon;
 
     // 발급일 포함 N일
     @Column(name = "valid_days", nullable = false)
@@ -74,6 +81,11 @@ public class CouponTemplate extends BaseTimeEntity {
         this.name = name.strip();
         this.description = description == null || description.isBlank() ? null : description.strip();
         this.validDays = validDays;
+    }
+
+    // null이면 아이콘을 지워 기본 아이콘으로
+    public void changeIcon(CouponIcon icon) {
+        this.icon = icon;
     }
 
     public void deactivate() {

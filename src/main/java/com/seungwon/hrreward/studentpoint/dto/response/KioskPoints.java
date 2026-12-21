@@ -5,6 +5,7 @@ package com.seungwon.hrreward.studentpoint.dto.response;
  */
 public record KioskPoints(int earned, int balance, NextReward nextReward) {
 
-    public record NextReward(String ruleName, int remaining) {
+    // iconKey: 보상 규칙의 아이콘 (null이면 기본 별 아이콘)
+    public record NextReward(String ruleName, String iconKey, int remaining) {
     }
 }

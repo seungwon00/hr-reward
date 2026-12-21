@@ -35,7 +35,7 @@ public interface CouponRepository extends JpaRepository<Coupon, Long> {
      */
     @Query(value = """
             select c from Coupon c left join fetch c.member m left join fetch m.user left join fetch c.student s
-              join fetch c.issuedBy left join fetch c.usedBy left join fetch c.cancelledBy
+              join fetch c.template join fetch c.issuedBy left join fetch c.usedBy left join fetch c.cancelledBy
             where c.store.id = :storeId and (:memberId is null or m.id = :memberId)
               and (:studentId is null or s.id = :studentId)
               and (:status is null or c.status = :status)
@@ -57,7 +57,7 @@ public interface CouponRepository extends JpaRepository<Coupon, Long> {
 
     // 내 쿠폰함 (이 매장에서 받은 것 전체). 탭 분류는 서비스에서 조회 시점 기준으로 한다
     @Query("""
-            select c from Coupon c join fetch c.member m join fetch m.user join fetch c.issuedBy
+            select c from Coupon c join fetch c.member m join fetch m.user join fetch c.template join fetch c.issuedBy
               left join fetch c.usedBy left join fetch c.cancelledBy
             where c.store.id = :storeId and m.user.id = :userId
             order by c.issuedAt desc, c.id desc
@@ -73,7 +73,7 @@ public interface CouponRepository extends JpaRepository<Coupon, Long> {
 
     // 학원 학생이 포인트로 바꾼 쿠폰 (최신순)
     @Query("""
-            select c from Coupon c join fetch c.student join fetch c.issuedBy
+            select c from Coupon c join fetch c.student join fetch c.template join fetch c.issuedBy
               left join fetch c.usedBy left join fetch c.cancelledBy
             where c.store.id = :storeId and c.student.id = :studentId
             order by c.issuedAt desc, c.id desc
