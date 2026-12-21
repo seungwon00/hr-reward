@@ -1,5 +1,6 @@
 package com.seungwon.hrreward.studentpoint.domain;
 
+import com.seungwon.hrreward.coupon.domain.CouponIcon;
 import com.seungwon.hrreward.global.common.BaseTimeEntity;
 import com.seungwon.hrreward.global.exception.BusinessException;
 import com.seungwon.hrreward.global.exception.ErrorCode;
@@ -44,6 +45,11 @@ public class StudentRewardRule extends BaseTimeEntity {
 
     @Column(name = "name", nullable = false, length = 50)
     private String name;
+
+    // 쿠폰 종류와 같은 허용 목록. 태블릿 "간식까지 N번"에 쓴다. null이면 기본 별 아이콘
+    @Enumerated(EnumType.STRING)
+    @Column(name = "icon_key", length = 30)
+    private CouponIcon icon;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "metric", nullable = false, length = 30, updatable = false)
@@ -93,6 +99,11 @@ public class StudentRewardRule extends BaseTimeEntity {
         }
         this.name = name.strip();
         this.points = points;
+    }
+
+    // null이면 아이콘을 지워 기본 아이콘으로
+    public void changeIcon(CouponIcon icon) {
+        this.icon = icon;
     }
 
     public void activate() {

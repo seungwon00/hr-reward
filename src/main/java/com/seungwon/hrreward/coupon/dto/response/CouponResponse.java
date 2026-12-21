@@ -1,6 +1,7 @@
 package com.seungwon.hrreward.coupon.dto.response;
 
 import com.seungwon.hrreward.coupon.domain.Coupon;
+import com.seungwon.hrreward.coupon.domain.CouponIcon;
 import com.seungwon.hrreward.coupon.domain.CouponSource;
 import com.seungwon.hrreward.coupon.domain.CouponView;
 import com.seungwon.hrreward.user.domain.User;
@@ -26,6 +27,8 @@ public record CouponResponse(
         String code,
         String name,
         String description,
+        // 스냅샷이 아니라 쿠폰 종류의 현재 아이콘 (null이면 기본)
+        String iconKey,
         CouponSource source,
         String reason,
         CouponView status,
@@ -56,6 +59,7 @@ public record CouponResponse(
                 coupon.getCode(),
                 coupon.getName(),
                 coupon.getDescription(),
+                CouponIcon.keyOf(coupon.getTemplate().getIcon()),
                 coupon.getSource(),
                 coupon.getReason(),
                 status,

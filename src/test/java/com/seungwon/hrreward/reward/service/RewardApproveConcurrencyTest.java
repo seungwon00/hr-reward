@@ -56,7 +56,7 @@ class RewardApproveConcurrencyTest extends AttendanceApiTestSupport {
         for (Long employee : employees) {
             clockOut(employee, storeId);
         }
-        Long templateId = templateService.create(storeId, owner, new CouponTemplateRequest("음료 1잔 무료", null, 7))
+        Long templateId = templateService.create(storeId, owner, new CouponTemplateRequest("음료 1잔 무료", null, 7, null))
                 .templateId();
         ruleService.create(storeId, owner, new RewardRuleRequest(RewardRuleType.PERFECT_ATTENDANCE, "개근 보상",
                 1, null, null, templateId, 2));

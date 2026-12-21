@@ -14,6 +14,10 @@ public record CouponTemplateRequest(
         String description,
         // 발급일 포함 N일
         @NotNull @Min(1) @Max(365)
-        Integer validDays
+        Integer validDays,
+        // 선택. CouponIcon 키. 만들 때 생략하면 기본 아이콘(null).
+        // 수정 때는 생략(null)하면 그대로 두고, 빈 문자열이면 지운다 — 아이콘을 모르는 기존 화면이 지우지 않도록
+        @Size(max = 30)
+        String iconKey
 ) {
 }

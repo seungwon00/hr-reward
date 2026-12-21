@@ -1,6 +1,7 @@
 package com.seungwon.hrreward.studentpoint.service;
 
 import com.seungwon.hrreward.coupon.domain.Coupon;
+import com.seungwon.hrreward.coupon.domain.CouponIcon;
 import com.seungwon.hrreward.coupon.dto.response.CouponResponse;
 import com.seungwon.hrreward.coupon.service.CouponService;
 import com.seungwon.hrreward.global.exception.BusinessException;
@@ -170,7 +171,7 @@ public class StudentPointService {
         Student student = studentService.getStudentEntity(storeId, studentId);
         KioskPoints.NextReward next = progress(storeId, student).stream()
                 .min(Comparator.comparingInt(RuleProgress::remaining))
-                .map(p -> new KioskPoints.NextReward(p.name(), p.remaining()))
+                .map(p -> new KioskPoints.NextReward(p.name(), p.iconKey(), p.remaining()))
                 .orElse(null);
         return new KioskPoints(Math.max(0, student.getPointBalance() - balanceBefore), student.getPointBalance(), next);
     }
@@ -195,7 +196,7 @@ public class StudentPointService {
                 .filter(r -> !source(r.getMetric()).judgedOnClosing())
                 .map(r -> {
                     int count = count(storeId, student, r, today);
-                    return new RuleProgress(r.getId(), r.getName(), r.getThreshold(), r.getPeriod(), r.getPoints(),
+                    return new RuleProgress(r.getId(), r.getName(), CouponIcon.keyOf(r.getIcon()), r.getThreshold(), r.getPeriod(), r.getPoints(),
                             count, r.remainingAfter(count));
                 })
                 .toList();

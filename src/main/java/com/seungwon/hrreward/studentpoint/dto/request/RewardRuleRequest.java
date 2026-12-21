@@ -13,7 +13,9 @@ import jakarta.validation.constraints.Size;
  */
 public record RewardRuleRequest(@NotBlank @Size(max = 50) String name, @NotNull StudentRewardMetric metric,
                                 @Min(1) @Max(1000) Integer threshold, RulePeriod period,
-                                @Min(1) @Max(10000) int points) {
+                                @Min(1) @Max(10000) int points,
+                                // 선택. CouponIcon 키 (생략하면 기본 아이콘)
+                                @Size(max = 30) String iconKey) {
 
     public int thresholdOrDefault() {
         return threshold == null ? 1 : threshold;
