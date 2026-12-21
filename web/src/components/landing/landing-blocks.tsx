@@ -5,14 +5,14 @@ import { StartButton } from '@/components/landing/landing-header';
 import { Reveal } from '@/components/landing/reveal';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { BrandLogo } from '@/components/ui/brand-logo';
-import { bandBackground, type LandingNavItem, scrollToSection, startCta, type Tone } from '@/lib/landing';
+import { type LandingNavItem, scrollToSection, startCta, type Tone } from '@/lib/landing';
 import { josa, type OrgTerms, termsFor } from '@/lib/orgTerms';
 import { useOrgTerms } from '@/lib/useOrgTerms';
 
 // 랜딩 페이지(/, /store, /academy) 공통 조각. 업종별 내용은 각 페이지가 넘긴다.
 // 시각 규칙: 평평한 단색 팔레트(보라 메인 + 하늘·민트·노랑, index.css --pal-*), 핵심 숫자·버튼은 보라.
-// 색 섹션은 화면 끝까지 꽉 찬 띠(보라·하늘·민트, 같은 밝기·채도)이고, 띠 위·아래는 흰색에서 세로로 페이드해 직선 경계가 없다.
-// 그 페이드 말고는 그라데이션·흐린 색 덩어리·반짝이 배지·사람 그림 없이 얇은 선(border)과 넉넉한 여백으로 나눈다
+// 색 섹션은 화면 끝까지 꽉 찬 단색 띠(보라·하늘·민트, 같은 밝기·채도)이고 경계는 직선으로 끊는다.
+// 그라데이션·흐린 색 덩어리·반짝이 배지·사람 그림 없이 얇은 선(border)과 넉넉한 여백으로 나눈다
 
 const COPYRIGHT_YEAR = new Date().getFullYear();
 
@@ -438,10 +438,15 @@ function PlanCard({
   );
 }
 
-/**
- * 섹션: 작은 회색 라벨 + 큰 굵은 제목, 왼쪽 정렬. 색 섹션은 화면 끝까지 꽉 찬 띠(위·아래 페이드), 내용은 가운데 컨테이너.
- * 위아래 여백(모바일 112px, md 160px)은 페이드 길이(64px / 96px)보다 커서 페이드 구간에 내용이 겹치지 않는다
- */
+/** 띠 색 (index.css --band-*: 같은 밝기·채도, 색상만 다르게) */
+const TONE_BG: Record<Tone, string> = {
+  plain: '',
+  violet: 'bg-band-violet',
+  sky: 'bg-band-sky',
+  mint: 'bg-band-mint',
+};
+
+/** 섹션: 작은 회색 라벨 + 큰 굵은 제목, 왼쪽 정렬, 위아래 여백 넉넉하게. 색 섹션은 화면 끝까지 꽉 찬 단색 띠, 내용은 가운데 컨테이너 */
 export function Section({ id, eyebrow, title, description, tone = 'plain', children }: {
   id?: string;
   eyebrow: string;
@@ -452,8 +457,8 @@ export function Section({ id, eyebrow, title, description, tone = 'plain', child
 }) {
   return (
     // scroll-mt: 고정 헤더에 제목이 가려지지 않게
-    <section id={id} data-tone={tone} style={tone === 'plain' ? undefined : { backgroundImage: bandBackground(tone) }}
-      className="scroll-mt-20 px-5 py-28 md:scroll-mt-24 md:px-8 md:py-40">
+    <section id={id} data-tone={tone}
+      className={`scroll-mt-20 px-5 py-24 md:scroll-mt-24 md:px-8 md:py-36 ${TONE_BG[tone]}`}>
       <div className="mx-auto flex max-w-6xl flex-col gap-14 md:gap-20">
         <Reveal className="flex max-w-3xl flex-col gap-4">
           <p className="text-sm font-medium text-muted-foreground">{eyebrow}</p>

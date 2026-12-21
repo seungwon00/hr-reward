@@ -55,6 +55,10 @@
     --color-pal-mint-soft: var(--pal-mint-soft);
     --color-pal-yellow: var(--pal-yellow);
     --color-pal-yellow-soft: var(--pal-yellow-soft);
+    /* 랜딩 섹션 띠 (꽉 찬 단색 띠, 경계는 직선) */
+    --color-band-violet: var(--band-violet);
+    --color-band-sky: var(--band-sky);
+    --color-band-mint: var(--band-mint);
     /* 첫 화면 업종 카드 그림 바탕 (채도 낮은 톤): 매장 = 아이보리·베이지, 학원 = 라벤더 회색 */
     --color-scene-store: var(--scene-store-bg);
     --color-scene-academy: var(--scene-academy-bg);
@@ -131,8 +135,6 @@
     --band-violet: oklch(0.965 0.025 293);
     --band-sky: oklch(0.965 0.025 230);
     --band-mint: oklch(0.965 0.025 170);
-    /* 띠 위·아래의 흰색 → 띠 색 세로 페이드 길이 (md 이상은 아래 @media에서 6rem) */
-    --band-fade: 4rem;
     --scene-store-bg: oklch(0.965 0.018 80);
     --scene-academy-bg: oklch(0.955 0.016 275);
     --status-ok: oklch(0.52 0.13 155);
@@ -213,11 +215,6 @@
     --illust-sky: oklch(0.42 0.08 230);
     --illust-mint: oklch(0.44 0.08 170);
     --illust-yellow: oklch(0.5 0.1 88);
-}
-
-/* 랜딩 섹션 띠 페이드: 모바일 64px, md(768px) 이상 96px */
-@media (min-width: 48rem) {
-  :root { --band-fade: 6rem; }
 }
 
 /* 일러스트 칠하기: 선은 currentColor, 면은 CSS 변수 (라이트/다크 자동) */

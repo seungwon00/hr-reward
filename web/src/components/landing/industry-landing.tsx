@@ -34,7 +34,7 @@ export interface IndustryContent {
 
 /**
  * 업종별 랜딩 (/store, /academy). 순서는 설계 ui-refresh 7.1: 고민 → 기능 → 한 달 흐름 → 직원 화면 → 준비 중 → 요금 → FAQ.
- * 섹션은 흰색과 화면 끝까지 꽉 찬 색 띠(보라·하늘·민트, 위·아래 페이드)를 번갈아 쓴다. 로그인 상태면 첫 화면 버튼이 크게 "내 일터로"
+ * 섹션은 흰색과 화면 끝까지 꽉 찬 꽉 찬 색 띠(보라·하늘·민트)를 번갈아 쓴다. 로그인 상태면 첫 화면 버튼이 크게 "내 일터로"
  */
 export function IndustryLanding({ content }: { content: IndustryContent }) {
   const loggedIn = isLoggedIn();

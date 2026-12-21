@@ -54,12 +54,3 @@ export type Tone = 'plain' | 'violet' | 'sky' | 'mint';
 export const toneAt = (i: number, count: number): Tone =>
   (i % 2 === 1 || i === count - 1 ? 'plain' : (['violet', 'sky', 'mint'] as const)[(i / 2) % 3]);
 
-/**
- * 띠 배경: 위·아래 --band-fade 길이만큼 흰색(--background) → 띠 색 세로 페이드, 가운데는 띠 색 단색.
- * 그라데이션 금지 규칙의 유일한 섹션 예외 (색은 흰색과 그 띠 색 두 개만). 흰 섹션은 배경 없음
- */
-export function bandBackground(tone: Tone): string | undefined {
-  if (tone === 'plain') return undefined;
-  const band = `var(--band-${tone})`;
-  return `linear-gradient(to bottom, var(--background), ${band} var(--band-fade), ${band} calc(100% - var(--band-fade)), var(--background))`;
-}

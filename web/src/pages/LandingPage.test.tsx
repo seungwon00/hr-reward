@@ -21,16 +21,9 @@ const hrefs = (markup: string) => [...markup.matchAll(/<a[^>]*\bhref="([^"]*)"/g
 /**
  * 그라데이션 예외 목록: 원래 브랜드 로고, 추천 요금 카드(프로 연간)의 테두리. 시각 규칙 검사에서 이 둘만 뺀다
  */
-const withoutLogo = (markup: string) => withoutBandFade(markup)
+const withoutLogo = (markup: string) => markup
   .replace(/<a[^>]*aria-label="HR Reward 홈"[^>]*>.*?<\/a>/gs, '')
   .replace(/<div data-gradient-exception="" data-featured-plan="" class="[^"]*"/g, '<div');
-/**
- * 섹션 띠 세로 페이드 예외: 색 섹션 <section>의 style 배경만, 색은 흰색(--background)과 그 섹션 띠 색(--band-<tone>) 두 개만.
- * 규칙에 맞는 것만 지우므로, 남은 gradient는 모두 위반이다
- */
-const BAND_FADE = /<section([^>]*) data-tone="(violet|sky|mint)" style="background-image:linear-gradient\(to bottom, var\(--background\), var\(--band-(\w+)\) var\(--band-fade\), var\(--band-\3\) calc\(100% - var\(--band-fade\)\), var\(--background\)\)"/g;
-const withoutBandFade = (markup: string) =>
-  markup.replace(BAND_FADE, (all, before: string, tone: string, band: string) => (tone === band ? `<section${before} data-tone="${tone}"` : all));
 const LOGO = /<a[^>]*aria-label="HR Reward 홈"[^>]*><span class="([^"]*)"/g;
 /** 섹션별 배경과 그 안 둥근 카드의 클래스 */
 const sectionCards = (markup: string) => [...markup.matchAll(/<section(?: id="([^"]*)")?[^>]*data-tone="(\w+)"[^>]*>(.*?)<\/section>/gs)]
@@ -43,11 +36,11 @@ const expectWhiteCards = (cards: string[]) => {
     expect(c).not.toMatch(/shadow-(md|lg|xl)/);
   }
 };
-/** 섹션마다 [배경 이름, style, <section> 클래스] */
-const sectionBands = (markup: string) => [...markup.matchAll(/<section[^>]*data-tone="(\w+)"(?: style="([^"]*)")? class="([^"]*)"/g)]
-  .map((m) => ({ tone: m[1], style: m[2] ?? '', section: m[3] }));
-/** 배경 style에 쓰인 색 변수 (--band-fade는 길이라 뺀다) */
-const styleColors = (style: string) => [...new Set([...style.matchAll(/var\(--([\w-]+)\)/g)].map((m) => m[1]).filter((v) => v !== 'band-fade'))];
+/** 섹션마다 [배경 이름, <section> 여는 태그, 클래스] */
+const sectionBands = (markup: string) => [...markup.matchAll(/<section[^>]*data-tone="(\w+)"[^>]*>/g)]
+  .map((m) => ({ tone: m[1], tag: m[0], section: /class="([^"]*)"/.exec(m[0])![1] }));
+/** 배경 클래스 (bg-*) */
+const bgClasses = (cls: string) => cls.split(/\s+/).filter((c) => /^bg-/.test(c));
 /** 업종 고르기 카드: 카드 전체가 링크(<a>) 하나 */
 const choiceCards = (markup: string) => [...markup.matchAll(/<li class="flex"><a ([^>]*)>(.*?)<\/a><\/li>/gs)].map((m) => ({
   attrs: m[1], className: /class="([^"]*)"/.exec(m[1])![1], tone: /data-tone="(\w+)"/.exec(m[1])![1], inner: m[2],
@@ -427,47 +420,24 @@ describe('섹션 배경 리듬 (/, /store, /academy)', () => {
       expect(markup).toMatch(/<section id="faq"[^>]*>.*?<\/section>(?:<\/div>)?<section data-final-cta=""/s);
     });
 
-    it(`${path}: 색 섹션은 화면 끝까지 꽉 찬 띠(좌우 여백·둥근 모서리 없음), 내용은 가운데 컨테이너`, () => {
+    it(`${path}: 색 섹션은 화면 끝까지 꽉 찬 단색 띠(좌우 여백·둥근 모서리·페이드 없음), 내용은 가운데 컨테이너`, () => {
       const markup = html(path, page);
       const bands = sectionBands(markup);
       expect(bands).toHaveLength(sectionCards(markup).length);
       for (const b of bands) {
-        expect(b.section).not.toMatch(/rounded|(^|\s)(px-3|bg-)/);
+        expect(b.section).not.toMatch(/rounded|(^|\s)px-3(\s|$)/);
         expect(b.section).toMatch(/(^|\s)px-5(\s|$)/);
         expect(b.section).toContain('md:px-8');
+        // 위아래 여백: 모바일 96px, md 144px
+        expect(b.section).toMatch(/(^|\s)py-24(\s|$)/);
+        expect(b.section).toContain('md:py-36');
+        // 경계는 직선: 배경은 클래스의 단색 하나, style 배경(페이드) 없음
+        expect(b.tag).not.toContain('style=');
+        expect(bgClasses(b.section)).toEqual(b.tone === 'plain' ? [] : [`bg-band-${b.tone}`]);
       }
-      expect(markup).not.toContain('data-panel="" class="rounded-[2rem] px-5 py-20 md:px-8 md:py-28 bg-pal');
+      expect(markup).not.toMatch(/<section[^>]*class="[^"]*bg-pal-/);
       // 내용 컨테이너는 가운데 max-w-6xl
       expect(markup).toMatch(/<section[^>]*data-tone="violet"[^>]*><div class="mx-auto flex max-w-6xl/);
-    });
-
-    it(`${path}: 띠 위·아래는 흰색 → 띠 색 세로 페이드 (색은 흰색과 그 띠 색 두 개만), 흰 섹션은 배경 없음`, () => {
-      const bands = sectionBands(html(path, page));
-      for (const b of bands) {
-        if (b.tone === 'plain') {
-          expect(b.style).toBe('');
-          continue;
-        }
-        expect(b.style).toMatch(/^background-image:linear-gradient\(to bottom, /);
-        expect(styleColors(b.style).sort()).toEqual(['background', `band-${b.tone}`].sort());
-        // 흰색으로 시작해 흰색으로 끝나고, 페이드 길이만큼만 바뀐다
-        expect(b.style).toContain('var(--background), var(--band-');
-        expect(b.style).toMatch(/var\(--background\)\)$/);
-        expect(b.style).toContain('var(--band-fade)');
-      }
-      // 페이드 구간(모바일 64px, md 96px)보다 위아래 여백(112px, 160px)이 커서 내용이 겹치지 않는다
-      for (const b of bands) {
-        expect(b.section).toMatch(/(^|\s)py-28(\s|$)/);
-        expect(b.section).toContain('md:py-40');
-      }
-    });
-
-    it(`${path}: 그라데이션 예외 검사가 규칙 밖 페이드는 잡는다`, () => {
-      const ok = '<section id="x" data-tone="sky" style="background-image:linear-gradient(to bottom, var(--background), var(--band-sky) var(--band-fade), var(--band-sky) calc(100% - var(--band-fade)), var(--background))" class="a">';
-      expect(withoutBandFade(ok)).not.toContain('gradient');
-      // 다른 띠 색이 섞이면 예외가 아니다
-      expect(withoutBandFade(ok.replace('data-tone="sky"', 'data-tone="mint"'))).toContain('gradient');
-      expect(withoutBandFade(ok.replace('var(--band-sky) calc', 'var(--band-mint) calc'))).toContain('gradient');
     });
 
     it(`${path}: 카드 바탕은 모두 흰색 (흰 섹션의 회색 카드 없음)`, () => {

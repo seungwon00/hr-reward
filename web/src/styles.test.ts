@@ -38,6 +38,10 @@ describe('꺼진 버튼 스타일', () => {
 });
 
 describe('랜딩 섹션 띠 색 (보라·하늘·민트)', () => {
+  it('띠는 단색: 페이드 길이 변수가 없다', () => {
+    expect(css).not.toContain('--band-fade');
+  });
+
   /** 라이트·다크 블록에서 --band-* 값을 oklch(L C H)로 */
   const bands = (selector: string) => [...block(selector).matchAll(/--band-(violet|sky|mint): oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)/g)]
     .map((m) => ({ name: m[1], l: m[2], c: m[3], h: m[4] }));
@@ -51,9 +55,4 @@ describe('랜딩 섹션 띠 색 (보라·하늘·민트)', () => {
       expect(new Set(list.map((b) => b.h)).size).toBe(3);
     });
   }
-
-  it('페이드 길이: 모바일 64px(4rem), md 이상 96px(6rem)', () => {
-    expect(block(':root')).toContain('--band-fade: 4rem');
-    expect(css).toMatch(/@media \(min-width: 48rem\) \{\n {2}:root \{ --band-fade: 6rem; \}/);
-  });
 });
