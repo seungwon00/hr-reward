@@ -1,5 +1,6 @@
 package com.seungwon.hrreward.coupon.controller;
 
+import com.seungwon.hrreward.coupon.domain.CouponRecipient;
 import com.seungwon.hrreward.coupon.domain.CouponView;
 import com.seungwon.hrreward.coupon.dto.request.CouponCancelRequest;
 import com.seungwon.hrreward.coupon.dto.request.CouponIssueRequest;
@@ -44,9 +45,11 @@ public class CouponController {
                                      @RequestParam(required = false) CouponView status,
                                      @RequestParam(required = false) Long memberId,
                                      @RequestParam(required = false) Long studentId,
+                                     // 선택: STUDENT(학생 교환 쿠폰만) / MEMBER(직원·강사 쿠폰만). 없으면 전체
+                                     @RequestParam(required = false) CouponRecipient recipient,
                                      @RequestParam(defaultValue = "0") int page,
                                      @RequestParam(defaultValue = "20") int size) {
-        return couponService.search(storeId, status, memberId, studentId, page, size);
+        return couponService.search(storeId, status, memberId, studentId, recipient, page, size);
     }
 
     @PostMapping("/redeem")

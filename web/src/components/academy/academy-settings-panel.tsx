@@ -3,7 +3,9 @@ import { getAcademySettings, saveAcademySettings, type AcademySettings } from '@
 import type { ErrorView } from '@/api/errorMessage';
 import { INPUT } from '@/components/coupon/coupon-shared';
 import { FormError } from '@/components/ui/auth-shared';
-import { Panel } from '@/components/ui/app-shell';
+import { Section } from '@/components/ui/section';
+import { LoadingBlock } from '@/components/ui/skeleton';
+import { StatusNotice } from '@/components/ui/status-notice';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
@@ -31,7 +33,11 @@ export function AcademySettingsPanel({ storeId }: { storeId: number }) {
   }, [handleError, storeId]);
 
   if (!form || !saved) {
-    return <Panel title="학원 설정"><FormError message={error?.message} details={error?.details} /></Panel>;
+    return (
+      <Section title="학원 설정">
+        {error ? <FormError message={error.message} details={error.details} /> : <LoadingBlock lines={4} />}
+      </Section>
+    );
   }
 
   const save = async () => {
@@ -55,9 +61,10 @@ export function AcademySettingsPanel({ storeId }: { storeId: number }) {
     setForm({ ...form, [key]: value === '' ? 0 : Number(value) });
 
   return (
-    <div id="academy-settings">
-      <Panel title="학원 설정">
+    <Section title="학원 설정">
         <div className="flex flex-col gap-4">
+          {notice && <StatusNotice key={notice}>{notice}</StatusNotice>}
+          <FormError message={error?.message} details={error?.details} />
           {saved.recommendSixDigitPin && (
             <p role="status" className="rounded-2xl bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
               수강 중인 학생이 {saved.activeStudentCount}명이에요. <strong className="font-medium">6자리 PIN을 권해요</strong>.
@@ -99,15 +106,12 @@ export function AcademySettingsPanel({ storeId }: { storeId: number }) {
             태블릿 출석 화면에 포인트 보여 주기
           </label>
           <p className="text-xs text-muted-foreground">퇴원 후 보관 기간은 보호자 동의서에 그대로 적혀요. 바꾸면 동의서를 다시 받아 주세요.</p>
-          <div className="flex items-start justify-between gap-3">
-            <FormError message={error?.message} details={error?.details} />
-            {notice && <p role="status" className="text-sm text-violet-600">{notice}</p>}
-            <button type="button" disabled={busy} className={`${buttonStyles.primarySmall} ml-auto`} onClick={() => void save()}>
+          <div className="flex justify-end">
+            <button type="button" disabled={busy} className={buttonStyles.primarySmall} onClick={() => void save()}>
               저장
             </button>
           </div>
         </div>
-      </Panel>
-    </div>
+    </Section>
   );
 }

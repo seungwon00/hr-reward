@@ -5,6 +5,7 @@ import type { StudentDetail, StudentGroup } from '@/api/academy';
 import { StudentDetailPanel } from '@/components/academy/student-detail';
 import { StudentGroupsPanel } from '@/components/academy/student-groups-panel';
 import { StudentRegisterForm } from '@/components/academy/student-register-form';
+import { ApiError } from '@/api/client';
 import { button, cleanup, click, dialog, render, textOf, type, waitFor } from '@/test/dom';
 
 const api = vi.hoisted(() => ({
@@ -66,6 +67,27 @@ describe('학생 등록: 생년월일·추천 학년·소속 반 (설계 academy
     expect(select('register-grade').value).toBe('E1');
   });
 
+  it('등록하면 학년까지 모든 입력을 처음 값으로 되돌린다', async () => {
+    const onRegistered = vi.fn();
+    await render(<StudentRegisterForm storeId={3} classes={[]} groups={groups} today="2026-03-02" onRegistered={onRegistered} />);
+
+    await type(input('register-name'), '김하윤');
+    await choose('register-grade', 'H1');
+    await type(input('register-birth-date'), '2010-05-01');
+    await choose('register-group', '1');
+    await type(input('register-guardian-name'), '김보호');
+    await click(input('consent-received'));
+    await click(button('등록하고 PIN 발급')!);
+    await waitFor(() => onRegistered.mock.calls.length > 0);
+
+    expect(input('register-name').value).toBe('');
+    expect(select('register-grade').value).toBe('E1');
+    expect(input('register-birth-date').value).toBe('');
+    expect(select('register-group').value).toBe('');
+    expect(input('register-guardian-name').value).toBe('');
+    expect(input('consent-received').checked).toBe(false);
+  });
+
   it('생년월일 없이도 등록된다 (선택 항목)', async () => {
     await render(<StudentRegisterForm storeId={3} classes={[]} groups={[]} today="2026-03-02" onRegistered={() => {}} />);
 
@@ -103,6 +125,25 @@ describe('소속 반 관리', () => {
 
     expect(dialog()).toBeNull();
     expect(api.closeStudentGroup).toHaveBeenCalledWith(3, 2);
+  });
+
+  it('"같은 이름" 오류는 이름을 고치거나 다른 작업을 시작하면 사라진다', async () => {
+    api.createStudentGroup.mockRejectedValue(new ApiError(409, 'A010', '같은 이름의 소속 반이 있어요.'));
+    await render(<StudentGroupsPanel storeId={3} groups={groups} onChanged={() => {}} />);
+    const error = () => document.querySelector('[role="alert"]');
+
+    await type(input('student-group-name'), '초등부');
+    await click(button('만들기')!);
+    await waitFor(error);
+    expect(textOf(error()!)).toContain('같은 이름의 소속 반이 있어요.');
+
+    await type(input('student-group-name'), '초등부 B');
+    expect(error()).toBeNull();
+
+    await click(button('만들기')!);
+    await waitFor(error);
+    await click(document.querySelector('[aria-label="초등부 아래로"]')!);
+    expect(error()).toBeNull();
   });
 
   it('아래로 옮기면 전체 순서를 보낸다', async () => {
@@ -149,6 +190,24 @@ describe('예전(v1) 동의서로 동의한 학생의 생년월일', () => {
     expect(api.recordConsent).toHaveBeenCalledWith(3, 7, { received: true, guardianName: '김보호' });
     await waitFor(() => !input('student-edit-birth-date').disabled);
     expect(document.querySelector('[data-testid="birth-date-consent-notice"]')).toBeNull();
+  });
+
+  it('보호자 동의 기록은 최신순', async () => {
+    const base = detail(true);
+    api.getStudent.mockResolvedValue({
+      ...base,
+      consents: [
+        { ...base.consents[0], consentId: 1, kind: 'GRANT', occurredAt: '2027-03-02T10:00:00' },
+        { ...base.consents[0], consentId: 3, kind: 'WITHDRAW', occurredAt: '2027-05-10T09:00:00' },
+        { ...base.consents[0], consentId: 2, kind: 'GRANT', occurredAt: '2027-04-01T09:00:00' },
+      ],
+    });
+    await render(panel());
+
+    await waitFor(() => document.querySelectorAll('[data-testid="consent-row"]').length === 3);
+    expect([...document.querySelectorAll('[data-testid="consent-row"]')].map((r) => textOf(r).slice(0, 2)))
+      .toEqual(['철회', '동의', '동의']);
+    expect(textOf(document.querySelectorAll('[data-testid="consent-row"]')[1])).toContain('4/1');
   });
 
   it('지금 문안(v2)으로 동의한 학생은 바로 입력할 수 있다', async () => {

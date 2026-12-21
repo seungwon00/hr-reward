@@ -6,8 +6,8 @@ import {
 import type { ErrorView } from '@/api/errorMessage';
 import { INPUT } from '@/components/coupon/coupon-shared';
 import { FormError } from '@/components/ui/auth-shared';
-import { Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
+import { Section } from '@/components/ui/section';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useConfirm } from '@/lib/useConfirm';
 import { usePrompt } from '@/lib/usePrompt';
@@ -50,7 +50,9 @@ export function StudentGroupsPanel({ storeId, groups, onChanged }: {
     });
   };
 
+  // 다른 작업을 시작하면 지난 오류(예: 같은 이름)는 지운다
   const rename = async (group: StudentGroup) => {
+    setError(null);
     const next = await prompt({
       title: `"${group.name}" 이름 바꾸기`, label: '새 이름', placeholder: group.name, maxLength: 50, required: true,
       confirmLabel: '바꾸기',
@@ -66,6 +68,7 @@ export function StudentGroupsPanel({ storeId, groups, onChanged }: {
   };
 
   const close = async (group: StudentGroup) => {
+    setError(null);
     if (group.studentCount > 0 && !(await confirm({
       title: `"${group.name}"을(를) 닫을까요?`,
       description: `이 반 학생 ${group.studentCount}명은 "소속 없음"이 돼요. 수업 반과 출석 기록은 그대로예요.`,
@@ -75,21 +78,22 @@ export function StudentGroupsPanel({ storeId, groups, onChanged }: {
   };
 
   return (
-    <Panel title="소속 반">
+    <Section title="소속 반" description="수업 반과 별개로 학생을 묶어요 (예: 초등부·중등부).">
       {confirmDialog}
       {promptDialog}
       <div className="flex flex-col gap-4">
-        <p className="text-sm text-muted-foreground">수업 반과 별개로 학생을 묶어요 (예: 초등부·중등부).</p>
+        <FormError message={error?.message} details={error?.details} />
         <form className="flex flex-wrap items-end gap-2" onSubmit={create}>
           <div className="flex flex-1 flex-col gap-1 text-sm font-medium text-muted-foreground">
             <label htmlFor="student-group-name">새 소속 반 이름</label>
-            <input id="student-group-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={50}
+            <input id="student-group-name" value={name} maxLength={50}
+              // 이름을 고치면 "같은 이름" 같은 지난 오류는 지운다
+              onChange={(e) => { setName(e.target.value); setError(null); }}
               placeholder="예: 초등부" className={`${INPUT} text-foreground`} />
           </div>
           <button type="submit" disabled={busy || name.trim() === ''} className={buttonStyles.secondary}>만들기</button>
         </form>
-        <FormError message={error?.message} details={error?.details} />
-        {groups.length === 0 && <p className="text-sm text-muted-foreground">아직 소속 반이 없어요.</p>}
+        {groups.length === 0 && <p className="text-sm text-muted-foreground">아직 소속 반이 없어요. 위에서 이름을 넣어 만들어 보세요.</p>}
         <ul className="flex flex-col divide-y divide-border">
           {groups.map((g, i) => (
             <li key={g.groupId} className="flex flex-wrap items-center gap-2 py-2 text-sm" data-testid="student-group-row">
@@ -111,6 +115,6 @@ export function StudentGroupsPanel({ storeId, groups, onChanged }: {
           ))}
         </ul>
       </div>
-    </Panel>
+    </Section>
   );
 }

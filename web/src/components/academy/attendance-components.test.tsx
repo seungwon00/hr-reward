@@ -122,10 +122,26 @@ describe('오늘 출석 보드', () => {
     expect(filterBoardByGroup(board.sessions, 99)).toEqual([]);
   });
 
-  it('위쪽 숫자 요약 (학생 단위)', () => {
+  it('위쪽 숫자 요약 (학생 단위): 학원에 온 학생(태블릿 등원 기준)과 수업 결과(시작한 수업 기준)를 따로', () => {
     const html = markup(<TodayBoardView board={board} />);
-    expect(html).toContain('aria-label="오늘 출석 요약"');
-    expect(textOf(html)).toContain('등원2명아직 안 옴1명미등원1명지각1명');
+    expect(html).toContain('aria-label="학원에 온 학생"');
+    expect(html).toContain('aria-label="수업 결과"');
+    const stats = textOf(/data-testid="board-stats">(.*?)<\/dl><\/div><\/div>/s.exec(html)![1]);
+    expect(stats).toContain('학원에 온 학생 · 태블릿 등원 기준등원2명오늘 안 옴1명');
+    expect(stats).toContain('수업 결과 · 시작한 수업 기준출석0명지각1명결석0명아직 안 옴1명');
+  });
+
+  it('수업이 끝난 뒤 등원한 학생은 등원 1 + 결석 1', () => {
+    const late: TodayBoard = { date: '2027-03-02', sessions: [{ ...board.sessions[0], students: [{
+      ...board.sessions[0].students[0],
+      presence: { state: 'IN_ACADEMY', checkInAt: '2027-03-02T16:30:00', checkOutAt: null },
+      attendance: { ...board.sessions[0].students[0].attendance, status: 'ABSENT', late: false, checkInAt: null },
+    }] }] };
+    const html = markup(<TodayBoardView board={late} />);
+    expect(textOf(html)).toContain('등원1명오늘 안 옴0명');
+    expect(textOf(html)).toContain('출석0명지각0명결석1명아직 안 옴0명');
+    // 수업 줄의 요약 칩에도 결석
+    expect(textOf(html)).toContain('결석 1');
   });
 
   it('수업이 없는 날: 일러스트 + 안내 + 다음 행동', () => {

@@ -99,6 +99,10 @@ export function timetableSummary(schedules: ClassSchedule[], today: string): { c
   };
 }
 
+/** 운영 중인 반의 지금 시간표로 한 주에 열리는 수업 수 (반·시간표 화면 위쪽 숫자) */
+export const weeklySessionCount = (classes: AcademyClass[], today: string) =>
+  classes.filter((c) => c.active).reduce((sum, c) => sum + c.schedules.filter((s) => isValidOn(s, today)).length, 0);
+
 /** 시간표 입력 검사 (최종 판단은 서버). 문제가 없으면 null */
 export function slotsError(slots: ClassSlotInput[]): string | null {
   if (slots.some((s) => !s.startTime || !s.endTime)) return '시작·종료 시각을 모두 입력해 주세요.';
@@ -120,3 +124,7 @@ export const slotsFromSchedules = (schedules: ClassSchedule[], today: string): C
 
 /** 보유 기간 문구: 365 → "1년", 730 → "2년", 그 밖은 "N일" */
 export const retentionLabel = (days: number) => (days % 365 === 0 ? `${days / 365}년` : `${days}일`);
+
+/** 보호자 동의 기록: 최신순 (같은 시각이면 나중에 기록한 것 먼저) */
+export const newestConsentsFirst = <T extends { consentId: number; occurredAt: string }>(consents: T[]): T[] =>
+  [...consents].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt) || b.consentId - a.consentId);

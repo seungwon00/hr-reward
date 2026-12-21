@@ -85,12 +85,25 @@ export function TodayBoardView({ board, emptyAction }: { board: TodayBoard; empt
           </select>
         </div>
       )}
-      <StatRow label="오늘 출석 요약">
-        <Stat label="등원" value={total.arrived} unit="명" tone="accent" />
-        <Stat label="아직 안 옴" value={total.notYet} unit="명" />
-        <Stat label="미등원" value={total.notArrived} unit="명" />
-        <Stat label="지각" value={total.late} unit="명" />
-      </StatRow>
+      {/* 기준이 다른 두 묶음: 학원에 온 학생(태블릿 방문) / 수업 결과. 수업이 끝난 뒤 온 학생은 등원 1 + 결석 1 */}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,4fr)]" data-testid="board-stats">
+        <div className="flex flex-col gap-1.5">
+          <p className="text-xs font-medium text-muted-foreground">학원에 온 학생 · 태블릿 등원 기준</p>
+          <StatRow label="학원에 온 학생" columns={2}>
+            <Stat label="등원" value={total.arrived} unit="명" tone="accent" />
+            <Stat label="오늘 안 옴" value={total.notYet} unit="명" />
+          </StatRow>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <p className="text-xs font-medium text-muted-foreground">수업 결과 · 시작한 수업 기준</p>
+          <StatRow label="수업 결과">
+            <Stat label="출석" value={total.present} unit="명" />
+            <Stat label="지각" value={total.late} unit="명" />
+            <Stat label="결석" value={total.absent} unit="명" />
+            <Stat label="아직 안 옴" value={total.notArrived} unit="명" />
+          </StatRow>
+        </div>
+      </div>
       {sessions.map((session) => {
         const summary = sessionSummary(session);
         return (
@@ -105,6 +118,7 @@ export function TodayBoardView({ board, emptyAction }: { board: TodayBoard; empt
                 <span className="rounded-full bg-foreground/5 px-2 py-0.5 text-muted-foreground">아직 안 옴 {summary.notYet}</span>
                 {summary.notArrived > 0 && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-amber-700 dark:text-amber-300">미등원 {summary.notArrived}</span>}
                 {summary.late > 0 && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-amber-700 dark:text-amber-300">지각 {summary.late}</span>}
+                {summary.absent > 0 && <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-destructive">결석 {summary.absent}</span>}
               </span>
             </header>
             {session.students.length === 0 && <p className="text-sm text-muted-foreground">수강 학생이 없어요.</p>}

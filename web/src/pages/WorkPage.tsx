@@ -13,6 +13,9 @@ import { MyShiftSwapActions, MySwapHistory, OpenSwapsBadge } from '@/components/
 import { StoreGroupTabs, StoreNav } from '@/components/store/store-nav';
 import { AppShell, Panel } from '@/components/ui/app-shell';
 import { FormError } from '@/components/ui/auth-shared';
+import { PageHeader } from '@/components/ui/page-header';
+import { ShellError, ShellLoading } from '@/components/ui/page-state';
+import { LoadingBlock } from '@/components/ui/skeleton';
 import {
   addDays, businessDate, dayLabel, hoursLabel, scheduleLabel, seoulToday, totalWorkMinutes, weekStartOf,
 } from '@/lib/schedule';
@@ -23,21 +26,18 @@ import { useMyStore } from '@/lib/useMyStore';
 // 근무 홈 (승인된 소속이면 역할 무관): 오늘 출퇴근, 이번 주·다음 주 내 근무 일정, 내 근무 기록
 export default function WorkPage() {
   const storeId = Number(useParams().storeId);
-  const { store, error: storeError } = useMyStore(storeId);
+  const { store, error: storeError, retry } = useMyStore(storeId);
 
-  if (storeError) {
-    return <AppShell title="근무"><FormError message={storeError.message} details={storeError.details} /></AppShell>;
-  }
-  if (store === undefined) {
-    return <AppShell title="근무"><p className="text-muted-foreground">불러오는 중...</p></AppShell>;
-  }
+  if (storeError) return <ShellError title="내 근무" error={storeError} onRetry={retry} />;
+  if (store === undefined) return <ShellLoading />;
   if (store === null || !canUseWork(store.status)) {
     return <Navigate to="/stores" replace state={{ alert: FORBIDDEN_MESSAGE }} />;
   }
 
   return (
     <AppShell title={store.name} nav={<StoreNav store={store} current="work" />}
-      tabs={<StoreGroupTabs store={store} current="work" />} storeType={store.type}>
+      tabs={<StoreGroupTabs store={store} current="work" />} storeType={store.type}
+      header={<PageHeader eyebrow={store.name} title="내 근무" description="오늘 출퇴근하고, 내 근무 일정과 기록을 봐요." />}>
       <WorkContent storeId={storeId} canEditSchedules={canManageStore(store.role, store.status)}
         showRewards={store.role !== 'OWNER'} />
     </AppShell>
@@ -132,7 +132,7 @@ function MyRecordsPanel({ storeId }: { storeId: number }) {
       <div className="flex flex-col gap-4">
         <FormError message={error?.message} details={error?.details} />
         {items === null
-          ? <p className="text-sm text-muted-foreground">불러오는 중...</p>
+          ? <LoadingBlock />
           : <WorkRecordList items={items} emptyText="최근 근무 기록이 없어요." />}
       </div>
     </Panel>
@@ -180,7 +180,7 @@ function MyScheduleList({ storeId, canEditSchedules, onChanged }: {
   return (
     <div className="flex flex-col gap-6">
         <FormError message={error?.message} details={error?.details} />
-        {schedules === null && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
+        {schedules === null && <LoadingBlock />}
         {schedules && weeks.map((week) => {
           const items = schedules.filter((s) => {
             const date = businessDate(s.startAt);

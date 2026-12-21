@@ -15,6 +15,9 @@ import { StoreGroupTabs, StoreNav } from '@/components/store/store-nav';
 import { AppShell, Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
+import { PageHeader } from '@/components/ui/page-header';
+import { ShellError, ShellLoading } from '@/components/ui/page-state';
+import { LoadingBlock } from '@/components/ui/skeleton';
 import { NumberFieldError, NumberInput } from '@/components/ui/number-input';
 import {
   addDays, breakLabel, businessDate, dayLabel, hoursLabel, isBreakBelowLegalMinimum, isWeeklyHolidayAllowanceEligible,
@@ -27,6 +30,7 @@ import {
   boardRange, clampWeeks, expandedWeekStarts, maxExpandWeeks, monthOfWeek, monthWorkMinutes, nearestWeekCount,
   readExpandedWeeks, weekWorkMinutes, writeExpandedWeeks,
 } from '@/lib/scheduleExpand';
+import { termsFor } from '@/lib/orgTerms';
 import { canManageStore } from '@/lib/storeRole';
 import { seoulNow } from '@/lib/attendance';
 import { canOpenSwap, canRevertSwap, SCHEDULE_CHANGED_CODE, swapChipLabel, swapShiftLabel } from '@/lib/swap';
@@ -39,21 +43,19 @@ import { useOrgTerms } from '@/lib/useOrgTerms';
 // 근무표 (MANAGER 이상): 주간 보기를 아래로 끌어 그 달 마지막 주까지 여러 주 펼친다
 export default function SchedulePage() {
   const storeId = Number(useParams().storeId);
-  const { store, error } = useMyStore(storeId);
+  const { store, error, retry } = useMyStore(storeId);
 
-  if (error) {
-    return <AppShell title="근무표"><FormError message={error.message} details={error.details} /></AppShell>;
-  }
-  if (store === undefined) {
-    return <AppShell title="근무표"><p className="text-muted-foreground">불러오는 중...</p></AppShell>;
-  }
+  if (error) return <ShellError title="근무표" error={error} onRetry={retry} wide />;
+  if (store === undefined) return <ShellLoading wide />;
   if (store === null || !canManageStore(store.role, store.status)) {
     return <Navigate to="/stores" replace state={{ alert: FORBIDDEN_MESSAGE }} />;
   }
 
   return (
     <AppShell title={store.name} nav={<StoreNav store={store} current="schedules" />}
-      tabs={<StoreGroupTabs store={store} current="schedules" />} storeType={store.type} wide>
+      tabs={<StoreGroupTabs store={store} current="schedules" />} storeType={store.type} wide
+      header={<PageHeader eyebrow={store.name} title="근무표"
+        description={`${termsFor(store.type).member} 근무를 짜고, 주휴 대상을 확인해요.`} />}>
       <WeeklyBoard storeId={storeId} />
     </AppShell>
   );
@@ -311,7 +313,7 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
         {confirmDialog}
         {notice && <p role="status" className="rounded-2xl bg-violet-500/10 px-4 py-3 text-sm text-violet-600">{notice}</p>}
         <FormError message={error?.message} details={error?.details} />
-        {board === null && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
+        {board === null && <LoadingBlock />}
         {board?.rows.length === 0 && <p className="text-sm text-muted-foreground">근무 중인 {josa(terms.member, '이')} 없어요.</p>}
         {board && board.rows.length > 0 && (
           <>

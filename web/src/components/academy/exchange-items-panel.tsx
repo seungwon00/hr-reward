@@ -7,10 +7,13 @@ import {
 } from '@/api/studentPoints';
 import { Field } from '@/components/academy/reward-rules-panel';
 import { CouponIcon } from '@/components/coupon/coupon-icon';
+import { EmptyCouponBox } from '@/components/illustrations/empty-coupon-box';
 import { INPUT } from '@/components/coupon/coupon-shared';
-import { Panel } from '@/components/ui/app-shell';
 import { FormError } from '@/components/ui/auth-shared';
 import { buttonStyles } from '@/components/ui/button-styles';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Section } from '@/components/ui/section';
+import { LoadingBlock } from '@/components/ui/skeleton';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { usePrompt } from '@/lib/usePrompt';
 
@@ -69,12 +72,13 @@ export function ExchangeItemsPanel({ storeId, couponsHref }: { storeId: number; 
   };
 
   return (
-    <Panel title="교환 상품">
+    <Section title="교환 상품" description={<>
+      상품은 <Link to={couponsHref} className="text-violet-600 hover:underline">쿠폰 종류</Link>에서 만든 것을 골라요.
+      교환한 쿠폰은 <Link to={`/stores/${storeId}/points?tab=coupons`} className="text-violet-600 hover:underline">쿠폰 사용 처리</Link>에서 코드로 사용 처리해요.
+    </>}>
       {promptDialog}
       <div className="flex flex-col gap-4">
-        <p className="text-sm text-muted-foreground">
-          상품은 <Link to={couponsHref} className="text-violet-600 hover:underline">쿠폰 종류</Link>에서 만든 것을 골라요. 교환한 쿠폰은 <Link to={couponsHref} className="text-violet-600 hover:underline">쿠폰 관리</Link>의 지급 내역에서 코드로 사용 처리해요.
-        </p>
+        <FormError message={error?.message} details={error?.details} />
         <form className="flex flex-wrap items-end gap-3" onSubmit={add}>
           <Field id="exchange-template" label="쿠폰 종류">
             <select id="exchange-template" value={templateId} required
@@ -90,8 +94,17 @@ export function ExchangeItemsPanel({ storeId, couponsHref }: { storeId: number; 
           </Field>
           <button type="submit" disabled={busy || templateId === ''} className={buttonStyles.primarySmall}>상품 추가</button>
         </form>
-        <FormError message={error?.message} details={error?.details} />
-        {items?.length === 0 && <p className="text-sm text-muted-foreground">아직 교환 상품이 없어요.</p>}
+        {items === null && !error && <LoadingBlock lines={2} />}
+        {items?.length === 0 && (templates.length === 0
+          ? (
+            <EmptyState illustration={EmptyCouponBox} title="아직 교환 상품이 없어요"
+              description="교환 상품은 쿠폰 종류로 만들어요. 먼저 쿠폰 종류(예: 과자 1봉)를 만들어 주세요."
+              action={<Link to={couponsHref} className={buttonStyles.primarySmall}>쿠폰 종류 만들기</Link>} />
+          )
+          : (
+            <EmptyState illustration={EmptyCouponBox} title="아직 교환 상품이 없어요"
+              description="위에서 쿠폰 종류를 고르고 필요 포인트를 정해 추가하세요." />
+          ))}
         <ul className="flex flex-col gap-2">
           {items?.map((i) => (
             <li key={i.itemId} className={`flex flex-wrap items-center gap-3 rounded-2xl border border-border px-4 py-3 text-sm ${i.available ? '' : 'opacity-60'}`}>
@@ -110,6 +123,6 @@ export function ExchangeItemsPanel({ storeId, couponsHref }: { storeId: number; 
           ))}
         </ul>
       </div>
-    </Panel>
+    </Section>
   );
 }

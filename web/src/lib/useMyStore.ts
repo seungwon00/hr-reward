@@ -11,6 +11,7 @@ export function useMyStore(storeId: number) {
   const handleError = useApiErrorHandler();
   const [store, setStore] = useState<MyStore | null | undefined>(undefined);
   const [error, setError] = useState<ErrorView | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let ignore = false;
@@ -20,7 +21,14 @@ export function useMyStore(storeId: number) {
     return () => {
       ignore = true;
     };
-  }, [handleError, storeId]);
+  }, [handleError, storeId, attempt]);
 
-  return { store, error };
+  /** 불러오기 실패 뒤 다시 시도 */
+  const retry = () => {
+    setError(null);
+    setStore(undefined);
+    setAttempt((n) => n + 1);
+  };
+
+  return { store, error, retry };
 }

@@ -7,9 +7,10 @@ import type { ErrorView } from '@/api/errorMessage';
 import { StudentExtraFields } from '@/components/academy/student-extra-fields';
 import { INPUT } from '@/components/coupon/coupon-shared';
 import { FormError } from '@/components/ui/auth-shared';
-import { Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
-import { birthLabel, GRADES, STUDENT_STATUS_LABEL } from '@/lib/academy';
+import { Section } from '@/components/ui/section';
+import { LoadingBlock } from '@/components/ui/skeleton';
+import { birthLabel, GRADES, newestConsentsFirst, STUDENT_STATUS_LABEL } from '@/lib/academy';
 import { dayLabel } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useConfirm } from '@/lib/useConfirm';
@@ -26,7 +27,8 @@ export function StudentDetailPanel({ storeId, studentId, groups, today, onChange
   today: string;
   onChanged: () => void;
   onPinIssued: (issued: StudentPin) => void;
-  onClose: () => void;
+  /** 있으면 "닫기" 버튼 (데스크톱 오른쪽 칸. 모바일 시트는 시트의 닫기를 쓴다) */
+  onClose?: () => void;
 }) {
   const handleError = useApiErrorHandler();
   const [confirm, confirmDialog] = useConfirm();
@@ -70,8 +72,8 @@ export function StudentDetailPanel({ storeId, studentId, groups, today, onChange
   };
 
   if (!detail) {
-    return <Panel title="학생"><FormError message={error?.message} details={error?.details} />
-      {!error && <p className="text-sm text-muted-foreground">불러오는 중...</p>}</Panel>;
+    return <Section title="학생"><FormError message={error?.message} details={error?.details} />
+      {!error && <LoadingBlock />}</Section>;
   }
 
   const s = detail.student;
@@ -130,11 +132,12 @@ export function StudentDetailPanel({ storeId, studentId, groups, today, onChange
   };
 
   return (
-    <Panel title={`${s.name} · ${STUDENT_STATUS_LABEL[s.status]}`}
-      action={<button type="button" className={buttonStyles.secondary} onClick={onClose}>닫기</button>}>
+    <Section title={`${s.name} · ${STUDENT_STATUS_LABEL[s.status]}`}
+      action={onClose && <button type="button" className={buttonStyles.secondary} onClick={onClose}>닫기</button>}>
       {confirmDialog}
       {promptDialog}
       <div className="flex flex-col gap-5">
+        <FormError message={error?.message} details={error?.details} />
         {!withdrawn && (
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-end gap-3">
@@ -186,7 +189,6 @@ export function StudentDetailPanel({ storeId, studentId, groups, today, onChange
             <button type="button" disabled={busy} className={buttonStyles.danger} onClick={() => void leave()}>퇴원</button>
           </div>
         )}
-        <FormError message={error?.message} details={error?.details} />
         <section className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">보호자 동의 기록</h3>
@@ -195,7 +197,7 @@ export function StudentDetailPanel({ storeId, studentId, groups, today, onChange
             )}
           </div>
           <ul className="flex flex-col gap-1.5 text-sm">
-            {detail.consents.map((c) => (
+            {newestConsentsFirst(detail.consents).map((c) => (
               <li key={c.consentId} className="rounded-2xl bg-foreground/5 px-3 py-2" data-testid="consent-row">
                 <span className="font-medium">{c.kind === 'GRANT' ? '동의' : '철회'}</span>
                 {' · '}{c.method === 'PAPER' ? '서면' : '앱'} · 보호자 {c.guardianName ?? '-'} · {dateTime(c.occurredAt)}
@@ -207,6 +209,6 @@ export function StudentDetailPanel({ storeId, studentId, groups, today, onChange
           </ul>
         </section>
       </div>
-    </Panel>
+    </Section>
   );
 }

@@ -5,11 +5,14 @@ import {
   type RulePeriod,
 } from '@/api/studentPoints';
 import { CouponIcon } from '@/components/coupon/coupon-icon';
+import { EmptyCouponBox } from '@/components/illustrations/empty-coupon-box';
 import { INPUT } from '@/components/coupon/coupon-shared';
 import { IconPicker } from '@/components/coupon/icon-picker';
-import { Panel } from '@/components/ui/app-shell';
 import { FormError } from '@/components/ui/auth-shared';
 import { buttonStyles } from '@/components/ui/button-styles';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Section } from '@/components/ui/section';
+import { LoadingBlock } from '@/components/ui/skeleton';
 import { iconKeyChange } from '@/lib/couponIcons';
 import { ruleSummary } from '@/lib/studentPoints';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
@@ -100,13 +103,10 @@ export function RewardRulesPanel({ storeId }: { storeId: number }) {
 
   const perfect = metric === 'PERFECT_MONTH';
   return (
-    <Panel title="출석 보상 규칙">
+    <Section title="출석 보상 규칙" description="학생이 태블릿으로 등원하면 바로 셈해서 포인트가 쌓여요. 출석 1번 = 수업 있는 날 하루 (지각 포함, 사유 결석 제외). 개근은 학생 월 마감 때 적립돼요.">
       {promptDialog}
       <div className="flex flex-col gap-4">
-        <p className="text-sm text-muted-foreground">
-          학생이 태블릿으로 등원하면 바로 셈해서 포인트가 쌓여요. 출석 1번 = 수업 있는 날 하루 (지각 포함, 사유 결석 제외).
-          개근은 학생 월 마감 때 적립돼요.
-        </p>
+        <FormError message={error?.message} details={error?.details} />
         <form className="flex flex-wrap items-end gap-3" onSubmit={add}>
           <Field id="rule-name" label="이름 (태블릿에 보여요)">
             <input id="rule-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={50} required
@@ -143,8 +143,14 @@ export function RewardRulesPanel({ storeId }: { storeId: number }) {
           </div>
           <button type="submit" disabled={busy || name.trim() === ''} className={buttonStyles.primarySmall}>규칙 추가</button>
         </form>
-        <FormError message={error?.message} details={error?.details} />
-        {rules?.length === 0 && <p className="text-sm text-muted-foreground">아직 규칙이 없어요.</p>}
+        {rules === null && !error && <LoadingBlock lines={2} />}
+        {rules?.length === 0 && (
+          <EmptyState illustration={EmptyCouponBox} title="아직 보상 규칙이 없어요"
+            description="규칙을 만들면 학생이 출석할 때마다 포인트가 쌓이고, 태블릿에 다음 보상까지 남은 횟수가 나와요."
+            action={<button type="button" className={buttonStyles.primarySmall} onClick={() => document.getElementById('rule-name')?.focus()}>
+              보상 규칙 만들기
+            </button>} />
+        )}
         <ul className="flex flex-col gap-2">
           {rules?.map((r) => (
             <li key={r.ruleId} className={`flex flex-wrap items-center gap-3 rounded-2xl border border-border px-4 py-3 text-sm ${r.active ? '' : 'opacity-60'}`}
@@ -176,7 +182,7 @@ export function RewardRulesPanel({ storeId }: { storeId: number }) {
           ))}
         </ul>
       </div>
-    </Panel>
+    </Section>
   );
 }
 

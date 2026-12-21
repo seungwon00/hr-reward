@@ -89,12 +89,19 @@ export const setCouponTemplateActive = (storeId: number, templateId: number, act
 export const issueCoupons = (storeId: number, templateId: number, memberIds: number[], reason: string, quantity: number) =>
   apiRequest<Coupon[]>(couponsPath(storeId), { method: 'POST', body: { templateId, memberIds, reason, quantity } });
 
-/** studentId: 학원 학생의 교환 쿠폰만 (memberId와 함께 쓰지 않는다) */
+/** 받은 사람 종류: 학원 학생(포인트 교환 쿠폰) / 직원·강사 */
+export type CouponRecipient = 'STUDENT' | 'MEMBER';
+
+/**
+ * studentId: 학원 학생의 교환 쿠폰만 (memberId와 함께 쓰지 않는다).
+ * recipient: 받은 사람 종류로 서버에서 거른다 (없으면 전체, 페이지 수도 거른 기준)
+ */
 export const searchCoupons = (storeId: number, params: {
-  status?: CouponStatus; memberId?: number; studentId?: number; page?: number; size?: number;
+  status?: CouponStatus; memberId?: number; studentId?: number; recipient?: CouponRecipient; page?: number; size?: number;
 }) => {
   const query = new URLSearchParams();
   if (params.status) query.set('status', params.status);
+  if (params.recipient) query.set('recipient', params.recipient);
   if (params.memberId) query.set('memberId', String(params.memberId));
   if (params.studentId) query.set('studentId', String(params.studentId));
   query.set('page', String(params.page ?? 0));

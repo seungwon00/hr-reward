@@ -3,7 +3,8 @@ import { createHoliday, deleteHoliday, getHolidays, type AcademyClass, type Acad
 import type { ErrorView } from '@/api/errorMessage';
 import { INPUT } from '@/components/coupon/coupon-shared';
 import { FormError } from '@/components/ui/auth-shared';
-import { Panel } from '@/components/ui/app-shell';
+import { Section } from '@/components/ui/section';
+import { LoadingBlock } from '@/components/ui/skeleton';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { addDays, dayLabel } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
@@ -48,9 +49,9 @@ export function HolidaysPanel({ storeId, classes, today }: { storeId: number; cl
   };
 
   return (
-    <Panel title="휴원·휴강">
+    <Section title="휴원·휴강" description="휴원·휴강한 날은 학생 출석에서 결석으로 보지 않아요.">
       <div className="flex flex-col gap-4">
-        <p className="text-sm text-muted-foreground">휴원·휴강한 날은 학생 출석에서 결석으로 보지 않아요.</p>
+        <FormError message={error?.message} details={error?.details} />
         <form className="flex flex-wrap items-end gap-3" onSubmit={add}>
           <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
             <label htmlFor="holiday-date">날짜</label>
@@ -71,7 +72,7 @@ export function HolidaysPanel({ storeId, classes, today }: { storeId: number; cl
           </div>
           <button type="submit" disabled={busy} className={buttonStyles.primarySmall}>추가</button>
         </form>
-        <FormError message={error?.message} details={error?.details} />
+        {holidays === null && !error && <LoadingBlock lines={2} />}
         {holidays?.length === 0 && <p className="text-sm text-muted-foreground">앞으로 90일 동안 휴원·휴강이 없어요.</p>}
         <ul className="flex flex-col divide-y divide-border text-sm">
           {holidays?.map((h) => (
@@ -87,6 +88,6 @@ export function HolidaysPanel({ storeId, classes, today }: { storeId: number; cl
           ))}
         </ul>
       </div>
-    </Panel>
+    </Section>
   );
 }

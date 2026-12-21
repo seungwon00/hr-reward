@@ -6,6 +6,7 @@ import type { ErrorView } from '@/api/errorMessage';
 import { AcademyShell } from '@/components/academy/academy-shell';
 import { FormError } from '@/components/ui/auth-shared';
 import { buttonStyles } from '@/components/ui/button-styles';
+import { LoadingBlock } from '@/components/ui/skeleton';
 import { retentionLabel } from '@/lib/academy';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
@@ -14,7 +15,15 @@ import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 export default function ConsentFormPage() {
   const storeId = Number(useParams().storeId);
   return (
-    <AcademyShell storeId={storeId} current="students" title="보호자 동의서" require="manager">
+    <AcademyShell storeId={storeId} current="students" title="보호자 동의서" require="manager"
+      header={{
+        description: '인쇄해서 보호자에게 서면 동의를 받은 뒤, 학생 등록에서 "받았습니다"를 체크하세요.',
+        action: () => (
+          <button type="button" className={`${buttonStyles.primary} flex items-center gap-2`} onClick={() => window.print()}>
+            <Printer className="h-4 w-4" aria-hidden="true" /> 인쇄
+          </button>
+        ),
+      }}>
       {() => <ConsentFormContent storeId={storeId} />}
     </AcademyShell>
   );
@@ -35,14 +44,11 @@ function ConsentFormContent({ storeId }: { storeId: number }) {
     };
   }, [handleError, storeId]);
 
-  if (!form) return <FormError message={error?.message} details={error?.details} />;
+  if (!form) return error ? <FormError message={error.message} details={error.details} /> : <LoadingBlock lines={6} />;
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
+      <div className="print:hidden">
         <Link to={`/stores/${storeId}/students`} className="text-sm text-violet-500 hover:underline">학생 화면으로</Link>
-        <button type="button" className={`${buttonStyles.secondary} flex items-center gap-2`} onClick={() => window.print()}>
-          <Printer className="h-4 w-4" /> 인쇄
-        </button>
       </div>
       <ConsentFormDocument form={form} />
     </>

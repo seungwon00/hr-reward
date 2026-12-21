@@ -7,9 +7,10 @@ import {
 } from '@/api/studentAttendance';
 import { AttendanceChip } from '@/components/academy/attendance-chip';
 import { INPUT } from '@/components/coupon/coupon-shared';
-import { Panel } from '@/components/ui/app-shell';
 import { FormError } from '@/components/ui/auth-shared';
 import { buttonStyles } from '@/components/ui/button-styles';
+import { Section } from '@/components/ui/section';
+import { LoadingBlock } from '@/components/ui/skeleton';
 import { hhmm, WEEKDAYS } from '@/lib/academy';
 import { dayLabel } from '@/lib/schedule';
 import { clockOf, monthGrid, SESSION_STATUS_TONE, shiftMonth, TONE_CLASS } from '@/lib/studentAttendance';
@@ -90,7 +91,7 @@ export function StudentAttendancePanel({ storeId, studentId, today }: {
   const dayHolidays = data?.holidays.filter((h) => h.date === selected) ?? [];
 
   return (
-    <Panel title="출석 달력" action={
+    <Section title="출석 달력" action={
       <span className="flex items-center gap-1">
         <button type="button" aria-label="이전 달" className={buttonStyles.secondary} onClick={() => goMonth(-1)}>
           <ChevronLeft className="h-4 w-4" />
@@ -105,6 +106,7 @@ export function StudentAttendancePanel({ storeId, studentId, today }: {
       {promptDialog}
       <div className="flex flex-col gap-5">
         <FormError message={error?.message} details={error?.details} />
+        {data === null && !error && <LoadingBlock lines={4} />}
         {data && <MonthGrid data={data} month={month} today={today} selected={selected} onSelect={setSelected} />}
 
         <section className="flex flex-col gap-3" data-testid="attendance-day">
@@ -117,12 +119,15 @@ export function StudentAttendancePanel({ storeId, studentId, today }: {
           {daySessions.length === 0 && dayHolidays.length === 0 && <p className="text-sm text-muted-foreground">이날은 수업이 없어요.</p>}
           <ul className="flex flex-col gap-2">
             {daySessions.map((s) => (
-              <li key={s.scheduleId} className="flex flex-wrap items-center gap-2 rounded-2xl border border-border px-3 py-2 text-sm">
-                <span className="font-medium">{s.className}</span>
-                <span className="tabular-nums text-muted-foreground">{hhmm(s.startTime)}–{hhmm(s.endTime)}</span>
-                <AttendanceChip attendance={s.attendance} />
-                {s.attendance.markMemo && <span className="text-xs text-muted-foreground">{s.attendance.markMemo}</span>}
-                <span className="ml-auto flex flex-wrap gap-1.5">
+              <li key={s.scheduleId} data-testid="session-row"
+                className="flex flex-col gap-2 rounded-2xl border border-border px-3 py-2 text-sm sm:flex-row sm:flex-wrap sm:items-center">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{s.className}</span>
+                  <span className="tabular-nums text-muted-foreground">{hhmm(s.startTime)}–{hhmm(s.endTime)}</span>
+                  <AttendanceChip attendance={s.attendance} />
+                  {s.attendance.markMemo && <span className="text-xs text-muted-foreground">{s.attendance.markMemo}</span>}
+                </span>
+                <span className="flex flex-wrap gap-1.5 sm:ml-auto">
                   {s.attendance.markType !== 'EXCUSED' && (
                     <button type="button" disabled={busy} className={buttonStyles.secondary} onClick={() => void excuse(s)}>사유 결석</button>
                   )}
@@ -159,7 +164,7 @@ export function StudentAttendancePanel({ storeId, studentId, today }: {
           )}
         </section>
       </div>
-    </Panel>
+    </Section>
   );
 }
 
@@ -209,8 +214,9 @@ function VisitRow({ visit, busy, onVoid, onCorrect }: {
   const id = `visit-${visit.visitId}`;
 
   return (
-    <li className={`flex flex-wrap items-center gap-2 rounded-2xl bg-foreground/[0.03] px-3 py-2 text-sm ${visit.voided ? 'opacity-60' : ''}`}
+    <li className={`flex flex-col gap-2 rounded-2xl bg-foreground/[0.03] px-3 py-2 text-sm sm:flex-row sm:flex-wrap sm:items-center ${visit.voided ? 'opacity-60' : ''}`}
       data-testid="visit-row">
+      <span className="flex flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
       <span className="tabular-nums">
         등원 {clockOf(visit.effectiveCheckInAt)}
         {' · '}하원 {visit.effectiveCheckOutAt ? clockOf(visit.effectiveCheckOutAt) : visit.open ? '아직' : '기록 없음'}
@@ -220,8 +226,9 @@ function VisitRow({ visit, busy, onVoid, onCorrect }: {
         {visit.corrected && ` · 수정됨 (원래 ${clockOf(visit.checkInAt)}–${clockOf(visit.checkOutAt) || '?'})`}
         {visit.voided && ' · 무효'}
       </span>
+      </span>
       {!visit.voided && (
-        <span className="ml-auto flex gap-1.5">
+        <span className="flex gap-1.5 sm:ml-auto">
           {!visit.open && (
             <button type="button" disabled={busy} className={buttonStyles.secondary} onClick={() => setEditing((e) => !e)}>시각 수정</button>
           )}

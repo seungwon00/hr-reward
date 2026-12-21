@@ -56,12 +56,19 @@ export function sessionSummary(session: BoardSession) {
     notYet: session.students.filter((s) => s.presence.state === 'NOT_YET').length,
     notArrived: session.students.filter((s) => s.attendance.status === 'NOT_ARRIVED').length,
     late: session.students.filter((s) => s.attendance.late).length,
+    absent: session.students.filter((s) => s.attendance.status === 'ABSENT').length,
   };
 }
 
+/** 수업에 제시간에 온 판정 (지각은 따로 센다) */
+const ON_TIME: SessionStatus[] = ['IN_CLASS', 'PRESENT', 'PRESENT_OVERRIDE', 'EARLY_LEAVE'];
+
 /**
- * 오늘 출석 화면 위쪽 숫자: 학생 한 명은 한 번만 센다 (두 수업을 들어도).
- * 미등원·지각은 어느 수업에서든 그랬으면 센다
+ * 오늘 출석 화면 위쪽 숫자. 기준이 둘이다.
+ * - 학원 기준(태블릿 방문): 등원 = 오늘 학원에 온 학생, 오늘 안 옴 = 오늘 방문이 없는 학생
+ * - 수업 결과 기준: 출석·지각·결석·아직 안 옴(수업이 시작됐는데 이 수업에 오지 않음 = NOT_ARRIVED)
+ * 그래서 수업이 끝난 뒤 등원한 학생은 등원 1 + 결석 1로 보인다.
+ * 학생 한 명은 한 칸에 한 번만 센다(두 수업을 들어도). 수업 결과는 어느 수업에서든 그랬으면 센다
  */
 export function boardSummary(sessions: BoardSession[]) {
   const byStudent = new Map<number, BoardSession['students'][number][]>();
@@ -72,8 +79,10 @@ export function boardSummary(sessions: BoardSession[]) {
   return {
     arrived: rows.filter((r) => r[0].presence.state !== 'NOT_YET').length,
     notYet: rows.filter((r) => r[0].presence.state === 'NOT_YET').length,
-    notArrived: rows.filter((r) => r.some((s) => s.attendance.status === 'NOT_ARRIVED')).length,
+    present: rows.filter((r) => r.some((s) => ON_TIME.includes(s.attendance.status) && !s.attendance.late)).length,
     late: rows.filter((r) => r.some((s) => s.attendance.late)).length,
+    absent: rows.filter((r) => r.some((s) => s.attendance.status === 'ABSENT')).length,
+    notArrived: rows.filter((r) => r.some((s) => s.attendance.status === 'NOT_ARRIVED')).length,
   };
 }
 
