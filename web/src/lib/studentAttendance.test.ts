@@ -35,7 +35,7 @@ describe('보드 요약', () => {
         { presence: notYet, attendance: attendance({ status: 'EXCUSED' }) },
       ],
     } as BoardSession;
-    expect(sessionSummary(session)).toEqual({ arrived: 3, notYet: 2, notArrived: 2, late: 1 });
+    expect(sessionSummary(session)).toEqual({ arrived: 3, notYet: 2, notArrived: 2, late: 1, absent: 0 });
   });
 
   it('화면 위쪽 숫자는 학생 한 명을 한 번만 센다 (두 수업을 들어도)', () => {
@@ -47,8 +47,25 @@ describe('보드 요약', () => {
       { students: [minjun('UPCOMING'), { ...seoyeon, attendance: attendance({ status: 'UPCOMING' }) }] },
     ] as BoardSession[];
 
-    expect(boardSummary(sessions)).toEqual({ arrived: 1, notYet: 1, notArrived: 1, late: 1 });
-    expect(boardSummary([])).toEqual({ arrived: 0, notYet: 0, notArrived: 0, late: 0 });
+    expect(boardSummary(sessions)).toEqual({ arrived: 1, notYet: 1, present: 0, late: 1, absent: 0, notArrived: 1 });
+    expect(boardSummary([])).toEqual({ arrived: 0, notYet: 0, present: 0, late: 0, absent: 0, notArrived: 0 });
+  });
+
+  it('등원(학원 방문)과 수업 결과는 기준이 다르다: 수업이 끝난 뒤 등원한 학생은 등원 1 + 결석 1', () => {
+    const sessions = [{
+      students: [
+        // 15:00~16:00 수업이 끝난 뒤 16:30 등원 → 학원에는 왔지만 수업은 결석
+        { studentId: 1, presence: inAcademy('2027-03-02T16:30:00'), attendance: attendance({ status: 'ABSENT' }) },
+        { studentId: 2, presence: left('2027-03-02T16:05:00'), attendance: attendance({ status: 'PRESENT' }) },
+        { studentId: 3, presence: inAcademy('2027-03-02T15:20:00'), attendance: attendance({ status: 'IN_CLASS', late: true }) },
+        { studentId: 4, presence: notYet, attendance: attendance({ status: 'NOT_ARRIVED' }) },
+        { studentId: 5, presence: notYet, attendance: attendance({ status: 'EXCUSED' }) },
+      ],
+    }] as BoardSession[];
+
+    expect(boardSummary(sessions)).toEqual({ arrived: 3, notYet: 2, present: 1, late: 1, absent: 1, notArrived: 1 });
+    expect(boardSummary([sessions[0].students[0]].map((s) => ({ students: [s] })) as BoardSession[]))
+      .toMatchObject({ arrived: 1, absent: 1 });
   });
 
   it('지금 상태 문구', () => {

@@ -26,7 +26,7 @@ export function Stat({ label, value, unit, tone = 'default' }: {
   );
 }
 
-/** Stat 여러 개를 한 줄에 (2~4개) */
-export function StatRow({ label, children }: { label: string; children: ReactNode }) {
-  return <dl aria-label={label} className="grid grid-cols-2 gap-2 sm:grid-cols-4">{children}</dl>;
+/** Stat 여러 개를 한 줄에 (2~4개). columns: 넓은 화면의 칸 수 */
+export function StatRow({ label, columns = 4, children }: { label: string; columns?: 2 | 4; children: ReactNode }) {
+  return <dl aria-label={label} className={`grid grid-cols-2 gap-2 ${columns === 4 ? 'sm:grid-cols-4' : ''}`}>{children}</dl>;
 }

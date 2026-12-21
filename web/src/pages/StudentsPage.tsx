@@ -160,26 +160,34 @@ function Students({ store, registering, onRegistering }: {
           }>
             <div className="flex flex-col gap-4">
               <FormError message={error?.message} details={error?.details} />
-              <div className="flex flex-wrap gap-2">
-                <div className="relative min-w-40 flex-1">
+              {/* 검색 한 줄, 그 아래 반·소속 반 필터를 나란히. 라벨은 필터 바로 위라 칸이 좁아도 따로 꺾이지 않는다 */}
+              <div className="flex flex-col gap-2" data-testid="student-filters">
+                <div className="relative">
                   <Search aria-hidden className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                   <input id="student-search" aria-label="이름 검색" value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름 검색"
                     className={`${INPUT} w-full pl-9 text-foreground`} />
                 </div>
-                <label htmlFor="student-class-filter" className="self-center text-xs text-muted-foreground">반</label>
-                <select id="student-class-filter" value={classId} onChange={(e) => setClassId(e.target.value === '' ? '' : Number(e.target.value))}
-                  className={`${INPUT} text-foreground`}>
-                  <option value="">모든 반</option>
-                  {classes.map((c) => <option key={c.classId} value={c.classId}>{c.name}</option>)}
-                </select>
-                {groups.length > 0 && <>
-                  <label htmlFor="student-group-filter" className="self-center text-xs text-muted-foreground">소속 반</label>
-                  <select id="student-group-filter" value={groupId}
-                    onChange={(e) => setGroupId(e.target.value === '' ? '' : Number(e.target.value))} className={`${INPUT} text-foreground`}>
-                    <option value="">모든 소속 반</option>
-                    {groups.map((g) => <option key={g.groupId} value={g.groupId}>{g.name}</option>)}
-                  </select>
-                </>}
+                <div className={`grid gap-2 ${groups.length > 0 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <label htmlFor="student-class-filter" className="whitespace-nowrap text-xs text-muted-foreground">반</label>
+                    <select id="student-class-filter" value={classId} onChange={(e) => setClassId(e.target.value === '' ? '' : Number(e.target.value))}
+                      className={`${INPUT} w-full min-w-0 text-foreground`}>
+                      <option value="">모든 반</option>
+                      {classes.map((c) => <option key={c.classId} value={c.classId}>{c.name}</option>)}
+                    </select>
+                  </div>
+                  {groups.length > 0 && (
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <label htmlFor="student-group-filter" className="whitespace-nowrap text-xs text-muted-foreground">소속 반</label>
+                      <select id="student-group-filter" value={groupId}
+                        onChange={(e) => setGroupId(e.target.value === '' ? '' : Number(e.target.value))}
+                        className={`${INPUT} w-full min-w-0 text-foreground`}>
+                        <option value="">모든 소속 반</option>
+                        {groups.map((g) => <option key={g.groupId} value={g.groupId}>{g.name}</option>)}
+                      </select>
+                    </div>
+                  )}
+                </div>
               </div>
               {students === null && !error && <LoadingBlock />}
               {students?.length === 0 && (filtered

@@ -151,6 +151,17 @@ describe('포인트·쿠폰: 탭(?tab=)과 숫자 요약', () => {
     expect(api.redeemCoupon).toHaveBeenCalledWith(1, 'ABCDE-23456');
     expect(textOf(document.querySelector('[data-testid="used-notice"]')!)).toContain('김민준 님의 과자 1봉, 사용 처리했어요');
   });
+
+  it('쿠폰 사용 처리 탭의 교환 취소 안내는 같은 화면의 학생 포인트 탭(?tab=students)으로', async () => {
+    await points('/stores/1/points?tab=coupons');
+    const row = await waitFor(() => document.querySelector('[data-testid="issued-coupon"]'));
+    const link = [...row.querySelectorAll('a')].find((a) => textOf(a) === '교환 취소는 학생 포인트 탭에서')!;
+    expect(link.getAttribute('href')).toBe('/stores/1/points?tab=students');
+
+    await click(link);
+    expect(search()).toBe('?tab=students');
+    await waitFor(() => tab('학생 포인트').getAttribute('aria-selected') === 'true');
+  });
 });
 
 describe('빈 화면: 일러스트 + 안내 + 다음 행동 (권한 없으면 안내만)', () => {
@@ -257,6 +268,21 @@ describe('표 → 모바일 카드 (md 미만)', () => {
     expect(card).toContain('김민준');
     expect(card.replace(/<[^>]+>/g, '')).toContain('출석 7/8');
     expect(card.replace(/<[^>]+>/g, '')).toContain('지각 1 · 조퇴 0 · 결석 1 · 사유 결석 0');
+  });
+
+  it('학생 목록 필터: 검색 한 줄, 그 아래 반·소속 반을 나란히 (라벨은 각 필터 바로 위)', async () => {
+    api.getStudentGroups.mockResolvedValue([{ groupId: 1, name: '초등부', sortOrder: 1, studentCount: 0 }]);
+    await page('/stores/1/students', <StudentsPage />, '/stores/:storeId/students');
+    const filters = await waitFor(() => document.getElementById('student-group-filter') && document.querySelector('[data-testid="student-filters"]'));
+    const [searchRow, selectRow] = [...filters.children];
+    expect(searchRow.querySelector('#student-search')).not.toBeNull();
+    expect(selectRow.className).toContain('grid-cols-2');
+    for (const id of ['student-class-filter', 'student-group-filter']) {
+      const cell = document.getElementById(id)!.parentElement!;
+      expect(cell.parentElement).toBe(selectRow);
+      expect(cell.firstElementChild!.tagName).toBe('LABEL');
+      expect(cell.firstElementChild!.className).toContain('whitespace-nowrap');
+    }
   });
 
   it('학생 목록: 좁은 화면은 테두리 카드(이름 줄 + 반 줄), md 이상은 한 줄', async () => {

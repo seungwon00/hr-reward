@@ -226,10 +226,17 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey, recipient: on
                         지급 취소
                       </button>
                     ) : (
-                      // 학생 교환 쿠폰은 포인트를 돌려줘야 해서 포인트 화면에서 교환 취소한다
-                      <Link to={`/stores/${storeId}/points`} className="self-center text-xs text-violet-600 hover:underline">
-                        교환 취소는 포인트 화면에서
-                      </Link>
+                      // 학생 교환 쿠폰은 포인트를 돌려줘야 해서 포인트 화면에서 교환 취소한다.
+                      // 포인트·쿠폰 안의 탭이면 같은 화면의 학생 포인트 탭으로 (강사 쿠폰 화면은 그대로)
+                      only === 'STUDENT' ? (
+                        <Link to={`/stores/${storeId}/points?tab=students`} className="self-center text-xs text-violet-600 hover:underline">
+                          교환 취소는 학생 포인트 탭에서
+                        </Link>
+                      ) : (
+                        <Link to={`/stores/${storeId}/points`} className="self-center text-xs text-violet-600 hover:underline">
+                          교환 취소는 포인트 화면에서
+                        </Link>
+                      )
                     )}
                   </div>
                 )}
