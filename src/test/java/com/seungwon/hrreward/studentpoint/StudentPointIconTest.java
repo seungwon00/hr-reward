@@ -86,6 +86,20 @@ class StudentPointIconTest extends StudentPointApiTestSupport {
     }
 
     @Test
+    void unknownRuleKeysInTheDatabaseReadAsNoIcon() throws Exception {
+        Long ruleId = createRule(storeId, owner, ruleJson("간식", "\"SNACK\""));
+        jdbcTemplate.update("UPDATE student_reward_rules SET icon_key = 'UNKNOWN_KEY' WHERE id = ?", ruleId);
+
+        now("2027-03-02T15:00:00");
+        tap(tablet, minjun.pin()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.points.nextReward.ruleName").value("간식"))
+                .andExpect(jsonPath("$.points.nextReward.iconKey").value(nullValue()));
+        getAs(owner, rulesUrl())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].iconKey").value(nullValue()));
+    }
+
+    @Test
     void exchangeItemsAndExchangedCouponsUseTheTemplatesIcon() throws Exception {
         Long templateId = ((Number) JsonPath.read(postAs(owner, base(storeId) + "/coupon-templates",
                 "{\"name\":\"과자 1봉\",\"validDays\":30,\"iconKey\":\"SNACK\"}").andExpect(status().isCreated())

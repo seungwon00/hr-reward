@@ -6,9 +6,8 @@ import com.seungwon.hrreward.global.exception.ErrorCode;
 import com.seungwon.hrreward.store.domain.Store;
 import com.seungwon.hrreward.user.domain.User;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -47,8 +46,8 @@ public class CouponTemplate extends BaseTimeEntity {
     @Column(name = "description", length = 200)
     private String description;
 
-    // null이면 기본 쿠폰 아이콘
-    @Enumerated(EnumType.STRING)
+    // null이면 기본 쿠폰 아이콘. 목록 밖 키는 null로 읽는다 (CouponIconConverter)
+    @Convert(converter = CouponIconConverter.class)
     @Column(name = "icon_key", length = 30)
     private CouponIcon icon;
 

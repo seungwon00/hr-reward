@@ -95,6 +95,26 @@ class CouponIconTest extends AttendanceApiTestSupport {
     }
 
     @Test
+    void unknownKeysInTheDatabaseReadAsNoIcon() throws Exception {
+        Long templateId = createTemplate("{\"name\":\"커피\",\"validDays\":7,\"iconKey\":\"COFFEE\"}");
+        postAs(owner, couponsUrl(), "{\"templateId\":" + templateId + ",\"memberIds\":[" + employeeMemberId + "]}")
+                .andExpect(status().isCreated());
+        // 목록에서 지운 키나 직접 넣은 값: 조회가 깨지지 않고 기본 아이콘(null)
+        jdbcTemplate.update("UPDATE coupon_templates SET icon_key = 'UNKNOWN_KEY' WHERE id = ?", templateId);
+
+        getAs(owner, templatesUrl())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].templateId").value(templateId))
+                .andExpect(jsonPath("$[0].iconKey").value(nullValue()));
+        getAs(owner, couponsUrl())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].iconKey").value(nullValue()));
+        getAs(employee, couponsUrl() + "/me")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].iconKey").value(nullValue()));
+    }
+
+    @Test
     void otherStoresCannotChangeTheIcon() throws Exception {
         Long templateId = createTemplate("{\"name\":\"커피\",\"validDays\":7,\"iconKey\":\"COFFEE\"}");
         Long otherOwner = createUser();
