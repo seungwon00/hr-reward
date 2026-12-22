@@ -33,6 +33,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.reset;
@@ -108,7 +109,7 @@ class SessionRaceTest {
                 assertThat(resume.await(10, TimeUnit.SECONDS)).isTrue();
             }
             return invocation.callRealMethod();
-        }).when(jwtTokenProvider).createAccessToken(anyLong(), anyLong());
+        }).when(jwtTokenProvider).createAccessToken(anyLong(), anyLong(), anyBoolean());
 
         MvcResult reissued;
         try (ExecutorService executor = Executors.newSingleThreadExecutor()) {

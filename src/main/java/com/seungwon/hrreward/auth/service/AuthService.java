@@ -94,7 +94,9 @@ public class AuthService {
         if (!rotation.rotated()) {
             throw new BusinessException(ErrorCode.INVALID_TOKEN);
         }
-        String accessToken = jwtTokenProvider.createAccessToken(rotation.userId(), rotation.generation());
+        // 이메일 인증을 마친 뒤 재발급하면 인증됨(ev=true)이 담긴 토큰을 받는다
+        String accessToken = jwtTokenProvider.createAccessToken(rotation.userId(), rotation.generation(),
+                userService.isEmailVerified(rotation.userId()));
         return new IssuedTokens(accessToken, newRefreshToken, rotation.persistent(), jwtTokenProvider.getAccessTokenValidity());
     }
 
@@ -118,7 +120,7 @@ public class AuthService {
     // 로그인 직후 발급. 이 사이에 세대가 올라가면 여기서 담은 세대가 낡은 값이 되어 두 토큰 모두 곧바로 거부된다
     private IssuedTokens issueTokens(Long userId, boolean persistent) {
         long generation = sessionService.current(userId);
-        String accessToken = jwtTokenProvider.createAccessToken(userId, generation);
+        String accessToken = jwtTokenProvider.createAccessToken(userId, generation, userService.isEmailVerified(userId));
         String refreshToken = SecureTokens.generate();
         refreshTokenRepository.save(SecureTokens.sha256(refreshToken), userId, generation, persistent,
                 jwtProperties.refreshTokenValidity(persistent));

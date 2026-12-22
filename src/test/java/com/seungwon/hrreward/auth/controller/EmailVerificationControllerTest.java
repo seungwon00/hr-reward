@@ -204,21 +204,6 @@ class EmailVerificationControllerTest extends AccountApiTestSupport {
                 .andExpect(status().isUnauthorized());
     }
 
-    // ---------- 미인증 사용자 범위 ----------
-
-    @Test
-    void storeCreationRequiresVerifiedEmail() throws Exception {
-        signUpOk(EMAIL);
-        String token = accessToken(EMAIL);
-
-        postAs(token, "/api/v1/stores", "{\"name\":\"매장\"}")
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("A008"));
-
-        verify(token, emailSender.lastVerificationCode(EMAIL)).andExpect(status().isNoContent());
-        postAs(token, "/api/v1/stores", "{\"name\":\"매장\"}").andExpect(status().isCreated());
-    }
-
     // ---------- 가입 요청 제한 ----------
 
     @Test

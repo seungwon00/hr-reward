@@ -27,18 +27,25 @@ class JwtTokenProviderTest {
     private final JwtTokenProvider provider = providerAt(SECRET, NOW);
 
     @Test
-    void createdTokenContainsOnlyUserIdAndSessionGeneration() {
-        String token = provider.createAccessToken(42L, 3L);
+    void createdTokenContainsOnlyUserIdSessionGenerationAndEmailVerified() {
+        String token = provider.createAccessToken(42L, 3L, true);
 
-        assertThat(provider.parse(token)).isEqualTo(new JwtTokenProvider.AccessToken(42L, 3L));
+        assertThat(provider.parse(token)).isEqualTo(new JwtTokenProvider.AccessToken(42L, 3L, true));
 
         String payload = new String(Base64.getUrlDecoder().decode(token.split("\\.")[1]));
-        assertThat(payload).isEqualTo("{\"sub\":\"42\",\"gen\":3,\"iat\":1767225600,\"exp\":1767227400}");
+        assertThat(payload).isEqualTo("{\"sub\":\"42\",\"gen\":3,\"ev\":true,\"iat\":1767225600,\"exp\":1767227400}");
     }
 
     @Test
-    void tokenWithoutGenerationIsGenerationZero() {
-        // 세대 도입 전에 발급된 토큰 형식 (gen 클레임 없음)
+    void unverifiedClaimRoundTrips() {
+        String token = provider.createAccessToken(42L, 3L, false);
+
+        assertThat(provider.parse(token).emailVerified()).isFalse();
+    }
+
+    @Test
+    void tokenWithoutClaimsIsGenerationZeroAndUnverified() {
+        // 세대·이메일 인증 여부 도입 전에 발급된 토큰 형식 (gen·ev 클레임 없음)
         String legacy = Jwts.builder()
                 .subject("42")
                 .issuedAt(Date.from(NOW))
@@ -46,19 +53,19 @@ class JwtTokenProviderTest {
                 .signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(SECRET)))
                 .compact();
 
-        assertThat(provider.parse(legacy)).isEqualTo(new JwtTokenProvider.AccessToken(42L, 0L));
+        assertThat(provider.parse(legacy)).isEqualTo(new JwtTokenProvider.AccessToken(42L, 0L, false));
     }
 
     @Test
     void tokenIsValidUntilExpiration() {
-        String token = provider.createAccessToken(1L, 0L);
+        String token = provider.createAccessToken(1L, 0L, true);
 
         assertThat(providerAt(SECRET, NOW.plus(Duration.ofMinutes(29))).getUserId(token)).isEqualTo(1L);
     }
 
     @Test
     void expiredTokenIsRejected() {
-        String token = provider.createAccessToken(1L, 0L);
+        String token = provider.createAccessToken(1L, 0L, true);
         JwtTokenProvider later = providerAt(SECRET, NOW.plus(Duration.ofMinutes(31)));
 
         assertThatThrownBy(() -> later.getUserId(token))
@@ -68,7 +75,7 @@ class JwtTokenProviderTest {
 
     @Test
     void tokenSignedWithAnotherKeyIsRejected() {
-        String forged = providerAt(OTHER_SECRET, NOW).createAccessToken(1L, 0L);
+        String forged = providerAt(OTHER_SECRET, NOW).createAccessToken(1L, 0L, true);
 
         assertThatThrownBy(() -> provider.getUserId(forged))
                 .isInstanceOf(BusinessException.class)
