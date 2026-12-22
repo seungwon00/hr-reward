@@ -40,7 +40,9 @@ WEB_BASE_URL=
 
 로컬에서 Mailpit 포트를 바꾸려면 `MAILPIT_SMTP_PORT`와 `MAIL_PORT`를 같은 값으로 함께 바꾼다.
 
-> **로컬에서 `MAIL_SMTP_AUTH=true`로 두지 않는다.** Mailpit은 인증이 없어서 `MAIL_USERNAME`이 비어 있으면 연결 직후 실패하고 메일이 한 통도 쌓이지 않는다 (API는 202로 정상 응답). 기동 로그에 `[mail] MAIL_SMTP_AUTH=true인데 ... 모든 메일 발송이 실패합니다` 경고가 나오면 이 경우다.
+> **홈서버 Mailpit을 SSH 터널로 볼 때는 로컬과 다른 포트로 연다.** 예: `ssh -L 18025:localhost:8025 <홈서버>` → http://localhost:18025.
+> 같은 포트(`-L 8025:...`)로 열면 터널이 `127.0.0.1:8025`를 먼저 잡아, 브라우저의 http://localhost:8025 가 로컬 도커 Mailpit이 아니라 홈서버 Mailpit을 보여 준다 (로컬 앱이 보낸 메일이 "안 온" 것처럼 보임). SMTP 포트 1025는 포워딩하지 않는다: 로컬 앱의 메일이 홈서버로 갈 수 있다.
+> 포트 주인 확인: `netstat -ano | findstr LISTENING | findstr ":1025 :8025"` → PID를 `tasklist /FI "PID eq <PID>"`로 보면 `ssh.exe`는 터널, `com.docker.backend.exe`는 로컬 도커 Mailpit
 
 - `MAIL_FROM`의 도메인에 SPF·DKIM(가능하면 DMARC)을 설정한다. 없으면 스팸함으로 가거나 거부된다
 - 연결·응답 시간 제한은 5초(`application.yaml`). 메일 서버 상태는 헬스 체크에서 빠져 있다(`management.health.mail.enabled: false`): 메일 서버가 죽어도 앱은 UP이므로 아래 수신 확인을 따로 해야 한다
@@ -75,7 +77,7 @@ WEB_BASE_URL=
    ```
    | 로그 | 뜻 |
    |---|---|
-   | `[mail] 보냄: MailMessage[to=h***@gmail.com, ...]` | SMTP 서버가 받았다. 안 왔으면 받는 쪽(스팸함, SPF·DKIM) 문제 |
+   | `[mail] 보냄: MailMessage[to=h***@gmail.com, ...]` | SMTP 서버가 받았다. 안 왔으면 받는 쪽(스팸함, SPF·DKIM) 문제. 로컬이면 보고 있는 Mailpit이 맞는지 확인 (위 SSH 터널 주의) |
    | `[mail] 발송 실패: ... - <원인>` | SMTP 단계 실패. 원인과 스택 트레이스가 함께 찍힌다 |
    | `[mail] 트랜잭션이 커밋되지 않아 보내지 않음: ...` | 가입 등 처리가 롤백돼 보내지 않음 |
    | `[mail] 비밀번호 재설정: 가입되지 않았거나 탈퇴한 이메일이라 보내지 않음` | 재설정 요청은 항상 202라 로그로만 구분된다 |
