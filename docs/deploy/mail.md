@@ -40,6 +40,8 @@ WEB_BASE_URL=
 
 로컬에서 Mailpit 포트를 바꾸려면 `MAILPIT_SMTP_PORT`와 `MAIL_PORT`를 같은 값으로 함께 바꾼다.
 
+> **로컬에서 `MAIL_SMTP_AUTH=true`로 두지 않는다.** Mailpit은 인증이 없어서 `MAIL_USERNAME`이 비어 있으면 연결 직후 실패하고 메일이 한 통도 쌓이지 않는다 (API는 202로 정상 응답). 기동 로그에 `[mail] MAIL_SMTP_AUTH=true인데 ... 모든 메일 발송이 실패합니다` 경고가 나오면 이 경우다.
+
 - `MAIL_FROM`의 도메인에 SPF·DKIM(가능하면 DMARC)을 설정한다. 없으면 스팸함으로 가거나 거부된다
 - 연결·응답 시간 제한은 5초(`application.yaml`). 메일 서버 상태는 헬스 체크에서 빠져 있다(`management.health.mail.enabled: false`): 메일 서버가 죽어도 앱은 UP이므로 아래 수신 확인을 따로 해야 한다
 
@@ -50,6 +52,11 @@ WEB_BASE_URL=
 1. **설정 확인**: 앱 컨테이너(또는 프로세스)에 위 변수가 들어갔는지 확인한다. 값 자체를 로그·터미널 기록에 남기지 않도록 이름만 본다
    ```bash
    docker exec <앱 컨테이너> env | grep -E '^(MAIL_|WEB_BASE_URL)' | cut -d= -f1
+   ```
+   기동 로그의 SMTP 요약 한 줄로 실제 적용된 값을 확인한다 (비밀번호·사용자 이름 값은 찍히지 않음). 바로 아래에 `[mail]` 경고가 있으면 먼저 고친다
+   ```bash
+   docker logs <앱 컨테이너> 2>&1 | grep '\[mail\] SMTP'
+   # 예: [mail] SMTP smtp.example.com:587 (auth=true, starttls=true, username=있음)
    ```
 2. **SMTP 연결 확인** (홈서버에서 밖으로 나가는 포트가 막혀 있지 않은지. 가정용 회선은 25번을 막는 경우가 많다)
    ```bash
@@ -62,10 +69,18 @@ WEB_BASE_URL=
    - 코드를 입력하면 인증이 끝나고 `/stores`로 들어가지는지
 4. **비밀번호 재설정 메일**: 로그인 화면 → 비밀번호 찾기로 같은 주소에 요청
    - 메일 속 링크가 `WEB_BASE_URL`로 시작하는지, 눌러서 재설정이 되는지
-5. **실패 로그 확인**: 발송은 별도 스레드에서 하고 실패해도 사용자 응답은 정상이다. 그래서 메일이 안 오면 앱 로그에서 찾는다
+5. **발송 로그 확인**: 발송은 별도 스레드에서 하고 실패해도 사용자 응답은 정상이다. 메일마다 한 줄씩 남으므로 메일이 안 오면 앱 로그에서 찾는다
    ```bash
-   docker logs <앱 컨테이너> 2>&1 | grep 'Background task failed: send MailMessage'
+   docker logs <앱 컨테이너> 2>&1 | grep '\[mail\]'
    ```
+   | 로그 | 뜻 |
+   |---|---|
+   | `[mail] 보냄: MailMessage[to=h***@gmail.com, ...]` | SMTP 서버가 받았다. 안 왔으면 받는 쪽(스팸함, SPF·DKIM) 문제 |
+   | `[mail] 발송 실패: ... - <원인>` | SMTP 단계 실패. 원인과 스택 트레이스가 함께 찍힌다 |
+   | `[mail] 트랜잭션이 커밋되지 않아 보내지 않음: ...` | 가입 등 처리가 롤백돼 보내지 않음 |
+   | `[mail] 비밀번호 재설정: 가입되지 않았거나 탈퇴한 이메일이라 보내지 않음` | 재설정 요청은 항상 202라 로그로만 구분된다 |
+   | 아무 줄도 없음 | 요청이 429(재발송 60초 대기·횟수 제한)였는지 확인 |
+
    로그에는 받는 주소가 가려져(`h***@gmail.com`) 찍히고 본문(코드·링크)은 찍히지 않는다. 흔한 원인: 인증 실패(`AuthenticationFailedException`, 앱 비밀번호 필요), 연결 시간 초과(포트 막힘), 보낸 사람 주소 거부(`MAIL_FROM`이 SMTP 계정에 허용되지 않음)
 6. 확인용으로 만든 계정은 정리한다 (탈퇴 기능이 생기기 전에는 DB에서 직접)
 
@@ -77,4 +92,5 @@ WEB_BASE_URL=
 - [ ] 홈서버에서 SMTP 포트로 나가는 연결 확인
 - [ ] 서로 다른 메일 서비스 2곳에서 인증 메일 받은편지함 수신
 - [ ] 비밀번호 재설정 링크 동작
-- [ ] 앱 로그에 `Background task failed: send MailMessage` 없음
+- [ ] 기동 로그의 `[mail] SMTP ...` 한 줄이 운영 값이고 `[mail]` 경고 없음
+- [ ] 시험 메일마다 `[mail] 보냄` 로그, `[mail] 발송 실패` 없음

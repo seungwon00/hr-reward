@@ -6,6 +6,7 @@ import com.seungwon.hrreward.global.auth.SecureTokens;
 import com.seungwon.hrreward.global.exception.BusinessException;
 import com.seungwon.hrreward.global.exception.ErrorCode;
 import com.seungwon.hrreward.global.mail.MailDispatcher;
+import com.seungwon.hrreward.global.mail.MailMessage;
 import com.seungwon.hrreward.global.mail.MailProperties;
 import com.seungwon.hrreward.global.mail.MailTemplates;
 import com.seungwon.hrreward.global.ratelimit.RateLimitPolicy;
@@ -62,6 +63,8 @@ public class PasswordResetService {
     private void issueToken(String email) {
         User user = userService.findActiveByEmail(email).orElse(null);
         if (user == null) {
+            // 응답은 항상 202라 서버 로그로만 구분한다 (주소는 가림)
+            log.info("[mail] 비밀번호 재설정: 가입되지 않았거나 탈퇴한 이메일이라 보내지 않음: {}", MailMessage.maskEmail(email));
             return;
         }
         String token = SecureTokens.generate();

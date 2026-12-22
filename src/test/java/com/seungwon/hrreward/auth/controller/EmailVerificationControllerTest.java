@@ -144,6 +144,29 @@ class EmailVerificationControllerTest extends AccountApiTestSupport {
 
     // ---------- 재발송 ----------
 
+    // 웹 가입 흐름 그대로: 가입(인증 메일 1통) → 바로 로그인 → 인증 화면에서 "코드 다시 받기"(새 코드 메일)
+    @Test
+    void webSignUpFlowSendsCodeOnSignUpAndNewCodeOnResend() throws Exception {
+        signUpOk(EMAIL);
+        assertThat(emailSender.sentTo(EMAIL)).singleElement()
+                .extracting(MailMessage::subject).isEqualTo("[HR Reward] 이메일 인증 코드");
+        String first = emailSender.lastVerificationCode(EMAIL);
+
+        String token = accessToken(EMAIL);
+        passCooldown();
+        send(token).andExpect(status().isAccepted());
+
+        List<MailMessage> mails = emailSender.sentTo(EMAIL);
+        assertThat(mails).hasSize(2);
+        assertThat(mails.get(1).subject()).isEqualTo("[HR Reward] 이메일 인증 코드");
+        String second = emailSender.lastVerificationCode(EMAIL);
+        assertThat(redisTemplate.opsForHash().get("auth:email-verify:" + userIdOf(EMAIL), "codeHash")).isNotNull();
+        if (!first.equals(second)) {
+            verify(token, first).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("A006"));
+        }
+        verify(token, second).andExpect(status().isNoContent());
+    }
+
     @Test
     void resendWithin60SecondsIsLimited() throws Exception {
         signUpOk(EMAIL);
@@ -232,6 +255,10 @@ class EmailVerificationControllerTest extends AccountApiTestSupport {
     // 60초 쿨다운이 지난 상태로 만든다 (1시간 한도 카운터는 그대로)
     private void passCooldown() {
         redisTemplate.delete(redisTemplate.keys("rl:email_code_send_user_cooldown:*"));
+    }
+
+    private Long userIdOf(String email) {
+        return jdbcTemplate.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, email);
     }
 
     private static String wrongCode(String code) {
