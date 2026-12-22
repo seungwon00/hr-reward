@@ -6,7 +6,6 @@ import { logout, logoutAll } from '@/api/auth';
 import { toErrorView } from '@/api/errorMessage';
 import type { MemberStatus, StoreRole, StoreType } from '@/api/store';
 import { buttonStyles } from '@/components/ui/button-styles';
-import { EmailVerificationBanner } from '@/components/ui/email-verification';
 import { useCurrentUser } from '@/lib/currentUser';
 import { useConfirm } from '@/lib/useConfirm';
 import { OrgTermsProvider } from '@/components/ui/org-terms-provider';
@@ -32,7 +31,6 @@ export function AppShell({ title, description, header, nav, tabs, wide = false, 
 }) {
   const width = wide ? 'max-w-6xl' : 'max-w-4xl';
   const navigate = useNavigate();
-  const me = useCurrentUser();
   const [loggingOut, setLoggingOut] = useState(false);
   const [confirm, confirmDialog] = useConfirm();
 
@@ -84,7 +82,6 @@ export function AppShell({ title, description, header, nav, tabs, wide = false, 
           </div>
         </div>
       </header>
-      <EmailVerificationBanner me={me} width={width} />
       <main className={`mx-auto flex ${width} flex-col gap-8 px-6 py-10 print:py-0`}>
         {nav}
         {header ?? (

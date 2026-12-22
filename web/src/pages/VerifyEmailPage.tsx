@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { sendVerificationCode, verifyEmail } from '@/api/auth';
-import { ApiError } from '@/api/client';
+import { logout, sendVerificationCode, verifyEmail } from '@/api/auth';
+import { ApiError, reissue } from '@/api/client';
 import type { ErrorView } from '@/api/errorMessage';
 import { Field, FormError, FormLayout } from '@/components/ui/auth-shared';
 import { buttonStyles } from '@/components/ui/button-styles';
@@ -16,7 +16,7 @@ export default function VerifyEmailPage() {
   const navigate = useNavigate();
   const handleError = useApiErrorHandler();
   const me = useCurrentUser();
-  // 매장 만들기처럼 인증이 필요한 화면에서 넘어왔으면 인증 후 그 화면으로 돌아간다
+  // 인증 전에 들어가려던 화면(초대 코드 링크 등)이 있으면 인증 후 그 화면으로 돌아간다
   const next = safeNextPath(useSearchParams()[0].get('next')) ?? DEFAULT_AFTER_VERIFY;
   const [code, setCode] = useState('');
   const [error, setError] = useState<ErrorView | null>(null);
@@ -24,6 +24,7 @@ export default function VerifyEmailPage() {
   const [submitting, setSubmitting] = useState(false);
   const [sending, setSending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -39,8 +40,10 @@ export default function VerifyEmailPage() {
     setSubmitting(true);
     try {
       await verifyEmail(code);
-      // 이동하기 전에 사용자 정보를 다시 받아, 돌아간 화면에서 배너·매장 만들기 안내가 바로 사라지게 한다.
-      // 다시 받기가 실패해도 인증은 끝났으므로 이동한다 (다음 화면에서 다시 불러옴)
+      // 지금 토큰에는 인증 전이 담겨 있어 서버가 막는다(403 A008) → 재발급해 인증됨이 담긴 토큰으로 바꾼다.
+      // 사용자 정보도 다시 받아 라우트 가드가 바로 통과시키게 한다.
+      // 둘 다 실패해도 인증은 끝났으므로 이동한다 (API가 403 A008이면 재발급 후 다시 보내고, 다음 화면에서 다시 불러옴)
+      await reissue().catch(() => undefined);
       await currentUserStore.refresh().catch(() => currentUserStore.clear());
       navigate(next, { replace: true, state: { notice: '이메일 인증이 완료되었어요.' } });
     } catch (e) {
@@ -67,6 +70,12 @@ export default function VerifyEmailPage() {
     }
   };
 
+  const handleSwitchAccount = async () => {
+    setLoggingOut(true);
+    await logout();
+    navigate('/login', { replace: true });
+  };
+
   // 방금 인증해서 이동하는 중(submitting)에는 이 안내를 띄우지 않는다
   if (me?.emailVerified && !submitting) {
     return (
@@ -79,8 +88,8 @@ export default function VerifyEmailPage() {
   return (
     <FormLayout
       title="이메일 인증"
-      description={me ? `${me.email}로 보낸 6자리 인증 코드를 입력하세요. 코드는 10분 동안 쓸 수 있어요.`
-        : '메일로 받은 6자리 인증 코드를 입력하세요. 코드는 10분 동안 쓸 수 있어요.'}
+      description={me ? `${me.email}로 보낸 6자리 인증 코드를 입력하세요. 코드는 10분 동안 쓸 수 있어요. 인증을 마치면 서비스를 이용할 수 있어요.`
+        : '메일로 받은 6자리 인증 코드를 입력하세요. 코드는 10분 동안 쓸 수 있어요. 인증을 마치면 서비스를 이용할 수 있어요.'}
     >
       <form className="space-y-4" onSubmit={handleSubmit}>
         <Field className="animate-element animate-delay-300" id="code" name="code" label="인증 코드"
@@ -103,7 +112,10 @@ export default function VerifyEmailPage() {
           className="text-violet-500 hover:underline disabled:text-muted-foreground disabled:no-underline">
           {sending ? '보내는 중...' : resendLabel(cooldown)}
         </button>
-        <Link to={DEFAULT_AFTER_VERIFY} className="text-muted-foreground hover:underline">나중에 하기</Link>
+        <button type="button" onClick={handleSwitchAccount} disabled={loggingOut}
+          className="text-muted-foreground hover:underline disabled:no-underline">
+          {loggingOut ? '로그아웃 중...' : '다른 계정으로 로그인'}
+        </button>
       </div>
     </FormLayout>
   );
