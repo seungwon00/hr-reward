@@ -13,6 +13,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
+import javax.crypto.SecretKey;
 import java.time.Instant;
 import java.util.Date;
 
@@ -88,21 +89,53 @@ class EmailVerificationGateTest extends AccountApiTestSupport {
     }
 
     @Test
-    void tokenWithoutEmailVerifiedClaimIsTreatedAsUnverified() throws Exception {
+    void legacyTokenWithoutClaimIsRejectedUntilReissueReadsVerifiedFromDb() throws Exception {
         Long userId = signUpOk(EMAIL);
+        MvcResult login = mockMvc.perform(AuthRequests.login(EMAIL, PASSWORD)).andExpect(status().isOk()).andReturn();
+        // 로그인한 뒤에 인증됨: 재발급이 토큰을 만들 때 DB를 다시 읽어야 ev=true가 된다
         verifyByDb(EMAIL);
-        // 이메일 인증 여부(ev) 클레임 도입 전 형식. 인증된 사용자여도 재발급 전까지는 막힌다
+        String legacy = legacyToken(userId);
+
+        getAs(legacy, "/api/v1/users/me").andExpect(status().isOk());
+        expectNotVerified(getAs(legacy, "/api/v1/me/stores"));
+
+        String reissued = accessTokenOf(mockMvc.perform(AuthRequests.reissue(AuthRequests.refreshToken(login)))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(emailVerifiedClaim(reissued)).isTrue();
+        getAs(reissued, "/api/v1/me/stores").andExpect(status().isOk());
+    }
+
+    @Test
+    void unverifiedUserIsStillRejectedAfterReissue() throws Exception {
+        Long userId = signUpOk(EMAIL);
+        MvcResult login = mockMvc.perform(AuthRequests.login(EMAIL, PASSWORD)).andExpect(status().isOk()).andReturn();
+        expectNotVerified(getAs(legacyToken(userId), "/api/v1/me/stores"));
+
+        String reissued = accessTokenOf(mockMvc.perform(AuthRequests.reissue(AuthRequests.refreshToken(login)))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(emailVerifiedClaim(reissued)).isFalse();
+        expectNotVerified(getAs(reissued, "/api/v1/me/stores"));
+    }
+
+    // 이메일 인증 여부(ev) 클레임 도입 전 형식의 액세스 토큰
+    private String legacyToken(Long userId) {
         Instant now = Instant.now();
-        String legacy = Jwts.builder()
+        return Jwts.builder()
                 .subject(String.valueOf(userId))
                 .claim("gen", 0)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(jwtProperties.accessTokenValidity())))
-                .signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtProperties.secret())))
+                .signWith(signingKey())
                 .compact();
+    }
 
-        getAs(legacy, "/api/v1/users/me").andExpect(status().isOk());
-        expectNotVerified(getAs(legacy, "/api/v1/me/stores"));
+    private Boolean emailVerifiedClaim(String accessToken) {
+        return Jwts.parser().verifyWith(signingKey()).build()
+                .parseSignedClaims(accessToken).getPayload().get("ev", Boolean.class);
+    }
+
+    private SecretKey signingKey() {
+        return Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtProperties.secret()));
     }
 
     private void verifyByDb(String email) {
