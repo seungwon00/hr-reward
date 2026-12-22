@@ -151,7 +151,15 @@ for entry in "${ACCOUNTS[@]}"; do
   expect 200 "로그인 $email"
   TOKEN[$email]=$(json '.accessToken' <<<"$BODY")
   NAME[$email]=$name
+  verified_before=$VERIFIED
   verify_email "$email" "${TOKEN[$email]}" "$prev_mail" "$signed_up"
+  # 액세스 토큰에는 발급 당시의 인증 여부가 담긴다: 방금 인증했으면 다시 로그인해 인증됨이 담긴 토큰을 받는다
+  # (인증 전 토큰으로는 매장·소속 API가 403 A008)
+  if ((VERIFIED > verified_before)); then
+    call POST /api/v1/auth/login "" "{\"email\":\"$email\",\"password\":\"$PASSWORD\"}"
+    expect 200 "인증 후 다시 로그인 $email"
+    TOKEN[$email]=$(json '.accessToken' <<<"$BODY")
+  fi
 done
 OWNER=owner@hr-reward.local
 echo "계정 ${#ACCOUNTS[@]}개 준비 (이번에 이메일 인증 $VERIFIED개)"

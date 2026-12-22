@@ -146,9 +146,13 @@ public abstract class StoreApiTestSupport {
         }), userId);
     }
 
+    // 로그인·재발급처럼 DB의 이메일 인증 여부를 토큰에 담는다 (인증 전이면 대부분의 API가 403 A008).
+    // JPA가 아닌 JdbcTemplate으로 읽어 쿼리 수를 세는 테스트(Hibernate Statistics)에 잡히지 않게 한다
     private ResultActions perform(MockHttpServletRequestBuilder builder, Long userId) throws Exception {
+        boolean emailVerified = Boolean.TRUE.equals(jdbcTemplate.queryForObject(
+                "SELECT email_verified_at IS NOT NULL FROM users WHERE id = ?", Boolean.class, userId));
         return mockMvc.perform(builder.header(HttpHeaders.AUTHORIZATION,
-                "Bearer " + jwtTokenProvider.createAccessToken(userId, 0L)));
+                "Bearer " + jwtTokenProvider.createAccessToken(userId, 0L, emailVerified)));
     }
 
     protected Long createStore(Long ownerId) throws Exception {

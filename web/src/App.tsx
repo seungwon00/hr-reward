@@ -1,6 +1,7 @@
 import { lazy, type ReactNode, Suspense } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { isLoggedIn } from '@/api/auth';
+import { RequireVerifiedEmail } from '@/components/ui/require-verified-email';
 import { loginPath } from '@/lib/nextPath';
 import AcademyLandingPage from '@/pages/AcademyLandingPage';
 import AcademyPointsPage from '@/pages/AcademyPointsPage';
@@ -57,24 +58,28 @@ export default function App() {
         <Route path="/privacy" element={<PrivacyPage />} />
         {/* 학원 입구 태블릿: 로그인 없이 태블릿 연결 쿠키로 동작 */}
         <Route path="/kiosk" element={<KioskPage />} />
+        {/* 이메일 인증 화면은 로그인만 확인한다 */}
         <Route path="/verify-email" element={<RequireAuth><VerifyEmailPage /></RequireAuth>} />
-        <Route path="/stores" element={<RequireAuth><StoreSelectPage /></RequireAuth>} />
-        <Route path="/stores/new" element={<RequireAuth><StoreCreatePage /></RequireAuth>} />
-        <Route path="/stores/join" element={<RequireAuth><StoreJoinPage /></RequireAuth>} />
-        <Route path="/stores/:storeId/manage" element={<RequireAuth><StoreManagePage /></RequireAuth>} />
-        <Route path="/stores/:storeId/work" element={<RequireAuth><WorkPage /></RequireAuth>} />
-        <Route path="/stores/:storeId/schedules" element={<RequireAuth><SchedulePage /></RequireAuth>} />
-        <Route path="/stores/:storeId/attendance" element={<RequireAuth><AttendancePage /></RequireAuth>} />
-        <Route path="/stores/:storeId/coupons" element={<RequireAuth><CouponPage /></RequireAuth>} />
-        <Route path="/stores/:storeId/payroll" element={<RequireAuth><PayrollPage /></RequireAuth>} />
-        <Route path="/stores/:storeId/payroll/statements/:statementId" element={<RequireAuth><PayStatementPage /></RequireAuth>} />
-        {/* 학원 전용 */}
-        <Route path="/stores/:storeId/today" element={<RequireAuth><AcademyTodayPage /></RequireAuth>} />
-        <Route path="/stores/:storeId/students" element={<RequireAuth><StudentsPage /></RequireAuth>} />
-        <Route path="/stores/:storeId/consent-form" element={<RequireAuth><ConsentFormPage /></RequireAuth>} />
-        <Route path="/stores/:storeId/classes" element={<RequireAuth><ClassesPage /></RequireAuth>} />
-        <Route path="/stores/:storeId/points" element={<RequireAuth><AcademyPointsPage /></RequireAuth>} />
-        <Route path="/stores/:storeId/my-classes" element={<RequireAuth><MyClassesPage /></RequireAuth>} />
+        {/* 서비스 화면: 로그인하고 이메일 인증까지 마쳐야 들어간다 (가입 → 인증 → 이용) */}
+        <Route element={<RequireAuth><RequireVerifiedEmail><Outlet /></RequireVerifiedEmail></RequireAuth>}>
+          <Route path="/stores" element={<StoreSelectPage />} />
+          <Route path="/stores/new" element={<StoreCreatePage />} />
+          <Route path="/stores/join" element={<StoreJoinPage />} />
+          <Route path="/stores/:storeId/manage" element={<StoreManagePage />} />
+          <Route path="/stores/:storeId/work" element={<WorkPage />} />
+          <Route path="/stores/:storeId/schedules" element={<SchedulePage />} />
+          <Route path="/stores/:storeId/attendance" element={<AttendancePage />} />
+          <Route path="/stores/:storeId/coupons" element={<CouponPage />} />
+          <Route path="/stores/:storeId/payroll" element={<PayrollPage />} />
+          <Route path="/stores/:storeId/payroll/statements/:statementId" element={<PayStatementPage />} />
+          {/* 학원 전용 */}
+          <Route path="/stores/:storeId/today" element={<AcademyTodayPage />} />
+          <Route path="/stores/:storeId/students" element={<StudentsPage />} />
+          <Route path="/stores/:storeId/consent-form" element={<ConsentFormPage />} />
+          <Route path="/stores/:storeId/classes" element={<ClassesPage />} />
+          <Route path="/stores/:storeId/points" element={<AcademyPointsPage />} />
+          <Route path="/stores/:storeId/my-classes" element={<MyClassesPage />} />
+        </Route>
         {DevIllustrationsPage && (
           <Route path="/dev/illustrations" element={<Suspense fallback={null}><DevIllustrationsPage /></Suspense>} />
         )}

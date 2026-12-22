@@ -1,16 +1,10 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
-import { ApiError } from '@/api/client';
-import { EMAIL_NOT_VERIFIED, type ErrorView } from '@/api/errorMessage';
+import type { ErrorView } from '@/api/errorMessage';
 import { createStore, type StoreType } from '@/api/store';
 import { Field, FormError, FormLayout } from '@/components/ui/auth-shared';
-import { EmailVerificationRequired, VerifyEmailLink } from '@/components/ui/email-verification';
-import { currentUserStore, useCurrentUser } from '@/lib/currentUser';
 import { storeTypeFromParam, termsFor } from '@/lib/orgTerms';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
-
-// 인증을 마치면 이 화면으로 돌아온다
-const STORE_CREATE_PATH = '/stores/new';
 
 // 빈 값은 보내지 않고, 숫자 필드는 하이픈을 뺀다
 const optional = (value: FormDataEntryValue | null, digitsOnly = false) => {
@@ -27,25 +21,18 @@ const TYPE_OPTIONS: { value: StoreType; label: string; description: string }[] =
 export default function StoreCreatePage() {
   const navigate = useNavigate();
   const handleError = useApiErrorHandler();
-  const me = useCurrentUser();
   const [searchParams] = useSearchParams();
   // 인증 화면에서 돌아왔을 때의 "이메일 인증이 완료되었어요." 안내
   const notice = (useLocation().state as { notice?: string } | null)?.notice;
   const [error, setError] = useState<ErrorView | null>(null);
-  // 서버가 미인증(403 A008)으로 거절함: 화면에 들고 있던 사용자 정보가 오래됐을 때 등
-  const [needsVerification, setNeedsVerification] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [type, setType] = useState<StoreType>(() => storeTypeFromParam(searchParams.get('for')));
   const terms = termsFor(type);
-  // 매장 데이터를 가진 사장님 계정은 비밀번호를 잊어도 복구할 수 있어야 해서 이메일 인증이 필요하다.
-  // 사용자 정보를 불러오기 전에는 막지 않는다 (서버가 최종 판단)
-  const unverified = me?.emailVerified === false;
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     setError(null);
-    setNeedsVerification(false);
     setSubmitting(true);
     try {
       const store = await createStore({
@@ -58,18 +45,13 @@ export default function StoreCreatePage() {
       navigate(`/stores/${store.storeId}/manage`, { replace: true });
     } catch (e) {
       setError(handleError(e));
-      const notVerified = e instanceof ApiError && e.code === EMAIL_NOT_VERIFIED;
-      setNeedsVerification(notVerified);
-      // 들고 있던 사용자 정보가 오래됐다 → 다시 불러와 배너·안내도 맞춘다
-      if (notVerified) void currentUserStore.refresh().catch(() => undefined);
       setSubmitting(false);
     }
   };
 
   return (
     <FormLayout title={`${terms.org} 만들기`} description={`${terms.org}을 등록하면 ${terms.owner}으로 시작해요`}>
-      {unverified && <EmailVerificationRequired next={STORE_CREATE_PATH} />}
-      {notice && !unverified && (
+      {notice && (
         <p role="status" className="rounded-2xl bg-violet-500/10 px-4 py-3 text-sm text-violet-600">{notice}</p>
       )}
       <form className="space-y-4" onSubmit={handleSubmit}>
@@ -100,12 +82,9 @@ export default function StoreCreatePage() {
         <Field className="animate-element animate-delay-400" id="phone" name="phone" type="tel" label={`${terms.org} 전화번호 (선택)`}
           placeholder="02-123-4567" pattern="[0-9\-]{8,13}" title="숫자와 하이픈만" />
 
-        <div className="flex items-start justify-between gap-3">
-          <FormError message={error?.message} details={error?.details} />
-          {needsVerification && <VerifyEmailLink next={STORE_CREATE_PATH} />}
-        </div>
+        <FormError message={error?.message} details={error?.details} />
 
-        <button type="submit" disabled={submitting || unverified} className="animate-element animate-delay-500 w-full rounded-2xl bg-primary py-4 font-medium text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-60">
+        <button type="submit" disabled={submitting} className="animate-element animate-delay-500 w-full rounded-2xl bg-primary py-4 font-medium text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-60">
           {submitting ? '만드는 중...' : `${terms.org} 만들기`}
         </button>
       </form>

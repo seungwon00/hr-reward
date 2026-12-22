@@ -1,4 +1,6 @@
+import { EMAIL_NOT_VERIFIED } from '@/api/errorMessage';
 import { tokenStore } from '@/api/tokenStore';
+import { currentUserStore } from '@/lib/currentUser';
 
 // 백엔드 ErrorResponse와 같은 모양
 export interface FieldError {
@@ -112,7 +114,22 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     await reissue();
     res = await send(path, options);
   }
+  // 이메일 인증 전(403 A008)으로 거절됨: 들고 있는 토큰이 인증 전에 받은 것일 수 있다 (다른 탭에서 인증 등).
+  // 재발급하면 서버가 지금의 인증 여부를 담아 주므로 한 번만 재발급하고 다시 보낸다.
+  // 그래도 A008이면 정말 미인증이다: 사용자 정보를 다시 불러와 라우트 가드가 인증 화면으로 보내게 한다
+  if (auth && tokenStore.hasSession() && (await isEmailNotVerified(res))) {
+    await reissue();
+    res = await send(path, options);
+    if (await isEmailNotVerified(res)) void currentUserStore.refresh().catch(() => undefined);
+  }
   return parse<T>(res);
+}
+
+// 본문은 parse가 다시 읽으므로 복사본에서 코드만 본다
+async function isEmailNotVerified(res: Response): Promise<boolean> {
+  if (res.status !== 403) return false;
+  const data = (await res.clone().json().catch(() => null)) as Partial<ErrorBody> | null;
+  return data?.code === EMAIL_NOT_VERIFIED;
 }
 
 // Refresh Token은 일회용이라 같은 쿠키로 두 번 보내면 두 번째가 실패해 로그아웃된다.

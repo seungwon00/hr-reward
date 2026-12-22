@@ -458,3 +458,63 @@ describe('로그인한 사용자 정보', () => {
     expect(currentUserStore.get()).toBeNull();
   });
 });
+
+describe('이메일 인증 전(403 A008) 재시도', () => {
+  const notVerified = () => json(403, { code: 'A008', message: '이메일 인증 후 이용할 수 있습니다.', errors: [] });
+  const me = { userId: 1, name: '김사장', email: 'owner@test.com', emailVerified: false };
+
+  it('재발급하고 원래 요청을 한 번 다시 보내 성공한다 (인증 전에 받은 토큰)', async () => {
+    tokenStore.save('access-0');
+    let n = 0;
+    const fetchMock = mockFetch((path, init) => {
+      if (path === '/api/v1/auth/reissue') return reissued(++n);
+      if (path === '/api/v1/me/stores') return authHeader(init) === 'Bearer access-1' ? json(200, []) : notVerified();
+      return json(204);
+    });
+    const refresh = vi.spyOn(currentUserStore, 'refresh');
+
+    await expect(apiRequest('/api/v1/me/stores')).resolves.toEqual([]);
+
+    expect(callsTo(fetchMock, '/api/v1/auth/reissue')).toHaveLength(1);
+    expect(callsTo(fetchMock, '/api/v1/me/stores')).toHaveLength(2);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('재발급 후에도 A008이면 한 번만 다시 보내고 에러를 던지며, 사용자 정보를 다시 불러온다', async () => {
+    tokenStore.save('access-0');
+    let n = 0;
+    const fetchMock = mockFetch((path) => {
+      if (path === '/api/v1/auth/reissue') return reissued(++n);
+      if (path === '/api/v1/users/me') return json(200, me);
+      return notVerified();
+    });
+    const refresh = vi.spyOn(currentUserStore, 'refresh');
+
+    await expect(apiRequest('/api/v1/me/stores')).rejects.toMatchObject({ status: 403, code: 'A008' });
+
+    expect(callsTo(fetchMock, '/api/v1/auth/reissue')).toHaveLength(1);
+    expect(callsTo(fetchMock, '/api/v1/me/stores')).toHaveLength(2);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(currentUserStore.get()).toEqual(me));
+    currentUserStore.clear();
+  });
+
+  it('다른 403은 재발급하지 않는다', async () => {
+    tokenStore.save('access-0');
+    const fetchMock = mockFetch(() => json(403, { code: 'C005', message: '접근 권한이 없습니다.', errors: [] }));
+
+    await expect(apiRequest('/api/v1/stores/1/members')).rejects.toMatchObject({ status: 403, code: 'C005' });
+
+    expect(callsTo(fetchMock, '/api/v1/auth/reissue')).toHaveLength(0);
+    expect(callsTo(fetchMock, '/api/v1/stores/1/members')).toHaveLength(1);
+  });
+
+  it('인증 헤더를 붙이지 않는 요청(auth: false)은 재발급하지 않는다', async () => {
+    tokenStore.save('access-0');
+    const fetchMock = mockFetch(() => notVerified());
+
+    await expect(apiRequest('/api/v1/auth/login', { method: 'POST', auth: false })).rejects.toMatchObject({ code: 'A008' });
+
+    expect(callsTo(fetchMock, '/api/v1/auth/reissue')).toHaveLength(0);
+  });
+});

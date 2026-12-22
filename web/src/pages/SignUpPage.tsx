@@ -5,6 +5,7 @@ import { ApiError } from '@/api/client';
 import { toErrorView, type ErrorView } from '@/api/errorMessage';
 import { getTerms, type Terms } from '@/api/terms';
 import { SignUpPage as SignUpForm } from '@/components/ui/sign-up';
+import { afterSignUpPath } from '@/lib/afterSignUp';
 import { loginPath } from '@/lib/nextPath';
 import {
   requiredTermsChecked,
@@ -19,7 +20,7 @@ const TERMS_VERSION_OUTDATED = 'A010';
 
 export default function SignUpPage() {
   const navigate = useNavigate();
-  // 로그인 화면에서 이어 받은 돌아갈 경로. 가입 후 로그인 화면으로 다시 넘긴다
+  // 로그인 화면에서 이어 받은 돌아갈 경로. 가입 후 인증 화면(실패하면 로그인 화면)으로 다시 넘긴다
   const next = useSearchParams()[0].get('next');
   const [error, setError] = useState<ErrorView | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -60,20 +61,22 @@ export default function SignUpPage() {
     setError(null);
     setSubmitting(true);
 
+    const email = String(formData.get('email') ?? '');
     try {
       await signUp({
         name: String(formData.get('name') ?? ''),
-        email: String(formData.get('email') ?? ''),
+        email,
         phone: String(formData.get('phone') ?? '').replace(/-/g, ''),
         password,
         agreedTerms: toAgreedTerms(terms, checked),
       });
-      navigate(loginPath(next), { replace: true, state: { signedUp: true } });
     } catch (e) {
       setError(toErrorView(e));
       setSubmitting(false);
       if (e instanceof ApiError && e.code === TERMS_VERSION_OUTDATED) await reloadTerms();
+      return;
     }
+    navigate(await afterSignUpPath(email, password, next), { replace: true, state: { signedUp: true } });
   };
 
   return (

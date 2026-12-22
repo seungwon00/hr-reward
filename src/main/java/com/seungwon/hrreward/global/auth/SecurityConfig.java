@@ -64,7 +64,12 @@ public class SecurityConfig {
                         // 주체를 경로로 나눈다 (설계 academy.md 4.1): 태블릿은 태블릿 API만, 사람은 그 밖의 API만.
                         // 기존 컨트롤러는 principal을 Long userId로 받으므로 단말 주체가 아예 닿지 않게 필터 체인에서 막는다
                         .requestMatchers(KioskCookies.PATH + "/**").hasRole(KioskAuthenticationFilter.ROLE)
-                        .anyRequest().hasRole(JwtAuthenticationFilter.ROLE))
+                        // 이메일 인증 전에도 쓸 수 있는 API: 내 정보(인증 여부 확인), 인증 코드 발송·확인, 모든 기기에서 로그아웃
+                        .requestMatchers(HttpMethod.GET, "/api/v1/users/me").hasRole(JwtAuthenticationFilter.ROLE)
+                        .requestMatchers("/api/v1/auth/email-verification/**").hasRole(JwtAuthenticationFilter.ROLE)
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout-all").hasRole(JwtAuthenticationFilter.ROLE)
+                        // 그 밖의 사용자 API는 이메일 인증을 마쳐야 한다. 인증 전이면 403 A008 (JwtAuthenticationEntryPoint)
+                        .anyRequest().hasRole(JwtAuthenticationFilter.VERIFIED_ROLE))
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint(entryPoint)
                         .accessDeniedHandler(entryPoint))
