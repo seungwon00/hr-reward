@@ -29,6 +29,17 @@ WEB_BASE_URL=
 | `MAIL_FROM` | `app.mail.from` | 보내는 사람. `HR Reward <no-reply@실제도메인>`. 기본값 `no-reply@hr-reward.local`은 실제로 보낼 수 없는 주소라 반드시 바꾼다 |
 | `WEB_BASE_URL` | `app.mail.web-base-url` | 메일 속 링크(비밀번호 재설정)의 웹 주소. 배포 주소로, 끝에 `/` 없이 |
 
+**로컬과 홈서버의 차이** (`MAIL_PORT`는 앱이 메일을 보낼 SMTP 포트 전용, Mailpit 포트는 `MAILPIT_SMTP_PORT`로 따로):
+
+| | 로컬 `.env` | 홈서버 `.env` |
+|---|---|---|
+| `MAIL_HOST` | `localhost` (비우면 기본값) | 운영 SMTP 주소 |
+| `MAIL_PORT` | `1025` (Mailpit으로 보냄) | `587` 등 운영 값 |
+| `MAIL_SMTP_AUTH` · `MAIL_STARTTLS` | `false` | `true` |
+| `MAILPIT_SMTP_PORT` | `1025` (docker-compose의 Mailpit 호스트 포트) | 필요 없음 (Mailpit을 띄우지 않으면) |
+
+로컬에서 Mailpit 포트를 바꾸려면 `MAILPIT_SMTP_PORT`와 `MAIL_PORT`를 같은 값으로 함께 바꾼다.
+
 - `MAIL_FROM`의 도메인에 SPF·DKIM(가능하면 DMARC)을 설정한다. 없으면 스팸함으로 가거나 거부된다
 - 연결·응답 시간 제한은 5초(`application.yaml`). 메일 서버 상태는 헬스 체크에서 빠져 있다(`management.health.mail.enabled: false`): 메일 서버가 죽어도 앱은 UP이므로 아래 수신 확인을 따로 해야 한다
 
