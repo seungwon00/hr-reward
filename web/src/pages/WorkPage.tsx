@@ -87,7 +87,16 @@ function MySchedulePanel({ storeId, canEditSchedules, refreshKey, onChanged }: {
   refreshKey: number;
   onChanged: () => void;
 }) {
+  const terms = useOrgTerms();
   const [view, setView] = useState<ScheduleView>('calendar');
+  // 달력에서 그 달 근무가 없을 때: 목록 보기 빈 화면과 같은 안내 (직원·강사는 요청 안내, 관리자는 근무표 링크)
+  const calendarEmpty = (
+    <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+      {canEditSchedules
+        ? <>이 달 근무 일정이 없어요. <Link to={`/stores/${storeId}/schedules`} className="font-medium text-violet-600 hover:underline">근무표에서 추가</Link></>
+        : `근무 일정은 ${terms.owner}이 정해요. 필요하면 ${terms.owner}께 요청하세요.`}
+    </p>
+  );
   const tabs = (
     <div role="tablist" className="flex gap-1 rounded-2xl bg-foreground/5 p-1">
       {VIEWS.map(({ key, label }) => (
@@ -103,7 +112,7 @@ function MySchedulePanel({ storeId, canEditSchedules, refreshKey, onChanged }: {
   return (
     <Section title="내 근무 일정" action={tabs}>
       {view === 'calendar'
-        ? <WorkCalendar storeId={storeId} refreshKey={refreshKey} onChanged={onChanged} />
+        ? <WorkCalendar storeId={storeId} refreshKey={refreshKey} onChanged={onChanged} emptyNotice={calendarEmpty} />
         : <MyScheduleList key={refreshKey} storeId={storeId} canEditSchedules={canEditSchedules} onChanged={onChanged} />}
     </Section>
   );
