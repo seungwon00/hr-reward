@@ -5,7 +5,6 @@ import { RequireVerifiedEmail } from '@/components/ui/require-verified-email';
 import { loginPath } from '@/lib/nextPath';
 import AcademyLandingPage from '@/pages/AcademyLandingPage';
 import AcademyPointsPage from '@/pages/AcademyPointsPage';
-import AcademyTodayPage from '@/pages/AcademyTodayPage';
 import AttendancePage from '@/pages/AttendancePage';
 import ClassesPage from '@/pages/ClassesPage';
 import ConsentFormPage from '@/pages/ConsentFormPage';
@@ -28,6 +27,7 @@ import SchedulePage from '@/pages/SchedulePage';
 import StoreSelectPage from '@/pages/StoreSelectPage';
 import StudentsPage from '@/pages/StudentsPage';
 import TermsPage from '@/pages/TermsPage';
+import TodayPage from '@/pages/TodayPage';
 import VerifyEmailPage from '@/pages/VerifyEmailPage';
 import WorkPage from '@/pages/WorkPage';
 
@@ -72,8 +72,9 @@ export default function App() {
           <Route path="/stores/:storeId/coupons" element={<CouponPage />} />
           <Route path="/stores/:storeId/payroll" element={<PayrollPage />} />
           <Route path="/stores/:storeId/payroll/statements/:statementId" element={<PayStatementPage />} />
+          {/* 오늘: 매장은 오늘 요약, 학원은 오늘 출석 */}
+          <Route path="/stores/:storeId/today" element={<TodayPage />} />
           {/* 학원 전용 */}
-          <Route path="/stores/:storeId/today" element={<AcademyTodayPage />} />
           <Route path="/stores/:storeId/students" element={<StudentsPage />} />
           <Route path="/stores/:storeId/consent-form" element={<ConsentFormPage />} />
           <Route path="/stores/:storeId/classes" element={<ClassesPage />} />

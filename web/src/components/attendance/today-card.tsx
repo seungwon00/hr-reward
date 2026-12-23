@@ -18,8 +18,13 @@ const scheduleOf = (item: WorkItem) =>
     ? scheduleLabel({ startAt: item.scheduledStartAt, endAt: item.scheduledEndAt, breakMinutes: item.breakMinutes ?? 0 })
     : null;
 
-// 근무 화면의 오늘 출퇴근 카드. 출근·퇴근 후 onChanged로 내 근무 기록을 다시 불러오게 한다
-export function TodayCard({ storeId, onChanged }: { storeId: number; onChanged: () => void }) {
+// 근무 화면(매장 "오늘" 요약의 매니저 내 출퇴근)의 오늘 출퇴근 카드. 출근·퇴근 후 onChanged로 내 근무 기록을 다시 불러오게 한다
+export function TodayCard({ storeId, onChanged, title = '오늘 근무' }: {
+  storeId: number;
+  onChanged: () => void;
+  /** 카드 제목. 매장 "오늘" 요약에서는 매니저 본인 것이라 "내 출퇴근" */
+  title?: string;
+}) {
   const handleError = useApiErrorHandler();
   const [items, setItems] = useState<WorkItem[] | null>(null);
   const [error, setError] = useState<ErrorView | null>(null);
@@ -84,7 +89,7 @@ export function TodayCard({ storeId, onChanged }: { storeId: number; onChanged: 
   };
 
   if (items === null) {
-    return <Panel title="오늘 근무"><p className="text-sm text-muted-foreground">불러오는 중...</p></Panel>;
+    return <Panel title={title}><p className="text-sm text-muted-foreground">불러오는 중...</p></Panel>;
   }
 
   const card = todayCard(items);
@@ -92,7 +97,7 @@ export function TodayCard({ storeId, onChanged }: { storeId: number; onChanged: 
   const listed = todayListItems(items);
 
   return (
-    <Panel title="오늘 근무">
+    <Panel title={title}>
       <div className="flex flex-col gap-5">
         {confirmDialog}
         {missed.map((m) => (

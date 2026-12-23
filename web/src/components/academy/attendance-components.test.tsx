@@ -66,6 +66,29 @@ describe('태블릿 화면', () => {
     expect(html).not.toContain('🎉');
   });
 
+  it('결과 그림: 등원은 체크, 하원은 손 흔들기. 의미 있는 그림이라 role="img" + 이름, 글자도 함께', () => {
+    const checkIn = markup(<KioskResult result={{ studentName: '김민준', action: 'CHECK_IN', at: '2027-03-02T15:00:00', points: null }} />);
+    expect(checkIn).toMatch(/<svg[^>]*role="img"[^>]*aria-label="등원 완료"/);
+    expect(textOf(checkIn)).toContain('등원 15:00');
+    const checkOut = markup(<KioskResult result={{ studentName: '김민준', action: 'CHECK_OUT', at: '2027-03-02T17:05:00', points: null }} />);
+    expect(checkOut).toMatch(/<svg[^>]*role="img"[^>]*aria-label="하원 완료"/);
+  });
+
+  it('결과 애니메이션: 모두 300ms 이하, motion-safe에서만, 축하 효과는 한 번만', () => {
+    const html = markup(<KioskResult result={{
+      studentName: '김민준', action: 'CHECK_IN', at: '2027-03-02T15:00:00',
+      points: { earned: 10, balance: 120, nextReward: { ruleName: '간식', iconKey: 'SNACK', remaining: 3 } },
+    }} />);
+    const durations = [...html.matchAll(/duration-(\d+)/g)].map((m) => Number(m[1]));
+    expect(durations.length).toBeGreaterThan(0);
+    expect(durations.every((d) => d <= 300)).toBe(true);
+    expect(html).not.toMatch(/(?<!motion-safe:)\banimate-(in|bounce)\b/);
+    expect(html).toContain('animation-duration:300ms');
+    expect(html).toContain('animation-iteration-count:1');
+    // 보상 규칙 아이콘은 장식 (규칙 이름 글자가 뜻을 전함)
+    expect(textOf(html)).toContain('간식까지 3번 남았어요');
+  });
+
   it('연결 화면: 연결 코드 입력칸에 라벨이 붙어 있다', () => {
     const html = markup(<KioskPairing busy={false} onPair={noop} />);
     expect(labelFor(html, 'kiosk-pairing-code')).toBe('연결 코드');

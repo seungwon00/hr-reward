@@ -104,8 +104,9 @@ describe('급여 메뉴와 퇴사한 매장', () => {
 
   it('사장님에게는 "급여", 매니저·직원에게는 "내 명세서"', () => {
     expect(textOf(markup(<StoreNav store={store('OWNER')} current="work" />))).toContain('급여');
-    // 매니저는 "내 근무·명세서" 묶음 안 탭으로 (설계 D9)
-    expect(textOf(markup(<StoreGroupTabs store={store('MANAGER')} current="work" />))).toContain('내 명세서');
+    // 매니저는 "내 근무·명세서" 묶음 안 "명세서" 탭으로 (설계 D9)
+    expect(textOf(markup(<StoreNav store={store('MANAGER')} current="work" />))).toContain('내 근무·명세서');
+    expect(textOf(markup(<StoreGroupTabs store={store('MANAGER')} current="work" />))).toContain('명세서');
     expect(textOf(markup(<StoreNav store={store('EMPLOYEE')} current="work" />))).toContain('내 명세서');
     expect(textOf(markup(<StoreNav store={store('EMPLOYEE')} current="work" />))).not.toContain('급여');
   });

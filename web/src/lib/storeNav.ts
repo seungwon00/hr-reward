@@ -35,11 +35,6 @@ export interface NavItem {
 /** 하단 탭에 바로 보이는 최대 개수. 메뉴가 이보다 많으면 앞 4개 + 더보기 = 5칸 */
 export const BOTTOM_TAB_LIMIT = 4;
 
-/** 매장 사장님·매니저의 "오늘": PR 1에서는 출퇴근 화면의 오늘 탭 (요약 페이지는 PR 3d) */
-export const STORE_TODAY_PATH = 'attendance?tab=today';
-/** 매장 "출퇴근" 메뉴: 같은 화면의 오늘이 아닌 탭 */
-export const STORE_ATTENDANCE_PATH = 'attendance?tab=pending';
-
 const tab = (key: Section, label: string, current: Section, path: string = key): NavTab =>
   ({ key, label, path, current: key === current });
 
@@ -51,7 +46,7 @@ const group = (key: NavItem['key'], label: string, tabs: NavTab[], bottom: boole
 
 /**
  * 역할별 메뉴 (설계 2.2 표). items: 메뉴 순서대로, tabs: 지금 화면이 묶음 메뉴 안이면 그 페이지 탭.
- * 매장의 current='today'는 출퇴근 화면의 오늘 탭을 뜻한다 (AttendancePage가 탭에 따라 넘긴다)
+ * 매장·학원 모두 "오늘"은 /stores/{id}/today (매장은 출퇴근 요약, 학원은 오늘 출석)
  */
 export function storeNav(store: MyStore, current: Section): { items: NavItem[]; tabs: NavTab[] | null } {
   const items = menuOf(store, current);
@@ -101,21 +96,21 @@ function menuOf(store: MyStore, current: Section): NavItem[] {
   if (owner) {
     // 사장님: 오늘·근무표·출퇴근·쿠폰은 하단 탭, 급여·설정은 더보기
     return [
-      link('today', '오늘', current, true, STORE_TODAY_PATH),
+      link('today', '오늘', current, true),
       link('schedules', '근무표', current, true),
-      link('attendance', '출퇴근', current, true, STORE_ATTENDANCE_PATH),
+      link('attendance', '출퇴근', current, true),
       link('payroll', '급여', current, false),
       link('coupons', '쿠폰', current, true),
       link('manage', '설정', current, false),
     ];
   }
-  // 매니저: 내 근무·명세서를 한 메뉴로 묶어 6개 안으로 (설계 D9)
+  // 매니저: 내 근무·명세서를 한 메뉴로 묶어 6개 안으로. work·payroll 두 화면을 페이지 탭으로 오간다 (설계 D9)
   return [
-    link('today', '오늘', current, true, STORE_TODAY_PATH),
+    link('today', '오늘', current, true),
     link('schedules', '근무표', current, true),
-    link('attendance', '출퇴근', current, true, STORE_ATTENDANCE_PATH),
+    link('attendance', '출퇴근', current, true),
     link('coupons', '쿠폰', current, true),
-    group('mine', '내 근무·명세서', [tab('work', '내 근무', current), tab('payroll', '내 명세서', current)], false),
+    group('mine', '내 근무·명세서', [tab('work', '일정·기록', current), tab('payroll', '명세서', current)], false),
     link('manage', '설정', current, false),
   ];
 }
@@ -127,10 +122,9 @@ export function bottomNav(items: NavItem[]): { tabs: NavItem[]; more: NavItem[] 
 }
 
 /**
- * 들어갔을 때 첫 화면 (/stores/{id}/ 뒤 경로). 학원 원장·실장은 오늘 출석,
- * 매장 사장님·매니저는 출퇴근 오늘 탭, 나머지(직원·강사·승인 전)는 내 근무
+ * 들어갔을 때 첫 화면 (/stores/{id}/ 뒤 경로). 원장·실장·사장님·매니저는 오늘
+ * (학원은 오늘 출석, 매장은 오늘 요약), 나머지(직원·강사·승인 전)는 내 근무
  */
 export function homePathOf(store: MyStore): string {
-  if (!canManageStore(store.role, store.status)) return 'work';
-  return store.type === 'ACADEMY' ? 'today' : STORE_TODAY_PATH;
+  return canManageStore(store.role, store.status) ? 'today' : 'work';
 }

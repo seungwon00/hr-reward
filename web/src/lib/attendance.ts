@@ -82,28 +82,61 @@ export function todayListItems(items: WorkItem[]): WorkItem[] {
   return listed.length > 1 ? listed : [];
 }
 
-export type TodayGroupKey = 'WORKING' | 'BEFORE_WORK' | 'MISSING_CLOCK_OUT' | 'ABSENT' | 'COMPLETED';
+export type TodayGroupKey = 'WORKING' | 'BEFORE_WORK' | 'SCHEDULED' | 'MISSING_CLOCK_OUT' | 'ABSENT' | 'COMPLETED';
 
+/** 관리자 오늘 현황 묶음. 미출근(BEFORE_WORK)은 시작 시각이 지났는데 출근 기록이 없는 사람만, 시작 전이면 예정 */
 export const TODAY_GROUPS: { key: TodayGroupKey; label: string }[] = [
   { key: 'WORKING', label: '근무 중' },
   { key: 'BEFORE_WORK', label: '미출근' },
+  { key: 'SCHEDULED', label: '예정' },
   { key: 'MISSING_CLOCK_OUT', label: '미퇴근' },
   { key: 'ABSENT', label: '결근' },
   { key: 'COMPLETED', label: '퇴근 완료' },
 ];
 
-/** 관리자 오늘 현황: 상태별로 묶는다 (그룹 안 순서는 서버 정렬 유지) */
-export function groupByStatus(items: WorkItem[]): Record<TodayGroupKey, WorkItem[]> {
-  const groups: Record<TodayGroupKey, WorkItem[]> = {
-    WORKING: [], BEFORE_WORK: [], MISSING_CLOCK_OUT: [], ABSENT: [], COMPLETED: [],
-  };
-  for (const item of items) groups[item.status].push(item);
-  return groups;
-}
-
-/** 출근 전인데 일정 시작 시각이 지났는지 (미출근 강조) */
+/** 미출근: 출근 전인데 일정 시작 시각이 지났다 (시작 전이면 예정) */
 export const isPastStart = (item: WorkItem, now: string) =>
   item.status === 'BEFORE_WORK' && item.scheduledStartAt !== null && item.scheduledStartAt < now;
 
+/**
+ * 관리자 오늘 현황: 상태별로 묶는다 (그룹 안 순서는 서버 정렬 유지).
+ * 출근 전 일정은 now 기준으로 미출근(시작 시각 지남)과 예정(시작 전)으로 나눈다.
+ * 출퇴근 화면 오늘 탭과 매장 "오늘" 요약이 같은 함수를 써서 숫자가 같다
+ */
+export function groupByStatus(items: WorkItem[], now: string): Record<TodayGroupKey, WorkItem[]> {
+  const groups: Record<TodayGroupKey, WorkItem[]> = {
+    WORKING: [], BEFORE_WORK: [], SCHEDULED: [], MISSING_CLOCK_OUT: [], ABSENT: [], COMPLETED: [],
+  };
+  for (const item of items) {
+    groups[item.status === 'BEFORE_WORK' && !isPastStart(item, now) ? 'SCHEDULED' : item.status].push(item);
+  }
+  return groups;
+}
+
 /** 근무 항목이 속한 날짜: 일정 시작일, 일정 외 근무면 출근일 */
 export const itemDate = (item: WorkItem) => (item.scheduledStartAt ?? item.clockInAt ?? '').slice(0, 10);
+
+/**
+ * 오늘(Asia/Seoul, now의 날짜) 근무만. 서버의 오늘 목록과 같은 기준(일정 시작일, 일정 외면 출근일)이고,
+ * 화면을 연 채 자정을 넘기면 어제 근무가 오늘 숫자에 섞이지 않게 한다
+ */
+export const todayItems = (items: WorkItem[], now: string) => items.filter((i) => itemDate(i) === now.slice(0, 10));
+
+export interface TodaySummary {
+  /** 출근한 사람(근무 중·미퇴근·퇴근 완료) */
+  clockedIn: number;
+  late: number;
+  /** 미출근: 시작 시각이 지났는데 출근 기록이 없음. 결근은 세지 않는다 */
+  noShow: number;
+}
+
+/** 매장 "오늘" 요약 숫자 (오늘 근무만, groupByStatus와 같은 묶음) */
+export function todaySummary(items: WorkItem[], now: string): TodaySummary {
+  const today = todayItems(items, now);
+  const groups = groupByStatus(today, now);
+  return {
+    clockedIn: groups.WORKING.length + groups.MISSING_CLOCK_OUT.length + groups.COMPLETED.length,
+    late: today.filter((i) => i.late).length,
+    noShow: groups.BEFORE_WORK.length,
+  };
+}

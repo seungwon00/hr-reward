@@ -5,8 +5,12 @@ import { getMyCoupons, type Coupon, type MyCouponTab } from '@/api/coupon';
 import type { ErrorView } from '@/api/errorMessage';
 import { CouponIcon } from '@/components/coupon/coupon-icon';
 import { CouponStatusBadge } from '@/components/coupon/coupon-shared';
-import { Panel } from '@/components/ui/app-shell';
+import { EmptyCouponBox } from '@/components/illustrations/empty-coupon-box';
 import { FormError } from '@/components/ui/auth-shared';
+import { EmptyState } from '@/components/ui/empty-state';
+import { PageTabs } from '@/components/ui/page-tabs';
+import { Section } from '@/components/ui/section';
+import { LoadingBlock } from '@/components/ui/skeleton';
 import {
   endedLabel, formatCouponCode, groupCoupons, isExpiringSoon, remainingLabel, type CouponGroup,
 } from '@/lib/coupon';
@@ -27,6 +31,7 @@ const TABS: { key: MyCouponTab; label: string }[] = [
  */
 export function MyCoupons({ storeId, extraTabs }: { storeId: number; extraTabs?: React.ReactNode }) {
   const handleError = useApiErrorHandler();
+  const terms = useOrgTerms();
   const [tab, setTab] = useState<MyCouponTab>('AVAILABLE');
   const [coupons, setCoupons] = useState<Coupon[] | null>(null);
   const [error, setError] = useState<ErrorView | null>(null);
@@ -46,45 +51,37 @@ export function MyCoupons({ storeId, extraTabs }: { storeId: number; extraTabs?:
     };
   }, [handleError, storeId, tab]);
 
-  const tabs = (
-    <div className="flex flex-wrap items-center gap-2">
-      {extraTabs}
-      <div role="tablist" aria-label="쿠폰 상태" className="flex gap-1 rounded-2xl bg-foreground/5 p-1">
-        {TABS.map(({ key, label }) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key}
-            onClick={() => { setCoupons(null); setTab(key); }}
-            className={`rounded-xl px-4 py-1.5 text-sm font-medium transition-colors ${
-              tab === key ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground'
-            }`}>
-            {label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
+  const select = (key: MyCouponTab) => {
+    if (key === tab) return;
+    setCoupons(null);
+    setTab(key);
+  };
 
+  // 탭 상태는 주소에 남기지 않는다: 매니저 쿠폰 화면 안(내 쿠폰 탭)에서도 쓰여 그 화면의 탭과 겹치지 않게
   return (
-    <Panel title="내 쿠폰" action={tabs}>
-      <div className="flex flex-col gap-4">
+    <Section title="받은 쿠폰" action={extraTabs}>
+      <PageTabs label="쿠폰 상태" tabs={TABS} current={tab} onSelect={select}>
         <FormError message={error?.message} details={error?.details} />
-        {coupons === null && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
-        {coupons?.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            {tab === 'AVAILABLE' ? '사용할 수 있는 쿠폰이 없어요.' : '쿠폰이 없어요.'}
-          </p>
-        )}
+        {coupons === null && <LoadingBlock lines={2} />}
+        {coupons?.length === 0 && (tab === 'AVAILABLE' ? (
+          <EmptyState illustration={EmptyCouponBox} title="사용할 수 있는 쿠폰이 없어요"
+            description={`${terms.org}에서 쿠폰을 받으면 여기에 모여요. 받은 쿠폰은 ${terms.org}에서 코드를 보여 주고 써요.`} />
+        ) : (
+          // 상태 탭으로 거른 결과가 없을 때는 그림 없이 한 줄 (설계 3.6)
+          <p className="text-sm text-muted-foreground">{tab === 'USED' ? '사용한 쿠폰이 없어요.' : '만료된 쿠폰이 없어요.'}</p>
+        ))}
         {coupons && coupons.length > 0 && (
           <ul className="grid items-start gap-3 sm:grid-cols-2">
             {groupCoupons(coupons).map((g) => (
-              <li key={g.key}>
+              <li key={g.key} className="min-w-0">
                 <CouponGroupCard group={g} onOpen={setOpened} />
               </li>
             ))}
           </ul>
         )}
-      </div>
+      </PageTabs>
       <CouponDetail coupon={opened} onClose={() => setOpened(null)} />
-    </Panel>
+    </Section>
   );
 }
 
@@ -107,7 +104,7 @@ export function CouponGroupCard({ group, onOpen }: { group: CouponGroup; onOpen:
         <CouponIcon iconKey={first.iconKey} size="lg" />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex items-start justify-between gap-2">
-            <span className="flex items-center gap-2 font-semibold">
+            <span className="flex min-w-0 items-center gap-2 break-words font-semibold">
               {first.name}
               {count > 1 && <span data-testid="coupon-count-in-group" className="tabular-nums text-violet-600">× {count}</span>}
             </span>

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkItem, WorkStatus } from '@/api/attendance';
 import {
-  clockInButton, clockTime, groupByStatus, isPastStart, itemDate, missedClockOuts, seoulNow, todayCard, todayListItems,
-  willLinkSchedule,
+  clockInButton, clockTime, groupByStatus, isPastStart, itemDate, missedClockOuts, seoulNow, todayCard, todayItems,
+  todayListItems, todaySummary, willLinkSchedule,
 } from '@/lib/attendance';
 
 let seq = 0;
@@ -116,9 +116,10 @@ describe('관리자 오늘 현황', () => {
     const groups = groupByStatus([
       item('WORKING'), item('BEFORE_WORK'), item('ABSENT'), item('COMPLETED'), item('WORKING'),
       item('MISSING_CLOCK_OUT'),
-    ]);
+    ], '2030-01-07T10:00:00');
     expect(groups.WORKING).toHaveLength(2);
     expect(groups.BEFORE_WORK).toHaveLength(1);
+    expect(groups.SCHEDULED).toHaveLength(0);
     expect(groups.ABSENT).toHaveLength(1);
     expect(groups.COMPLETED).toHaveLength(1);
     expect(groups.MISSING_CLOCK_OUT).toHaveLength(1);
@@ -128,5 +129,67 @@ describe('관리자 오늘 현황', () => {
     expect(isPastStart(item('BEFORE_WORK'), '2030-01-07T08:59:59')).toBe(false);
     expect(isPastStart(item('BEFORE_WORK'), '2030-01-07T09:00:01')).toBe(true);
     expect(isPastStart(item('WORKING'), '2030-01-07T10:00:00')).toBe(false);
+  });
+});
+
+describe('미출근·예정 (출퇴근 화면 오늘 탭과 매장 "오늘" 요약이 같은 함수)', () => {
+  const now = '2030-01-07T09:30:00';
+
+  it('시작 시각이 지났는데 출근 기록이 없으면 미출근, 시작 전이면 예정', () => {
+    const groups = groupByStatus([
+      item('BEFORE_WORK'),
+      item('BEFORE_WORK', { scheduledStartAt: '2030-01-07T13:00:00', scheduledEndAt: '2030-01-07T18:00:00' }),
+    ], now);
+    expect(groups.BEFORE_WORK).toHaveLength(1);
+    expect(groups.SCHEDULED).toHaveLength(1);
+    expect(groups.SCHEDULED[0].scheduledStartAt).toBe('2030-01-07T13:00:00');
+  });
+
+  it('시작 시각 정각은 아직 예정', () => {
+    expect(groupByStatus([item('BEFORE_WORK')], '2030-01-07T09:00:00').SCHEDULED).toHaveLength(1);
+  });
+
+  it('요약: 출근 = 근무 중·미퇴근·퇴근 완료, 지각은 late, 미출근은 시작 지난 출근 전만 (결근·예정은 세지 않음)', () => {
+    const items = [
+      item('WORKING', { late: true }), item('MISSING_CLOCK_OUT'), item('COMPLETED', { late: true }),
+      item('BEFORE_WORK'),
+      item('BEFORE_WORK', { scheduledStartAt: '2030-01-07T13:00:00', scheduledEndAt: '2030-01-07T18:00:00' }),
+      item('ABSENT'),
+    ];
+    expect(todaySummary(items, now)).toEqual({ clockedIn: 3, late: 2, noShow: 1 });
+    // 출퇴근 화면 미출근 묶음과 같은 숫자
+    expect(todaySummary(items, now).noShow).toBe(groupByStatus(items, now).BEFORE_WORK.length);
+  });
+
+  it('일정 외 근무는 출근일로 오늘에 들어간다', () => {
+    const unscheduled = item('WORKING', {
+      scheduleId: null, unscheduled: true, scheduledStartAt: null, scheduledEndAt: null, clockInAt: '2030-01-07T08:00:00',
+    });
+    expect(todayItems([unscheduled], now)).toHaveLength(1);
+    expect(todaySummary([unscheduled], now).clockedIn).toBe(1);
+  });
+});
+
+describe('오늘 = Asia/Seoul 날짜 (자정 경계)', () => {
+  const yesterdayNight = item('BEFORE_WORK', { scheduledStartAt: '2030-01-07T22:00:00', scheduledEndAt: '2030-01-08T02:00:00' });
+  const tomorrowMorning = item('BEFORE_WORK', { scheduledStartAt: '2030-01-08T00:00:00', scheduledEndAt: '2030-01-08T06:00:00' });
+
+  it('23:59:59까지는 그날 근무, 00:00:00부터는 다음 날 근무', () => {
+    const items = [yesterdayNight, tomorrowMorning];
+    expect(todayItems(items, '2030-01-07T23:59:59')).toEqual([yesterdayNight]);
+    expect(todayItems(items, '2030-01-08T00:00:00')).toEqual([tomorrowMorning]);
+  });
+
+  it('자정을 넘겨 화면을 열어 둬도 어제 근무는 오늘 숫자에 섞이지 않는다', () => {
+    expect(todaySummary([yesterdayNight], '2030-01-07T23:59:59').noShow).toBe(1);
+    expect(todaySummary([yesterdayNight], '2030-01-08T00:00:01')).toEqual({ clockedIn: 0, late: 0, noShow: 0 });
+  });
+
+  it('UTC 15:00은 서울 다음 날 0시: 브라우저 시간대와 관계없이 서울 날짜로 고른다', () => {
+    const now = seoulNow(new Date('2030-01-07T15:00:00Z'));
+    expect(now).toBe('2030-01-08T00:00:00');
+    expect(todayItems([yesterdayNight, tomorrowMorning], now)).toEqual([tomorrowMorning]);
+    // 0시 정각 시작은 아직 예정
+    expect(todaySummary([tomorrowMorning], now).noShow).toBe(0);
   });
 });
