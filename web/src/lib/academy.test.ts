@@ -3,6 +3,7 @@ import type { AcademyClass, ClassSchedule } from '@/api/academy';
 import {
   birthLabel, GRADES, gradeLabel, isoDayOf, recommendGrade, retentionLabel, schedulesOn, slotsError, slotsFromSchedules,
   timetableSummary, todaysClasses,
+  lessonBlocks, teacherOptions,
 } from '@/lib/academy';
 
 const schedule = (over: Partial<ClassSchedule>): ClassSchedule => ({
@@ -136,5 +137,53 @@ describe('birthLabel', () => {
   it('"2019년생 · 만 7세", 만 나이가 없으면 출생연도만', () => {
     expect(birthLabel('2019-05-01', 7)).toBe('2019년생 · 만 7세');
     expect(birthLabel('2019-05-01', null)).toBe('2019년생');
+  });
+});
+
+describe('수업 시간표 블록 (lessonBlocks / teacherOptions)', () => {
+  // 2030-01-07(월) 주
+  const WEEK = ['2030-01-07', '2030-01-08', '2030-01-09', '2030-01-10', '2030-01-11', '2030-01-12', '2030-01-13'];
+  const slot = (scheduleId: number, dayOfWeek: number, start: string, end: string, validFrom = '2029-01-01', validTo: string | null = null): ClassSchedule =>
+    ({ scheduleId, dayOfWeek, startTime: `${start}:00`, endTime: `${end}:00`, validFrom, validTo });
+  const lesson = (classId: number, name: string, teacher: [number, string] | null, schedules: ClassSchedule[], active = true): AcademyClass =>
+    ({ classId, name, active, teacherMemberId: teacher?.[0] ?? null, teacherName: teacher?.[1] ?? null, schedules, students: [] });
+  const math = lesson(1, '초등 수학', [7, '김강사'], [slot(11, 1, '15:00', '16:30'), slot(12, 3, '15:00', '16:30')]);
+  const eng = lesson(2, '영어 A', [8, '이강사'], [slot(21, 1, '16:00', '17:00')]);
+  const free = lesson(3, '자습', null, [slot(31, 5, '18:00', '20:00')]);
+  const stopped = lesson(4, '중지', [7, '김강사'], [slot(41, 2, '10:00', '11:00')], false);
+
+  it('요일 → 그 주 날짜 열, 시각은 분, 날짜·시작 순', () => {
+    const blocks = lessonBlocks([math, eng, free, stopped], WEEK);
+    expect(blocks.map((b) => [b.academyClass.name, b.columnKey, b.startMin, b.endMin])).toEqual([
+      ['초등 수학', '2030-01-07', 900, 990], ['영어 A', '2030-01-07', 960, 1020],
+      ['초등 수학', '2030-01-09', 900, 990], ['자습', '2030-01-11', 1080, 1200],
+    ]);
+  });
+
+  it('그날 유효한 시간표만: 수요일부터 바뀌는 시간표는 그 날짜부터 새 시간', () => {
+    const changing = lesson(5, '바뀜', null, [
+      slot(51, 1, '15:00', '16:00', '2029-01-01', '2030-01-08'), slot(52, 3, '17:00', '18:00', '2030-01-09'),
+    ]);
+    expect(lessonBlocks([changing], WEEK).map((b) => [b.date, b.startMin])).toEqual([['2030-01-07', 900], ['2030-01-09', 1020]]);
+  });
+
+  it('강사 필터: 그 강사 수업만, "담당 없음"은 담당 없는 수업만. 운영 중지한 수업은 빠진다', () => {
+    expect(lessonBlocks([math, eng, free, stopped], WEEK, 7).map((b) => b.academyClass.name)).toEqual(['초등 수학', '초등 수학']);
+    expect(lessonBlocks([math, eng, free, stopped], WEEK, 'none').map((b) => b.academyClass.name)).toEqual(['자습']);
+    expect(teacherOptions([math, eng, free, stopped])).toEqual([
+      { value: 7, label: '김강사' }, { value: 8, label: '이강사' }, { value: 'none', label: '담당 없음' },
+    ]);
+  });
+
+  it('수업별 색은 거르기와 관계없이 같은 수업이면 같다', () => {
+    const all = lessonBlocks([math, eng, free], WEEK);
+    const filtered = lessonBlocks([math, eng, free], WEEK, 8);
+    expect(filtered[0].tone).toBe(all.find((b) => b.academyClass.classId === 2)!.tone);
+    expect(all[0].tone).not.toBe(all[1].tone);
+  });
+
+  it('끝이 시작보다 이르면(자정을 넘김) 그날 24시까지', () => {
+    const night = lesson(6, '심야', null, [slot(61, 2, '22:00', '01:00')]);
+    expect(lessonBlocks([night], WEEK)[0].endMin).toBe(1440);
   });
 });

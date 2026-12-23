@@ -9,24 +9,27 @@ import { INPUT } from '@/components/coupon/coupon-shared';
 import { FormError } from '@/components/ui/auth-shared';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { gradeLabel, slotsError, slotsFromSchedules, timetableSummary, WEEKDAYS } from '@/lib/academy';
+import { ACADEMY_WORDS } from '@/lib/orgTerms';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useConfirm } from '@/lib/useConfirm';
 
-// 반 하나 관리: 이름·담당 강사, 요일 시간표(적용 시작일부터 교체), 수강 학생, 운영 중지/재개
-export function ClassEditor({ storeId, academyClass, teachers, students, today, onChanged }: {
+// 수업 하나 관리: 이름·담당 강사, 요일 시간표(적용 시작일부터 교체), 수강 학생, 운영 중지/재개
+export function ClassEditor({ storeId, academyClass, teachers, students, today, onChanged, defaultOpen = false }: {
   storeId: number;
   academyClass: AcademyClass;
   teachers: StoreMember[];
-  /** 수강 중인 학생 전체 (반에 넣을 후보) */
+  /** 수강 중인 학생 전체 (수업에 넣을 후보) */
   students: Student[];
   today: string;
   onChanged: (updated: AcademyClass) => void;
+  /** 처음부터 관리(수정)를 펼친다: 시간표에서 이 수업을 눌러 들어왔을 때 */
+  defaultOpen?: boolean;
 }) {
   const fieldId = useId();
   const c = academyClass;
   const handleError = useApiErrorHandler();
   const [confirm, confirmDialog] = useConfirm();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [name, setName] = useState(c.name);
   const [teacherId, setTeacherId] = useState<number | ''>(c.teacherMemberId ?? '');
   const [effectiveFrom, setEffectiveFrom] = useState(today);
@@ -63,7 +66,7 @@ export function ClassEditor({ storeId, academyClass, teachers, students, today, 
   };
 
   return (
-    <li className="flex flex-col gap-3 rounded-2xl border border-border p-4" data-testid="class-editor">
+    <li id={`class-${c.classId}`} className="flex scroll-mt-6 flex-col gap-3 rounded-2xl border border-border p-4" data-testid="class-editor">
       {confirmDialog}
       <div className="flex flex-wrap items-center gap-2">
         <p className="font-semibold">{c.name}</p>
@@ -83,7 +86,7 @@ export function ClassEditor({ storeId, academyClass, teachers, students, today, 
         <div className="flex flex-col gap-5 border-t border-border pt-4">
           <div className="flex flex-wrap items-end gap-3">
             <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-              <label htmlFor={`${fieldId}-name`}>반 이름</label>
+              <label htmlFor={`${fieldId}-name`}>{ACADEMY_WORDS.lesson} 이름</label>
               <input id={`${fieldId}-name`} value={name} onChange={(e) => setName(e.target.value)} maxLength={50} className={`${INPUT} text-foreground`} />
             </div>
             <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
@@ -173,7 +176,7 @@ export function ClassEditor({ storeId, academyClass, teachers, students, today, 
                     void run(() => enrollStudent(storeId, c.classId, addStudentId));
                     setAddStudentId('');
                   }}>
-                  반에 넣기
+                  {ACADEMY_WORDS.lesson}에 넣기
                 </button>
               </div>
             )}

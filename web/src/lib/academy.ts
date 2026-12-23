@@ -1,4 +1,5 @@
 import type { AcademyClass, ClassSchedule, ClassSlotInput, Grade, StudentStatus } from '@/api/academy';
+import { DAY_MINUTES, minutesOf, type TimeBlock } from '@/lib/calendarLayout';
 
 // 학원 화면 계산 (학년·요일 이름, 오늘 수업, 시간표 요약, 시간표 입력 검사)
 
@@ -128,3 +129,48 @@ export const retentionLabel = (days: number) => (days % 365 === 0 ? `${days / 36
 /** 보호자 동의 기록: 최신순 (같은 시각이면 나중에 기록한 것 먼저) */
 export const newestConsentsFirst = <T extends { consentId: number; occurredAt: string }>(consents: T[]): T[] =>
   [...consents].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt) || b.consentId - a.consentId);
+
+/** 시간표 블록 하나: 그 주 그 날짜에 열리는 수업 (요일·유효 기간이 맞는 시간표) */
+export interface LessonBlock extends TimeBlock {
+  academyClass: AcademyClass;
+  schedule: ClassSchedule;
+  date: string;
+  /** 수업별 색 번호 (같은 수업은 늘 같은 색. 색만으로 구분하지 않도록 이름을 함께 쓴다) */
+  tone: number;
+}
+
+/** 강사 필터: null = 전체, 'none' = 담당 없음, 숫자 = 그 강사(memberId) */
+export type TeacherFilter = number | 'none' | null;
+
+export const LESSON_TONES = 6;
+
+/**
+ * 주간 시간표 블록: 운영 중인 수업의 dates(월~일) 날짜별 시간표. 열은 날짜, 시각은 분.
+ * 끝 시각이 시작보다 이르면(자정을 넘김) 그날 24시까지로 자른다
+ */
+export function lessonBlocks(classes: AcademyClass[], dates: string[], teacher: TeacherFilter = null): LessonBlock[] {
+  const active = classes.filter((c) => c.active);
+  const toneOf = new Map(active.map((c, i) => [c.classId, i % LESSON_TONES]));
+  return active
+    .filter((c) => teacher === null || (teacher === 'none' ? c.teacherMemberId === null : c.teacherMemberId === teacher))
+    .flatMap((c) => dates.flatMap((date) => schedulesOn(c.schedules, date).map((s) => {
+      const startMin = minutesOf(s.startTime);
+      const end = minutesOf(s.endTime);
+      return {
+        id: `${c.classId}-${s.scheduleId}-${date}`, columnKey: date, startMin, endMin: end > startMin ? end : DAY_MINUTES,
+        academyClass: c, schedule: s, date, tone: toneOf.get(c.classId) ?? 0,
+      };
+    })))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.startMin - b.startMin);
+}
+
+/** 강사 필터 선택지: 수업을 맡은 강사(이름 순) + 담당 없는 수업이 있으면 "담당 없음" */
+export function teacherOptions(classes: AcademyClass[]): { value: TeacherFilter; label: string }[] {
+  const active = classes.filter((c) => c.active);
+  const teachers = new Map<number, string>();
+  for (const c of active) if (c.teacherMemberId !== null) teachers.set(c.teacherMemberId, c.teacherName ?? '강사');
+  return [
+    ...[...teachers.entries()].sort((a, b) => a[1].localeCompare(b[1])).map(([id, name]) => ({ value: id, label: name })),
+    ...(active.some((c) => c.teacherMemberId === null) ? [{ value: 'none' as const, label: '담당 없음' }] : []),
+  ];
+}
