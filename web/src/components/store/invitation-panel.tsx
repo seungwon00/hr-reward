@@ -5,7 +5,8 @@ import type { ErrorView } from '@/api/errorMessage';
 import {
   getInvitation, issueInvitation, revokeInvitation, type Invitation, type InvitationIssueRequest,
 } from '@/api/store';
-import { Panel } from '@/components/ui/app-shell';
+import { Section } from '@/components/ui/section';
+import { LoadingBlock } from '@/components/ui/skeleton';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError, GlassInputWrapper } from '@/components/ui/auth-shared';
 import { NumberFieldError, NumberInput } from '@/components/ui/number-input';
@@ -96,10 +97,10 @@ export function InvitationPanel({ storeId }: { storeId: number }) {
   const remaining = invitation ? remainingLabel(invitation.expiresAt, now) : null;
 
   return (
-    <Panel title="초대 코드">
+    <Section title="초대 코드">
     {confirmDialog}
       <div className="flex flex-col gap-5">
-        {invitation === undefined && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
+        {invitation === undefined && <LoadingBlock lines={2} />}
         {invitation === null && (
           <p className="text-sm text-muted-foreground">활성 초대 코드가 없어요. 코드를 발급해 {terms.member}에게 알려 주세요.</p>
         )}
@@ -153,7 +154,7 @@ export function InvitationPanel({ storeId }: { storeId: number }) {
 
         <FormError message={error?.message} details={error?.details} />
       </div>
-    </Panel>
+    </Section>
   );
 }
 

@@ -14,7 +14,7 @@ import { FlagBadges, StatusBadge } from '@/components/attendance/work-badges';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import { ViewSizeToggle } from '@/components/ui/view-size-toggle';
-import { clockTime } from '@/lib/attendance';
+import { clockTime, itemDate } from '@/lib/attendance';
 import {
   addMonths, dayResult, itemsByDate, monthGrid, monthLabel, monthOf, monthSummary, RESULT_LABEL, scheduledItems,
   type DayResult,
@@ -59,10 +59,12 @@ const scheduleText = (i: WorkItem) =>
  *   시작 전 근무는 대타 구하기·취소 (대타 정보는 같은 기간의 내 일정 API로 불러와 일정 id로 붙인다)
  * refreshKey가 바뀌면(출근·퇴근 후) 다시 불러온다. 기록을 고치면 onChanged로 알린다
  */
-export function WorkCalendar({ storeId, refreshKey, onChanged }: {
+export function WorkCalendar({ storeId, refreshKey, onChanged, emptyNotice }: {
   storeId: number;
   refreshKey: number;
   onChanged?: () => void;
+  /** 보고 있는 달에 근무(일정·기록)가 하나도 없을 때 달력 아래에 보일 안내 (역할에 따라 부모가 정한다) */
+  emptyNotice?: React.ReactNode;
 }) {
   const handleError = useApiErrorHandler();
   const handleCorrectionError = useCorrectionErrorHandler();
@@ -253,6 +255,10 @@ export function WorkCalendar({ storeId, refreshKey, onChanged }: {
       </div>
 
       <Legend />
+
+      {emptyNotice && items !== null && !error && !items.some((i) => monthOf(itemDate(i)) === month) && (
+        <div data-testid="calendar-empty">{emptyNotice}</div>
+      )}
 
       <section data-testid="calendar-detail" className="flex flex-col gap-2 rounded-2xl border border-border p-4">
         <h3 className="flex items-center gap-1.5 text-sm font-semibold">

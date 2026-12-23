@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 async function openCancelDialog() {
-  await render(<IssuedPanel storeId={1} myUserId={1} tabs={null} refreshKey={0} />);
+  await render(<IssuedPanel storeId={1} myUserId={1} refreshKey={0} />);
   // 위쪽 상태 필터에도 "지급 취소"가 있어서 쿠폰 줄 안의 버튼을 누른다
   const row = await waitFor(() => document.querySelector('li'));
   await click(button('지급 취소', row)!);

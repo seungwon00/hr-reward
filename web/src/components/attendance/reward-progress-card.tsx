@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Gift } from 'lucide-react';
 import { getMyRewardProgress, type RewardProgress } from '@/api/reward';
-import { Panel } from '@/components/ui/app-shell';
 import { couponLabel, progressMessage } from '@/lib/reward';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { Section } from '@/components/ui/section';
 
 const TONE_STYLE = {
   good: 'text-emerald-700 dark:text-emerald-400',
@@ -36,14 +36,14 @@ export function RewardProgressCard({ storeId, refreshKey }: { storeId: number; r
   if (!progress || progress.length === 0) return null;
 
   return (
-    <Panel title="이번 달 보상 진행 상황">
+    <Section title="이번 달 보상 진행 상황">
       <div className="flex flex-col gap-3">
         <ul className="grid gap-3 sm:grid-cols-2">
           {progress.map((p) => <RewardProgressItem key={p.ruleId} progress={p} />)}
         </ul>
         <p className="text-xs text-muted-foreground">실제 지급은 월 마감 후 확정된 기록으로 판단해요.</p>
       </div>
-    </Panel>
+    </Section>
   );
 }
 

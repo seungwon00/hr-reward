@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import type { ErrorView } from '@/api/errorMessage';
 import { createStore, type StoreType } from '@/api/store';
-import { Field, FormError, FormLayout } from '@/components/ui/auth-shared';
+import { AppShell } from '@/components/ui/app-shell';
+import { Field, FormError } from '@/components/ui/auth-shared';
+import { PageHeader } from '@/components/ui/page-header';
 import { storeTypeFromParam, termsFor } from '@/lib/orgTerms';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
@@ -50,47 +52,48 @@ export default function StoreCreatePage() {
   };
 
   return (
-    <FormLayout title={`${terms.org} 만들기`} description={`${terms.org}을 등록하면 ${terms.owner}으로 시작해요`}>
-      {notice && (
-        <p role="status" className="rounded-2xl bg-violet-500/10 px-4 py-3 text-sm text-violet-600">{notice}</p>
-      )}
-      <form className="space-y-4" onSubmit={handleSubmit}>
-        <fieldset className="animate-element animate-delay-200 space-y-2">
-          <legend className="text-sm font-medium text-muted-foreground">어떤 곳인가요? <span className="font-normal">· 만든 뒤에는 바꿀 수 없어요</span></legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {TYPE_OPTIONS.map((o) => (
-              <label key={o.value} htmlFor={`store-type-${o.value}`}
-                className={`flex cursor-pointer flex-col gap-1 rounded-2xl border p-4 transition-colors ${
-                  type === o.value ? 'border-violet-400 bg-violet-500/10' : 'border-border hover:border-violet-400/70'
-                }`}>
-                <span className="flex items-center gap-2 font-medium">
-                  <input id={`store-type-${o.value}`} type="radio" name="type" value={o.value}
-                    checked={type === o.value} onChange={() => setType(o.value)} className="accent-violet-600" />
-                  {o.label}
-                </span>
-                <span className="text-xs text-muted-foreground">{o.description}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <Field className="animate-element animate-delay-300" id="name" name="name" label={`${terms.org} 이름`}
-          placeholder={type === 'ACADEMY' ? '예: 한빛 수학학원' : '예: 카페 한빛'} maxLength={100} required />
-        <Field className="animate-element animate-delay-300" id="businessNumber" name="businessNumber" label="사업자번호 (선택)"
-          placeholder="123-45-67890" inputMode="numeric" pattern="[0-9]{3}-?[0-9]{2}-?[0-9]{5}" title="숫자 10자리" />
-        <Field className="animate-element animate-delay-400" id="address" name="address" label="주소 (선택)"
-          placeholder={`${terms.org} 주소`} maxLength={255} />
-        <Field className="animate-element animate-delay-400" id="phone" name="phone" type="tel" label={`${terms.org} 전화번호 (선택)`}
-          placeholder="02-123-4567" pattern="[0-9\-]{8,13}" title="숫자와 하이픈만" />
+    // 공통 헤더(설계 3.1): 작은 머리말(내 일터로) + 화면 이름 + 한 줄 설명. 폼은 그대로
+    <AppShell header={<PageHeader eyebrow={<Link to="/stores" className="text-violet-500 hover:underline">내 일터</Link>} title={`${terms.org} 만들기`}
+      description={`${terms.org}을 등록하면 ${terms.owner}으로 시작해요.`} />}>
+      <div className="flex w-full max-w-md flex-col gap-6">
+        {notice && (
+          <p role="status" className="rounded-2xl bg-violet-500/10 px-4 py-3 text-sm text-violet-600">{notice}</p>
+        )}
+        <form className="space-y-4" onSubmit={handleSubmit}>
+          <fieldset className="animate-element animate-delay-200 space-y-2">
+            <legend className="text-sm font-medium text-muted-foreground">어떤 곳인가요? <span className="font-normal">· 만든 뒤에는 바꿀 수 없어요</span></legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {TYPE_OPTIONS.map((o) => (
+                <label key={o.value} htmlFor={`store-type-${o.value}`}
+                  className={`flex cursor-pointer flex-col gap-1 rounded-2xl border p-4 transition-colors ${
+                    type === o.value ? 'border-violet-400 bg-violet-500/10' : 'border-border hover:border-violet-400/70'
+                  }`}>
+                  <span className="flex items-center gap-2 font-medium">
+                    <input id={`store-type-${o.value}`} type="radio" name="type" value={o.value}
+                      checked={type === o.value} onChange={() => setType(o.value)} className="accent-violet-600" />
+                    {o.label}
+                  </span>
+                  <span className="text-xs text-muted-foreground">{o.description}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <Field className="animate-element animate-delay-300" id="name" name="name" label={`${terms.org} 이름`}
+            placeholder={type === 'ACADEMY' ? '예: 한빛 수학학원' : '예: 카페 한빛'} maxLength={100} required />
+          <Field className="animate-element animate-delay-300" id="businessNumber" name="businessNumber" label="사업자번호 (선택)"
+            placeholder="123-45-67890" inputMode="numeric" pattern="[0-9]{3}-?[0-9]{2}-?[0-9]{5}" title="숫자 10자리" />
+          <Field className="animate-element animate-delay-400" id="address" name="address" label="주소 (선택)"
+            placeholder={`${terms.org} 주소`} maxLength={255} />
+          <Field className="animate-element animate-delay-400" id="phone" name="phone" type="tel" label={`${terms.org} 전화번호 (선택)`}
+            placeholder="02-123-4567" pattern="[0-9\-]{8,13}" title="숫자와 하이픈만" />
 
-        <FormError message={error?.message} details={error?.details} />
+          <FormError message={error?.message} details={error?.details} />
 
-        <button type="submit" disabled={submitting} className="animate-element animate-delay-500 w-full rounded-2xl bg-primary py-4 font-medium text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-60">
-          {submitting ? '만드는 중...' : `${terms.org} 만들기`}
-        </button>
-      </form>
-      <p className="animate-element animate-delay-600 text-center text-sm text-muted-foreground">
-        <Link to="/stores" className="text-violet-500 hover:underline">내 일터로 돌아가기</Link>
-      </p>
-    </FormLayout>
+          <button type="submit" disabled={submitting} className="animate-element animate-delay-500 w-full rounded-2xl bg-primary py-4 font-medium text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-60">
+            {submitting ? '만드는 중...' : `${terms.org} 만들기`}
+          </button>
+        </form>
+      </div>
+    </AppShell>
   );
 }

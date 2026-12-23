@@ -10,9 +10,10 @@ import type { Swap } from '@/api/swap';
 import { RewardReview } from '@/components/attendance/reward-review';
 import { useCorrectionErrorHandler } from '@/components/attendance/use-correction-error';
 import { StatusBadge } from '@/components/attendance/work-badges';
-import { Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
+import { Section } from '@/components/ui/section';
+import { LoadingBlock } from '@/components/ui/skeleton';
 import { clockTime } from '@/lib/attendance';
 import { addMonths, monthLabel, monthOf } from '@/lib/calendar';
 import { dateTimeLabel, totalMissingClockOuts } from '@/lib/closing';
@@ -23,6 +24,7 @@ import { swapShiftLabel, swapStatusLabel } from '@/lib/swap';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useConfirm } from '@/lib/useConfirm';
 import { josa } from '@/lib/orgTerms';
+import { MD_QUERY, useMediaQuery } from '@/lib/useMediaQuery';
 import { useOrgTerms } from '@/lib/useOrgTerms';
 
 /**
@@ -31,10 +33,9 @@ import { useOrgTerms } from '@/lib/useOrgTerms';
  * 마감 전 달에는 수정된 출퇴근 기록(원본·수정 시각·사유)과 되돌리기, 승인 대기 요청 안내를 보인다.
  * canRevert(memberId): 그 직원 기록을 되돌릴 수 있는지 (매니저는 사장님 기록 불가)
  */
-export function ClosingPanel({ storeId, isOwner, tabs, canRevert, onShowPending }: {
+export function ClosingPanel({ storeId, isOwner, canRevert, onShowPending }: {
   storeId: number;
   isOwner: boolean;
-  tabs: React.ReactNode;
   canRevert: (memberId: number) => boolean;
   onShowPending: () => void;
 }) {
@@ -127,7 +128,6 @@ export function ClosingPanel({ storeId, isOwner, tabs, canRevert, onShowPending 
 
   const action = (
     <div className="flex flex-wrap items-center gap-2">
-      {tabs}
       <div className="flex items-center gap-1">
         <button type="button" aria-label="이전 달" className={buttonStyles.secondary} onClick={() => moveTo(addMonths(month, -1))}>
           <ChevronLeft className="h-4 w-4" />
@@ -143,12 +143,12 @@ export function ClosingPanel({ storeId, isOwner, tabs, canRevert, onShowPending 
   const missing = data ? totalMissingClockOuts(data.summaries) : 0;
 
   return (
-    <Panel title="근태 마감" action={action}>
+    <Section title="근태 마감" action={action}>
       <div className="flex flex-col gap-5">
         {confirmDialog}
         <FormError message={error?.message} details={error?.details} />
         {notice && <p role="status" className="text-sm text-violet-600">{notice}</p>}
-        {data === null && !error && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
+        {data === null && !error && <LoadingBlock />}
         {data && (
           <>
             <StatusLine data={data} isOwner={isOwner} busy={busy} onClose={close} onCancel={cancel} />
@@ -208,7 +208,7 @@ export function ClosingPanel({ storeId, isOwner, tabs, canRevert, onShowPending 
           </>
         )}
       </div>
-    </Panel>
+    </Section>
   );
 }
 
@@ -297,10 +297,39 @@ const COLUMNS: { label: string; value: (s: ClosingMonth['summaries'][number]) =>
   { label: '대타 보냄 / 받음(완료)', value: (s) => `${s.swapSentCount} / ${s.swapTakenCount}(${s.swapCoveredCount})` },
 ];
 
-function SummaryTable({ data }: { data: ClosingMonth }) {
+/**
+ * 근태 마감 요약. md(768px) 미만이면 표 대신 카드(이름 + 실근무, 보조 줄에 횟수들). 설계 3.5.
+ * useMediaQuery는 첫 렌더부터 실제 폭을 읽어 깜빡이지 않고, matchMedia가 없으면 표
+ */
+export function SummaryTable({ data }: { data: ClosingMonth }) {
   const terms = useOrgTerms();
+  const wide = useMediaQuery(MD_QUERY, true);
   if (data.summaries.length === 0) {
     return <p className="text-sm text-muted-foreground">이 달에 근무 일정이나 출근 기록이 없어요.</p>;
+  }
+  if (!wide) {
+    return (
+      <ul className="flex flex-col divide-y divide-border" data-testid="closing-summary-cards">
+        {data.summaries.map((s) => (
+          <li key={s.memberId} data-testid="closing-summary-card" className="flex flex-col gap-1 py-3 text-sm">
+            <span className="flex items-baseline justify-between gap-2">
+              <span className="font-medium">
+                {s.memberName}
+                {s.memberStatus === 'LEFT' && <span className="ml-1.5 text-xs font-normal text-muted-foreground">퇴사</span>}
+              </span>
+              <span className="shrink-0 font-semibold tabular-nums">{hoursLabel(s.workMinutes)}</span>
+            </span>
+            <span className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs tabular-nums text-muted-foreground">
+              <span>일정 {s.scheduleCount} · 출근일 {s.workDayCount}</span>
+              <span>지각 {s.lateCount} · 조퇴 {s.earlyLeaveCount} · 결근 {s.absentCount}</span>
+              <span className={s.missingClockOutCount > 0 ? 'font-semibold text-destructive' : ''}>미퇴근 {s.missingClockOutCount}</span>
+              <span>일정 외 {s.unscheduledCount}</span>
+              <span>대타 보냄 {s.swapSentCount} / 받음 {s.swapTakenCount}(완료 {s.swapCoveredCount})</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    );
   }
   return (
     <div className="overflow-x-auto">
@@ -344,7 +373,7 @@ function Corrections({ records, busy, canRevert, onRevert }: {
   return (
     <section className="flex flex-col gap-2">
       <h3 data-testid="corrections-title" className="text-sm font-semibold">수정한 기록 {records.length}건</h3>
-      <div className="overflow-x-auto">
+      <ScrollableTable>
         <table className="w-full min-w-[48rem] border-collapse text-sm">
           <thead>
             <tr className="text-left text-muted-foreground">
@@ -381,7 +410,7 @@ function Corrections({ records, busy, canRevert, onRevert }: {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollableTable>
     </section>
   );
 }
@@ -391,7 +420,7 @@ export function SwapHistoryTable({ swaps }: { swaps: Swap[] }) {
   return (
     <section className="flex flex-col gap-2">
       <h3 data-testid="swaps-title" className="text-sm font-semibold">대타 내역 {swaps.length}건</h3>
-      <div className="overflow-x-auto">
+      <ScrollableTable>
         <table className="w-full min-w-[40rem] border-collapse text-sm">
           <thead>
             <tr className="text-left text-muted-foreground">
@@ -417,7 +446,7 @@ export function SwapHistoryTable({ swaps }: { swaps: Swap[] }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollableTable>
     </section>
   );
 }
@@ -438,5 +467,22 @@ function History({ data }: { data: ClosingMonth }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+/**
+ * 모바일에서 가로로 밀리는 표 (수정한 기록·대타 내역은 이번에 카드로 바꾸지 않는다).
+ * md(768px) 미만에서만 "옆으로 밀어 보기" 안내와 오른쪽 가장자리 그림자를 보여 밀 수 있다는 걸 알린다
+ */
+function ScrollableTable({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <p data-testid="scroll-hint" className="text-xs text-muted-foreground md:hidden">옆으로 밀어 보기 →</p>
+      <div className="relative">
+        <div className="overflow-x-auto">{children}</div>
+        <div aria-hidden="true" data-testid="scroll-shadow"
+          className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-background to-transparent md:hidden" />
+      </div>
+    </div>
   );
 }

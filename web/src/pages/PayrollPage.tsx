@@ -6,22 +6,27 @@ import { LaborCostPanel } from '@/components/payroll/labor-cost-panel';
 import { StatementList } from '@/components/payroll/statement-list';
 import { WagePanel } from '@/components/payroll/wage-panel';
 import { StoreGroupTabs, StoreNav } from '@/components/store/store-nav';
-import { AppShell, Panel } from '@/components/ui/app-shell';
+import { EmptyReceipt } from '@/components/illustrations/empty-receipt';
+import { AppShell } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
+import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
+import { PageTabs } from '@/components/ui/page-tabs';
+import { Section } from '@/components/ui/section';
 import { ShellError, ShellLoading } from '@/components/ui/page-state';
 import { LoadingBlock } from '@/components/ui/skeleton';
 import { addMonths, monthLabel, monthOf } from '@/lib/calendar';
 import { seoulToday } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import type { PageTab } from '@/lib/usePageTab';
 import { usePayrollAccess } from '@/lib/usePayrollAccess';
 import type { OrgTerms } from '@/lib/orgTerms';
 import { useOrgTerms } from '@/lib/useOrgTerms';
 
 type Tab = 'labor' | 'wages' | 'statements';
 
-const tabsFor = (terms: OrgTerms): { key: Tab; label: string }[] => [
+const tabsFor = (terms: OrgTerms): PageTab<Tab>[] => [
   { key: 'labor', label: '인건비' },
   { key: 'wages', label: `시급·${terms.member} 설정` },
   { key: 'statements', label: '명세서' },
@@ -61,25 +66,17 @@ export default function PayrollPage() {
 
 function OwnerPayroll({ storeId }: { storeId: number }) {
   const terms = useOrgTerms();
+  // 탭 상태는 지금처럼 주소에 남기지 않는다 (이번 범위: 출퇴근·쿠폰만 ?tab=)
   const [tab, setTab] = useState<Tab>('labor');
-  const tabs = (
-    <div role="tablist" className="flex gap-1 rounded-2xl bg-foreground/5 p-1">
-      {tabsFor(terms).map(({ key, label }) => (
-        <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
-          className={`rounded-xl px-4 py-1.5 text-sm font-medium transition-colors ${
-            tab === key ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground'
-          }`}>
-          {label}
-        </button>
-      ))}
-    </div>
-  );
+  const tabs = tabsFor(terms);
   return (
-    <Panel title="급여" action={tabs}>
-      {tab === 'labor' && <LaborCostPanel storeId={storeId} />}
-      {tab === 'wages' && <WagePanel storeId={storeId} />}
-      {tab === 'statements' && <StoreStatements storeId={storeId} />}
-    </Panel>
+    <PageTabs label="급여 화면" tabs={tabs} current={tab} onSelect={setTab}>
+      <Section title={tabs.find((t) => t.key === tab)!.label}>
+        {tab === 'labor' && <LaborCostPanel storeId={storeId} />}
+        {tab === 'wages' && <WagePanel storeId={storeId} />}
+        {tab === 'statements' && <StoreStatements storeId={storeId} />}
+      </Section>
+    </PageTabs>
   );
 }
 
@@ -141,14 +138,19 @@ function MyStatementsPanel({ storeId }: { storeId: number }) {
   }, [handleError, storeId]);
 
   return (
-    <Panel title="내 임금명세서">
+    <Section title="내 임금명세서">
       <div className="flex flex-col gap-3">
         <FormError message={error?.message} details={error?.details} />
-        {statements === null
-          ? <LoadingBlock />
-          : <StatementList storeId={storeId} statements={statements} showMember={false}
-              emptyText={`아직 확정된 명세서가 없어요. ${terms.owner}이 월 근태를 마감하면 만들어져요.`} />}
+        {statements === null && <LoadingBlock />}
+        {statements?.length === 0 && (
+          // 직원·매니저가 할 수 있는 일이 없어 버튼 없이 안내만 (명세서는 사장님·원장님의 월 마감으로 만들어진다)
+          <EmptyState illustration={EmptyReceipt} title="아직 받은 명세서가 없어요"
+            description={`급여가 확정되면 여기에 모여요. ${terms.owner}이 월 근태를 마감하면 만들어져요.`} />
+        )}
+        {statements && statements.length > 0 && (
+          <StatementList storeId={storeId} statements={statements} showMember={false} emptyText="" />
+        )}
       </div>
-    </Panel>
+    </Section>
   );
 }

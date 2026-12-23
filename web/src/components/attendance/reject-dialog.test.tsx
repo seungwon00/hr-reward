@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 async function openRejectDialog() {
-  await render(<PendingCorrectionsPanel storeId={1} isOwner myMemberId={1} tabs={null} onChanged={() => {}} />);
+  await render(<PendingCorrectionsPanel storeId={1} isOwner myMemberId={1} onChanged={() => {}} />);
   await click(await waitFor(() => button('거절')));
   return waitFor(dialog);
 }

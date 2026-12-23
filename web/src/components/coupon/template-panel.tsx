@@ -7,9 +7,12 @@ import type { ErrorView } from '@/api/errorMessage';
 import { CouponIcon } from '@/components/coupon/coupon-icon';
 import { CouponPolicyNotice, INPUT } from '@/components/coupon/coupon-shared';
 import { IconPicker } from '@/components/coupon/icon-picker';
-import { Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
+import { Section } from '@/components/ui/section';
+import { LoadingBlock } from '@/components/ui/skeleton';
+import { EmptyState } from '@/components/ui/empty-state';
+import { EmptyCouponBox } from '@/components/illustrations/empty-coupon-box';
 import { NumberFieldError, NumberInput } from '@/components/ui/number-input';
 import { iconKeyChange } from '@/lib/couponIcons';
 import { useNumberField } from '@/lib/numberField';
@@ -20,7 +23,7 @@ import { useOrgTerms } from '@/lib/useOrgTerms';
 const DEFAULT_VALID_DAYS = 30;
 
 // 쿠폰 종류 목록·만들기·수정·중지 (MANAGER 이상). 고치거나 중지해도 이미 지급된 쿠폰은 그대로다
-export function TemplatePanel({ storeId, tabs }: { storeId: number; tabs: React.ReactNode }) {
+export function TemplatePanel({ storeId }: { storeId: number }) {
   const terms = useOrgTerms();
   const handleError = useApiErrorHandler();
   const [confirm, confirmDialog] = useConfirm();
@@ -57,16 +60,13 @@ export function TemplatePanel({ storeId, tabs }: { storeId: number; tabs: React.
   };
 
   const action = (
-    <div className="flex flex-wrap items-center gap-2">
-      {tabs}
-      <button type="button" className={`${buttonStyles.primarySmall} flex items-center gap-1.5`} onClick={() => setEditing('new')}>
-        <Plus className="h-4 w-4" /> 쿠폰 종류 만들기
-      </button>
-    </div>
+    <button type="button" className={`${buttonStyles.primarySmall} flex items-center gap-1.5`} onClick={() => setEditing('new')}>
+      <Plus className="h-4 w-4" /> 쿠폰 종류 만들기
+    </button>
   );
 
   return (
-    <Panel title="쿠폰 종류" action={action}>
+    <Section title="쿠폰 종류" action={action}>
     {confirmDialog}
       <div className="flex flex-col gap-4">
         <FormError message={error?.message} details={error?.details} />
@@ -75,9 +75,11 @@ export function TemplatePanel({ storeId, tabs }: { storeId: number; tabs: React.
             onClose={() => setEditing(null)}
             onSaved={async () => { setEditing(null); await load(); }} />
         )}
-        {templates === null && !error && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
+        {templates === null && !error && <LoadingBlock lines={2} />}
         {templates?.length === 0 && !editing && (
-          <p className="text-sm text-muted-foreground">아직 쿠폰 종류가 없어요. "음료 1잔 무료" 같은 {terms.org} 혜택을 만들어 보세요.</p>
+          <EmptyState illustration={EmptyCouponBox} title="아직 쿠폰 종류가 없어요"
+            description={`"음료 1잔 무료" 같은 ${terms.org} 혜택을 만들면 ${terms.member}에게 지급할 수 있어요.`}
+            action={<button type="button" className={buttonStyles.primarySmall} onClick={() => setEditing('new')}>쿠폰 종류 만들기</button>} />
         )}
         {templates && templates.length > 0 && (
           <ul className="grid gap-3 sm:grid-cols-2">
@@ -103,7 +105,7 @@ export function TemplatePanel({ storeId, tabs }: { storeId: number; tabs: React.
           </ul>
         )}
       </div>
-    </Panel>
+    </Section>
   );
 }
 

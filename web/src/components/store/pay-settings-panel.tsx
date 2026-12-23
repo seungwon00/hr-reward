@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { ErrorView } from '@/api/errorMessage';
 import { changePaySettings, getPaySettings, type PaySettings, type WorkforceSize } from '@/api/payroll';
-import { Panel } from '@/components/ui/app-shell';
+import { Section } from '@/components/ui/section';
+import { LoadingBlock } from '@/components/ui/skeleton';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import { payDayLabel } from '@/lib/payroll';
@@ -46,13 +47,12 @@ export function PaySettingsPanel({ storeId }: { storeId: number }) {
   }, [settings]);
 
   return (
-    <section id="pay-settings">
-      <Panel title="급여 설정">
-        {settings === null
-          ? (error ? <FormError message={error.message} details={error.details} /> : <p className="text-sm text-muted-foreground">불러오는 중...</p>)
-          : <PaySettingsForm storeId={storeId} initial={settings} />}
-      </Panel>
-    </section>
+    // #pay-settings 바로가기 대상은 설정 화면의 섹션 틀(id)이 맡는다 (id가 두 번 생기지 않게)
+    <Section title="급여 설정">
+      {settings === null
+        ? (error ? <FormError message={error.message} details={error.details} /> : <LoadingBlock lines={2} />)
+        : <PaySettingsForm storeId={storeId} initial={settings} />}
+    </Section>
   );
 }
 

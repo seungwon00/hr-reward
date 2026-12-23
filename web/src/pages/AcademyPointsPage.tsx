@@ -52,7 +52,7 @@ function Points({ storeId }: { storeId: number }) {
       <PageTabs label="포인트·쿠폰" tabs={POINTS_TABS} current={tab} onSelect={select}>
         {tab === 'students' && <StudentPointsPanel storeId={storeId} />}
         {tab === 'coupons' && (
-          <IssuedPanel storeId={storeId} myUserId={me?.userId ?? null} tabs={null} refreshKey={version}
+          <IssuedPanel storeId={storeId} myUserId={me?.userId ?? null} refreshKey={version}
             recipient="STUDENT" title="학생 교환 쿠폰" />
         )}
         {tab === 'items' && <ExchangeItemsPanel storeId={storeId} couponsHref={`/stores/${storeId}/coupons`} />}

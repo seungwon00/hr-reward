@@ -11,9 +11,13 @@ import { WorkCalendar } from '@/components/attendance/work-calendar';
 import { WorkRecordList } from '@/components/attendance/work-record-list';
 import { MyShiftSwapActions, MySwapHistory, OpenSwapsBadge } from '@/components/schedule/swap-panels';
 import { StoreGroupTabs, StoreNav } from '@/components/store/store-nav';
-import { AppShell, Panel } from '@/components/ui/app-shell';
+import { EmptyCalendar } from '@/components/illustrations/empty-calendar';
+import { AppShell } from '@/components/ui/app-shell';
+import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
+import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
+import { Section } from '@/components/ui/section';
 import { ShellError, ShellLoading } from '@/components/ui/page-state';
 import { LoadingBlock } from '@/components/ui/skeleton';
 import {
@@ -22,6 +26,7 @@ import {
 import { canManageStore, canUseWork } from '@/lib/storeRole';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useMyStore } from '@/lib/useMyStore';
+import { useOrgTerms } from '@/lib/useOrgTerms';
 
 // 근무 홈 (승인된 소속이면 역할 무관): 오늘 출퇴근, 이번 주·다음 주 내 근무 일정, 내 근무 기록
 export default function WorkPage() {
@@ -82,7 +87,16 @@ function MySchedulePanel({ storeId, canEditSchedules, refreshKey, onChanged }: {
   refreshKey: number;
   onChanged: () => void;
 }) {
+  const terms = useOrgTerms();
   const [view, setView] = useState<ScheduleView>('calendar');
+  // 달력에서 그 달 근무가 없을 때: 목록 보기 빈 화면과 같은 안내 (직원·강사는 요청 안내, 관리자는 근무표 링크)
+  const calendarEmpty = (
+    <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+      {canEditSchedules
+        ? <>이 달 근무 일정이 없어요. <Link to={`/stores/${storeId}/schedules`} className="font-medium text-violet-600 hover:underline">근무표에서 추가</Link></>
+        : `근무 일정은 ${terms.owner}이 정해요. 필요하면 ${terms.owner}께 요청하세요.`}
+    </p>
+  );
   const tabs = (
     <div role="tablist" className="flex gap-1 rounded-2xl bg-foreground/5 p-1">
       {VIEWS.map(({ key, label }) => (
@@ -96,11 +110,11 @@ function MySchedulePanel({ storeId, canEditSchedules, refreshKey, onChanged }: {
     </div>
   );
   return (
-    <Panel title="내 근무 일정" action={tabs}>
+    <Section title="내 근무 일정" action={tabs}>
       {view === 'calendar'
-        ? <WorkCalendar storeId={storeId} refreshKey={refreshKey} onChanged={onChanged} />
+        ? <WorkCalendar storeId={storeId} refreshKey={refreshKey} onChanged={onChanged} emptyNotice={calendarEmpty} />
         : <MyScheduleList key={refreshKey} storeId={storeId} canEditSchedules={canEditSchedules} onChanged={onChanged} />}
-    </Panel>
+    </Section>
   );
 }
 
@@ -128,14 +142,16 @@ function MyRecordsPanel({ storeId }: { storeId: number }) {
   }, [handleError, storeId, today]);
 
   return (
-    <Panel title="내 근무 기록" action={<span className="text-sm text-muted-foreground">최근 {RECORD_DAYS}일</span>}>
+    <Section title="내 근무 기록" action={<span className="text-sm text-muted-foreground">최근 {RECORD_DAYS}일</span>}>
       <div className="flex flex-col gap-4">
         <FormError message={error?.message} details={error?.details} />
-        {items === null
-          ? <LoadingBlock />
-          : <WorkRecordList items={items} emptyText="최근 근무 기록이 없어요." />}
+        {items === null && <LoadingBlock />}
+        {items?.length === 0 && !error && (
+          <EmptyState title="최근 근무 기록이 없어요" description="출근하고 퇴근하면 여기에 기록이 쌓여요." />
+        )}
+        {items && items.length > 0 && <WorkRecordList items={items} emptyText="" />}
       </div>
-    </Panel>
+    </Section>
   );
 }
 
@@ -147,6 +163,7 @@ function MyScheduleList({ storeId, canEditSchedules, onChanged }: {
   onChanged: () => void;
 }) {
   const handleError = useApiErrorHandler();
+  const terms = useOrgTerms();
   const today = seoulToday();
   const thisWeek = weekStartOf(today);
   const [schedules, setSchedules] = useState<Schedule[] | null>(null);
@@ -181,7 +198,17 @@ function MyScheduleList({ storeId, canEditSchedules, onChanged }: {
     <div className="flex flex-col gap-6">
         <FormError message={error?.message} details={error?.details} />
         {schedules === null && <LoadingBlock />}
-        {schedules && weeks.map((week) => {
+        {schedules?.length === 0 && !error && (
+          // 직원·강사는 일정을 정할 수 없어 버튼 대신 요청 안내 (버튼 숨김은 화면에서만, 최종 판단은 서버)
+          <EmptyState illustration={EmptyCalendar} title="이번 주·다음 주 근무 일정이 없어요"
+            description={canEditSchedules
+              ? '근무표에서 일정을 등록하면 여기에 보여요.'
+              : `근무 일정은 ${terms.owner}이 정해요. 필요하면 ${terms.owner}께 요청하세요.`}
+            action={canEditSchedules
+              ? <Link to={`/stores/${storeId}/schedules`} className={buttonStyles.primarySmall}>근무표에서 일정 등록하기</Link>
+              : undefined} />
+        )}
+        {schedules && schedules.length > 0 && weeks.map((week) => {
           const items = schedules.filter((s) => {
             const date = businessDate(s.startAt);
             return date >= week.from && date <= addDays(week.from, 6);

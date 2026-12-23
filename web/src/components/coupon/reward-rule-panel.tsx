@@ -6,10 +6,12 @@ import {
   createRewardRule, getRewardRules, setRewardRuleActive, updateRewardRule, type RewardRule, type RewardRuleType,
 } from '@/api/reward';
 import { INPUT } from '@/components/coupon/coupon-shared';
-import { Panel } from '@/components/ui/app-shell';
 import { NumberFieldError, NumberInput } from '@/components/ui/number-input';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
+import { Section } from '@/components/ui/section';
+import { LoadingBlock } from '@/components/ui/skeleton';
+import { EmptyState } from '@/components/ui/empty-state';
 import { MAX_QUANTITY } from '@/lib/coupon';
 import {
   conditionInput, conditionLabel, couponLabel, DEFAULT_MIN_COVER_COUNT, DEFAULT_MIN_SCHEDULE_COUNT, DEFAULT_MIN_WORK_HOURS,
@@ -23,7 +25,7 @@ import { useOrgTerms } from '@/lib/useOrgTerms';
  * 보상 규칙: 월 마감 때 켜진 규칙으로 대상자를 계산하고, 사장님이 승인하면 쿠폰을 지급한다.
  * 만들기·수정·켜기/끄기는 사장님만 (매니저는 조회). 바꾼 내용은 다음 마감부터 반영된다
  */
-export function RewardRulePanel({ storeId, isOwner, tabs }: { storeId: number; isOwner: boolean; tabs: React.ReactNode }) {
+export function RewardRulePanel({ storeId, isOwner }: { storeId: number; isOwner: boolean }) {
   const terms = useOrgTerms();
   const handleError = useApiErrorHandler();
   const [rules, setRules] = useState<RewardRule[] | null>(null);
@@ -57,20 +59,15 @@ export function RewardRulePanel({ storeId, isOwner, tabs }: { storeId: number; i
     }
   };
 
-  const action = (
-    <div className="flex flex-wrap items-center gap-2">
-      {tabs}
-      {isOwner && (
-        <button type="button" disabled={templates.length === 0} className={`${buttonStyles.primarySmall} flex items-center gap-1.5`}
-          onClick={() => setEditing('new')}>
-          <Plus className="h-4 w-4" /> 규칙 만들기
-        </button>
-      )}
-    </div>
-  );
+  const action = isOwner ? (
+    <button type="button" disabled={templates.length === 0} className={`${buttonStyles.primarySmall} flex items-center gap-1.5`}
+      onClick={() => setEditing('new')}>
+      <Plus className="h-4 w-4" /> 규칙 만들기
+    </button>
+  ) : undefined;
 
   return (
-    <Panel title="보상 규칙" action={action}>
+    <Section title="보상 규칙" action={action}>
       <div className="flex flex-col gap-4">
         <p className="rounded-2xl bg-foreground/5 px-4 py-3 text-sm text-muted-foreground">
           월 근태를 마감하면 켜진 규칙으로 보상 대상을 계산해요. {terms.owner}이 검토하고 승인하면 쿠폰이 지급돼요.
@@ -85,8 +82,17 @@ export function RewardRulePanel({ storeId, isOwner, tabs }: { storeId: number; i
             onClose={() => setEditing(null)}
             onSaved={async () => { setEditing(null); await load(); }} />
         )}
-        {rules === null && !error && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
-        {rules?.length === 0 && !editing && <p className="text-sm text-muted-foreground">아직 보상 규칙이 없어요.</p>}
+        {rules === null && !error && <LoadingBlock lines={2} />}
+        {rules?.length === 0 && !editing && (
+          // 규칙은 사장님(원장님)만 정한다: 매니저에게는 버튼 대신 요청 안내 (최종 판단은 서버 권한)
+          <EmptyState title="아직 보상 규칙이 없어요"
+            description={isOwner
+              ? `개근·누적 근무 같은 규칙을 만들면 월 마감 때 보상할 ${terms.member}을 찾아 줘요.`
+              : `보상 규칙은 ${terms.owner}이 정해요. 필요하면 ${terms.owner}께 요청하세요.`}
+            action={isOwner && templates.length > 0
+              ? <button type="button" className={buttonStyles.primarySmall} onClick={() => setEditing('new')}>규칙 만들기</button>
+              : undefined} />
+        )}
         {rules && rules.length > 0 && (
           <ul className="grid gap-3 sm:grid-cols-2">
             {rules.map((r) => (
@@ -122,7 +128,7 @@ export function RewardRulePanel({ storeId, isOwner, tabs }: { storeId: number; i
           </ul>
         )}
       </div>
-    </Panel>
+    </Section>
   );
 }
 

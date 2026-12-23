@@ -4,7 +4,7 @@ import type { ErrorView } from '@/api/errorMessage';
 import {
   cancelSwap, getMySwaps, getOpenSwaps, getTakePreview, openSwap, takeSwap, type OpenSwap, type ScheduleSwap, type Swap,
 } from '@/api/swap';
-import { Panel } from '@/components/ui/app-shell';
+import { Section } from '@/components/ui/section';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import { seoulNow } from '@/lib/attendance';
@@ -139,14 +139,14 @@ export function MySwapHistory({ storeId, refreshKey }: { storeId: number; refres
   }, [handleError, storeId, refreshKey]);
 
   return (
-    <Panel title="내 대타 내역" action={<span className="text-sm text-muted-foreground">지난 2주 ~ 앞으로 4주</span>}>
+    <Section title="내 대타 내역" action={<span className="text-sm text-muted-foreground">지난 2주 ~ 앞으로 4주</span>}>
       <div className="flex flex-col gap-3">
         <FormError message={error?.message} details={error?.details} />
         {swaps === null && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
         {swaps?.length === 0 && !error && <p className="text-sm text-muted-foreground">올리거나 받은 대타가 없어요.</p>}
         {swaps && swaps.length > 0 && <SwapHistoryList swaps={swaps} />}
       </div>
-    </Panel>
+    </Section>
   );
 }
 

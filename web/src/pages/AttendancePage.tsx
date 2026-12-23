@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Navigate, useParams, useSearchParams } from 'react-router';
+import { Link, Navigate, useParams } from 'react-router';
 import { RefreshCw } from 'lucide-react';
 import { getPendingCorrections, getStoreRecords, getStoreToday, type WorkItem } from '@/api/attendance';
 import { getClosedPeriodsBetween, type ClosedPeriod } from '@/api/closing';
@@ -12,10 +12,14 @@ import { RecordHistorySheet } from '@/components/attendance/record-history-sheet
 import { FlagBadges } from '@/components/attendance/work-badges';
 import { WorkRecordList } from '@/components/attendance/work-record-list';
 import { StoreGroupTabs, StoreNav } from '@/components/store/store-nav';
-import { AppShell, Panel } from '@/components/ui/app-shell';
+import { AppShell } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
+import { EmptyState } from '@/components/ui/empty-state';
+import { EmptyCalendar } from '@/components/illustrations/empty-calendar';
 import { PageHeader } from '@/components/ui/page-header';
+import { PageTabs } from '@/components/ui/page-tabs';
+import { Section } from '@/components/ui/section';
 import { ShellError, ShellLoading } from '@/components/ui/page-state';
 import { LoadingBlock } from '@/components/ui/skeleton';
 import { clockTime, groupByStatus, itemDate, seoulNow, TODAY_GROUPS, todayItems, todayShiftLabel } from '@/lib/attendance';
@@ -26,20 +30,27 @@ import { addDays, hoursLabel, seoulToday, weekStartOf } from '@/lib/schedule';
 import { canManageStore } from '@/lib/storeRole';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useMyStore } from '@/lib/useMyStore';
+import { usePageTab, type PageTab } from '@/lib/usePageTab';
 import { josa, type OrgTerms, termsFor } from '@/lib/orgTerms';
 import { useOrgTerms } from '@/lib/useOrgTerms';
 
 type Tab = 'today' | 'records' | 'pending' | 'closing';
 
-const TABS: Tab[] = ['today', 'records', 'pending', 'closing'];
-
-/** 주소의 ?tab= (메뉴 "오늘"·"출퇴근"이 탭을 골라 들어온다). 없거나 모르는 값이면 오늘 */
-const tabFromParam = (value: string | null): Tab => (TABS.includes(value as Tab) ? value as Tab : 'today');
-
-const tabsFor = (terms: OrgTerms): { key: Tab; label: string }[] => [
+/**
+ * 페이지 안 탭. 주소 ?tab=today|records|pending|closing으로 남고(예전 링크 그대로), 없거나 모르는 값이면 첫 탭(오늘).
+ * 승인 대기 탭에는 건수 배지
+ */
+const tabsFor = (terms: OrgTerms, pendingCount: number): PageTab<Tab>[] => [
   { key: 'today', label: '오늘' },
   { key: 'records', label: `${terms.member}별 기록` },
-  { key: 'pending', label: '승인 대기' },
+  {
+    key: 'pending', label: '승인 대기',
+    badge: pendingCount > 0 ? (
+      <span data-testid="pending-count" className="ml-1.5 rounded-full bg-amber-500 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-white">
+        {pendingCount}
+      </span>
+    ) : undefined,
+  },
   { key: 'closing', label: '근태 마감' },
 ];
 
@@ -59,10 +70,6 @@ const canManageRecordOf = (viewer: Viewer, memberId: number) => viewer.isOwner |
 export default function AttendancePage() {
   const storeId = Number(useParams().storeId);
   const { store, error, retry } = useMyStore(storeId);
-  // 탭은 주소(?tab=)에 둔다: 메뉴에서 탭을 골라 들어오고, 새로고침해도 유지된다
-  const [searchParams, setSearchParams] = useSearchParams();
-  const tab = tabFromParam(searchParams.get('tab'));
-  const setTab = (next: Tab) => setSearchParams({ tab: next }, { replace: true });
   const handleError = useApiErrorHandler();
   const me = useCurrentUser();
   const [members, setMembers] = useState<StoreMember[]>([]);
@@ -70,6 +77,9 @@ export default function AttendancePage() {
   const [pendingKey, setPendingKey] = useState(0);
   const manager = store ? canManageStore(store.role, store.status) : false;
   const terms = termsFor(store?.type);
+  const tabs = tabsFor(terms, pendingCount);
+  // 탭은 주소(?tab=)에 둔다: 새로고침·공유해도 유지된다
+  const [tab, setTab] = usePageTab(tabs);
 
   useEffect(() => {
     if (!manager) return;
@@ -101,24 +111,6 @@ export default function AttendancePage() {
     return <Navigate to="/stores" replace state={{ alert: FORBIDDEN_MESSAGE }} />;
   }
 
-  const tabs = (
-    <div role="tablist" className="flex gap-1 rounded-2xl bg-foreground/5 p-1">
-      {tabsFor(terms).map(({ key, label }) => (
-        <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
-          className={`rounded-xl px-4 py-1.5 text-sm font-medium transition-colors ${
-            tab === key ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground'
-          }`}>
-          {label}
-          {key === 'pending' && pendingCount > 0 && (
-            <span data-testid="pending-count" className="ml-1.5 rounded-full bg-amber-500 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-white">
-              {pendingCount}
-            </span>
-          )}
-        </button>
-      ))}
-    </div>
-  );
-
   const viewer: Viewer = {
     isOwner: store.role === 'OWNER',
     myMemberId: members.find((m) => m.userId === me?.userId)?.memberId ?? null,
@@ -129,23 +121,25 @@ export default function AttendancePage() {
     <AppShell title={store.name} nav={<StoreNav store={store} current="attendance" />}
       tabs={<StoreGroupTabs store={store} current="attendance" />} wide storeType={store.type}
       header={<PageHeader eyebrow={store.name} title="출퇴근" description="출퇴근 기록과 수정 요청, 근태 마감을 처리해요." />}>
-      {tab === 'today' && <TodayPanel storeId={storeId} tabs={tabs} />}
-      {tab === 'records' && (
-        <RecordsPanel storeId={storeId} tabs={tabs} members={members} viewer={viewer} onChanged={refreshPending} />
-      )}
-      {tab === 'pending' && (
-        <PendingCorrectionsPanel storeId={storeId} isOwner={viewer.isOwner} myMemberId={viewer.myMemberId} tabs={tabs}
-          onChanged={refreshPending} />
-      )}
-      {tab === 'closing' && (
-        <ClosingPanel storeId={storeId} isOwner={viewer.isOwner} tabs={tabs}
-          canRevert={(memberId) => canManageRecordOf(viewer, memberId)} onShowPending={() => setTab('pending')} />
-      )}
+      <PageTabs label="출퇴근 화면" tabs={tabs} current={tab} onSelect={setTab}>
+        {tab === 'today' && <TodayPanel storeId={storeId} />}
+        {tab === 'records' && (
+          <RecordsPanel storeId={storeId} members={members} viewer={viewer} onChanged={refreshPending} />
+        )}
+        {tab === 'pending' && (
+          <PendingCorrectionsPanel storeId={storeId} isOwner={viewer.isOwner} myMemberId={viewer.myMemberId}
+            onChanged={refreshPending} />
+        )}
+        {tab === 'closing' && (
+          <ClosingPanel storeId={storeId} isOwner={viewer.isOwner}
+            canRevert={(memberId) => canManageRecordOf(viewer, memberId)} onShowPending={() => setTab('pending')} />
+        )}
+      </PageTabs>
     </AppShell>
   );
 }
 
-function TodayPanel({ storeId, tabs }: { storeId: number; tabs: React.ReactNode }) {
+function TodayPanel({ storeId }: { storeId: number }) {
   const handleError = useApiErrorHandler();
   const [items, setItems] = useState<WorkItem[] | null>(null);
   const [error, setError] = useState<ErrorView | null>(null);
@@ -180,20 +174,21 @@ function TodayPanel({ storeId, tabs }: { storeId: number; tabs: React.ReactNode 
   const today = items ? todayItems(items, loadedAt) : null;
   const groups = today ? groupByStatus(today, loadedAt) : null;
   const action = (
-    <div className="flex flex-wrap items-center gap-2">
-      {tabs}
-      <button type="button" aria-label="새로고침" className={buttonStyles.secondary} onClick={() => void load()}>
-        <RefreshCw className="h-4 w-4" />
-      </button>
-    </div>
+    <button type="button" aria-label="새로고침" className={buttonStyles.secondary} onClick={() => void load()}>
+      <RefreshCw className="h-4 w-4" />
+    </button>
   );
 
   return (
-    <Panel title="오늘 출근 현황" action={action}>
+    <Section title="오늘 출근 현황" action={action}>
       <div className="flex flex-col gap-6">
         <FormError message={error?.message} details={error?.details} />
         {groups === null && <LoadingBlock />}
-        {today?.length === 0 && <p className="text-sm text-muted-foreground">오늘 근무 일정과 출근 기록이 없어요.</p>}
+        {today?.length === 0 && (
+          <EmptyState illustration={EmptyCalendar} title="오늘 근무가 없어요"
+            description="근무표에 오늘 근무를 넣으면 여기서 출근 현황을 볼 수 있어요."
+            action={<Link to={`/stores/${storeId}/schedules`} className={buttonStyles.primarySmall}>근무표 짜기</Link>} />
+        )}
         {groups && today && today.length > 0 && (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {TODAY_GROUPS.filter((g) => groups[g.key].length > 0 || (g.key !== 'MISSING_CLOCK_OUT' && g.key !== 'SCHEDULED')).map((g) => (
@@ -227,7 +222,7 @@ function TodayPanel({ storeId, tabs }: { storeId: number; tabs: React.ReactNode 
           </div>
         )}
       </div>
-    </Panel>
+    </Section>
   );
 }
 
@@ -235,9 +230,8 @@ function TodayPanel({ storeId, tabs }: { storeId: number; tabs: React.ReactNode 
  * 직원별 근무 기록. 기록을 바로 고치거나(다른 직원 기록은 매장 설정과 관계없이 바로 반영),
  * 결근 일정·지난 날에 기록을 추가하고, 수정된 기록의 이력을 보고 되돌린다. 마감된 날은 고칠 수 없다
  */
-function RecordsPanel({ storeId, tabs, members, viewer, onChanged }: {
+function RecordsPanel({ storeId, members, viewer, onChanged }: {
   storeId: number;
-  tabs: React.ReactNode;
   members: StoreMember[];
   viewer: Viewer;
   onChanged: () => void;
@@ -326,7 +320,7 @@ function RecordsPanel({ storeId, tabs, members, viewer, onChanged }: {
   };
 
   return (
-    <Panel title={`${terms.member}별 근무 기록`} action={tabs}>
+    <Section title={`${terms.member}별 근무 기록`}>
       <div className="flex flex-col gap-5">
         <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); void search(); }}>
           <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
@@ -384,6 +378,6 @@ function RecordsPanel({ storeId, tabs, members, viewer, onChanged }: {
         canRevert={historyItem !== null && canManageRecordOf(viewer, historyItem.memberId)
           && !isClosedDate(itemDate(historyItem), closed)}
         onClose={() => { setHistoryId(null); setHistoryItem(null); }} onReverted={changed} />
-    </Panel>
+    </Section>
   );
 }

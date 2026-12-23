@@ -14,8 +14,9 @@ const NOW = '2030-01-07T09:30:00';
 const api = vi.hoisted(() => ({
   getMyStores: vi.fn(), getMembers: vi.fn(),
   getStoreToday: vi.fn(), getPendingCorrections: vi.fn(), getMyToday: vi.fn(),
-  getTodayBoard: vi.fn(),
+  getTodayBoard: vi.fn(), getClosingMonth: vi.fn(),
 }));
+vi.mock('@/api/closing', async (o) => ({ ...(await o<typeof import('@/api/closing')>()), getClosingMonth: api.getClosingMonth }));
 vi.mock('@/api/store', async (o) => ({ ...(await o<typeof import('@/api/store')>()), getMyStores: api.getMyStores, getMembers: api.getMembers }));
 vi.mock('@/api/attendance', async (o) => ({
   ...(await o<typeof import('@/api/attendance')>()), getStoreToday: api.getStoreToday,
@@ -72,6 +73,8 @@ beforeEach(() => {
   api.getPendingCorrections.mockResolvedValue({ count: 2, requests: [] });
   api.getMyToday.mockResolvedValue([]);
   api.getTodayBoard.mockResolvedValue({ date: '2030-01-07', sessions: [] });
+  // 근태 마감 탭: 불러오는 중으로 둔다 (탭 선택만 본다)
+  api.getClosingMonth.mockReturnValue(new Promise(() => {}));
 });
 afterEach(() => {
   cleanup();
@@ -188,5 +191,33 @@ describe('예전 주소와 학원은 그대로', () => {
     expect(textOf(document.querySelector('h1')!)).toBe('오늘 출석');
     expect(api.getTodayBoard).toHaveBeenCalledWith(3);
     expect(api.getStoreToday).not.toHaveBeenCalled();
+  });
+});
+
+describe('출퇴근 탭 (?tab=, 설계 2.1)', () => {
+  const selected = () => textOf(document.querySelector('[role="tab"][aria-selected="true"]')!);
+
+  it.each([
+    ['today', '오늘'], ['records', '직원별 기록'], ['pending', '승인 대기2'], ['closing', '근태 마감'],
+  ])('예전 주소 ?tab=%s가 그대로 열린다', async (value, label) => {
+    await page(`/stores/3/attendance?tab=${value}`);
+    await waitFor(() => document.querySelector('[role="tablist"][aria-label="출퇴근 화면"]'));
+    await waitFor(() => selected() === label);
+    expect(selected()).toBe(label);
+  });
+
+  it('모르는 ?tab= 값이나 ?tab= 없음이면 첫 탭(오늘)', async () => {
+    await page('/stores/3/attendance?tab=nope');
+    await waitFor(() => document.querySelector('[role="tablist"][aria-label="출퇴근 화면"]'));
+    expect(selected()).toBe('오늘');
+    await page('/stores/3/attendance');
+    await waitFor(() => document.querySelector('[role="tablist"][aria-label="출퇴근 화면"]'));
+    expect(selected()).toBe('오늘');
+  });
+
+  it('승인 대기 건수는 탭 이름 옆 배지', async () => {
+    await page('/stores/3/attendance');
+    const badge = await waitFor(() => document.querySelector('[role="tab"] [data-testid="pending-count"]'));
+    expect(textOf(badge)).toBe('2');
   });
 });

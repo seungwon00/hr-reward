@@ -3,6 +3,8 @@ import { useSearchParams } from 'react-router';
 export interface PageTab<K extends string> {
   key: K;
   label: string;
+  /** 탭 이름 옆 숫자 배지 등 (예: 승인 대기 3) */
+  badge?: React.ReactNode;
 }
 
 /**

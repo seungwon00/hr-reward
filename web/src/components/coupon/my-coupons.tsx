@@ -29,7 +29,7 @@ const TABS: { key: MyCouponTab; label: string }[] = [
  * 같은 종류·만료일·사유는 "음료 1잔 무료 × 3"으로 묶고, 누르면 펼쳐 장마다 코드를 본다.
  * 한 장을 누르면 매장에서 보여 줄 코드를 크게 띄운다 (나중에 같은 코드로 QR)
  */
-export function MyCoupons({ storeId, extraTabs }: { storeId: number; extraTabs?: React.ReactNode }) {
+export function MyCoupons({ storeId }: { storeId: number }) {
   const handleError = useApiErrorHandler();
   const terms = useOrgTerms();
   const [tab, setTab] = useState<MyCouponTab>('AVAILABLE');
@@ -59,7 +59,7 @@ export function MyCoupons({ storeId, extraTabs }: { storeId: number; extraTabs?:
 
   // 탭 상태는 주소에 남기지 않는다: 매니저 쿠폰 화면 안(내 쿠폰 탭)에서도 쓰여 그 화면의 탭과 겹치지 않게
   return (
-    <Section title="받은 쿠폰" action={extraTabs}>
+    <Section title="받은 쿠폰">
       <PageTabs label="쿠폰 상태" tabs={TABS} current={tab} onSelect={select}>
         <FormError message={error?.message} details={error?.details} />
         {coupons === null && <LoadingBlock lines={2} />}

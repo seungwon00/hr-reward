@@ -10,9 +10,10 @@ import type { ErrorView } from '@/api/errorMessage';
 import { getMembers, type StoreMember } from '@/api/store';
 import { CouponIcon } from '@/components/coupon/coupon-icon';
 import { CouponStatusBadge, INPUT } from '@/components/coupon/coupon-shared';
-import { Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
+import { Section } from '@/components/ui/section';
+import { LoadingBlock } from '@/components/ui/skeleton';
 import { cancelledByLabel, COUPON_STATUS_LABEL, formatCouponCode, recipientName, redeemCodeLabel } from '@/lib/coupon';
 import { dateTimeLabel } from '@/lib/closing';
 import { dayLabel } from '@/lib/schedule';
@@ -45,10 +46,9 @@ type RecipientFilter = '' | `m:${number}` | `s:${number}`;
  * recipient="STUDENT": 학원 포인트·쿠폰의 "쿠폰 사용 처리" 탭. 목록은 학생 교환 쿠폰만(서버에서 거름), 받은 사람 필터는 학생만.
  * 코드 입력은 그대로라 강사 쿠폰 코드도 처리된다
  */
-export function IssuedPanel({ storeId, myUserId, tabs, refreshKey, recipient: only, title = '지급 내역' }: {
+export function IssuedPanel({ storeId, myUserId, refreshKey, recipient: only, title = '지급 내역' }: {
   storeId: number;
   myUserId: number | null;
-  tabs: React.ReactNode;
   refreshKey: number;
   recipient?: CouponRecipient;
   title?: string;
@@ -151,7 +151,7 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey, recipient: on
   };
 
   return (
-    <Panel title={title} action={tabs}>
+    <Section title={title}>
     {confirmDialog}
     {promptDialog}
       <div className="flex flex-col gap-5">
@@ -185,7 +185,7 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey, recipient: on
             onChange={(v) => filter(() => setRecipient(v))} />
         </div>
 
-        {result === null && !error && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
+        {result === null && !error && <LoadingBlock lines={2} />}
         {result?.items.length === 0 && (
           <p className="text-sm text-muted-foreground">{only === 'STUDENT' ? '학생이 교환한 쿠폰이 없어요.' : '지급 내역이 없어요.'}</p>
         )}
@@ -256,7 +256,7 @@ export function IssuedPanel({ storeId, myUserId, tabs, refreshKey, recipient: on
           </div>
         )}
       </div>
-    </Panel>
+    </Section>
   );
 }
 

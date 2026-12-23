@@ -5,6 +5,8 @@ import type { ErrorView } from '@/api/errorMessage';
 import { getPayrollMonth, type PayrollMonth, type PayrollRow } from '@/api/payroll';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
+import { LoadingBlock } from '@/components/ui/skeleton';
+import { Stat, StatRow } from '@/components/ui/stat';
 import { addMonths, monthLabel, monthOf } from '@/lib/calendar';
 import {
   DEDUCTION_LABEL, EXCLUDED_ITEM_LABEL, NOTES, PAY_ITEM_LABEL, WARNING_LABEL, WORKFORCE_LABEL, lineFormula, lineNote,
@@ -12,6 +14,7 @@ import {
 } from '@/lib/payroll';
 import { seoulToday } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { MD_QUERY, useMediaQuery } from '@/lib/useMediaQuery';
 import { josa } from '@/lib/orgTerms';
 import { useOrgTerms } from '@/lib/useOrgTerms';
 
@@ -50,16 +53,21 @@ export function LaborCostPanel({ storeId }: { storeId: number }) {
         </button>
       </div>
       <FormError message={error?.message} details={error?.details} />
-      {data === null && !error && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
+      {data === null && !error && <LoadingBlock />}
       {data && <LaborCostTable storeId={storeId} data={data} />}
     </div>
   );
 }
 
-/** 표 본문 (테스트용으로 분리) */
+/**
+ * 표 본문 (테스트용으로 분리). md(768px) 미만이면 표 대신 카드(이름 + 지급 총액 + 근무·실지급), 누르면 계산 근거.
+ * useMediaQuery는 첫 렌더부터 실제 폭을 읽어 깜빡이지 않고, matchMedia가 없으면 표
+ */
 export function LaborCostTable({ storeId, data }: { storeId: number; data: PayrollMonth }) {
   const terms = useOrgTerms();
+  const wide = useMediaQuery(MD_QUERY, true);
   const [open, setOpen] = useState<number | null>(null);
+  const toggle = (memberId: number) => setOpen(open === memberId ? null : memberId);
   return (
     <div className="flex flex-col gap-4">
       {data.workforceSize === null && (
@@ -68,11 +76,12 @@ export function LaborCostTable({ storeId, data }: { storeId: number; data: Payro
           <Link to={`/stores/${storeId}/manage#pay-settings`} className="font-medium underline">{terms.org} 규모 고르기</Link>
         </p>
       )}
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <p className="text-lg">
-          {monthLabel(data.month)} 총 인건비{' '}
-          <span data-testid="labor-cost-total" className="font-semibold tabular-nums">{wonLabel(data.totals.grossPay)}</span>
-        </p>
+      <div className="flex flex-col gap-2">
+        {/* 금액은 서버 값을 표시만 한다 (설계 3.4) */}
+        <StatRow label={`${monthLabel(data.month)} 인건비`} columns={2}>
+          <Stat label={`${monthLabel(data.month)} 총 인건비`} value={data.totals.grossPay} unit="원" tone="accent" />
+          <Stat label="실지급 합" value={data.totals.netPay} unit="원" />
+        </StatRow>
         <p className="text-xs text-muted-foreground">
           지급 총액 합 · {NOTES.employerInsurance} · 근태 기록 기준 예상
           {data.workforceSize && ` · ${WORKFORCE_LABEL[data.workforceSize]}`}
@@ -85,9 +94,34 @@ export function LaborCostTable({ storeId, data }: { storeId: number; data: Payro
         </p>
       )}
 
-      {data.rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">이 달에 근무한 {josa(terms.member, '이')} 없어요.</p>
-      ) : (
+      {data.rows.length === 0 && <p className="text-sm text-muted-foreground">이 달에 근무한 {josa(terms.member, '이')} 없어요.</p>}
+      {data.rows.length > 0 && !wide && (
+        <ul className="flex flex-col divide-y divide-border" data-testid="labor-cards">
+          {data.rows.map((row) => (
+            <li key={row.memberId} data-testid="labor-card">
+              <button type="button" aria-expanded={open === row.memberId} onClick={() => toggle(row.memberId)}
+                className="flex w-full flex-col gap-1 py-3 text-left text-sm">
+                <span className="flex items-start justify-between gap-2">
+                  <span className="min-w-0">
+                    <span className="font-medium">{row.memberName}</span>
+                    {row.memberStatus === 'LEFT' && <span className="ml-1.5 text-xs text-muted-foreground">퇴사</span>}
+                    <RowBadges row={row} />
+                  </span>
+                  {row.amounts
+                    ? <span className="shrink-0 font-semibold tabular-nums">{wonLabel(row.amounts.grossPay)}</span>
+                    : <span className="shrink-0 text-amber-700 dark:text-amber-400">시급을 정해 주세요</span>}
+                </span>
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  근무 {minutesLabel(row.workMinutes)}
+                  {row.amounts && ` · 공제 ${wonLabel(row.amounts.totalDeduction)} · 실지급 ${wonLabel(row.amounts.netPay)}`}
+                </span>
+              </button>
+              {open === row.memberId && <div className="pb-3"><RowDetail row={row} /></div>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {data.rows.length > 0 && wide && (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
             <thead className="text-left text-muted-foreground">
@@ -106,7 +140,7 @@ export function LaborCostTable({ storeId, data }: { storeId: number; data: Payro
               {data.rows.map((row) => (
                 <Fragment key={row.memberId}>
                   <tr data-testid="labor-row" className="cursor-pointer hover:bg-foreground/5"
-                    onClick={() => setOpen(open === row.memberId ? null : row.memberId)}>
+                    onClick={() => toggle(row.memberId)}>
                     <td className="py-2">
                       <span className="font-medium">{row.memberName}</span>
                       {row.memberStatus === 'LEFT' && <span className="ml-1.5 text-xs text-muted-foreground">퇴사</span>}

@@ -36,6 +36,7 @@ export function PageTabs<K extends string>({ label, tabs, current, onSelect, chi
             className={`shrink-0 border-b-2 px-1 pb-2 font-medium ${i === index
               ? 'border-accent-strong text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
             {t.label}
+            {t.badge}
           </button>
         ))}
       </div>

@@ -3,9 +3,10 @@ import { getCouponTemplates, issueCoupons, type CouponTemplate } from '@/api/cou
 import type { ErrorView } from '@/api/errorMessage';
 import { getMembers, type StoreMember } from '@/api/store';
 import { CouponPolicyNotice, INPUT } from '@/components/coupon/coupon-shared';
-import { Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
+import { Section } from '@/components/ui/section';
+import { LoadingBlock } from '@/components/ui/skeleton';
 import { useCurrentUser } from '@/lib/currentUser';
 import { issueBlockers, issueButtonLabel, MAX_QUANTITY } from '@/lib/coupon';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
@@ -19,7 +20,7 @@ const MAX_RECIPIENTS = 50;
  * 수동 지급(칭찬): 쿠폰 종류 → 받을 직원(여러 명) → 1인당 장수 → 사유. 1장 = 1회 사용이라 장수만큼 따로 발급된다.
  * 받을 수 있는 사람은 근무 중인 직원·매니저 중 본인을 뺀 사람 (사장님 제외, 서버도 같은 규칙으로 확인)
  */
-export function IssuePanel({ storeId, tabs, onIssued }: { storeId: number; tabs: React.ReactNode; onIssued: () => void }) {
+export function IssuePanel({ storeId, onIssued }: { storeId: number; onIssued: () => void }) {
   const terms = useOrgTerms();
   const handleError = useApiErrorHandler();
   const [confirm, confirmDialog] = useConfirm();
@@ -87,13 +88,13 @@ export function IssuePanel({ storeId, tabs, onIssued }: { storeId: number; tabs:
   };
 
   return (
-    <Panel title="쿠폰 지급" action={tabs}>
+    <Section title="쿠폰 지급">
     {confirmDialog}
       <form className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <CouponPolicyNotice />
         {notice && <p role="status" className="rounded-2xl bg-violet-500/10 px-4 py-3 text-sm text-violet-600">{notice}</p>}
         <FormError message={error?.message} details={error?.details} />
-        {templates === null && !error && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
+        {templates === null && !error && <LoadingBlock lines={2} />}
         {templates?.length === 0 && (
           <p className="text-sm text-muted-foreground">지급할 수 있는 쿠폰 종류가 없어요. "쿠폰 종류" 탭에서 먼저 만들어 주세요.</p>
         )}
@@ -171,6 +172,6 @@ export function IssuePanel({ storeId, tabs, onIssued }: { storeId: number; tabs:
           </>
         )}
       </form>
-    </Panel>
+    </Section>
   );
 }
