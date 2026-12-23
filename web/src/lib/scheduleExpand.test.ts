@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Schedule } from '@/api/schedule';
 import {
   boardRange, clampWeeks, EXPANDED_WEEKS_KEY, expandedWeekStarts, maxExpandWeeks, monthOfWeek, monthWorkMinutes,
-  nearestWeekCount, readExpandedWeeks, weekWorkMinutes, writeExpandedWeeks,
+  readExpandedWeeks, weekWorkMinutes, writeExpandedWeeks,
 } from '@/lib/scheduleExpand';
 import { stubWebStorage } from '@/test/memoryStorage';
 
@@ -75,19 +75,6 @@ describe('weekWorkMinutes / monthWorkMinutes', () => {
   it('달 합계는 그 달에 시작한 근무만', () => {
     expect(monthWorkMinutes(schedules, 1, '2026-12')).toBe(780);
     expect(monthWorkMinutes(schedules, 1, '2026-11')).toBe(480);
-  });
-});
-
-describe('nearestWeekCount', () => {
-  const heights = [200, 400, 600];
-  it.each([
-    [150, 1],
-    [290, 1],
-    [310, 2],
-    [300, 1], // 같은 거리면 적은 쪽
-    [900, 3],
-  ])('높이 %i → %i주', (height, weeks) => {
-    expect(nearestWeekCount(heights, height)).toBe(weeks);
   });
 });
 

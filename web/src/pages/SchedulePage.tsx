@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router';
-import { ChevronDown, ChevronLeft, ChevronRight, Copy, Lock, Plus } from 'lucide-react';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router';
+import { ChevronDown, Copy, Lock, Plus } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { ApiError } from '@/api/client';
 import { getClosedPeriodsBetween, type ClosedPeriod } from '@/api/closing';
@@ -10,6 +10,8 @@ import {
 } from '@/api/schedule';
 import { getMembers } from '@/api/store';
 import { cancelSwap, openSwap, revertSwap } from '@/api/swap';
+import { CalendarHeader, type CalendarView } from '@/components/calendar/calendar-header';
+import { WeekTimeGrid, type TimeGridColumn } from '@/components/calendar/week-time-grid';
 import { ShiftDescription } from '@/components/schedule/swap-panels';
 import { StoreGroupTabs, StoreNav } from '@/components/store/store-nav';
 import { EmptyRoster } from '@/components/illustrations/empty-roster';
@@ -18,19 +20,19 @@ import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
-import { Section } from '@/components/ui/section';
 import { ShellError, ShellLoading } from '@/components/ui/page-state';
-import { LoadingBlock } from '@/components/ui/skeleton';
+import { LoadingBlock, Skeleton } from '@/components/ui/skeleton';
 import { NumberFieldError, NumberInput } from '@/components/ui/number-input';
 import {
   addDays, breakLabel, businessDate, dayLabel, hoursLabel, monthDayLabel, isBreakBelowLegalMinimum, isWeeklyHolidayAllowanceEligible,
-  legalMinimumBreakMinutes, requiredBreakForWork, scheduleLabel, seoulToday, shiftMinutes, shiftTimes, toShiftRange, weekDates, weekStartOf,
+  legalMinimumBreakMinutes, requiredBreakForWork, scheduleLabel, seoulToday, shiftLabel, shiftMinutes, shiftTimes, toShiftRange, weekDates, weekStartOf,
 } from '@/lib/schedule';
 import { monthLabel } from '@/lib/calendar';
+import { DAY_MINUTES, hourRange, initialScrollMinute, minutesOf, type TimeBlock } from '@/lib/calendarLayout';
 import { isClosedDate } from '@/lib/closing';
 import { useNumberField } from '@/lib/numberField';
 import {
-  boardRange, clampWeeks, expandedWeekStarts, maxExpandWeeks, monthOfWeek, monthWorkMinutes, nearestWeekCount,
+  boardRange, clampWeeks, expandedWeekStarts, maxExpandWeeks, monthOfWeek, monthWorkMinutes,
   readExpandedWeeks, weekWorkMinutes, writeExpandedWeeks,
 } from '@/lib/scheduleExpand';
 import { termsFor } from '@/lib/orgTerms';
@@ -74,8 +76,11 @@ interface Row {
 
 // new: 상단 "근무 추가" 버튼. 직원과 날짜를 폼에서 고른다
 type Editing =
-  /** 상단 "근무 추가"(직원·날짜를 고름). date가 있으면 그 날짜로 시작 (모바일 요일 카드의 "근무 추가") */
-  | { mode: 'new'; date?: string }
+  /**
+   * 상단 "근무 추가"(직원·날짜를 고름). date가 있으면 그 날짜로 시작 (모바일 요일 카드, 시간대 보기의 빈 칸).
+   * slot은 같은 날짜의 여러 빈 칸(시간대 보기)을 서로 다른 창으로 구분하는 데만 쓴다
+   */
+  | { mode: 'new'; date?: string; slot?: string }
   | { mode: 'create'; row: Row; date: string }
   | { mode: 'edit'; row: Row; schedule: Schedule };
 
@@ -123,15 +128,46 @@ const rangeLabel = (from: string, to: string) => `${dayLabel(from)} ~ ${dayLabel
 /** 좁은 화면용 기간: "12/14 ~ 12/20" (요일 없이) */
 const shortRangeLabel = (from: string, to: string) => `${monthDayLabel(from)} ~ ${monthDayLabel(to)}`;
 
-/** 끄는 중: 시작 위치·높이와 지금 높이. 놓은 뒤 snapTo 높이로 부드럽게 맞춘다 */
-interface Drag {
-  pointerId: number;
-  startY: number;
-  startHeight: number;
-  height: number;
+/** 데스크톱 근무표 보기: 직원별(직원 행 × 요일 표, 기본) / 시간대(같은 주를 시간 축으로). 주소 ?view=staff|time */
+type BoardView = 'staff' | 'time';
+const BOARD_VIEWS: CalendarView<BoardView>[] = [
+  { key: 'staff', label: '직원별' },
+  { key: 'time', label: '시간대' },
+];
+/** ?view= 값. 없거나 모르는 값이면 직원별 */
+const boardViewOf = (value: string | null): BoardView => (value === 'time' ? 'time' : 'staff');
+
+/** 목록 끝에 닿으면 자동으로 이어 붙이는 최대 주 수. 넘으면 "더 보기" 버튼으로 한 주씩 */
+export const AUTO_WEEKS_MAX = 8;
+
+interface WeekData {
+  schedules: Schedule[];
+  closed: ClosedPeriod[];
 }
 
-const SNAP_MS = 200;
+/** 한 주(월~일)만 불러온다: 그 달 범위를 넘어 이어 붙이는 주 */
+const loadWeek = async (storeId: number, weekStart: string): Promise<WeekData> => {
+  const to = addDays(weekStart, 6);
+  const [schedules, closed] = await Promise.all([getSchedules(storeId, weekStart, to), getClosedPeriodsBetween(storeId, weekStart, to)]);
+  return { schedules, closed };
+};
+
+/** 처음 불러온 범위(그 달) + 이어 붙인 주들을 한 근무표로. 이어 붙인 주에만 있는 퇴사자도 행으로 */
+function mergeBoard(base: Board, extras: Map<string, WeekData>): Board {
+  if (extras.size === 0) return base;
+  const rows = [...base.rows];
+  const schedules = [...base.schedules];
+  const closed = [...base.closed];
+  for (const week of extras.values()) {
+    for (const s of week.schedules) {
+      if (schedules.some((x) => x.scheduleId === s.scheduleId)) continue;
+      schedules.push(s);
+      if (!rows.some((r) => r.memberId === s.memberId)) rows.push({ memberId: s.memberId, name: s.memberName, active: false });
+    }
+    closed.push(...week.closed);
+  }
+  return { rows, schedules, closed };
+}
 
 function WeeklyBoard({ storeId }: { storeId: number }) {
   const terms = useOrgTerms();
@@ -139,41 +175,121 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
   const [confirm, confirmDialog] = useConfirm();
   const today = seoulToday();
   const [weekStart, setWeekStart] = useState(() => weekStartOf(today));
-  const [board, setBoard] = useState<Board | null>(null);
+  // 처음 불러오는 범위: 그 달(boardRange, 최대 6주). 1주/2주/이번 달은 이 안에서 시작 범위를 정한다
+  const [base, setBase] = useState<Board | null>(null);
+  // 그 달 범위를 넘어 이어 붙인 주 (주 시작일 → 데이터). 이미 받은 주는 다시 요청하지 않는다
+  const [extras, setExtras] = useState<Map<string, WeekData>>(() => new Map());
   const [error, setError] = useState<ErrorView | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [copying, setCopying] = useState(false);
-  // 펼친 주 수(사용자 선택). 주를 옮겨도 유지하고, 그 달 마지막 주를 넘으면 보이는 주 수만 줄인다
+  // 시작 범위(사용자 선택, 기억). 주를 옮기면 그 달 마지막 주를 넘지 않게 줄인다
   const [preferredWeeks, setPreferredWeeks] = useState(readExpandedWeeks);
-  const [drag, setDrag] = useState<Drag | null>(null);
-  const [snapTo, setSnapTo] = useState<number | null>(null);
-  const weeksRef = useRef<HTMLDivElement>(null);
-  const blockRefs = useRef<(HTMLElement | null)[]>([]);
+  const [shownWeeks, setShownWeeks] = useState(() => clampWeeks(readExpandedWeeks(), maxExpandWeeks(weekStartOf(today))));
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadingRef = useRef(false);
+  const [announce, setAnnounce] = useState('');
+  const sectionRef = useRef<HTMLElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  // 보기 전환은 데스크톱(md 이상)에서만. 모바일은 늘 요일 카드(WeekCards)라 전환을 숨긴다
+  const wide = useMediaQuery(MD_QUERY, true);
+  const [params, setParams] = useSearchParams();
+  const view = boardViewOf(params.get('view'));
+  const setView = (next: BoardView) => setParams((prev) => {
+    const updated = new URLSearchParams(prev);
+    if (next === 'staff') updated.delete('view');
+    else updated.set('view', next);
+    return updated;
+  }, { replace: true });
 
   useEffect(() => {
     let ignore = false;
     loadBoard(storeId, weekStart)
-      .then((result) => !ignore && setBoard(result))
+      .then((result) => !ignore && setBase(result))
       .catch((e: unknown) => {
         if (ignore) return;
         setError(handleError(e));
-        setBoard({ rows: [], schedules: [], closed: [] });
+        setBase({ rows: [], schedules: [], closed: [] });
       });
     return () => {
       ignore = true;
     };
   }, [handleError, storeId, weekStart]);
 
-  const reload = useCallback(async () => setBoard(await loadBoard(storeId, weekStart)), [storeId, weekStart]);
+  const board = base && mergeBoard(base, extras);
+  const baseTo = boardRange(weekStart).to;
 
-  const moveWeek = (start: string) => {
+  // 근무를 바꾼 뒤: 그 달과 이어 붙인 주를 모두 다시 불러온다 (바뀐 내용을 반영해야 해서)
+  const reload = useCallback(async () => {
+    const weeks = [...extras.keys()];
+    const [nextBase, ...nextWeeks] = await Promise.all([loadBoard(storeId, weekStart), ...weeks.map((ws) => loadWeek(storeId, ws))]);
+    setBase(nextBase as Board);
+    setExtras(new Map(weeks.map((ws, i) => [ws, nextWeeks[i] as WeekData])));
+  }, [extras, storeId, weekStart]);
+
+  /** weeks: 보여 줄 주 수. 다른 주로 옮기면 새로 불러오고, 같은 주면(이번 주를 다시 누름) 접기만 한다 */
+  const moveWeek = (start: string, weeks = clampWeeks(preferredWeeks, maxExpandWeeks(start))) => {
     setError(null);
     setNotice(null);
     setEditing(null);
-    setBoard(null);
+    setAnnounce('');
+    setShownWeeks(weeks);
+    if (start === weekStart) return;
+    setBase(null);
+    setExtras(new Map());
     setWeekStart(start);
   };
+
+  /** "이번 주": 1주로 접고 근무표 맨 위로 */
+  const backToThisWeek = () => {
+    moveWeek(weekStartOf(today), 1);
+    sectionRef.current?.scrollIntoView?.({ block: 'start' });
+  };
+
+  /**
+   * 다음 주를 이어 붙인다 (한 번에 1주). 그 달 범위 안이거나 이미 받은 주면 요청 없이 펼치기만 한다.
+   * 불러오는 중에는 다시 부르지 않고, 그사이 다른 주로 옮겼으면 결과를 버린다
+   */
+  const weekStartRef = useRef(weekStart);
+  useEffect(() => {
+    weekStartRef.current = weekStart;
+  }, [weekStart]);
+  const appendWeek = useCallback(async () => {
+    if (loadingRef.current || base === null) return;
+    const next = addDays(weekStart, shownWeeks * 7);
+    if (next <= baseTo || extras.has(next)) {
+      setShownWeeks(shownWeeks + 1);
+      return;
+    }
+    loadingRef.current = true;
+    setLoadingMore(true);
+    try {
+      const week = await loadWeek(storeId, next);
+      if (weekStartRef.current !== weekStart) return;
+      setExtras((prev) => new Map(prev).set(next, week));
+      setShownWeeks((n) => n + 1);
+      setAnnounce(`${monthDayLabel(next)} 주를 불러왔어요`);
+    } catch (e) {
+      setError(handleError(e));
+    } finally {
+      loadingRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [base, baseTo, extras, handleError, shownWeeks, storeId, weekStart]);
+
+  // 목록 끝(센티널)이 보이면 다음 주를 자동으로 이어 붙인다. 최대 AUTO_WEEKS_MAX주, 그 뒤엔 "더 보기" 버튼
+  const observerSupported = typeof window !== 'undefined' && 'IntersectionObserver' in window;
+  const autoMore = observerSupported && shownWeeks < AUTO_WEEKS_MAX;
+  const hasRows = (board?.rows.length ?? 0) > 0;
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || !autoMore || loadingMore) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) void appendWeek();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [appendWeek, autoMore, loadingMore, hasRows]);
 
   const copy = async () => {
     if (!(await confirm({
@@ -196,66 +312,20 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
   };
 
   const maxWeeks = maxExpandWeeks(weekStart);
-  const shownWeeks = clampWeeks(preferredWeeks, maxWeeks);
+  /** 1주/2주/이번 달: 시작 범위(그 달 안)를 정하고 기억한다 */
   const changeWeeks = (weeks: number) => {
     const next = clampWeeks(weeks, maxWeeks);
     setPreferredWeeks(next);
     writeExpandedWeeks(next);
+    setShownWeeks(next);
   };
 
-  // 끄는 중·맞추는 중에는 최대 주까지 미리 그려 두고 높이로 잘라 보여 준다
-  const resizing = drag !== null || snapTo !== null;
-  const renderedWeekStarts = expandedWeekStarts(weekStart, resizing ? maxWeeks : shownWeeks);
+  const renderedWeekStarts = expandedWeekStarts(weekStart, shownWeeks);
   const shownLastDay = addDays(weekStart, shownWeeks * 7 - 1);
-
-  /** 1주, 2주, ... 펼쳤을 때의 높이 (그려진 주 블록 기준) */
-  const cumulativeHeights = () => {
-    const top = weeksRef.current?.getBoundingClientRect().top ?? 0;
-    return blockRefs.current
-      .slice(0, renderedWeekStarts.length)
-      .map((el) => (el ? el.getBoundingClientRect().bottom - top : 0));
-  };
-
-  const startDrag = (e: React.PointerEvent<HTMLButtonElement>) => {
-    // 터치는 스크롤과 겹치므로 끌기 대신 버튼만 쓴다
-    if (e.pointerType === 'touch' || e.button !== 0 || !weeksRef.current || maxWeeks === 1) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const height = weeksRef.current.getBoundingClientRect().height;
-    setSnapTo(null);
-    setDrag({ pointerId: e.pointerId, startY: e.clientY, startHeight: height, height });
-  };
-
-  const moveDrag = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (!drag || e.pointerId !== drag.pointerId) return;
-    const heights = cumulativeHeights();
-    const min = heights[0] ?? drag.startHeight;
-    const max = heights[heights.length - 1] ?? drag.startHeight;
-    const height = Math.min(Math.max(drag.startHeight + e.clientY - drag.startY, min), max);
-    setDrag({ ...drag, height });
-  };
-
-  const endDrag = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (!drag || e.pointerId !== drag.pointerId) return;
-    const heights = cumulativeHeights();
-    const weeks = nearestWeekCount(heights, drag.height);
-    setDrag(null);
-    setSnapTo(heights[weeks - 1] ?? null);
-    changeWeeks(weeks);
-    window.setTimeout(() => setSnapTo(null), SNAP_MS);
-  };
-
-  const cancelDrag = () => setDrag(null);
-
-  const onHandleKey = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      changeWeeks(shownWeeks + (e.key === 'ArrowDown' ? 1 : -1));
-    }
-  };
 
   const activeRows = board?.rows.filter((r) => r.active) ?? [];
   const isLocked = (date: string) => isClosedDate(date, board?.closed ?? []);
-  const shownDates = expandedWeekStarts(weekStart, shownWeeks).flatMap(weekDates);
+  const shownDates = renderedWeekStarts.flatMap(weekDates);
   const openDates = shownDates.filter((d) => !isLocked(d));
   // 대상 주(맨 위 주)에 마감된 날이 하루라도 있으면 서버가 복사 전체를 거절한다
   const weekHasLock = weekDates(weekStart).some(isLocked);
@@ -282,38 +352,32 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
     </EditorPopover>
   );
 
-  // 좁은 화면: 주 이동(◀ 기간 ▶)은 한 줄, "이번 주"는 자리가 모자라면 그 아래로 내려가고(flex-wrap),
-  // "지난주 복사"·"근무 추가"는 다음 줄. 버튼 글자는 꺾지 않는다(whitespace-nowrap). sm 미만에서는 기간을 요일 없이 짧게
+  // 머리(CalendarHeader): 가운데 [◀] 기간 [▶] + "이번 주", 왼쪽 직원별/시간대(데스크톱), 오른쪽 지난주 복사·근무 추가.
+  // lg 미만에서는 기간을 요일 없이 짧게, 버튼 아이콘을 숨겨 320px·768px에서도 버튼 둘이 한 줄에 들어오게 한다
   const toolbar = (
-    <div data-testid="schedule-toolbar" className="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
-      <div data-testid="schedule-week-nav" className="flex min-w-0 flex-wrap items-center gap-2">
-        <div className="flex items-center gap-2">
-          <button type="button" aria-label="이전 주" className={buttonStyles.secondary} onClick={() => moveWeek(addDays(weekStart, -7))}>
-            <ChevronLeft className="h-4 w-4" />
+    <CalendarHeader testId="schedule-toolbar"
+      title={<span data-testid="board-range">
+        <span className="hidden lg:inline">{rangeLabel(weekStart, shownLastDay)}</span>
+        <span className="lg:hidden">{shortRangeLabel(weekStart, shownLastDay)}</span>
+      </span>}
+      prevLabel="이전 주" nextLabel="다음 주" todayLabel="이번 주"
+      onPrev={() => moveWeek(addDays(weekStart, -7))} onNext={() => moveWeek(addDays(weekStart, 7))}
+      onToday={backToThisWeek}
+      views={wide ? BOARD_VIEWS : undefined} view={view} onViewChange={setView} viewsLabel="근무표 보기"
+      actions={(
+        <>
+          <button type="button" disabled={copying || board === null || weekHasLock}
+            title={weekHasLock ? '근태가 마감된 날이 있는 주에는 복사할 수 없어요' : undefined}
+            className={`${buttonStyles.secondary} flex items-center gap-1.5 whitespace-nowrap max-sm:px-3`} onClick={copy}>
+            <Copy className="h-4 w-4 max-lg:hidden" /> {copying ? '복사 중...' : '지난주 복사'}
           </button>
-          <span data-testid="board-range" className="whitespace-nowrap text-center text-sm font-medium tabular-nums sm:min-w-36">
-            <span className="hidden sm:inline">{rangeLabel(weekStart, shownLastDay)}</span>
-            <span className="sm:hidden">{shortRangeLabel(weekStart, shownLastDay)}</span>
-          </span>
-          <button type="button" aria-label="다음 주" className={buttonStyles.secondary} onClick={() => moveWeek(addDays(weekStart, 7))}>
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
-        <button type="button" className={`${buttonStyles.secondary} whitespace-nowrap`} onClick={() => moveWeek(weekStartOf(today))}>이번 주</button>
-      </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <button type="button" disabled={copying || board === null || weekHasLock}
-          title={weekHasLock ? '근태가 마감된 날이 있는 주에는 복사할 수 없어요' : undefined}
-          className={`${buttonStyles.secondary} flex items-center gap-1.5 whitespace-nowrap`} onClick={copy}>
-          <Copy className="h-4 w-4" /> {copying ? '복사 중...' : '지난주 복사'}
-        </button>
-        {activeRows.length > 0 && openDates.length > 0 && editorFor({ mode: 'new' }, (
-          <button type="button" className={`${buttonStyles.primarySmall} flex items-center gap-1.5 whitespace-nowrap`}>
-            <Plus className="h-4 w-4" /> 근무 추가
-          </button>
-        ))}
-      </div>
-    </div>
+          {activeRows.length > 0 && openDates.length > 0 && editorFor({ mode: 'new' }, (
+            <button type="button" className={`${buttonStyles.primarySmall} flex items-center gap-1.5 whitespace-nowrap max-sm:px-3`}>
+              <Plus className="h-4 w-4 max-lg:hidden" /> 근무 추가
+            </button>
+          ))}
+        </>
+      )} />
   );
 
   const expandOptions = [
@@ -321,14 +385,16 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
     { label: '2주', weeks: 2, pressed: shownWeeks === 2 },
     { label: '이번 달', weeks: maxWeeks, pressed: shownWeeks === maxWeeks && maxWeeks > 2 },
   ];
-  const heightStyle = drag ? drag.height : snapTo;
 
   return (
-    <Section title="근무표" action={toolbar}>
+    <section ref={sectionRef} aria-label="근무표" className="flex scroll-mt-6 flex-col gap-4 rounded-2xl border border-border bg-card p-5 md:p-6">
+      {toolbar}
       <div className="flex flex-col gap-4">
         {confirmDialog}
         {notice && <p role="status" className="rounded-2xl bg-violet-500/10 px-4 py-3 text-sm text-violet-600">{notice}</p>}
         <FormError message={error?.message} details={error?.details} />
+        {/* 자동으로 이어 붙인 주를 화면 읽기 프로그램에 한 번 알린다 */}
+        <p aria-live="polite" data-testid="week-announce" className="sr-only">{announce}</p>
         {board === null && <LoadingBlock />}
         {board?.rows.length === 0 && (
           <EmptyState illustration={EmptyRoster} title={`근무 중인 ${josa(terms.member, '이')} 없어요`}
@@ -337,40 +403,8 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
         )}
         {board && board.rows.length > 0 && (
           <>
-            {/* 가로 스크롤은 모든 주가 함께. 높이 자르기는 overflow-y-clip이라 스크롤 컨테이너가 생기지 않아 sticky 열이 그대로 동작한다 */}
-            <div className="overflow-x-auto">
-              <div ref={weeksRef} data-testid="board-weeks"
-                style={heightStyle !== null ? { height: heightStyle } : undefined}
-                className={`flex flex-col gap-6 ${heightStyle !== null ? 'overflow-y-clip' : ''} ${
-                  snapTo !== null ? 'transition-[height] duration-200 ease-out' : ''
-                } ${drag ? 'select-none' : ''}`}>
-                {renderedWeekStarts.map((ws, i) => (
-                  <section key={ws} ref={(el) => { blockRefs.current[i] = el; }} data-testid="board-week"
-                    aria-label={`${rangeLabel(ws, addDays(ws, 6))} 근무표`}>
-                    {renderedWeekStarts.length > 1 && (
-                      <h3 data-testid="week-range" className="sticky left-0 mb-1 w-fit text-sm font-semibold tabular-nums text-muted-foreground">
-                        {rangeLabel(ws, addDays(ws, 6))}
-                      </h3>
-                    )}
-                    <WeekView dates={weekDates(ws)} board={board} today={today} isLocked={isLocked} editorFor={editorFor} />
-                  </section>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              {/* 끌기 손잡이: 마우스·펜 전용. 터치 기기(pointer: coarse)에서는 숨기고 옆 버튼만 쓴다 */}
-              <button type="button" data-testid="expand-handle"
-                aria-label={`끌어서 더 보기. 위·아래 화살표로 한 주씩 조절 (지금 ${shownWeeks}주, 최대 ${maxWeeks}주)`}
-                aria-keyshortcuts="ArrowUp ArrowDown"
-                disabled={maxWeeks === 1}
-                onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={cancelDrag}
-                onKeyDown={onHandleKey}
-                className={`flex touch-none items-center gap-1 rounded-full border border-border px-4 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground disabled:opacity-50 pointer-coarse:hidden ${
-                  drag ? 'cursor-grabbing bg-foreground/5' : 'cursor-ns-resize'
-                }`}>
-                <ChevronDown className="h-3.5 w-3.5" /> 끌어서 더 보기
-              </button>
+            {/* 1주/2주/이번 달: 시작 범위. 그 아래로는 목록 끝에 닿으면 한 주씩 이어 붙는다 */}
+            <div className="flex justify-end">
               <div role="group" aria-label="펼칠 주 수" className="flex gap-0.5 rounded-xl bg-foreground/5 p-0.5">
                 {expandOptions.map((o) => (
                   <button key={o.label} type="button" aria-pressed={o.pressed} disabled={o.weeks > maxWeeks}
@@ -384,7 +418,39 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
               </div>
             </div>
 
-            {shownWeeks > 1 && !resizing && (
+            {/* 가로 스크롤은 모든 주가 함께 (sticky 이름·합계 열이 그대로 동작한다) */}
+            <div className="overflow-x-auto">
+              <div data-testid="board-weeks" className="flex flex-col gap-6">
+                {renderedWeekStarts.map((ws) => (
+                  <section key={ws} data-testid="board-week" data-week={ws} aria-label={`${rangeLabel(ws, addDays(ws, 6))} 근무표`}>
+                    {renderedWeekStarts.length > 1 && (
+                      <h3 data-testid="week-range" className="sticky left-0 mb-1 w-fit text-sm font-semibold tabular-nums text-muted-foreground">
+                        {rangeLabel(ws, addDays(ws, 6))}
+                      </h3>
+                    )}
+                    <WeekView dates={weekDates(ws)} board={board} today={today} isLocked={isLocked} editorFor={editorFor} view={view} />
+                  </section>
+                ))}
+                {loadingMore && (
+                  <div data-testid="week-loading" aria-busy="true" className="flex flex-col gap-2">
+                    <span className="sr-only">다음 주 불러오는 중</span>
+                    <Skeleton className="h-4 w-40" />
+                    <Skeleton className="h-40 w-full" />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 목록 끝: 보이면 다음 주를 자동으로 이어 붙인다 (최대 AUTO_WEEKS_MAX주). 그 뒤엔 버튼으로 한 주씩 */}
+            {autoMore && <div ref={sentinelRef} data-testid="week-sentinel" aria-hidden className="h-px" />}
+            {!autoMore && (
+              <button type="button" data-testid="load-more-week" disabled={loadingMore} onClick={() => void appendWeek()}
+                className={`${buttonStyles.secondary} flex items-center gap-1 self-center whitespace-nowrap`}>
+                <ChevronDown className="h-4 w-4" /> 다음 주 더 보기
+              </button>
+            )}
+
+            {shownWeeks > 1 && (
               <section data-testid="month-totals" className="flex flex-col gap-2 rounded-2xl border border-border p-4">
                 <h3 className="text-sm font-semibold">
                   {monthLabel(month)} 합계 <span className="font-normal text-muted-foreground">· 휴게 제외 실근무, {monthLabel(month)} 1일 ~ 말일</span>
@@ -403,7 +469,7 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
           </>
         )}
       </div>
-    </Section>
+    </section>
   );
 }
 
@@ -416,12 +482,110 @@ interface WeekProps {
 }
 
 /**
- * 한 주 근무표: md(768px) 이상은 표, 그보다 좁으면 요일별 카드 (설계 3.5).
+ * 한 주 근무표: md(768px) 이상은 직원별 표(기본) 또는 시간대 보기, 그보다 좁으면 요일별 카드 (설계 3.5).
  * useMediaQuery는 첫 렌더부터 실제 화면 폭을 읽어 표 → 카드 깜빡임이 없다. matchMedia가 없으면(서버 렌더) 표
  */
-export function WeekView(props: WeekProps) {
+export function WeekView({ view = 'staff', ...props }: WeekProps & { view?: BoardView }) {
   const wide = useMediaQuery(MD_QUERY, true);
-  return wide ? <WeekTable {...props} /> : <WeekCards {...props} />;
+  if (!wide) return <WeekCards {...props} />;
+  return view === 'time' ? <WeekTimeView {...props} /> : <WeekTable {...props} />;
+}
+
+interface ShiftBlock extends TimeBlock {
+  schedule: Schedule;
+  row: Row;
+  /** 직원별 색 번호 (같은 직원은 같은 색 계열) */
+  tone: number;
+}
+
+/**
+ * 직원별 블록 색. 같은 직원은 같은 색 계열이고, 색만으로 구분하지 않도록 이름을 항상 블록 첫 줄에 쓴다.
+ * 대타 구하는 중이면 주황 테두리 + "대타 구함" 글자
+ */
+const MEMBER_TONES = [
+  'bg-violet-500/15 text-violet-800 hover:bg-violet-500/25 dark:text-violet-200',
+  'bg-sky-500/15 text-sky-800 hover:bg-sky-500/25 dark:text-sky-200',
+  'bg-emerald-500/15 text-emerald-800 hover:bg-emerald-500/25 dark:text-emerald-200',
+  'bg-rose-500/15 text-rose-800 hover:bg-rose-500/25 dark:text-rose-200',
+  'bg-indigo-500/15 text-indigo-800 hover:bg-indigo-500/25 dark:text-indigo-200',
+  'bg-teal-500/15 text-teal-800 hover:bg-teal-500/25 dark:text-teal-200',
+];
+
+/** 겹침이 이만큼 이상이면 블록이 좁아 이름만 보이고 시간은 title·aria-label로 */
+const COMPACT_LANES = 3;
+
+/**
+ * 시간대 보기: 같은 주를 시간 축(WeekTimeGrid)으로. 블록은 표와 같은 editorFor로 수정, 마감된 날은 표와 같이 막는다.
+ * 빈 칸을 누르면 그 날짜로 "근무 추가"(직원 고름). 야간 근무는 시작한 날 24시까지 그리고 "익일 02:00"으로 적는다.
+ * 처음 열 때: 이번 주면 지금 시각 근처, 아니면 가장 이른 일정 1시간 전으로 스크롤 (initialScrollMinute)
+ */
+export function WeekTimeView({ dates, board, today, isLocked, editorFor, nowMin }: WeekProps & {
+  /** 지금 시각(분, 서울). 테스트에서 고정할 수 있게 받는다 */
+  nowMin?: number;
+}) {
+  const rowOf = new Map(board.rows.map((r) => [r.memberId, r]));
+  const toneOf = new Map(board.rows.map((r, i) => [r.memberId, i % MEMBER_TONES.length]));
+  const canAddAny = board.rows.some((r) => r.active);
+  const blocks: ShiftBlock[] = board.schedules
+    .filter((s) => dates.includes(businessDate(s.startAt)) && rowOf.has(s.memberId))
+    .map((s) => ({
+      id: s.scheduleId,
+      columnKey: businessDate(s.startAt),
+      startMin: minutesOf(s.startAt),
+      endMin: businessDate(s.endAt) !== businessDate(s.startAt) ? DAY_MINUTES : minutesOf(s.endAt),
+      schedule: s,
+      row: rowOf.get(s.memberId)!,
+      tone: toneOf.get(s.memberId) ?? 0,
+    }));
+  const columns: TimeGridColumn[] = dates.map((date) => ({
+    key: date, label: dayLabel(date), highlight: date === today, locked: isLocked(date),
+  }));
+  const { startHour, endHour } = hourRange(blocks);
+  const scrollToMinute = initialScrollMinute({
+    thisWeek: dates.includes(today), nowMin: nowMin ?? minutesOf(seoulNow()), blocks, startHour, endHour,
+  });
+
+  return (
+    <WeekTimeGrid label={`${rangeLabel(dates[0], dates[dates.length - 1])} 시간대 근무표`} columns={columns} items={blocks}
+      scrollToMinute={scrollToMinute}
+      renderSlot={(date, hour) => (!isLocked(date) && canAddAny ? editorFor({ mode: 'new', date, slot: `-${hour}` }, (
+        <button type="button" aria-label={`${dayLabel(date)} ${String(hour).padStart(2, '0')}시 근무 추가`}
+          className="h-full w-full hover:bg-violet-500/5 focus-visible:bg-violet-500/5 data-[state=open]:bg-violet-500/10" />
+      )) : null)}
+      renderBlock={({ schedule: s, row, tone }, { lanes }) => {
+        const swapText = swapChipLabel(s.swap);
+        const time = shiftLabel(s.startAt, s.endAt);
+        const label = `${row.name} ${dayLabel(businessDate(s.startAt))} ${scheduleLabel(s)}${swapText ? ` ${swapText}` : ''}`;
+        const compact = lanes >= COMPACT_LANES;
+        // 1줄 이름(좁아도 앞 글자가 잘리지 않게 말줄임 없이 자른다), 2줄 시간. 좁으면 이름만
+        const body = (
+          <>
+            <span data-testid="block-name" className="min-w-[2em] overflow-hidden whitespace-nowrap font-semibold">
+              {row.name}{!row.active && <span className="ml-1 font-normal">퇴사</span>}
+            </span>
+            {!compact && <span data-testid="block-time" className="truncate tabular-nums">{time}</span>}
+            {swapText && !compact && <span data-testid="swap-chip" className="truncate font-semibold text-amber-700 dark:text-amber-400">{swapText}</span>}
+          </>
+        );
+        const base = 'flex h-full w-full flex-col overflow-hidden rounded-lg px-1 py-1 text-left text-xs leading-tight';
+        const title = `${row.name} ${time}${swapText ? ` · ${swapText}` : ''}`;
+        if (isLocked(businessDate(s.startAt))) {
+          return (
+            <button type="button" disabled title={title} aria-label={`${label} 근태 마감됨`} className={`${base} bg-foreground/5 text-muted-foreground`}>
+              {body}
+            </button>
+          );
+        }
+        return editorFor({ mode: 'edit', row, schedule: s }, (
+          <button type="button" title={title} aria-label={`${label} 수정`} data-tone={tone}
+            className={`${base} ${MEMBER_TONES[tone]} data-[state=open]:ring-2 data-[state=open]:ring-violet-400 ${
+              s.swap?.status === 'OPEN' ? 'ring-1 ring-inset ring-amber-400' : ''
+            }`}>
+            {body}
+          </button>
+        ));
+      }} />
+  );
 }
 
 /**
@@ -522,19 +686,21 @@ export function WeekTable({ dates, board, today, isLocked, editorFor }: WeekProp
   return (
     // 모바일은 기존처럼 넓게 두고 가로 스크롤, 데스크톱은 1440px 화면(패널 약 1050px)에 스크롤 없이 들어가는 폭.
     // 그보다 좁은 창에서만 스크롤이 생기고, 이름·합계 열은 고정된다
+    // 둥근 카드 테두리 + 가는 구분선 (달력 보기와 같은 모양). overflow를 자르지 않아 sticky 열이 그대로 동작한다
+    <div data-testid="week-table" className="rounded-2xl border border-border">
     <table className="w-full min-w-[64rem] table-fixed border-collapse text-sm sm:min-w-[50rem]">
       <thead>
-        <tr>
+        <tr className="border-b border-border">
           <th className={`w-24 p-2 text-left font-medium text-muted-foreground ${STICKY_LEFT}`}>{terms.member}</th>
           {dates.map((date) => (
-            <th key={date} className={`p-2 text-left font-medium ${date === today ? 'text-violet-600' : 'text-muted-foreground'}`}>
-              <span className="flex items-center gap-1">
+            <th key={date} data-testid="week-table-day" className={`p-2 text-center font-medium ${date === today ? 'text-violet-600' : 'text-muted-foreground'}`}>
+              <span className="flex items-center justify-center gap-1">
                 {dayLabel(date)}
                 {isLocked(date) && <Lock data-testid="day-locked" aria-label="근태 마감됨" className="h-3.5 w-3.5" />}
               </span>
             </th>
           ))}
-          <th className={`w-24 p-2 text-left font-medium text-muted-foreground ${STICKY_RIGHT}`}
+          <th data-testid="week-table-total" className={`w-24 p-2 text-center font-medium text-muted-foreground ${STICKY_RIGHT}`}
             title="휴게시간을 뺀 실근무 시간. 주 15시간 이상이면 주휴수당 대상 (주마다 따로 판단)">
             주간 합계
           </th>
@@ -578,7 +744,7 @@ export function WeekTable({ dates, board, today, isLocked, editorFor }: WeekProp
                           return (
                             <button key={s.scheduleId} type="button" disabled title={`${scheduleLabel(s)}${swapText ? ` · ${swapText}` : ''} · 근태 마감됨`}
                               aria-label={`${row.name} ${dayLabel(date)} ${scheduleLabel(s)}${swapText ? ` ${swapText}` : ''} 근태 마감됨`}
-                              className={`flex ${SIZE.cell} w-full items-center gap-1 overflow-hidden rounded-xl bg-foreground/5 px-1.5 text-left ${SIZE.time} font-medium tabular-nums text-muted-foreground`}>
+                              className={`flex ${SIZE.cell} w-full items-center justify-center gap-1 overflow-hidden rounded-xl bg-foreground/5 px-1.5 text-center ${SIZE.time} font-medium tabular-nums text-muted-foreground`}>
                               <Lock className="h-3 w-3 shrink-0" />
                               <span className="truncate">
                                 {start}–{end}{overnight && <sup className={`ml-0.5 ${SIZE.sub}`}>+1</sup>}
@@ -592,7 +758,7 @@ export function WeekTable({ dates, board, today, isLocked, editorFor }: WeekProp
                               // 칩이 칸 너비를 다 쓰고, 칩 자체를 컨테이너로 삼아 좁을수록 시간 글자를 줄인다
                               <button type="button" title={swapText ? `${scheduleLabel(s)} · ${swapText}` : scheduleLabel(s)}
                                 aria-label={`${row.name} ${dayLabel(date)} ${scheduleLabel(s)}${swapText ? ` ${swapText}` : ''} 수정`}
-                                className={`@container flex ${SIZE.cell} w-full flex-col justify-center overflow-hidden rounded-xl px-1.5 text-left font-medium leading-tight tabular-nums text-violet-700 data-[state=open]:ring-2 data-[state=open]:ring-violet-400 dark:text-violet-300 ${
+                                className={`@container flex ${SIZE.cell} w-full flex-col items-center justify-center overflow-hidden rounded-xl px-1.5 text-center font-medium leading-tight tabular-nums text-violet-700 data-[state=open]:ring-2 data-[state=open]:ring-violet-400 dark:text-violet-300 ${
                                   s.swap?.status === 'OPEN'
                                     ? 'bg-amber-500/10 ring-1 ring-inset ring-amber-400/60 hover:bg-amber-500/20'
                                     : 'bg-violet-500/10 hover:bg-violet-500/20'
@@ -630,7 +796,7 @@ export function WeekTable({ dates, board, today, isLocked, editorFor }: WeekProp
               })}
               <td className={`p-2 align-middle ${STICKY_RIGHT}`}>
                 {/* 주휴는 주마다 따로 판단. 배지는 합계 시간 아래 줄 */}
-                <div className="flex flex-col items-start gap-1 whitespace-nowrap">
+                <div className="flex flex-col items-center gap-1 whitespace-nowrap">
                   <span data-testid="weekly-total" className="font-medium tabular-nums">{hoursLabel(weekly)}</span>
                   {isWeeklyHolidayAllowanceEligible(weekly) && (
                     <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-600">
@@ -644,11 +810,12 @@ export function WeekTable({ dates, board, today, isLocked, editorFor }: WeekProp
         })}
       </tbody>
     </table>
+    </div>
   );
 }
 
 const editingKey = (editing: Editing) => {
-  if (editing.mode === 'new') return `new${editing.date ?? ''}`;
+  if (editing.mode === 'new') return `new${editing.date ?? ''}${editing.slot ?? ''}`;
   return editing.mode === 'edit' ? `e${editing.schedule.scheduleId}` : `c${editing.row.memberId}-${editing.date}`;
 };
 
