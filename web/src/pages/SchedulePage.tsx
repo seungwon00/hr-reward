@@ -23,7 +23,7 @@ import { ShellError, ShellLoading } from '@/components/ui/page-state';
 import { LoadingBlock } from '@/components/ui/skeleton';
 import { NumberFieldError, NumberInput } from '@/components/ui/number-input';
 import {
-  addDays, breakLabel, businessDate, dayLabel, hoursLabel, isBreakBelowLegalMinimum, isWeeklyHolidayAllowanceEligible,
+  addDays, breakLabel, businessDate, dayLabel, hoursLabel, monthDayLabel, isBreakBelowLegalMinimum, isWeeklyHolidayAllowanceEligible,
   legalMinimumBreakMinutes, requiredBreakForWork, scheduleLabel, seoulToday, shiftMinutes, shiftTimes, toShiftRange, weekDates, weekStartOf,
 } from '@/lib/schedule';
 import { monthLabel } from '@/lib/calendar';
@@ -120,6 +120,8 @@ const loadBoard = async (storeId: number, weekStart: string): Promise<Board> => 
 };
 
 const rangeLabel = (from: string, to: string) => `${dayLabel(from)} ~ ${dayLabel(to)}`;
+/** 좁은 화면용 기간: "12/14 ~ 12/20" (요일 없이) */
+const shortRangeLabel = (from: string, to: string) => `${monthDayLabel(from)} ~ ${monthDayLabel(to)}`;
 
 /** 끄는 중: 시작 위치·높이와 지금 높이. 놓은 뒤 snapTo 높이로 부드럽게 맞춘다 */
 interface Drag {
@@ -280,32 +282,36 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
     </EditorPopover>
   );
 
-  // 375px: 주 이동(◀ 기간 ▶ 이번 주)은 한 줄, "지난주 복사"·"근무 추가"는 다음 줄 (넓으면 한 줄)
+  // 좁은 화면: 주 이동(◀ 기간 ▶)은 한 줄, "이번 주"는 자리가 모자라면 그 아래로 내려가고(flex-wrap),
+  // "지난주 복사"·"근무 추가"는 다음 줄. 버튼 글자는 꺾지 않는다(whitespace-nowrap). sm 미만에서는 기간을 요일 없이 짧게
   const toolbar = (
-    <div data-testid="schedule-toolbar" className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
-      <div className="flex items-center gap-2">
-      <button type="button" aria-label="이전 주" className={buttonStyles.secondary} onClick={() => moveWeek(addDays(weekStart, -7))}>
-        <ChevronLeft className="h-4 w-4" />
-      </button>
-      <span data-testid="board-range" className="min-w-36 text-center text-sm font-medium tabular-nums">
-        {rangeLabel(weekStart, shownLastDay)}
-      </span>
-      <button type="button" aria-label="다음 주" className={buttonStyles.secondary} onClick={() => moveWeek(addDays(weekStart, 7))}>
-        <ChevronRight className="h-4 w-4" />
-      </button>
-      <button type="button" className={buttonStyles.secondary} onClick={() => moveWeek(weekStartOf(today))}>이번 주</button>
+    <div data-testid="schedule-toolbar" className="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+      <div data-testid="schedule-week-nav" className="flex min-w-0 flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
+          <button type="button" aria-label="이전 주" className={buttonStyles.secondary} onClick={() => moveWeek(addDays(weekStart, -7))}>
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <span data-testid="board-range" className="whitespace-nowrap text-center text-sm font-medium tabular-nums sm:min-w-36">
+            <span className="hidden sm:inline">{rangeLabel(weekStart, shownLastDay)}</span>
+            <span className="sm:hidden">{shortRangeLabel(weekStart, shownLastDay)}</span>
+          </span>
+          <button type="button" aria-label="다음 주" className={buttonStyles.secondary} onClick={() => moveWeek(addDays(weekStart, 7))}>
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+        <button type="button" className={`${buttonStyles.secondary} whitespace-nowrap`} onClick={() => moveWeek(weekStartOf(today))}>이번 주</button>
       </div>
-      <div className="flex items-center gap-2">
-      <button type="button" disabled={copying || board === null || weekHasLock}
-        title={weekHasLock ? '근태가 마감된 날이 있는 주에는 복사할 수 없어요' : undefined}
-        className={`${buttonStyles.secondary} flex items-center gap-1.5`} onClick={copy}>
-        <Copy className="h-4 w-4" /> {copying ? '복사 중...' : '지난주 복사'}
-      </button>
-      {activeRows.length > 0 && openDates.length > 0 && editorFor({ mode: 'new' }, (
-        <button type="button" className={`${buttonStyles.primarySmall} flex items-center gap-1.5`}>
-          <Plus className="h-4 w-4" /> 근무 추가
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <button type="button" disabled={copying || board === null || weekHasLock}
+          title={weekHasLock ? '근태가 마감된 날이 있는 주에는 복사할 수 없어요' : undefined}
+          className={`${buttonStyles.secondary} flex items-center gap-1.5 whitespace-nowrap`} onClick={copy}>
+          <Copy className="h-4 w-4" /> {copying ? '복사 중...' : '지난주 복사'}
         </button>
-      ))}
+        {activeRows.length > 0 && openDates.length > 0 && editorFor({ mode: 'new' }, (
+          <button type="button" className={`${buttonStyles.primarySmall} flex items-center gap-1.5 whitespace-nowrap`}>
+            <Plus className="h-4 w-4" /> 근무 추가
+          </button>
+        ))}
       </div>
     </div>
   );

@@ -26,7 +26,10 @@ vi.mock('@/api/attendance', async (o) => ({
   ...(await o<typeof import('@/api/attendance')>()), getAttendanceSettings: api.getAttendanceSettings, getMyRecords: api.getMyRecords,
 }));
 // 내 근무 화면: 일정 목록·기록만 보려고 나머지 카드는 비운다
-vi.mock('@/components/attendance/work-calendar', () => ({ WorkCalendar: () => null }));
+// 달력은 넘겨받은 빈 달 안내만 그린다 (달의 근무 판단은 work-calendar.test)
+vi.mock('@/components/attendance/work-calendar', () => ({
+  WorkCalendar: ({ emptyNotice }: { emptyNotice?: React.ReactNode }) => <div data-testid="calendar-empty">{emptyNotice}</div>,
+}));
 vi.mock('@/components/attendance/today-card', () => ({ TodayCard: () => null }));
 vi.mock('@/components/attendance/reward-progress-card', () => ({ RewardProgressCard: () => null }));
 vi.mock('@/components/payroll/my-payroll-card', () => ({ MyPayrollCard: () => null }));
@@ -156,6 +159,14 @@ describe('근무표 화면', () => {
     const [nav, actions] = [...toolbar.children];
     expect(nav.querySelector('[aria-label="이전 주"]')).not.toBeNull();
     expect(textOf(actions)).toContain('지난주 복사');
+    // 375px·320px에서 카드 밖으로 나가지 않게: 줄이 모자라면 "이번 주"가 아래로 내려가고(flex-wrap) 글자는 꺾지 않는다
+    expect(nav.className).toContain('flex-wrap');
+    expect(actions.className).toContain('flex-wrap');
+    const thisWeek = [...nav.querySelectorAll('button')].find((b) => textOf(b) === '이번 주')!;
+    expect(thisWeek.className).toContain('whitespace-nowrap');
+    // 좁은 화면에서는 기간을 요일 없이 짧게
+    const range = nav.querySelector('[data-testid="board-range"]')!;
+    expect(textOf(range.querySelector('.sm\\:hidden')!)).toMatch(/^\d+\/\d+ ~ \d+\/\d+$/);
   });
 });
 
@@ -266,6 +277,21 @@ describe('내 근무: 빈 일정·빈 기록 (역할별)', () => {
     await openList();
     const empty = await scheduleEmpty();
     expect(empty.querySelector('a')!.getAttribute('href')).toBe('/stores/3/schedules');
+  });
+
+  it('달력 보기: 그 달 일정이 없을 때 안내 한 줄. 직원은 요청 안내, 사장님·매니저는 "근무표에서 추가" 링크', async () => {
+    api.getMyStores.mockResolvedValue([myStore('EMPLOYEE', 'ACADEMY')]);
+    await page('work', <WorkPage />);
+    let hint = await waitFor(() => document.querySelector('[data-testid="calendar-empty"] p'));
+    expect(textOf(hint)).toBe('근무 일정은 원장님이 정해요. 필요하면 원장님께 요청하세요.');
+    expect(hint.querySelector('a')).toBeNull();
+
+    api.getMyStores.mockResolvedValue([myStore('OWNER')]);
+    await page('work', <WorkPage />);
+    hint = await waitFor(() => document.querySelector('[data-testid="calendar-empty"] p'));
+    expect(textOf(hint)).toContain('이 달 근무 일정이 없어요.');
+    expect(hint.querySelector('a')!.getAttribute('href')).toBe('/stores/3/schedules');
+    expect(textOf(hint.querySelector('a')!)).toBe('근무표에서 추가');
   });
 
   it('최근 기록이 없으면 빈 화면 (버튼 없음)', async () => {
