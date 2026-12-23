@@ -1,7 +1,7 @@
 import type { AcademyClass } from '@/api/academy';
 import { gradeLabel, timetableSummary } from '@/lib/academy';
 
-// 반 요약 (이름·담당·시간표·학생). 강사의 담당 반 화면과 오늘 출석 화면이 함께 쓴다
+// 수업 요약 (이름·담당·시간표·학생). 강사의 담당 수업 화면과 오늘 출석 화면이 함께 쓴다
 export function ClassSummary({ academyClass, today, showStudents = true }: {
   academyClass: AcademyClass;
   today: string;

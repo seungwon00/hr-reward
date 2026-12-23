@@ -108,10 +108,10 @@ describe('소속 반 관리', () => {
 
     await click(button('닫기', row)!);
     const d = await waitFor(dialog);
-    expect(textOf(d)).toContain('이 반 학생 2명은 "소속 없음"이 돼요');
+    expect(textOf(d)).toContain('이 소속 반 학생 2명은 "소속 없음"이 돼요');
     expect(api.closeStudentGroup).not.toHaveBeenCalled();
 
-    await click(button('반 닫기', d)!);
+    await click(button('소속 반 닫기', d)!);
     await waitFor(() => api.closeStudentGroup.mock.calls.length > 0);
     expect(api.closeStudentGroup).toHaveBeenCalledWith(3, 1);
   });

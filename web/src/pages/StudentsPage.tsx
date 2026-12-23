@@ -22,6 +22,7 @@ import { Section } from '@/components/ui/section';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { LoadingBlock } from '@/components/ui/skeleton';
 import { Stat, StatRow } from '@/components/ui/stat';
+import { ACADEMY_WORDS } from '@/lib/orgTerms';
 import { gradeLabel, STUDENT_STATUS_LABEL } from '@/lib/academy';
 import { seoulToday } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
@@ -30,7 +31,7 @@ import { DESKTOP_QUERY, useMediaQuery } from '@/lib/useMediaQuery';
 const STATUS_TABS: StudentStatus[] = ['ACTIVE', 'LEFT', 'CONSENT_WITHDRAWN'];
 
 /**
- * 학생 (원장·실장): 등록(서면 동의 + PIN 발급), 목록·검색·반·소속 반 필터, 상세(수정·PIN 재발급·퇴원·동의 철회), 소속 반 관리.
+ * 학생 (원장·실장): 등록(서면 동의 + PIN 발급), 목록·검색·수업·소속 반 필터, 상세(수정·PIN 재발급·퇴원·동의 철회), 소속 반 관리.
  * 데스크톱(lg 이상)은 왼쪽 목록 | 오른쪽 상세·출석 달력, 그보다 좁으면 학생을 누르면 오른쪽 시트에 상세가 열린다 (설계 ui-refresh 1.3)
  */
 export default function StudentsPage() {
@@ -169,10 +170,10 @@ function Students({ store, registering, onRegistering }: {
                 </div>
                 <div className={`grid gap-2 ${groups.length > 0 ? 'grid-cols-2' : 'grid-cols-1'}`}>
                   <div className="flex min-w-0 flex-col gap-1">
-                    <label htmlFor="student-class-filter" className="whitespace-nowrap text-xs text-muted-foreground">반</label>
+                    <label htmlFor="student-class-filter" className="whitespace-nowrap text-xs text-muted-foreground">{ACADEMY_WORDS.lesson}</label>
                     <select id="student-class-filter" value={classId} onChange={(e) => setClassId(e.target.value === '' ? '' : Number(e.target.value))}
                       className={`${INPUT} w-full min-w-0 text-foreground`}>
-                      <option value="">모든 반</option>
+                      <option value="">모든 {ACADEMY_WORDS.lesson}</option>
                       {classes.map((c) => <option key={c.classId} value={c.classId}>{c.name}</option>)}
                     </select>
                   </div>
@@ -213,7 +214,7 @@ function Students({ store, registering, onRegistering }: {
                         {s.group && <span className="rounded-md bg-foreground/5 px-1.5 py-0.5 text-xs" data-testid="student-group">{s.group.name}</span>}
                       </span>
                       <span className="text-xs text-muted-foreground md:ml-auto">
-                        {s.classes.length > 0 ? s.classes.map((c) => c.name).join(', ') : '반 없음'}
+                        {s.classes.length > 0 ? s.classes.map((c) => c.name).join(', ') : `${ACADEMY_WORDS.lesson} 없음`}
                       </span>
                     </button>
                   </li>

@@ -12,20 +12,20 @@ const paths = (items: { path: string }[] | null) => items?.map((i) => i.path) ??
 describe('storeNav: 역할 6종 메뉴', () => {
   it('학원 원장', () => {
     const { items } = storeNav(store('ACADEMY', 'OWNER'), 'today');
-    expect(labels(items)).toEqual(['오늘', '학생', '반·시간표', '포인트·쿠폰', '강사', '설정']);
+    expect(labels(items)).toEqual(['오늘', '학생', '수업·시간표', '포인트·쿠폰', '강사', '설정']);
     expect(paths(items)).toEqual(['today', 'students', 'classes', 'points', 'schedules', 'manage']);
     expect(labels(items.find((i) => i.key === 'staff')!.tabs)).toEqual(['근무표', '출퇴근', '급여', '강사 쿠폰']);
   });
 
   it('학원 실장: 강사 안 탭에 내 명세서·내 근무', () => {
     const { items } = storeNav(store('ACADEMY', 'MANAGER'), 'today');
-    expect(labels(items)).toEqual(['오늘', '학생', '반·시간표', '포인트·쿠폰', '강사', '설정']);
+    expect(labels(items)).toEqual(['오늘', '학생', '수업·시간표', '포인트·쿠폰', '강사', '설정']);
     expect(labels(items.find((i) => i.key === 'staff')!.tabs)).toEqual(['근무표', '출퇴근', '내 명세서', '강사 쿠폰', '내 근무']);
   });
 
   it('학원 강사', () => {
     const { items } = storeNav(store('ACADEMY', 'EMPLOYEE'), 'work');
-    expect(labels(items)).toEqual(['내 근무', '담당 반', '내 쿠폰', '내 명세서']);
+    expect(labels(items)).toEqual(['내 근무', '담당 수업', '내 쿠폰', '내 명세서']);
     expect(paths(items)).toEqual(['work', 'my-classes', 'coupons', 'payroll']);
   });
 
@@ -89,9 +89,9 @@ describe('bottomNav: 앞 4개 + 더보기', () => {
     return { tabs: labels(tabs), more: labels(more) };
   };
 
-  it('학원 원장·실장: 오늘·학생·반·시간표·포인트·쿠폰 + 더보기(강사, 설정)', () => {
-    expect(split('ACADEMY', 'OWNER')).toEqual({ tabs: ['오늘', '학생', '반·시간표', '포인트·쿠폰'], more: ['강사', '설정'] });
-    expect(split('ACADEMY', 'MANAGER')).toEqual({ tabs: ['오늘', '학생', '반·시간표', '포인트·쿠폰'], more: ['강사', '설정'] });
+  it('학원 원장·실장: 오늘·학생·수업·시간표·포인트·쿠폰 + 더보기(강사, 설정)', () => {
+    expect(split('ACADEMY', 'OWNER')).toEqual({ tabs: ['오늘', '학생', '수업·시간표', '포인트·쿠폰'], more: ['강사', '설정'] });
+    expect(split('ACADEMY', 'MANAGER')).toEqual({ tabs: ['오늘', '학생', '수업·시간표', '포인트·쿠폰'], more: ['강사', '설정'] });
   });
 
   it('매장 사장님: 오늘·근무표·출퇴근·쿠폰 + 더보기(급여, 설정)', () => {
@@ -104,7 +104,7 @@ describe('bottomNav: 앞 4개 + 더보기', () => {
 
   it('직원·강사는 4개 이하라 더보기 없음', () => {
     expect(split('STORE', 'EMPLOYEE')).toEqual({ tabs: ['내 근무', '내 쿠폰', '내 명세서'], more: [] });
-    expect(split('ACADEMY', 'EMPLOYEE')).toEqual({ tabs: ['내 근무', '담당 반', '내 쿠폰', '내 명세서'], more: [] });
+    expect(split('ACADEMY', 'EMPLOYEE')).toEqual({ tabs: ['내 근무', '담당 수업', '내 쿠폰', '내 명세서'], more: [] });
   });
 });
 

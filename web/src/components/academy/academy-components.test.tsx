@@ -57,9 +57,10 @@ describe('학원 메뉴 (StoreNav)', () => {
       '/stores/3/schedules', '/stores/3/payroll', '/stores/3/coupons']));
   });
 
-  it('강사: 담당 반 메뉴, 학생 관리 메뉴 없음', () => {
+  it('강사: 담당 수업 메뉴, 학생 관리 메뉴 없음', () => {
     const html = markup(<StoreNav store={store('EMPLOYEE')} current="work" />);
     expect(hrefs(html)).toContain('/stores/3/my-classes');
+    expect(textOf(html)).toContain('담당 수업');
     expect(hrefs(html)).not.toContain('/stores/3/students');
     expect(textOf(html)).toContain('강사');
   });

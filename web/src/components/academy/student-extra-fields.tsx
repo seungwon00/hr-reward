@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Grade, StudentGroup } from '@/api/academy';
 import { INPUT } from '@/components/coupon/coupon-shared';
+import { ACADEMY_WORDS } from '@/lib/orgTerms';
 import { gradeLabel, recommendGrade } from '@/lib/academy';
 
 /**
@@ -45,12 +46,13 @@ export function StudentExtraFields({ idPrefix, today, birthDate, onBirthDateChan
         )}
       </div>
       <div className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-        <label htmlFor={`${idPrefix}-group`}>소속 반 (선택)</label>
+        <label htmlFor={`${idPrefix}-group`}>{ACADEMY_WORDS.group} (선택)</label>
         <select id={`${idPrefix}-group`} value={groupId}
           onChange={(e) => onGroupChange(e.target.value === '' ? '' : Number(e.target.value))} className={`${INPUT} text-foreground`}>
           <option value="">소속 없음</option>
           {groups.map((g) => <option key={g.groupId} value={g.groupId}>{g.name}</option>)}
         </select>
+        <p data-testid="group-help" className="text-xs font-normal">{ACADEMY_WORDS.groupHelp}</p>
       </div>
     </div>
   );

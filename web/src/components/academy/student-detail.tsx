@@ -10,6 +10,7 @@ import { FormError } from '@/components/ui/auth-shared';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { Section } from '@/components/ui/section';
 import { LoadingBlock } from '@/components/ui/skeleton';
+import { ACADEMY_WORDS } from '@/lib/orgTerms';
 import { birthLabel, GRADES, newestConsentsFirst, STUDENT_STATUS_LABEL } from '@/lib/academy';
 import { dayLabel } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
@@ -101,7 +102,7 @@ export function StudentDetailPanel({ storeId, studentId, groups, today, onChange
   const leave = async () => {
     if (!(await confirm({
       title: `${s.name} 학생을 퇴원 처리할까요?`,
-      description: 'PIN을 지우고 모든 반 수강을 오늘로 끝내요. 기록은 보관 기간이 지나면 파기돼요.',
+      description: 'PIN을 지우고 모든 수업 수강을 오늘로 끝내요. 기록은 보관 기간이 지나면 파기돼요.',
       confirmLabel: '퇴원', danger: true,
     }))) return;
     void run(async () => {
@@ -174,7 +175,7 @@ export function StudentDetailPanel({ storeId, studentId, groups, today, onChange
           <dd>{s.birthDate ? birthLabel(s.birthDate, s.age) : '없음'}</dd>
           <dt className="text-muted-foreground">소속 반</dt>
           <dd>{s.group?.name ?? '없음'}</dd>
-          <dt className="text-muted-foreground">반</dt>
+          <dt className="text-muted-foreground">{ACADEMY_WORDS.enrolledLessons}</dt>
           <dd>{s.classes.length > 0 ? s.classes.map((c) => c.name).join(', ') : '없음'}</dd>
           <dt className="text-muted-foreground">PIN</dt>
           <dd>{s.pinIssuedAt ? `${dateTime(s.pinIssuedAt)} 발급 (번호는 다시 볼 수 없어요)` : '없음'}</dd>
