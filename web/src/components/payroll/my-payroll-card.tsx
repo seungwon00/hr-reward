@@ -3,13 +3,13 @@ import { Link } from 'react-router';
 import { ApiError } from '@/api/client';
 import { PAYROLL_HIDDEN } from '@/api/errorMessage';
 import { getMyPayroll, type PayrollRow } from '@/api/payroll';
-import { Panel } from '@/components/ui/app-shell';
 import { monthLabel, monthOf } from '@/lib/calendar';
 import {
   EXCLUDED_ITEM_LABEL, NOTES, PAY_ITEM_LABEL, WARNING_LABEL, deductionNote, lineFormula, minutesLabel, wonLabel,
 } from '@/lib/payroll';
 import { seoulToday } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { Section } from '@/components/ui/section';
 
 /**
  * 이번 달 예상 급여 (직원·매니저, 근무 화면). 매장이 공개를 끄면(Y004) 또는 시급이 없으면 카드를 그리지 않는다.
@@ -48,7 +48,7 @@ export function MyPayrollContent({ storeId, month, row }: { storeId: number; mon
   const premiums = a.overtimePay + a.nightPay + a.holidayPay;
 
   return (
-    <Panel title={`${monthLabel(month)} 예상 급여`}
+    <Section title={`${monthLabel(month)} 예상 급여`}
       action={<Link to={`/stores/${storeId}/payroll`} className="text-sm font-medium text-violet-600 hover:underline">명세서 보기</Link>}>
       <div data-testid="my-payroll" className="flex flex-col gap-3">
         <p className="text-2xl font-semibold tabular-nums" data-testid="my-payroll-amount">
@@ -100,6 +100,6 @@ export function MyPayrollContent({ storeId, month, row }: { storeId: number; mon
           </div>
         </details>
       </div>
-    </Panel>
+    </Section>
   );
 }

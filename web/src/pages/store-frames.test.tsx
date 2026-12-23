@@ -8,6 +8,7 @@ import { LaborCostTable } from '@/components/payroll/labor-cost-panel';
 import PayrollPage from '@/pages/PayrollPage';
 import SchedulePage, { WeekView } from '@/pages/SchedulePage';
 import StoreManagePage from '@/pages/StoreManagePage';
+import WorkPage from '@/pages/WorkPage';
 import { cleanup, click, render, textOf, waitFor } from '@/test/dom';
 
 // 매장·직원 화면 공통 틀 (설계 ui-refresh 12장 PR 3d-2): md(768px) 미만 표 → 카드, 빈 화면(역할별), ?tab=
@@ -15,9 +16,18 @@ import { cleanup, click, render, textOf, waitFor } from '@/test/dom';
 const api = vi.hoisted(() => ({
   getMyStores: vi.fn(), getMembers: vi.fn(), getSchedules: vi.fn(), getClosedPeriodsBetween: vi.fn(),
   getMyStatements: vi.fn(), getPaySettings: vi.fn(), getAttendanceSettings: vi.fn(), getInvitation: vi.fn(),
+  getMySchedules: vi.fn(), getMyRecords: vi.fn(),
 }));
 vi.mock('@/api/attendance', async (o) => ({
-  ...(await o<typeof import('@/api/attendance')>()), getAttendanceSettings: api.getAttendanceSettings,
+  ...(await o<typeof import('@/api/attendance')>()), getAttendanceSettings: api.getAttendanceSettings, getMyRecords: api.getMyRecords,
+}));
+// 내 근무 화면: 일정 목록·기록만 보려고 나머지 카드는 비운다
+vi.mock('@/components/attendance/work-calendar', () => ({ WorkCalendar: () => null }));
+vi.mock('@/components/attendance/today-card', () => ({ TodayCard: () => null }));
+vi.mock('@/components/attendance/reward-progress-card', () => ({ RewardProgressCard: () => null }));
+vi.mock('@/components/payroll/my-payroll-card', () => ({ MyPayrollCard: () => null }));
+vi.mock('@/components/schedule/swap-panels', () => ({
+  OpenSwapsBadge: () => null, MySwapHistory: () => null, MyShiftSwapActions: () => null,
 }));
 vi.mock('@/api/payroll', async (o) => ({
   ...(await o<typeof import('@/api/payroll')>()), getMyStatements: api.getMyStatements, getPaySettings: api.getPaySettings,
@@ -25,7 +35,9 @@ vi.mock('@/api/payroll', async (o) => ({
 vi.mock('@/api/store', async (o) => ({
   ...(await o<typeof import('@/api/store')>()), getMyStores: api.getMyStores, getMembers: api.getMembers, getInvitation: api.getInvitation,
 }));
-vi.mock('@/api/schedule', async (o) => ({ ...(await o<typeof import('@/api/schedule')>()), getSchedules: api.getSchedules }));
+vi.mock('@/api/schedule', async (o) => ({
+  ...(await o<typeof import('@/api/schedule')>()), getSchedules: api.getSchedules, getMySchedules: api.getMySchedules,
+}));
 vi.mock('@/api/closing', async (o) => ({
   ...(await o<typeof import('@/api/closing')>()), getClosedPeriodsBetween: api.getClosedPeriodsBetween,
 }));
@@ -53,6 +65,8 @@ beforeEach(() => {
   api.getSchedules.mockResolvedValue([]);
   api.getClosedPeriodsBetween.mockResolvedValue([]);
   api.getMyStatements.mockResolvedValue([]);
+  api.getMySchedules.mockResolvedValue([]);
+  api.getMyRecords.mockResolvedValue([]);
   // 설정 패널: 불러오는 중으로 둔다 (목차·순서만 본다)
   for (const f of [api.getPaySettings, api.getAttendanceSettings, api.getInvitation]) f.mockReturnValue(new Promise(() => {}));
 });
@@ -217,5 +231,44 @@ describe('설정 (매장)', () => {
     await waitFor(() => document.querySelector('[data-testid="settings-toc"]'));
     expect(toc().map(([label]) => label)).toEqual(['초대 코드', '직원']);
     expect(order()).toEqual(['invitation', 'members']);
+  });
+});
+
+describe('내 근무: 빈 일정·빈 기록 (역할별)', () => {
+  const openList = async () => {
+    await page('work', <WorkPage />);
+    const list = await waitFor(() => [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((t) => textOf(t) === '목록'));
+    await click(list);
+  };
+  const scheduleEmpty = () => waitFor(() => [...document.querySelectorAll('[data-testid="empty-state"]')]
+    .find((el) => textOf(el).includes('근무 일정이 없어요')));
+
+  it('직원: 버튼 없이 "사장님께 요청하세요"', async () => {
+    api.getMyStores.mockResolvedValue([myStore('EMPLOYEE')]);
+    await openList();
+    const empty = await scheduleEmpty();
+    expect(textOf(empty)).toContain('근무 일정은 사장님이 정해요. 필요하면 사장님께 요청하세요.');
+    expect(empty.querySelector('a, button')).toBeNull();
+  });
+
+  it('학원 강사: "원장님께 요청하세요"', async () => {
+    api.getMyStores.mockResolvedValue([myStore('EMPLOYEE', 'ACADEMY')]);
+    await openList();
+    expect(textOf(await scheduleEmpty())).toContain('원장님께 요청하세요');
+  });
+
+  it('매니저: 근무표로 가는 버튼', async () => {
+    api.getMyStores.mockResolvedValue([myStore('MANAGER')]);
+    await openList();
+    const empty = await scheduleEmpty();
+    expect(empty.querySelector('a')!.getAttribute('href')).toBe('/stores/3/schedules');
+  });
+
+  it('최근 기록이 없으면 빈 화면 (버튼 없음)', async () => {
+    api.getMyStores.mockResolvedValue([myStore('EMPLOYEE')]);
+    await page('work', <WorkPage />);
+    const empty = await waitFor(() => [...document.querySelectorAll('[data-testid="empty-state"]')]
+      .find((el) => textOf(el).includes('최근 근무 기록이 없어요')));
+    expect(empty.querySelector('a, button')).toBeNull();
   });
 });

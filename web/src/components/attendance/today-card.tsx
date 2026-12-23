@@ -3,7 +3,8 @@ import { LogIn, LogOut } from 'lucide-react';
 import { clockIn, clockOut, getMyToday, type WorkItem } from '@/api/attendance';
 import type { ErrorView } from '@/api/errorMessage';
 import { FlagBadges, StatusBadge } from '@/components/attendance/work-badges';
-import { Panel } from '@/components/ui/app-shell';
+import { Section } from '@/components/ui/section';
+import { LoadingBlock } from '@/components/ui/skeleton';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import {
@@ -91,7 +92,7 @@ export function TodayCard({ storeId, onChanged, title = '오늘 근무' }: {
   };
 
   if (items === null) {
-    return <Panel title={title}><p className="text-sm text-muted-foreground">불러오는 중...</p></Panel>;
+    return <Section title={title}><LoadingBlock lines={2} /></Section>;
   }
 
   const card = todayCard(items);
@@ -100,7 +101,7 @@ export function TodayCard({ storeId, onChanged, title = '오늘 근무' }: {
   const listed = todayListItems(items);
 
   return (
-    <Panel title={title}>
+    <Section title={title}>
       <div className="flex flex-col gap-5">
         {confirmDialog}
         {missed.map((m) => (
@@ -185,7 +186,7 @@ export function TodayCard({ storeId, onChanged, title = '오늘 근무' }: {
 
         <FormError message={error?.message} details={error?.details} />
       </div>
-    </Panel>
+    </Section>
   );
 }
 
