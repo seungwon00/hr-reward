@@ -15,5 +15,8 @@ export function useMediaQuery(query: string, fallback = false): boolean {
   return matches;
 }
 
+/** Tailwind md(768px) 이상: 표 ↔ 모바일 카드 기준 (설계 3.5) */
+export const MD_QUERY = '(min-width: 48rem)';
+
 /** Tailwind lg(1024px) 이상 */
 export const DESKTOP_QUERY = '(min-width: 64rem)';

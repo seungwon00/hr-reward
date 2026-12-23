@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Navigate, useParams } from 'react-router';
+import { Link, Navigate, useParams } from 'react-router';
 import { ChevronDown, ChevronLeft, ChevronRight, Copy, Lock, Plus } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { ApiError } from '@/api/client';
@@ -12,10 +12,13 @@ import { getMembers } from '@/api/store';
 import { cancelSwap, openSwap, revertSwap } from '@/api/swap';
 import { ShiftDescription } from '@/components/schedule/swap-panels';
 import { StoreGroupTabs, StoreNav } from '@/components/store/store-nav';
-import { AppShell, Panel } from '@/components/ui/app-shell';
+import { EmptyRoster } from '@/components/illustrations/empty-roster';
+import { AppShell } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
+import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
+import { Section } from '@/components/ui/section';
 import { ShellError, ShellLoading } from '@/components/ui/page-state';
 import { LoadingBlock } from '@/components/ui/skeleton';
 import { NumberFieldError, NumberInput } from '@/components/ui/number-input';
@@ -36,6 +39,7 @@ import { seoulNow } from '@/lib/attendance';
 import { canOpenSwap, canRevertSwap, SCHEDULE_CHANGED_CODE, swapChipLabel, swapShiftLabel } from '@/lib/swap';
 import { useConfirm } from '@/lib/useConfirm';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { MD_QUERY, useMediaQuery } from '@/lib/useMediaQuery';
 import { useMyStore } from '@/lib/useMyStore';
 import { josa } from '@/lib/orgTerms';
 import { useOrgTerms } from '@/lib/useOrgTerms';
@@ -70,7 +74,8 @@ interface Row {
 
 // new: 상단 "근무 추가" 버튼. 직원과 날짜를 폼에서 고른다
 type Editing =
-  | { mode: 'new' }
+  /** 상단 "근무 추가"(직원·날짜를 고름). date가 있으면 그 날짜로 시작 (모바일 요일 카드의 "근무 추가") */
+  | { mode: 'new'; date?: string }
   | { mode: 'create'; row: Row; date: string }
   | { mode: 'edit'; row: Row; schedule: Schedule };
 
@@ -275,8 +280,10 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
     </EditorPopover>
   );
 
+  // 375px: 주 이동(◀ 기간 ▶ 이번 주)은 한 줄, "지난주 복사"·"근무 추가"는 다음 줄 (넓으면 한 줄)
   const toolbar = (
-    <div className="flex flex-wrap items-center gap-2">
+    <div data-testid="schedule-toolbar" className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="flex items-center gap-2">
       <button type="button" aria-label="이전 주" className={buttonStyles.secondary} onClick={() => moveWeek(addDays(weekStart, -7))}>
         <ChevronLeft className="h-4 w-4" />
       </button>
@@ -287,6 +294,8 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
         <ChevronRight className="h-4 w-4" />
       </button>
       <button type="button" className={buttonStyles.secondary} onClick={() => moveWeek(weekStartOf(today))}>이번 주</button>
+      </div>
+      <div className="flex items-center gap-2">
       <button type="button" disabled={copying || board === null || weekHasLock}
         title={weekHasLock ? '근태가 마감된 날이 있는 주에는 복사할 수 없어요' : undefined}
         className={`${buttonStyles.secondary} flex items-center gap-1.5`} onClick={copy}>
@@ -297,6 +306,7 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
           <Plus className="h-4 w-4" /> 근무 추가
         </button>
       ))}
+      </div>
     </div>
   );
 
@@ -308,13 +318,17 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
   const heightStyle = drag ? drag.height : snapTo;
 
   return (
-    <Panel title="근무표" action={toolbar}>
+    <Section title="근무표" action={toolbar}>
       <div className="flex flex-col gap-4">
         {confirmDialog}
         {notice && <p role="status" className="rounded-2xl bg-violet-500/10 px-4 py-3 text-sm text-violet-600">{notice}</p>}
         <FormError message={error?.message} details={error?.details} />
         {board === null && <LoadingBlock />}
-        {board?.rows.length === 0 && <p className="text-sm text-muted-foreground">근무 중인 {josa(terms.member, '이')} 없어요.</p>}
+        {board?.rows.length === 0 && (
+          <EmptyState illustration={EmptyRoster} title={`근무 중인 ${josa(terms.member, '이')} 없어요`}
+            description={`${terms.member}을 초대하고 승인하면 근무표를 짤 수 있어요.`}
+            action={<Link to={`/stores/${storeId}/manage#invitation`} className={buttonStyles.primarySmall}>초대 코드 만들기</Link>} />
+        )}
         {board && board.rows.length > 0 && (
           <>
             {/* 가로 스크롤은 모든 주가 함께. 높이 자르기는 overflow-y-clip이라 스크롤 컨테이너가 생기지 않아 sticky 열이 그대로 동작한다 */}
@@ -332,7 +346,7 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
                         {rangeLabel(ws, addDays(ws, 6))}
                       </h3>
                     )}
-                    <WeekTable dates={weekDates(ws)} board={board} today={today} isLocked={isLocked} editorFor={editorFor} />
+                    <WeekView dates={weekDates(ws)} board={board} today={today} isLocked={isLocked} editorFor={editorFor} />
                   </section>
                 ))}
               </div>
@@ -383,18 +397,120 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
           </>
         )}
       </div>
-    </Panel>
+    </Section>
   );
 }
 
-/** 한 주(월~일) 근무표. 펼친 모든 주가 같은 표를 쓴다: 마감 자물쇠, 오늘 강조, 칸 클릭으로 추가·수정 */
-export function WeekTable({ dates, board, today, isLocked, editorFor }: {
+interface WeekProps {
   dates: string[];
   board: Board;
   today: string;
   isLocked: (date: string) => boolean;
   editorFor: (target: Editing, trigger: React.ReactElement) => React.ReactElement;
-}) {
+}
+
+/**
+ * 한 주 근무표: md(768px) 이상은 표, 그보다 좁으면 요일별 카드 (설계 3.5).
+ * useMediaQuery는 첫 렌더부터 실제 화면 폭을 읽어 표 → 카드 깜빡임이 없다. matchMedia가 없으면(서버 렌더) 표
+ */
+export function WeekView(props: WeekProps) {
+  const wide = useMediaQuery(MD_QUERY, true);
+  return wide ? <WeekTable {...props} /> : <WeekCards {...props} />;
+}
+
+/**
+ * 모바일 근무표: 요일마다 카드 한 장(날짜·마감 자물쇠, 그날 근무, 근무 추가) + 맨 아래 주간 합계.
+ * 추가·수정은 표와 같은 editorFor, 마감된 날은 표와 같이 누를 수 없다
+ */
+export function WeekCards({ dates, board, today, isLocked, editorFor }: WeekProps) {
+  const weekStart = dates[0];
+  const rowOf = new Map(board.rows.map((r) => [r.memberId, r]));
+  const canAddAny = board.rows.some((r) => r.active);
+  return (
+    <div className="flex flex-col gap-3" data-testid="week-cards">
+      <ul className="flex flex-col gap-3">
+        {dates.map((date) => {
+          const locked = isLocked(date);
+          const day = board.schedules
+            .filter((s) => businessDate(s.startAt) === date && rowOf.has(s.memberId))
+            .sort((a, b) => a.startAt.localeCompare(b.startAt));
+          return (
+            <li key={date} data-testid="day-card"
+              className={`flex flex-col gap-2 rounded-2xl border p-3 ${date === today ? 'border-violet-300 dark:border-violet-800' : 'border-border'} ${locked ? 'bg-foreground/[0.03]' : ''}`}>
+              <h4 className={`flex items-center gap-1 text-sm font-semibold ${date === today ? 'text-violet-600' : ''}`}>
+                {dayLabel(date)}
+                {date === today && <span className="text-xs font-medium">· 오늘</span>}
+                {locked && <Lock data-testid="day-locked" aria-label="근태 마감됨" className="h-3.5 w-3.5 text-muted-foreground" />}
+              </h4>
+              {day.length === 0 && <p className="text-xs text-muted-foreground">근무 없음</p>}
+              {day.length > 0 && (
+                <ul className="flex flex-col gap-1.5">
+                  {day.map((s) => {
+                    const row = rowOf.get(s.memberId)!;
+                    const swapText = swapChipLabel(s.swap);
+                    const label = `${row.name} ${dayLabel(date)} ${scheduleLabel(s)}${swapText ? ` ${swapText}` : ''}`;
+                    const body = (
+                      <>
+                        <span className="font-medium text-foreground">{row.name}{!row.active && <span className="ml-1 text-xs font-normal text-muted-foreground">퇴사</span>}</span>
+                        <span className="tabular-nums">{scheduleLabel(s)}</span>
+                        {swapText && <span data-testid="swap-chip" className="text-xs font-semibold text-amber-700 dark:text-amber-400">{swapText}</span>}
+                      </>
+                    );
+                    return (
+                      <li key={s.scheduleId}>
+                        {locked ? (
+                          <button type="button" disabled aria-label={`${label} 근태 마감됨`}
+                            className="flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 rounded-xl bg-foreground/5 px-3 py-2 text-left text-sm text-muted-foreground">
+                            <Lock className="h-3 w-3 shrink-0" />{body}
+                          </button>
+                        ) : editorFor({ mode: 'edit', row, schedule: s }, (
+                          <button type="button" aria-label={`${label} 수정`}
+                            className={`flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 rounded-xl px-3 py-2 text-left text-sm text-violet-700 data-[state=open]:ring-2 data-[state=open]:ring-violet-400 dark:text-violet-300 ${
+                              s.swap?.status === 'OPEN' ? 'bg-amber-500/10 ring-1 ring-inset ring-amber-400/60' : 'bg-violet-500/10'
+                            }`}>
+                            {body}
+                          </button>
+                        ))}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {!locked && canAddAny && editorFor({ mode: 'new', date }, (
+                <button type="button" aria-label={`${dayLabel(date)} 근무 추가`}
+                  className="flex items-center gap-1 self-start rounded-xl px-2 py-1 text-xs font-medium text-violet-600 hover:bg-violet-500/5">
+                  <Plus className="h-3.5 w-3.5" /> 근무 추가
+                </button>
+              ))}
+            </li>
+          );
+        })}
+      </ul>
+      <section aria-label="주간 합계" className="flex flex-col gap-1.5 rounded-2xl border border-border p-3 text-sm">
+        <h4 className="font-semibold">주간 합계 <span className="text-xs font-normal text-muted-foreground">· 휴게 제외 실근무, 15시간 이상이면 주휴 대상</span></h4>
+        <ul className="flex flex-col gap-1">
+          {board.rows.map((row) => {
+            const weekly = weekWorkMinutes(board.schedules, row.memberId, weekStart);
+            return (
+              <li key={row.memberId} data-testid="weekly-total-card" className="flex items-center justify-between gap-2">
+                <span>{row.name}{!row.active && <span className="ml-1 text-xs text-muted-foreground">퇴사</span>}</span>
+                <span className="flex items-center gap-1.5">
+                  {isWeeklyHolidayAllowanceEligible(weekly) && (
+                    <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-600">주휴 대상</span>
+                  )}
+                  <span className="font-medium tabular-nums">{hoursLabel(weekly)}</span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+/** 한 주(월~일) 근무표. 펼친 모든 주가 같은 표를 쓴다: 마감 자물쇠, 오늘 강조, 칸 클릭으로 추가·수정 */
+export function WeekTable({ dates, board, today, isLocked, editorFor }: WeekProps) {
   const terms = useOrgTerms();
   const weekStart = dates[0];
   return (
@@ -526,7 +642,7 @@ export function WeekTable({ dates, board, today, isLocked, editorFor }: {
 }
 
 const editingKey = (editing: Editing) => {
-  if (editing.mode === 'new') return 'new';
+  if (editing.mode === 'new') return `new${editing.date ?? ''}`;
   return editing.mode === 'edit' ? `e${editing.schedule.scheduleId}` : `c${editing.row.memberId}-${editing.date}`;
 };
 
@@ -573,7 +689,7 @@ function ScheduleEditor({ storeId, editing, rows, dates, defaultDate, onClose, o
     return editing.row.memberId;
   });
   const [date, setDate] = useState(() => {
-    if (editing.mode === 'new') return defaultDate;
+    if (editing.mode === 'new') return editing.date ?? defaultDate;
     return editing.mode === 'edit' ? businessDate(editing.schedule.startAt) : editing.date;
   });
   const [start, setStart] = useState(initial.start);
