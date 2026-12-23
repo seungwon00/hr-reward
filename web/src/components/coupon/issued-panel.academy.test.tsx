@@ -37,7 +37,7 @@ afterEach(() => {
 });
 
 const renderAcademy = () => render(
-  <OrgTermsProvider type="ACADEMY"><IssuedPanel storeId={1} myUserId={1} tabs={null} refreshKey={0} /></OrgTermsProvider>,
+  <OrgTermsProvider type="ACADEMY"><IssuedPanel storeId={1} myUserId={1} refreshKey={0} /></OrgTermsProvider>,
 );
 
 async function choose(select: HTMLSelectElement, value: string) {
@@ -88,7 +88,7 @@ describe('학원 지급 내역의 학생 교환 쿠폰 (jsdom)', () => {
   });
 
   it('매장은 학생을 불러오지 않는다', async () => {
-    await render(<IssuedPanel storeId={1} myUserId={1} tabs={null} refreshKey={0} />);
+    await render(<IssuedPanel storeId={1} myUserId={1} refreshKey={0} />);
     await waitFor(() => document.querySelector('[data-testid="issued-coupon"]'));
 
     expect(api.getStudents).not.toHaveBeenCalled();

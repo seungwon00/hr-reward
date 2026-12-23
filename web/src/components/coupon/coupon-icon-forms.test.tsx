@@ -72,7 +72,7 @@ afterEach(() => {
 });
 
 async function openTemplateEditor() {
-  await render(<TemplatePanel storeId={1} tabs={null} />);
+  await render(<TemplatePanel storeId={1} />);
   await click(await waitFor(() => button('수정')));
   return document.querySelector<HTMLFormElement>('[data-testid="template-form"]')!;
 }
@@ -81,7 +81,7 @@ const submit = async (form: HTMLFormElement) => click(button('저장', form)!);
 describe('쿠폰 종류 만들기·수정: 아이콘', () => {
   it('목록에 아이콘, 모르는 키는 기본 Ticket', async () => {
     api.getCouponTemplates.mockResolvedValue([template(), template({ templateId: 4, name: '옛 쿠폰', iconKey: 'UNKNOWN_KEY' })]);
-    await render(<TemplatePanel storeId={1} tabs={null} />);
+    await render(<TemplatePanel storeId={1} />);
     await waitFor(() => document.querySelectorAll('[data-testid="coupon-template"]').length === 2);
     expect(iconKeys()).toEqual(['COFFEE', 'default-coupon']);
   });
@@ -112,7 +112,7 @@ describe('쿠폰 종류 만들기·수정: 아이콘', () => {
   });
 
   it('만들 때: 고르면 그 키, 안 고르면 iconKey 없이', async () => {
-    await render(<TemplatePanel storeId={1} tabs={null} />);
+    await render(<TemplatePanel storeId={1} />);
     await click(await waitFor(() => button('쿠폰 종류 만들기')));
     let form = document.querySelector<HTMLFormElement>('[data-testid="template-form"]')!;
     await type(form.querySelector('input')!, '간식');
@@ -211,7 +211,7 @@ describe('아이콘이 보이는 곳 (ui-refresh 6.4)', () => {
 
   it('지급 내역: 쿠폰마다 작은 아이콘', async () => {
     api.searchCoupons.mockResolvedValue({ items: [coupon(), coupon({ couponId: 2, iconKey: null })], page: 0, size: 20, totalElements: 2, totalPages: 1 });
-    await render(<IssuedPanel storeId={1} myUserId={1} tabs={null} refreshKey={0} />);
+    await render(<IssuedPanel storeId={1} myUserId={1} refreshKey={0} />);
     await waitFor(() => document.querySelectorAll('[data-testid="issued-coupon"]').length === 2);
     expect(iconKeys()).toEqual(['COFFEE', 'default-coupon']);
   });
