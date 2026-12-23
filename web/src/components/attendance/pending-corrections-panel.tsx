@@ -3,9 +3,10 @@ import {
   approveCorrection, getPendingCorrections, rejectCorrection, type CorrectionRequest,
 } from '@/api/attendance';
 import { useCorrectionErrorHandler } from '@/components/attendance/use-correction-error';
-import { Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
+import { Section } from '@/components/ui/section';
+import { LoadingBlock } from '@/components/ui/skeleton';
 import { dateTimeLabel } from '@/lib/closing';
 import {
   isOwnRequest, pendingReasonLabel, rangeLabel, reasonLabel, requestChangeLabel,
@@ -22,11 +23,10 @@ const REJECT_NOTE_MAX_LENGTH = 200;
  * 매니저 본인 요청은 사장님만 승인할 수 있어서 승인 버튼 대신 안내를 보인다.
  * 승인·거절하면 onChanged로 알린다 (탭의 대기 건수 갱신)
  */
-export function PendingCorrectionsPanel({ storeId, isOwner, myMemberId, tabs, onChanged }: {
+export function PendingCorrectionsPanel({ storeId, isOwner, myMemberId, onChanged }: {
   storeId: number;
   isOwner: boolean;
   myMemberId: number | null;
-  tabs: React.ReactNode;
   onChanged: () => void;
 }) {
   const terms = useOrgTerms();
@@ -82,12 +82,12 @@ export function PendingCorrectionsPanel({ storeId, isOwner, myMemberId, tabs, on
   };
 
   return (
-    <Panel title="출퇴근 수정 승인 대기" action={tabs}>
+    <Section title="출퇴근 수정 승인 대기">
       <div className="flex flex-col gap-4">
         {promptDialog}
         <FormError message={error} />
         {notice && <p role="status" className="text-sm text-violet-600">{notice}</p>}
-        {requests === null && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
+        {requests === null && <LoadingBlock lines={2} />}
         {requests?.length === 0 && <p className="text-sm text-muted-foreground">승인을 기다리는 요청이 없어요.</p>}
         {requests && requests.length > 0 && (
           <ul className="flex flex-col divide-y divide-border">
@@ -136,6 +136,6 @@ export function PendingCorrectionsPanel({ storeId, isOwner, myMemberId, tabs, on
           </ul>
         )}
       </div>
-    </Panel>
+    </Section>
   );
 }

@@ -10,9 +10,10 @@ import type { Swap } from '@/api/swap';
 import { RewardReview } from '@/components/attendance/reward-review';
 import { useCorrectionErrorHandler } from '@/components/attendance/use-correction-error';
 import { StatusBadge } from '@/components/attendance/work-badges';
-import { Panel } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
+import { Section } from '@/components/ui/section';
+import { LoadingBlock } from '@/components/ui/skeleton';
 import { clockTime } from '@/lib/attendance';
 import { addMonths, monthLabel, monthOf } from '@/lib/calendar';
 import { dateTimeLabel, totalMissingClockOuts } from '@/lib/closing';
@@ -31,10 +32,9 @@ import { useOrgTerms } from '@/lib/useOrgTerms';
  * 마감 전 달에는 수정된 출퇴근 기록(원본·수정 시각·사유)과 되돌리기, 승인 대기 요청 안내를 보인다.
  * canRevert(memberId): 그 직원 기록을 되돌릴 수 있는지 (매니저는 사장님 기록 불가)
  */
-export function ClosingPanel({ storeId, isOwner, tabs, canRevert, onShowPending }: {
+export function ClosingPanel({ storeId, isOwner, canRevert, onShowPending }: {
   storeId: number;
   isOwner: boolean;
-  tabs: React.ReactNode;
   canRevert: (memberId: number) => boolean;
   onShowPending: () => void;
 }) {
@@ -127,7 +127,6 @@ export function ClosingPanel({ storeId, isOwner, tabs, canRevert, onShowPending 
 
   const action = (
     <div className="flex flex-wrap items-center gap-2">
-      {tabs}
       <div className="flex items-center gap-1">
         <button type="button" aria-label="이전 달" className={buttonStyles.secondary} onClick={() => moveTo(addMonths(month, -1))}>
           <ChevronLeft className="h-4 w-4" />
@@ -143,12 +142,12 @@ export function ClosingPanel({ storeId, isOwner, tabs, canRevert, onShowPending 
   const missing = data ? totalMissingClockOuts(data.summaries) : 0;
 
   return (
-    <Panel title="근태 마감" action={action}>
+    <Section title="근태 마감" action={action}>
       <div className="flex flex-col gap-5">
         {confirmDialog}
         <FormError message={error?.message} details={error?.details} />
         {notice && <p role="status" className="text-sm text-violet-600">{notice}</p>}
-        {data === null && !error && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
+        {data === null && !error && <LoadingBlock />}
         {data && (
           <>
             <StatusLine data={data} isOwner={isOwner} busy={busy} onClose={close} onCancel={cancel} />
@@ -208,7 +207,7 @@ export function ClosingPanel({ storeId, isOwner, tabs, canRevert, onShowPending 
           </>
         )}
       </div>
-    </Panel>
+    </Section>
   );
 }
 

@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 const renderPanel = () => render(
-  <ClosingPanel storeId={1} isOwner tabs={null} canRevert={() => false} onShowPending={() => {}} />,
+  <ClosingPanel storeId={1} isOwner canRevert={() => false} onShowPending={() => {}} />,
 );
 
 describe('근태 마감 다이얼로그 (jsdom)', () => {
