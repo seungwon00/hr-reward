@@ -39,11 +39,19 @@ export interface Lane {
 }
 
 /**
- * 한 열 안에서 겹치는 일정을 나란히 놓는다. 서로 이어서 겹치는 일정들을 한 묶음으로 보고,
- * 묶음 안에서는 시작 순으로 비어 있는 가장 왼쪽 칸에 넣는다. 맞닿는 것(13시 끝, 13시 시작)은 겹침이 아니다
+ * 겹치는 일정을 나란히 놓는다. 열(columnKey)마다 따로, 그 안에서도 서로 이어서 겹치는 일정들(묶음)끼리만 칸을 나눈다.
+ * 묶음 안에서는 시작 순으로 비어 있는 가장 왼쪽 칸에 넣는다. 안 겹치는 일정은 혼자 한 칸(열 폭 전체).
+ * 맞닿는 것(13시 끝, 13시 시작)은 겹침이 아니다
  */
 export function layoutLanes(blocks: TimeBlock[]): Map<TimeBlock['id'], Lane> {
   const result = new Map<TimeBlock['id'], Lane>();
+  const byColumn = new Map<string, TimeBlock[]>();
+  for (const b of blocks) byColumn.set(b.columnKey, [...(byColumn.get(b.columnKey) ?? []), b]);
+  for (const column of byColumn.values()) layoutColumn(column, result);
+  return result;
+}
+
+function layoutColumn(blocks: TimeBlock[], result: Map<TimeBlock['id'], Lane>) {
   const sorted = [...blocks].sort((a, b) => a.startMin - b.startMin || b.endMin - a.endMin);
   let cluster: { block: TimeBlock; lane: number }[] = [];
   let clusterEnd = -1;
@@ -62,5 +70,4 @@ export function layoutLanes(blocks: TimeBlock[]): Map<TimeBlock['id'], Lane> {
     clusterEnd = cluster.length === 1 ? block.endMin : Math.max(clusterEnd, block.endMin);
   }
   if (cluster.length > 0) flush();
-  return result;
 }

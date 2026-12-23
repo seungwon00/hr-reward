@@ -43,6 +43,17 @@ describe('WeekTimeGrid', () => {
     expect([b.style.left, b.style.width]).toEqual(['50%', '50%']);
   });
 
+  it('여러 열에 같은 시간 일정이 있어도 각 열의 단독 블록은 100% 폭, 같은 열 A·B 겹침은 50%·C는 100%', async () => {
+    await grid([
+      lesson(1, '1', '09:00', '12:00'), lesson(2, '1', '11:00', '14:00'), lesson(3, '1', '15:00', '17:00'),
+      lesson(4, '2', '09:00', '20:00'), lesson(5, '3', '10:00', '13:00'),
+    ]);
+    const width = (id: number) => blocks()[[1, 2, 3, 4, 5].indexOf(id)].style.width;
+    expect([width(1), width(2), width(3)]).toEqual(['50%', '50%', '100%']);
+    expect(width(4)).toBe('100%');
+    expect(width(5)).toBe('100%');
+  });
+
   it('익일 종료(24시로 자른 블록)는 그날 끝까지, 범위도 24시까지', async () => {
     await grid([lesson(1, '1', '22:00', '24:00')]);
     const root = document.querySelector('[data-testid="week-time-grid"]')!;

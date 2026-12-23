@@ -31,4 +31,25 @@ describe('시간 축 배치', () => {
     const chain = layoutLanes([block(1, '09:00', '12:00'), block(2, '10:00', '14:00'), block(3, '12:00', '13:00')]);
     expect(chain.get(3)).toEqual({ lane: 0, lanes: 2 });
   });
+
+  it('겹침은 열마다 따로: 다른 열에 같은 시간 일정이 있어도 각 열의 단독 블록은 열 폭 전체', () => {
+    // 12/22 최직원 09~20 혼자, 12/23 박직원 18~22 혼자, 12/24 00:13~ 혼자 (주 전체로 계산하면 1/7로 찌그러졌던 경우)
+    const lanes = layoutLanes([
+      block(1, '09:00', '20:00', '2026-12-22'), block(2, '18:00', '22:00', '2026-12-23'), block(3, '00:13', '08:00', '2026-12-24'),
+      block(4, '10:00', '19:00', '2026-12-21'), block(5, '12:00', '15:00', '2026-12-21'),
+    ]);
+    expect(lanes.get(1)).toEqual({ lane: 0, lanes: 1 });
+    expect(lanes.get(2)).toEqual({ lane: 0, lanes: 1 });
+    expect(lanes.get(3)).toEqual({ lane: 0, lanes: 1 });
+    // 같은 열(12/21)에서 겹치는 두 개만 나란히
+    expect(lanes.get(4)).toEqual({ lane: 0, lanes: 2 });
+    expect(lanes.get(5)).toEqual({ lane: 1, lanes: 2 });
+  });
+
+  it('같은 열 A(9~12)·B(11~14)·C(15~17): A·B는 둘로 나누고 C는 한 칸', () => {
+    const lanes = layoutLanes([block(1, '09:00', '12:00'), block(2, '11:00', '14:00'), block(3, '15:00', '17:00')]);
+    expect(lanes.get(1)).toEqual({ lane: 0, lanes: 2 });
+    expect(lanes.get(2)).toEqual({ lane: 1, lanes: 2 });
+    expect(lanes.get(3)).toEqual({ lane: 0, lanes: 1 });
+  });
 });
