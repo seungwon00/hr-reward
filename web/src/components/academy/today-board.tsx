@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Section } from '@/components/ui/section';
 import { LoadingBlock } from '@/components/ui/skeleton';
 import { Stat, StatRow } from '@/components/ui/stat';
+import { ACADEMY_WORDS } from '@/lib/orgTerms';
 import { gradeLabel, hhmm } from '@/lib/academy';
 import { dayLabel } from '@/lib/schedule';
 import { boardGroups, boardSummary, filterBoardByGroup, presenceLabel, sessionSummary } from '@/lib/studentAttendance';
@@ -64,7 +65,7 @@ export function TodayBoardView({ board, emptyAction }: { board: TodayBoard; empt
   if (board.sessions.length === 0) {
     return (
       <EmptyState illustration={EmptyTimetable} title="오늘은 수업이 없어요."
-        description="반·시간표에서 수업 요일과 시간을 정하면 여기에 학생 출석이 나와요." action={emptyAction} />
+        description={`${ACADEMY_WORDS.lessonsMenu}에서 수업 요일과 시간을 정하면 여기에 학생 출석이 나와요.`} action={emptyAction} />
     );
   }
   const groups = boardGroups(board.sessions);

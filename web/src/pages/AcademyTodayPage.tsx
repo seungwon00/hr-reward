@@ -3,6 +3,7 @@ import { Tablet } from 'lucide-react';
 import { AcademyShell } from '@/components/academy/academy-shell';
 import { TodayBoardPanel } from '@/components/academy/today-board';
 import { buttonStyles } from '@/components/ui/button-styles';
+import { ACADEMY_WORDS } from '@/lib/orgTerms';
 
 // 학원 원장·실장의 첫 화면: 오늘 수업별 등원·미등원·지각 (학생이 입구 태블릿에 PIN을 누르면 바로 반영)
 export default function AcademyTodayPage() {
@@ -13,7 +14,7 @@ export default function AcademyTodayPage() {
       {() => (
         <>
           <TodayBoardPanel storeId={storeId}
-            emptyAction={<Link to={`/stores/${storeId}/classes`} className={buttonStyles.primarySmall}>반·시간표 정하기</Link>} />
+            emptyAction={<Link to={`/stores/${storeId}/classes`} className={buttonStyles.primarySmall}>{ACADEMY_WORDS.lessonsMenu} 정하기</Link>} />
           <KioskHint storeId={storeId} />
         </>
       )}

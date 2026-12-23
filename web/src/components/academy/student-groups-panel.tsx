@@ -8,12 +8,13 @@ import { INPUT } from '@/components/coupon/coupon-shared';
 import { FormError } from '@/components/ui/auth-shared';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { Section } from '@/components/ui/section';
+import { ACADEMY_WORDS } from '@/lib/orgTerms';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useConfirm } from '@/lib/useConfirm';
 import { usePrompt } from '@/lib/usePrompt';
 
 /**
- * 소속 반 관리 (원장·실장): 수업 반과 별개인 묶음(초등부·중등부 등). 만들기·이름 바꾸기·순서·닫기.
+ * 소속 반 관리 (원장·실장): 수업과 별개인 묶음(초등부·중등부 등). 만들기·이름 바꾸기·순서·닫기.
  * 닫으면 소속 학생은 "소속 없음"이 되므로 학생이 있으면 먼저 확인한다
  */
 export function StudentGroupsPanel({ storeId, groups, onChanged }: {
@@ -71,14 +72,14 @@ export function StudentGroupsPanel({ storeId, groups, onChanged }: {
     setError(null);
     if (group.studentCount > 0 && !(await confirm({
       title: `"${group.name}"을(를) 닫을까요?`,
-      description: `이 반 학생 ${group.studentCount}명은 "소속 없음"이 돼요. 수업 반과 출석 기록은 그대로예요.`,
-      confirmLabel: '반 닫기', danger: true,
+      description: `이 소속 반 학생 ${group.studentCount}명은 "소속 없음"이 돼요. 수업과 출석 기록은 그대로예요.`,
+      confirmLabel: '소속 반 닫기', danger: true,
     }))) return;
     void run(() => closeStudentGroup(storeId, group.groupId));
   };
 
   return (
-    <Section title="소속 반" description="수업 반과 별개로 학생을 묶어요 (예: 초등부·중등부).">
+    <Section title={ACADEMY_WORDS.group} description={ACADEMY_WORDS.groupHelp}>
       {confirmDialog}
       {promptDialog}
       <div className="flex flex-col gap-4">

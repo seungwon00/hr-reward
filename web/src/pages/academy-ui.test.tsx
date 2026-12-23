@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Student } from '@/api/academy';
+import type { AcademyClass, Student } from '@/api/academy';
 import type { Coupon } from '@/api/coupon';
 import type { MyStore, StoreRole } from '@/api/store';
 import { ClosingSummaryTable } from '@/components/academy/student-closing-panel';
@@ -165,16 +165,16 @@ describe('포인트·쿠폰: 탭(?tab=)과 숫자 요약', () => {
 });
 
 describe('빈 화면: 일러스트 + 안내 + 다음 행동 (권한 없으면 안내만)', () => {
-  it('반·시간표 (원장·실장): 헤더와 빈 화면에 "반 만들기"', async () => {
+  it('수업·시간표 (원장·실장): 헤더와 빈 화면(기본 시간표 보기)에 "수업 만들기"', async () => {
     api.getMyStores.mockResolvedValue([academy('MANAGER')]);
     await page('/stores/1/classes', <ClassesPage />, '/stores/:storeId/classes');
     const empty = await waitFor(() => document.querySelector('[data-testid="empty-state"]'));
 
-    expect(h1()).toBe('반·시간표');
-    expect(textOf(empty)).toContain('아직 반이 없어요');
+    expect(h1()).toBe('수업·시간표');
+    expect(textOf(empty)).toContain('아직 수업이 없어요');
     expect(empty.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    expect(button('반 만들기', empty)).not.toBeNull();
-    expect(button('반 만들기', document.querySelector('h1')!.closest('div')!.parentElement!)).not.toBeNull();
+    expect(button('수업 만들기', empty)).not.toBeNull();
+    expect(button('수업 만들기', document.querySelector('h1')!.closest('div')!.parentElement!)).not.toBeNull();
   });
 
   it('학생 (원장·실장): 빈 화면의 "학생 등록"을 누르면 등록 폼이 열리고 헤더 버튼은 숨는다', async () => {
@@ -190,14 +190,14 @@ describe('빈 화면: 일러스트 + 안내 + 다음 행동 (권한 없으면 �
     expect(document.querySelector('[data-testid="student-register-form"]')).toBeNull();
   });
 
-  it('담당 반 (강사): 버튼 없이 누구에게 요청할지 안내', async () => {
+  it('담당 수업 (강사): 버튼 없이 누구에게 요청할지 안내', async () => {
     api.getMyStores.mockResolvedValue([academy('EMPLOYEE')]);
     await page('/stores/1/my-classes', <MyClassesPage />, '/stores/:storeId/my-classes');
-    await waitFor(() => document.body.textContent?.includes('맡은 반이 없어요'));
-    const empty = [...document.querySelectorAll('[data-testid="empty-state"]')].find((e) => textOf(e).includes('맡은 반이 없어요'))!;
+    await waitFor(() => document.body.textContent?.includes('맡은 수업이 없어요'));
+    const empty = [...document.querySelectorAll('[data-testid="empty-state"]')].find((e) => textOf(e).includes('맡은 수업이 없어요'))!;
 
-    expect(h1()).toBe('담당 반');
-    expect(textOf(empty)).toContain('원장님이 반에 담당 강사로 지정하면 여기에 보여요');
+    expect(h1()).toBe('담당 수업');
+    expect(textOf(empty)).toContain('원장님이 수업에 담당 강사로 지정하면 여기에 보여요');
     expect(empty.querySelector('button, a')).toBeNull();
   });
 });
@@ -290,5 +290,62 @@ describe('표 → 모바일 카드 (md 미만)', () => {
     await page('/stores/1/students', <StudentsPage />, '/stores/:storeId/students');
     const row = await waitFor(() => document.querySelector('[data-testid="student-row"]'));
     expect(row.className).toMatch(/\bflex-col\b.*\brounded-2xl border\b.*md:flex-row.*md:border-0/);
+  });
+});
+
+describe('용어: 수업(시간표·출석 단위) / 소속 반(분류용 묶음)', () => {
+  const everyDay = (classId: number, name: string): AcademyClass => ({
+    classId, name, active: true, teacherMemberId: 7, teacherName: '김강사', students: [],
+    schedules: [1, 2, 3, 4, 5, 6, 7].map((d) => ({
+      scheduleId: classId * 10 + d, dayOfWeek: d, startTime: '15:00:00', endTime: '16:30:00', validFrom: '2020-01-01', validTo: null,
+    })),
+  });
+
+  it('학생 목록: 필터 "수업 / 모든 수업", 수강 수업이 없으면 "수업 없음", 소속 반은 그대로', async () => {
+    api.getStudents.mockResolvedValue([student(31, '김민준')]);
+    api.getStudentGroups.mockResolvedValue([{ groupId: 1, name: '초등부', sortOrder: 1, studentCount: 0 }]);
+    await page('/stores/1/students', <StudentsPage />, '/stores/:storeId/students');
+    const row = await waitFor(() => document.querySelector('[data-testid="student-row"]'));
+    const classFilter = document.getElementById('student-class-filter') as HTMLSelectElement;
+    expect(textOf(classFilter.parentElement!.querySelector('label')!)).toBe('수업');
+    expect(classFilter.options[0].textContent).toBe('모든 수업');
+    expect(textOf(document.getElementById('student-group-filter')!.parentElement!.querySelector('label')!)).toBe('소속 반');
+    expect(textOf(row)).toContain('수업 없음');
+  });
+
+  it('학생 등록: "수강 수업 (선택)" + 출석 기준 도움말, 소속 반 도움말', async () => {
+    api.getClasses.mockResolvedValue([everyDay(1, '초등 수학')]);
+    await page('/stores/1/students', <StudentsPage />, '/stores/:storeId/students');
+    await click(await waitFor(() => button('학생 등록')));
+    const form = await waitFor(() => document.querySelector('[data-testid="student-register-form"]'));
+    await waitFor(() => form.querySelector('legend'));
+    expect(textOf(form.querySelector('legend')!)).toBe('수강 수업 (선택)');
+    expect(textOf(form.querySelector('[data-testid="lesson-help"]')!)).toBe('출석과 시간표는 이 수업 기준이에요');
+    expect(textOf(form.querySelector('[data-testid="group-help"]')!)).toBe('출석과는 상관없는 묶음이에요 (예: 초등부, 7세 해님반)');
+  });
+
+  it('수업·시간표: 기본은 시간표, 블록을 누르면 목록으로 바꿔 그 수업 관리를 펼친다 (?view=list)', async () => {
+    api.getClasses.mockResolvedValue([everyDay(1, '초등 수학'), everyDay(2, '영어 A')]);
+    await page('/stores/1/classes', <ClassesPage />, '/stores/:storeId/classes');
+    await waitFor(() => document.querySelector('[data-testid="lesson-block"]'));
+    expect(document.querySelector('[data-view="timetable"]')!.getAttribute('aria-pressed')).toBe('true');
+    expect(document.querySelector('[data-testid="class-editor"]')).toBeNull();
+
+    const english = [...document.querySelectorAll<HTMLButtonElement>('[data-testid="lesson-block"]')].find((b) => textOf(b).includes('영어 A'))!;
+    await click(english);
+    expect(search()).toBe('?view=list');
+    const editor = await waitFor(() => document.getElementById('class-2'));
+    expect(editor.querySelector('[aria-expanded="true"]')).not.toBeNull();
+    expect(document.getElementById('class-1')!.querySelector('[aria-expanded="false"]')).not.toBeNull();
+    expect(document.querySelector('[data-view="list"]')!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('헤더 "수업 만들기": 목록으로 바꾸고 새 수업 이름 칸에 포커스 (한 번 쓴 new=1은 지운다)', async () => {
+    api.getClasses.mockResolvedValue([everyDay(1, '초등 수학')]);
+    await page('/stores/1/classes', <ClassesPage />, '/stores/:storeId/classes');
+    await waitFor(() => document.querySelector('[data-testid="lesson-block"]'));
+    await click(button('수업 만들기', document.querySelector('h1')!.closest('div')!.parentElement!)!);
+    await waitFor(() => document.activeElement?.id === 'new-class-name');
+    expect(search()).toBe('?view=list');
   });
 });

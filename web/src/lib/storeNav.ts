@@ -1,5 +1,5 @@
 import type { MyStore } from '@/api/store';
-import { termsFor } from '@/lib/orgTerms';
+import { ACADEMY_WORDS, termsFor } from '@/lib/orgTerms';
 import { canManageStore } from '@/lib/storeRole';
 
 // 매장 하위 화면 메뉴 (설계 docs/design/ui-refresh.md 2장). 메뉴는 여기 한 곳에서만 정한다.
@@ -61,10 +61,10 @@ function menuOf(store: MyStore, current: Section): NavItem[] {
 
   if (store.type === 'ACADEMY') {
     if (!manageable) {
-      // 강사: 내 근무가 첫 화면, 담당 반 학생 조회 (4개라 더보기 없음)
+      // 강사: 내 근무가 첫 화면, 담당 수업(시간표·학생) 조회 (4개라 더보기 없음)
       return [
         link('work', '내 근무', current, true),
-        link('my-classes', '담당 반', current, true),
+        link('my-classes', ACADEMY_WORDS.myLessons, current, true),
         link('coupons', '내 쿠폰', current, true),
         link('payroll', '내 명세서', current, true),
       ];
@@ -73,7 +73,7 @@ function menuOf(store: MyStore, current: Section): NavItem[] {
     return [
       link('today', '오늘', current, true),
       link('students', '학생', current, true),
-      link('classes', '반·시간표', current, true),
+      link('classes', ACADEMY_WORDS.lessonsMenu, current, true),
       link('points', '포인트·쿠폰', current, true),
       group('staff', terms.member, [
         tab('schedules', '근무표', current),

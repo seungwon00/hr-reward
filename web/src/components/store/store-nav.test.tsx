@@ -21,7 +21,7 @@ describe('하단 탭 (jsdom, 설계 2.3)', () => {
   it('학원 원장: 5칸(앞 4개 + 더보기), 768px 이상과 인쇄에서는 숨김', async () => {
     await render(<StoreNav store={store('ACADEMY', 'OWNER')} current="students" />);
 
-    expect(slots()).toEqual(['오늘', '학생', '반·시간표', '포인트·쿠폰', '더보기']);
+    expect(slots()).toEqual(['오늘', '학생', '수업·시간표', '포인트·쿠폰', '더보기']);
     expect(bottom().className).toContain('md:hidden');
     expect(bottom().className).toContain('print:hidden');
     expect(bottom().querySelector('[aria-current="page"]')!.getAttribute('href')).toBe('/stores/3/students');

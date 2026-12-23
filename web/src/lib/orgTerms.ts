@@ -52,3 +52,18 @@ export function josa(word: string, particle: Josa): string {
   if (particle === '으로' && batchim === 8) return `${word}로`;
   return word + (batchim === 0 ? WITHOUT_BATCHIM[particle] : particle);
 }
+
+/**
+ * 학원 화면 용어 (설계 docs/design/academy.md 용어 정의). 화면 문구는 여기서만 정한다. 주소·API 이름(classes, groups)은 그대로
+ * - 수업: 요일·시간·담당 강사가 있는 시간표·출석 단위 (예전 화면 이름 "반")
+ * - 소속 반: 출석과 상관없는 분류용 묶음 (초등부, 7세 해님반 등)
+ */
+export const ACADEMY_WORDS = {
+  lesson: '수업',
+  lessonsMenu: '수업·시간표',
+  myLessons: '담당 수업',
+  enrolledLessons: '수강 수업',
+  lessonHelp: '출석과 시간표는 이 수업 기준이에요',
+  group: '소속 반',
+  groupHelp: '출석과는 상관없는 묶음이에요 (예: 초등부, 7세 해님반)',
+} as const;

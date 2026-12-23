@@ -417,6 +417,16 @@ describe('근무표: 시간대 보기 (데스크톱)', () => {
     expect(fri[1].dataset.tone).not.toBe(fri[0].dataset.tone);
   });
 
+  it('블록 글자는 위쪽에 붙어(sticky) 긴 근무·야간 근무의 시작이 스크롤로 가려져도 이름이 보인다', async () => {
+    await render(<WeekTimeView dates={DATES} board={board} today="2026-12-14" isLocked={(d) => d === '2026-12-15'} editorFor={editorFor} nowMin={600} />);
+    for (const block of document.querySelectorAll('[data-testid="time-block"] button')) {
+      // overflow-clip은 스크롤 영역을 만들지 않아 안쪽 sticky가 시간 칸 스크롤을 따라간다 (마감된 블록도 같음)
+      expect(block.className).toContain('overflow-clip');
+      expect(block.className).not.toContain('overflow-hidden');
+      expect(block.querySelector('[data-testid="block-text"]')!.className).toContain('sticky top-0');
+    }
+  });
+
   it('처음 스크롤: 이번 주는 지금 시각 1시간 전, 다른 주는 가장 이른 일정 1시간 전', async () => {
     await render(<WeekTimeView dates={DATES} board={board} today="2026-12-14" isLocked={() => false} editorFor={editorFor} nowMin={14 * 60} />);
     expect(document.querySelector('[data-testid="time-grid-body"]')!.getAttribute('data-scroll-to')).toBe(String(13 * 60));

@@ -7,6 +7,7 @@ import { INPUT } from '@/components/coupon/coupon-shared';
 import { FormError } from '@/components/ui/auth-shared';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { Section } from '@/components/ui/section';
+import { ACADEMY_WORDS } from '@/lib/orgTerms';
 import { GRADES, recommendGrade } from '@/lib/academy';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
@@ -102,7 +103,8 @@ export function StudentRegisterForm({ storeId, classes, groups, today, onRegiste
           grade={grade} onApplyGrade={setGrade} groups={groups} groupId={groupId} onGroupChange={setGroupId} />
         {classes.length > 0 && (
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-sm font-medium text-muted-foreground">반 (선택)</legend>
+            <legend className="mb-1 text-sm font-medium text-muted-foreground">{ACADEMY_WORDS.enrolledLessons} (선택)</legend>
+            <p data-testid="lesson-help" className="text-xs text-muted-foreground">{ACADEMY_WORDS.lessonHelp}</p>
             <div className="flex flex-wrap gap-2">
               {classes.map((c) => (
                 <label key={c.classId} htmlFor={`register-class-${c.classId}`}
