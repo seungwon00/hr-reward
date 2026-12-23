@@ -4,7 +4,9 @@ import {
   approveMember, changeMemberRole, getMembers, rejectMember, resignMember,
   type MemberStatus, type StoreMember, type StoreRole,
 } from '@/api/store';
-import { Panel, RoleBadge } from '@/components/ui/app-shell';
+import { Section } from '@/components/ui/section';
+import { LoadingBlock } from '@/components/ui/skeleton';
+import { RoleBadge } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import { canChangeRole, canResign } from '@/lib/storeRole';
@@ -88,12 +90,12 @@ export function MemberPanel({ storeId, myRole }: { storeId: number; myRole: Stor
   );
 
   return (
-    <Panel title={terms.member} action={tabs}>
+    <Section title={terms.member} action={tabs}>
     {confirmDialog}
       <div className="flex flex-col gap-4">
         <FormError message={error?.message} details={error?.details} />
 
-        {members === null && <p className="text-sm text-muted-foreground">불러오는 중...</p>}
+        {members === null && <LoadingBlock lines={2} />}
         {members?.length === 0 && (
           <p className="text-sm text-muted-foreground">
             {tab === 'PENDING' ? '승인을 기다리는 신청이 없어요.' : `근무 중인 ${josa(terms.member, '이')} 없어요.`}
@@ -147,6 +149,6 @@ export function MemberPanel({ storeId, myRole }: { storeId: number; myRole: Stor
           </ul>
         )}
       </div>
-    </Panel>
+    </Section>
   );
 }

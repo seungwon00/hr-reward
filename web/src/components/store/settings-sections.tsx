@@ -15,8 +15,9 @@ export interface SettingsSection {
 }
 
 /**
- * 설정 화면 섹션. 학원은 자주 쓰는 순서(초대 → 구성원 → 출석 태블릿 → 학원 설정 → 근태 → 급여, 설계 ui-refresh 3.2)이고
- * 데스크톱에서 왼쪽 목차를 둔다. 매장은 지금 순서 그대로 (PR 3d에서 정리)
+ * 설정 화면 섹션 (자주 쓰는 순서, 설계 ui-refresh 3.2). 매장: 초대 → 구성원 → 근태 → 급여.
+ * 학원: 초대 → 구성원 → 출석 태블릿 → 학원 설정 → 근태 → 급여. 근태·급여·학원 설정은 사장님(원장님)만이라 매니저에게는 초대·구성원(·태블릿)만.
+ * 데스크톱에서는 이 목록으로 왼쪽 목차를 그린다
  */
 export function settingsSections(store: MyStore): SettingsSection[] {
   const storeId = store.storeId;

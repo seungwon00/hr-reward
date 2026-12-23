@@ -3,7 +3,8 @@ import {
   changeAttendanceSettings, getAttendanceSettings, type AttendanceSettings, type CorrectionMode,
 } from '@/api/attendance';
 import type { ErrorView } from '@/api/errorMessage';
-import { Panel } from '@/components/ui/app-shell';
+import { Section } from '@/components/ui/section';
+import { LoadingBlock } from '@/components/ui/skeleton';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import { NumberFieldError, NumberInput } from '@/components/ui/number-input';
@@ -37,13 +38,13 @@ export function AttendanceSettingsPanel({ storeId }: { storeId: number }) {
   }, [handleError, storeId]);
 
   return (
-    <Panel title="근태 설정">
+    <Section title="근태 설정">
       {settings === null ? (
-        error ? <FormError message={error.message} details={error.details} /> : <p className="text-sm text-muted-foreground">불러오는 중...</p>
+        error ? <FormError message={error.message} details={error.details} /> : <LoadingBlock lines={2} />
       ) : (
         <SettingsForm storeId={storeId} initial={settings} />
       )}
-    </Panel>
+    </Section>
   );
 }
 

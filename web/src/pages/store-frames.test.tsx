@@ -7,16 +7,24 @@ import type { PayrollMonth } from '@/api/payroll';
 import { LaborCostTable } from '@/components/payroll/labor-cost-panel';
 import PayrollPage from '@/pages/PayrollPage';
 import SchedulePage, { WeekView } from '@/pages/SchedulePage';
+import StoreManagePage from '@/pages/StoreManagePage';
 import { cleanup, click, render, textOf, waitFor } from '@/test/dom';
 
 // 매장·직원 화면 공통 틀 (설계 ui-refresh 12장 PR 3d-2): md(768px) 미만 표 → 카드, 빈 화면(역할별), ?tab=
 
 const api = vi.hoisted(() => ({
   getMyStores: vi.fn(), getMembers: vi.fn(), getSchedules: vi.fn(), getClosedPeriodsBetween: vi.fn(),
-  getMyStatements: vi.fn(),
+  getMyStatements: vi.fn(), getPaySettings: vi.fn(), getAttendanceSettings: vi.fn(), getInvitation: vi.fn(),
 }));
-vi.mock('@/api/payroll', async (o) => ({ ...(await o<typeof import('@/api/payroll')>()), getMyStatements: api.getMyStatements }));
-vi.mock('@/api/store', async (o) => ({ ...(await o<typeof import('@/api/store')>()), getMyStores: api.getMyStores, getMembers: api.getMembers }));
+vi.mock('@/api/attendance', async (o) => ({
+  ...(await o<typeof import('@/api/attendance')>()), getAttendanceSettings: api.getAttendanceSettings,
+}));
+vi.mock('@/api/payroll', async (o) => ({
+  ...(await o<typeof import('@/api/payroll')>()), getMyStatements: api.getMyStatements, getPaySettings: api.getPaySettings,
+}));
+vi.mock('@/api/store', async (o) => ({
+  ...(await o<typeof import('@/api/store')>()), getMyStores: api.getMyStores, getMembers: api.getMembers, getInvitation: api.getInvitation,
+}));
 vi.mock('@/api/schedule', async (o) => ({ ...(await o<typeof import('@/api/schedule')>()), getSchedules: api.getSchedules }));
 vi.mock('@/api/closing', async (o) => ({
   ...(await o<typeof import('@/api/closing')>()), getClosedPeriodsBetween: api.getClosedPeriodsBetween,
@@ -45,6 +53,8 @@ beforeEach(() => {
   api.getSchedules.mockResolvedValue([]);
   api.getClosedPeriodsBetween.mockResolvedValue([]);
   api.getMyStatements.mockResolvedValue([]);
+  // 설정 패널: 불러오는 중으로 둔다 (목차·순서만 본다)
+  for (const f of [api.getPaySettings, api.getAttendanceSettings, api.getInvitation]) f.mockReturnValue(new Promise(() => {}));
 });
 afterEach(() => {
   cleanup();
@@ -181,5 +191,31 @@ describe('급여', () => {
     await page('payroll', <PayrollPage />);
     empty = await emptyState();
     expect(textOf(empty)).toContain('원장님이 월 근태를 마감하면');
+  });
+});
+
+describe('설정 (매장)', () => {
+  const toc = () => [...document.querySelectorAll('[data-testid="settings-toc"] a')].map((a) => [textOf(a), a.getAttribute('href')]);
+  const order = () => [...document.querySelectorAll('[data-settings-section]')].map((el) => el.getAttribute('data-settings-section'));
+
+  it('사장님: 데스크톱 목차 + 초대·구성원 → 근태 → 급여', async () => {
+    await page('manage', <StoreManagePage />);
+    await waitFor(() => document.querySelector('[data-testid="settings-toc"]'));
+    expect(toc()).toEqual([
+      ['초대 코드', '#invitation'], ['직원', '#members'], ['근태 설정', '#attendance-settings'], ['급여 설정', '#pay-settings'],
+    ]);
+    expect(order()).toEqual(['invitation', 'members', 'attendance-settings', 'pay-settings']);
+    // 목차는 데스크톱(lg)만
+    expect(document.querySelector('[data-testid="settings-toc"]')!.className).toContain('hidden lg:block');
+    // #pay-settings 바로가기 대상은 한 곳
+    expect(document.querySelectorAll('#pay-settings')).toHaveLength(1);
+  });
+
+  it('매니저: 목차와 섹션에 초대·구성원만', async () => {
+    api.getMyStores.mockResolvedValue([myStore('MANAGER')]);
+    await page('manage', <StoreManagePage />);
+    await waitFor(() => document.querySelector('[data-testid="settings-toc"]'));
+    expect(toc().map(([label]) => label)).toEqual(['초대 코드', '직원']);
+    expect(order()).toEqual(['invitation', 'members']);
   });
 });
