@@ -2,7 +2,7 @@ import type { Schedule } from '@/api/schedule';
 import { monthGrid, monthOf } from '@/lib/calendar';
 import { addDays, businessDate, totalWorkMinutes } from '@/lib/schedule';
 
-// 근무표 "아래로 끌어서 여러 주 펼치기" 계산. 날짜는 서울 기준 "YYYY-MM-DD", 월은 "YYYY-MM"
+// 근무표 여러 주 펼치기(시작 범위·이어 붙이기) 계산. 날짜는 서울 기준 "YYYY-MM-DD", 월은 "YYYY-MM"
 
 /**
  * 주(월요일 시작)가 속한 달: 그 주 목요일이 있는 달 (ISO 주와 같은 규칙).
@@ -43,18 +43,6 @@ export const weekWorkMinutes = (schedules: Schedule[], memberId: number, weekSta
 /** 한 직원의 달 실근무 합계(휴게 제외). 근무는 시작한 날의 달에 속한다 */
 export const monthWorkMinutes = (schedules: Schedule[], memberId: number, month: string) =>
   totalWorkMinutes(schedules.filter((s) => s.memberId === memberId && monthOf(businessDate(s.startAt)) === month));
-
-/**
- * 끌기를 놓았을 때 맞출 주 수: 누적 높이(1주, 2주, ... 펼쳤을 때 높이) 중 현재 높이에 가장 가까운 것.
- * 같은 거리면 적은 쪽
- */
-export function nearestWeekCount(cumulativeHeights: number[], height: number): number {
-  let best = 0;
-  cumulativeHeights.forEach((h, i) => {
-    if (Math.abs(h - height) < Math.abs(cumulativeHeights[best] - height)) best = i;
-  });
-  return best + 1;
-}
 
 export const EXPANDED_WEEKS_KEY = 'hr-reward.scheduleBoard.expandedWeeks';
 const MAX_STORED_WEEKS = 6;

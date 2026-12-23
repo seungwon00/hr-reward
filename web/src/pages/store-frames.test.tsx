@@ -13,6 +13,7 @@ import StoreCreatePage from '@/pages/StoreCreatePage';
 import StoreJoinPage from '@/pages/StoreJoinPage';
 import StoreManagePage from '@/pages/StoreManagePage';
 import WorkPage from '@/pages/WorkPage';
+import { act } from 'react';
 import { cleanup, click, render, textOf, waitFor } from '@/test/dom';
 
 // 매장·직원 화면 공통 틀 (설계 ui-refresh 12장 PR 3d-2): md(768px) 미만 표 → 카드, 빈 화면(역할별), ?tab=
@@ -492,5 +493,107 @@ describe('근무표: ?view= 전환', () => {
     await open('?view=time');
     expect(document.querySelector('[aria-label="근무표 보기"]')).toBeNull();
     expect(document.querySelector('[data-testid="week-cards"]')).not.toBeNull();
+  });
+});
+
+describe('근무표: 목록 끝에서 다음 주 이어 붙이기', () => {
+  // 지금 2026-12-28(월). 이 주는 12월(목요일 12/31 기준)이라 처음 범위는 11/30 ~ 1/3, 1/4 주부터는 한 주씩 불러온다
+  let observers: { cb: IntersectionObserverCallback; el: Element | null; alive: boolean }[] = [];
+  class FakeObserver {
+    entry: { cb: IntersectionObserverCallback; el: Element | null; alive: boolean };
+    constructor(cb: IntersectionObserverCallback) {
+      this.entry = { cb, el: null, alive: true };
+      observers.push(this.entry);
+    }
+    observe(el: Element) { this.entry.el = el; }
+    disconnect() { this.entry.alive = false; }
+  }
+  /** 센티널이 화면에 들어온다 (지금 살아 있는 관찰자에게) */
+  const showSentinel = async () => {
+    await act(async () => {
+      for (const o of observers.filter((x) => x.alive && x.el?.getAttribute('data-testid') === 'week-sentinel')) {
+        o.cb([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
+      }
+    });
+  };
+  const weekRequests = (from: string) => api.getSchedules.mock.calls.filter((c) => c[1] === from).length;
+  const weeks = () => [...document.querySelectorAll('[data-testid="board-week"]')].map((w) => w.getAttribute('data-week'));
+  const open = async () => {
+    api.getMembers.mockResolvedValue([{ memberId: 1, userId: 2, name: '김직원', role: 'EMPLOYEE', status: 'ACTIVE' }]);
+    await render(<Routes><Route path="/stores/:storeId/schedules" element={<SchedulePage />} /></Routes>, { path: '/stores/3/schedules' });
+    await waitFor(() => document.querySelector('[data-testid="week-sentinel"]'));
+  };
+
+  beforeEach(() => {
+    observers = [];
+    vi.stubGlobal('IntersectionObserver', FakeObserver);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-28T03:00:00Z'));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('센티널이 보이면 다음 주를 한 번만 요청해 이어 붙이고, 불러오는 중엔 한 주짜리 자리, 다 되면 알림', async () => {
+    let resolve!: (v: Schedule[]) => void;
+    api.getSchedules.mockImplementation((_id: number, from: string) =>
+      (from === '2027-01-04' ? new Promise<Schedule[]>((r) => { resolve = r; }) : Promise.resolve([])));
+    await open();
+    expect(weeks()).toEqual(['2026-12-28']);
+
+    await showSentinel();
+    await showSentinel();
+    expect(weekRequests('2027-01-04')).toBe(1);
+    expect(api.getSchedules).toHaveBeenCalledWith(3, '2027-01-04', '2027-01-10');
+    expect(document.querySelector('[data-testid="week-loading"]')).not.toBeNull();
+
+    await act(async () => resolve([]));
+    await waitFor(() => weeks().length === 2);
+    expect(weeks()).toEqual(['2026-12-28', '2027-01-04']);
+    expect(document.querySelector('[data-testid="week-loading"]')).toBeNull();
+    expect(textOf(document.querySelector('[data-testid="week-announce"]')!)).toBe('1/4 주를 불러왔어요');
+    // 주마다 소제목, 머리 큰 제목은 펼친 전체 범위
+    expect([...document.querySelectorAll('[data-testid="week-range"]')].map((h) => textOf(h)))
+      .toEqual(['12/28 (월) ~ 1/3 (일)', '1/4 (월) ~ 1/10 (일)']);
+    expect(textOf(document.querySelector('[data-testid="board-range"] .hidden')!)).toBe('12/28 (월) ~ 1/10 (일)');
+  });
+
+  it('자동은 8주까지, 그 뒤엔 "다음 주 더 보기" 버튼', async () => {
+    api.getSchedules.mockResolvedValue([]);
+    await open();
+    for (let i = 0; i < 10; i++) {
+      await showSentinel();
+      await waitFor(() => !document.querySelector('[data-testid="week-loading"]'));
+    }
+    expect(weeks()).toHaveLength(8);
+    expect(document.querySelector('[data-testid="week-sentinel"]')).toBeNull();
+    const more = document.querySelector<HTMLButtonElement>('[data-testid="load-more-week"]')!;
+    expect(textOf(more)).toBe('다음 주 더 보기');
+    await click(more);
+    await waitFor(() => weeks().length === 9);
+  });
+
+  it('"이번 주"를 누르면 1주로 접고, 다시 펼칠 때 이미 받은 주는 다시 요청하지 않는다', async () => {
+    api.getSchedules.mockResolvedValue([]);
+    await open();
+    await showSentinel();
+    await waitFor(() => weeks().length === 2);
+    await click([...document.querySelectorAll('button')].find((b) => textOf(b) === '이번 주')!);
+    expect(weeks()).toEqual(['2026-12-28']);
+
+    await showSentinel();
+    await waitFor(() => weeks().length === 2);
+    expect(weekRequests('2027-01-04')).toBe(1);
+  });
+
+  it('마감된 주도 이어 붙이되 자물쇠와 수정 막기는 그대로', async () => {
+    api.getSchedules.mockResolvedValue([]);
+    api.getClosedPeriodsBetween.mockImplementation((_id: number, from: string) => Promise.resolve(from === '2027-01-04'
+      ? [{ yearMonth: '2027-01', periodStart: '2027-01-01', periodEnd: '2027-01-31', closedAt: '2027-02-01T10:00:00' }]
+      : []));
+    await open();
+    await showSentinel();
+    await waitFor(() => weeks().length === 2);
+    const added = document.querySelector('[data-testid="board-week"][data-week="2027-01-04"]')!;
+    expect(added.querySelectorAll('[data-testid="day-locked"]').length).toBeGreaterThan(0);
+    expect(added.querySelector('[aria-label$="근무 추가"]')).toBeNull();
   });
 });
