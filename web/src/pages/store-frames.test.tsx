@@ -396,6 +396,32 @@ describe('근무표: 시간대 보기 (데스크톱)', () => {
     expect(document.querySelector('[data-testid="time-grid-head"][data-column="2026-12-16"] [data-testid="day-locked"]')).not.toBeNull();
   });
 
+  it('블록: 1줄 이름, 2줄 시간, 같은 직원은 같은 색. 셋 이상 겹치면 이름만 (시간은 title·aria-label)', async () => {
+    const crowded = { ...board, rows: [...board.rows, { memberId: 3, name: '박직원', active: true }], schedules: [
+      schedule(11, 1, '2026-12-18T09:00:00', '2026-12-18T13:00:00'),
+      schedule(12, 2, '2026-12-18T10:00:00', '2026-12-18T14:00:00'),
+      { ...schedule(13, 3, '2026-12-18T11:00:00', '2026-12-18T15:00:00'), memberName: '박직원' },
+      schedule(14, 1, '2026-12-19T09:00:00', '2026-12-19T12:00:00'),
+    ] };
+    await render(<WeekTimeView dates={DATES} board={crowded} today="2026-12-14" isLocked={() => false} editorFor={editorFor} nowMin={600} />);
+    const fri = blockIn('2026-12-18').map((b) => b.querySelector('button')!);
+    expect(fri.map((b) => textOf(b.querySelector('[data-testid="block-name"]')!))).toEqual(['김직원', '이직원', '박직원']);
+    expect(fri[0].querySelector('[data-testid="block-time"]')).toBeNull();
+    expect(fri[0].getAttribute('title')).toBe('김직원 09:00 ~ 13:00');
+    const [sat] = blockIn('2026-12-19').map((b) => b.querySelector('button')!);
+    expect(textOf(sat.querySelector('[data-testid="block-time"]')!)).toBe('09:00 ~ 12:00');
+    // 김직원은 금·토 모두 같은 색
+    expect(sat.dataset.tone).toBe(fri[0].dataset.tone);
+    expect(fri[1].dataset.tone).not.toBe(fri[0].dataset.tone);
+  });
+
+  it('처음 스크롤: 이번 주는 지금 시각 1시간 전, 다른 주는 가장 이른 일정 1시간 전', async () => {
+    await render(<WeekTimeView dates={DATES} board={board} today="2026-12-14" isLocked={() => false} editorFor={editorFor} nowMin={14 * 60} />);
+    expect(document.querySelector('[data-testid="time-grid-body"]')!.getAttribute('data-scroll-to')).toBe(String(13 * 60));
+    await render(<WeekTimeView dates={DATES} board={board} today="2027-01-04" isLocked={() => false} editorFor={editorFor} nowMin={14 * 60} />);
+    expect(document.querySelector('[data-testid="time-grid-body"]')!.getAttribute('data-scroll-to')).toBe(String(8 * 60));
+  });
+
   it('WeekView: 넓으면 view에 따라 표/시간대, 좁으면 늘 요일 카드', async () => {
     mockWidth(true);
     await render(<WeekView dates={DATES} board={board} today="2026-12-14" isLocked={() => false} editorFor={editorFor} view="time" />);

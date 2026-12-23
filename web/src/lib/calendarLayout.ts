@@ -71,3 +71,26 @@ function layoutColumn(blocks: TimeBlock[], result: Map<TimeBlock['id'], Lane>) {
   }
   if (cluster.length > 0) flush();
 }
+
+/**
+ * 시간 축을 처음 열 때(또는 시간대 보기로 바꿀 때) 맨 위에 둘 시각(분).
+ * - 이번 주: 지금 시각 1시간 전 (지금 하는 근무가 보이게)
+ * - 다른 주: 가장 이른 일정 1시간 전
+ * - 일정 없음: 범위 처음
+ * 야간 근무 때문에 범위가 0~24시가 되어도 낮 근무를 찾으러 한참 내리지 않게 한다. 범위 밖으로는 나가지 않는다
+ */
+export function initialScrollMinute({ thisWeek, nowMin, blocks, startHour, endHour }: {
+  thisWeek: boolean;
+  /** 지금 시각(분, 서울) */
+  nowMin: number;
+  blocks: TimeBlock[];
+  startHour: number;
+  endHour: number;
+}): number {
+  const min = startHour * 60;
+  const max = endHour * 60;
+  let target = min;
+  if (thisWeek) target = nowMin - 60;
+  else if (blocks.length > 0) target = Math.min(...blocks.map((b) => b.startMin)) - 60;
+  return Math.min(Math.max(target, min), max);
+}

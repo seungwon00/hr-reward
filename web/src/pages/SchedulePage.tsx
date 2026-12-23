@@ -28,7 +28,7 @@ import {
   legalMinimumBreakMinutes, requiredBreakForWork, scheduleLabel, seoulToday, shiftLabel, shiftMinutes, shiftTimes, toShiftRange, weekDates, weekStartOf,
 } from '@/lib/schedule';
 import { monthLabel } from '@/lib/calendar';
-import { DAY_MINUTES, minutesOf, type TimeBlock } from '@/lib/calendarLayout';
+import { DAY_MINUTES, hourRange, initialScrollMinute, minutesOf, type TimeBlock } from '@/lib/calendarLayout';
 import { isClosedDate } from '@/lib/closing';
 import { useNumberField } from '@/lib/numberField';
 import {
@@ -447,14 +447,37 @@ export function WeekView({ view = 'staff', ...props }: WeekProps & { view?: Boar
 interface ShiftBlock extends TimeBlock {
   schedule: Schedule;
   row: Row;
+  /** 직원별 색 번호 (같은 직원은 같은 색 계열) */
+  tone: number;
 }
 
 /**
- * 시간대 보기: 같은 주를 시간 축(WeekTimeGrid)으로. 블록은 표와 같은 editorFor로 수정, 마감된 날은 표와 같이 막는다.
- * 빈 칸을 누르면 그 날짜로 "근무 추가"(직원 고름). 야간 근무는 시작한 날 24시까지 그리고 "익일 02:00"으로 적는다
+ * 직원별 블록 색. 같은 직원은 같은 색 계열이고, 색만으로 구분하지 않도록 이름을 항상 블록 첫 줄에 쓴다.
+ * 대타 구하는 중이면 주황 테두리 + "대타 구함" 글자
  */
-export function WeekTimeView({ dates, board, today, isLocked, editorFor }: WeekProps) {
+const MEMBER_TONES = [
+  'bg-violet-500/15 text-violet-800 hover:bg-violet-500/25 dark:text-violet-200',
+  'bg-sky-500/15 text-sky-800 hover:bg-sky-500/25 dark:text-sky-200',
+  'bg-emerald-500/15 text-emerald-800 hover:bg-emerald-500/25 dark:text-emerald-200',
+  'bg-rose-500/15 text-rose-800 hover:bg-rose-500/25 dark:text-rose-200',
+  'bg-indigo-500/15 text-indigo-800 hover:bg-indigo-500/25 dark:text-indigo-200',
+  'bg-teal-500/15 text-teal-800 hover:bg-teal-500/25 dark:text-teal-200',
+];
+
+/** 겹침이 이만큼 이상이면 블록이 좁아 이름만 보이고 시간은 title·aria-label로 */
+const COMPACT_LANES = 3;
+
+/**
+ * 시간대 보기: 같은 주를 시간 축(WeekTimeGrid)으로. 블록은 표와 같은 editorFor로 수정, 마감된 날은 표와 같이 막는다.
+ * 빈 칸을 누르면 그 날짜로 "근무 추가"(직원 고름). 야간 근무는 시작한 날 24시까지 그리고 "익일 02:00"으로 적는다.
+ * 처음 열 때: 이번 주면 지금 시각 근처, 아니면 가장 이른 일정 1시간 전으로 스크롤 (initialScrollMinute)
+ */
+export function WeekTimeView({ dates, board, today, isLocked, editorFor, nowMin }: WeekProps & {
+  /** 지금 시각(분, 서울). 테스트에서 고정할 수 있게 받는다 */
+  nowMin?: number;
+}) {
   const rowOf = new Map(board.rows.map((r) => [r.memberId, r]));
+  const toneOf = new Map(board.rows.map((r, i) => [r.memberId, i % MEMBER_TONES.length]));
   const canAddAny = board.rows.some((r) => r.active);
   const blocks: ShiftBlock[] = board.schedules
     .filter((s) => dates.includes(businessDate(s.startAt)) && rowOf.has(s.memberId))
@@ -465,39 +488,51 @@ export function WeekTimeView({ dates, board, today, isLocked, editorFor }: WeekP
       endMin: businessDate(s.endAt) !== businessDate(s.startAt) ? DAY_MINUTES : minutesOf(s.endAt),
       schedule: s,
       row: rowOf.get(s.memberId)!,
+      tone: toneOf.get(s.memberId) ?? 0,
     }));
   const columns: TimeGridColumn[] = dates.map((date) => ({
     key: date, label: dayLabel(date), highlight: date === today, locked: isLocked(date),
   }));
+  const { startHour, endHour } = hourRange(blocks);
+  const scrollToMinute = initialScrollMinute({
+    thisWeek: dates.includes(today), nowMin: nowMin ?? minutesOf(seoulNow()), blocks, startHour, endHour,
+  });
 
   return (
     <WeekTimeGrid label={`${rangeLabel(dates[0], dates[dates.length - 1])} 시간대 근무표`} columns={columns} items={blocks}
+      scrollToMinute={scrollToMinute}
       renderSlot={(date, hour) => (!isLocked(date) && canAddAny ? editorFor({ mode: 'new', date, slot: `-${hour}` }, (
         <button type="button" aria-label={`${dayLabel(date)} ${String(hour).padStart(2, '0')}시 근무 추가`}
           className="h-full w-full hover:bg-violet-500/5 focus-visible:bg-violet-500/5 data-[state=open]:bg-violet-500/10" />
       )) : null)}
-      renderBlock={({ schedule: s, row }) => {
+      renderBlock={({ schedule: s, row, tone }, { lanes }) => {
         const swapText = swapChipLabel(s.swap);
+        const time = shiftLabel(s.startAt, s.endAt);
         const label = `${row.name} ${dayLabel(businessDate(s.startAt))} ${scheduleLabel(s)}${swapText ? ` ${swapText}` : ''}`;
+        const compact = lanes >= COMPACT_LANES;
+        // 1줄 이름(좁아도 앞 글자가 잘리지 않게 말줄임 없이 자른다), 2줄 시간. 좁으면 이름만
         const body = (
           <>
-            <span className="truncate font-semibold">{row.name}{!row.active && <span className="ml-1 font-normal">퇴사</span>}</span>
-            <span className="truncate tabular-nums">{shiftLabel(s.startAt, s.endAt)}</span>
-            {swapText && <span data-testid="swap-chip" className="truncate font-semibold text-amber-700 dark:text-amber-400">{swapText}</span>}
+            <span data-testid="block-name" className="min-w-[2em] overflow-hidden whitespace-nowrap font-semibold">
+              {row.name}{!row.active && <span className="ml-1 font-normal">퇴사</span>}
+            </span>
+            {!compact && <span data-testid="block-time" className="truncate tabular-nums">{time}</span>}
+            {swapText && !compact && <span data-testid="swap-chip" className="truncate font-semibold text-amber-700 dark:text-amber-400">{swapText}</span>}
           </>
         );
-        const base = 'flex h-full w-full flex-col overflow-hidden rounded-lg px-1.5 py-1 text-left text-xs leading-tight';
+        const base = 'flex h-full w-full flex-col overflow-hidden rounded-lg px-1 py-1 text-left text-xs leading-tight';
+        const title = `${row.name} ${time}${swapText ? ` · ${swapText}` : ''}`;
         if (isLocked(businessDate(s.startAt))) {
           return (
-            <button type="button" disabled aria-label={`${label} 근태 마감됨`} className={`${base} bg-foreground/5 text-muted-foreground`}>
+            <button type="button" disabled title={title} aria-label={`${label} 근태 마감됨`} className={`${base} bg-foreground/5 text-muted-foreground`}>
               {body}
             </button>
           );
         }
         return editorFor({ mode: 'edit', row, schedule: s }, (
-          <button type="button" aria-label={`${label} 수정`}
-            className={`${base} text-violet-700 data-[state=open]:ring-2 data-[state=open]:ring-violet-400 dark:text-violet-300 ${
-              s.swap?.status === 'OPEN' ? 'bg-amber-500/15 ring-1 ring-inset ring-amber-400/60' : 'bg-violet-500/15 hover:bg-violet-500/25'
+          <button type="button" title={title} aria-label={`${label} 수정`} data-tone={tone}
+            className={`${base} ${MEMBER_TONES[tone]} data-[state=open]:ring-2 data-[state=open]:ring-violet-400 ${
+              s.swap?.status === 'OPEN' ? 'ring-1 ring-inset ring-amber-400' : ''
             }`}>
             {body}
           </button>

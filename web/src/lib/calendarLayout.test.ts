@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hourRange, layoutLanes, minutesOf, type TimeBlock } from '@/lib/calendarLayout';
+import { hourRange, initialScrollMinute, layoutLanes, minutesOf, type TimeBlock } from '@/lib/calendarLayout';
 
 const block = (id: number, start: string, end: string, columnKey = 'mon'): TimeBlock =>
   ({ id, columnKey, startMin: minutesOf(start), endMin: end === '24:00' ? 1440 : minutesOf(end) });
@@ -51,5 +51,25 @@ describe('시간 축 배치', () => {
     expect(lanes.get(1)).toEqual({ lane: 0, lanes: 2 });
     expect(lanes.get(2)).toEqual({ lane: 1, lanes: 2 });
     expect(lanes.get(3)).toEqual({ lane: 0, lanes: 1 });
+  });
+});
+
+describe('처음 스크롤 위치', () => {
+  const night = block(1, '22:00', '24:00');
+  const day = block(2, '09:00', '18:00', 'tue');
+  const range = { startHour: 0, endHour: 24 };
+
+  it('이번 주: 지금 시각 1시간 전 (야간 근무 때문에 0~24시여도 낮 근무가 보이게)', () => {
+    expect(initialScrollMinute({ thisWeek: true, nowMin: minutesOf('14:30'), blocks: [night, day], ...range })).toBe(minutesOf('13:30'));
+  });
+
+  it('다른 주: 가장 이른 일정 1시간 전', () => {
+    expect(initialScrollMinute({ thisWeek: false, nowMin: minutesOf('14:30'), blocks: [night, day], ...range })).toBe(minutesOf('08:00'));
+  });
+
+  it('일정이 없으면 범위 처음, 범위 밖으로는 나가지 않는다', () => {
+    expect(initialScrollMinute({ thisWeek: false, nowMin: 0, blocks: [], startHour: 9, endHour: 18 })).toBe(540);
+    expect(initialScrollMinute({ thisWeek: true, nowMin: minutesOf('00:20'), blocks: [day], startHour: 8, endHour: 19 })).toBe(480);
+    expect(initialScrollMinute({ thisWeek: true, nowMin: minutesOf('23:50'), blocks: [day], startHour: 8, endHour: 19 })).toBe(19 * 60);
   });
 });
