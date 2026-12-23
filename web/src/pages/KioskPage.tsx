@@ -5,6 +5,8 @@ import {
   kioskCancel, kioskConfirm, kioskLookup, kioskMe, kioskPair, type KioskLookup, type KioskMe, type VisitResult,
 } from '@/api/kiosk';
 import { CouponIcon } from '@/components/coupon/coupon-icon';
+import { CheckInSuccess } from '@/components/illustrations/check-in-success';
+import { CheckOutWave } from '@/components/illustrations/check-out-wave';
 import {
   actionLabel, canSubmitPin, clockOf, kioskErrorView, pressDigit, RESULT_SECONDS, resultGreeting, type KioskView,
 } from '@/lib/studentAttendance';
@@ -202,9 +204,15 @@ export function KioskConfirm({ lookup, busy, onAnswer }: {
 export function KioskResult({ result }: { result: VisitResult }) {
   const points = result.points;
   const earned = points !== null && points.earned > 0;
+  const checkIn = result.action === 'CHECK_IN';
+  // 등원은 큰 체크, 하원은 손 흔들기 (설계 4.2). 아이가 결과를 바로 알아보게 하는 의미 있는 그림이라 role="img" + 이름.
+  // 위쪽 1/3 이내 크기, 등장은 300ms 이하이고 동작 줄이기 설정이면 움직이지 않는다
+  const Art = checkIn ? CheckInSuccess : CheckOutWave;
   return (
     <div className="relative flex flex-col items-center gap-4 text-center" data-testid="kiosk-result">
       {earned && <Celebration />}
+      <Art label={checkIn ? '등원 완료' : '하원 완료'}
+        className="h-28 w-auto text-foreground/70 motion-safe:animate-in motion-safe:zoom-in-90 motion-safe:duration-300 sm:h-36" />
       <p className="text-3xl font-semibold text-violet-600">{resultGreeting(result)}</p>
       <p className="text-5xl font-bold sm:text-6xl">{result.studentName}</p>
       <p className="text-2xl tabular-nums text-muted-foreground">
@@ -213,7 +221,7 @@ export function KioskResult({ result }: { result: VisitResult }) {
       {points && (
         <div className="mt-2 flex flex-col items-center gap-2" data-testid="kiosk-points">
           {earned && (
-            <p className="text-6xl font-extrabold text-amber-500 tabular-nums motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:duration-500 sm:text-7xl">
+            <p className="text-6xl font-extrabold text-amber-500 tabular-nums motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:duration-300 sm:text-7xl">
               +{points.earned}점!
             </p>
           )}
@@ -232,17 +240,20 @@ export function KioskResult({ result }: { result: VisitResult }) {
   );
 }
 
-// 포인트를 받았을 때만 잠깐 터지는 축하 효과 (움직임 줄이기 설정이면 생략)
+// 포인트를 받았을 때만 잠깐 터지는 축하 효과: 한 번만 300ms 튀어 오른다 (설계 8장). 움직임 줄이기 설정이면 생략
 function Celebration() {
   const sparks = ['🎉', '⭐', '✨', '🎊', '⭐', '🎉'];
   return (
     <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-10 flex justify-center gap-6 text-4xl motion-reduce:hidden">
       {sparks.map((s, i) => (
-        <span key={i} className="animate-bounce" style={{ animationDelay: `${i * 90}ms`, animationIterationCount: 3 }}>{s}</span>
+        <span key={i} className="motion-safe:animate-bounce" style={CELEBRATION_MOTION}>{s}</span>
       ))}
     </div>
   );
 }
+
+/** 축하 효과 움직임: 300ms 한 번 (자동으로 닫히는 시간 RESULT_SECONDS와는 무관) */
+const CELEBRATION_MOTION = { animationDuration: '300ms', animationIterationCount: 1 } as const;
 
 export function KioskPairing({ message, busy, onPair }: {
   message?: string;
