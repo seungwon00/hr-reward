@@ -3,6 +3,9 @@ import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Schedule } from '@/api/schedule';
 import type { MyStore, StoreRole, StoreType } from '@/api/store';
+import type { PayrollMonth } from '@/api/payroll';
+import { LaborCostTable } from '@/components/payroll/labor-cost-panel';
+import PayrollPage from '@/pages/PayrollPage';
 import SchedulePage, { WeekView } from '@/pages/SchedulePage';
 import { cleanup, click, render, textOf, waitFor } from '@/test/dom';
 
@@ -10,7 +13,9 @@ import { cleanup, click, render, textOf, waitFor } from '@/test/dom';
 
 const api = vi.hoisted(() => ({
   getMyStores: vi.fn(), getMembers: vi.fn(), getSchedules: vi.fn(), getClosedPeriodsBetween: vi.fn(),
+  getMyStatements: vi.fn(),
 }));
+vi.mock('@/api/payroll', async (o) => ({ ...(await o<typeof import('@/api/payroll')>()), getMyStatements: api.getMyStatements }));
 vi.mock('@/api/store', async (o) => ({ ...(await o<typeof import('@/api/store')>()), getMyStores: api.getMyStores, getMembers: api.getMembers }));
 vi.mock('@/api/schedule', async (o) => ({ ...(await o<typeof import('@/api/schedule')>()), getSchedules: api.getSchedules }));
 vi.mock('@/api/closing', async (o) => ({
@@ -39,6 +44,7 @@ beforeEach(() => {
   api.getMembers.mockResolvedValue([]);
   api.getSchedules.mockResolvedValue([]);
   api.getClosedPeriodsBetween.mockResolvedValue([]);
+  api.getMyStatements.mockResolvedValue([]);
 });
 afterEach(() => {
   cleanup();
@@ -122,5 +128,58 @@ describe('근무표 화면', () => {
     const [nav, actions] = [...toolbar.children];
     expect(nav.querySelector('[aria-label="이전 주"]')).not.toBeNull();
     expect(textOf(actions)).toContain('지난주 복사');
+  });
+});
+
+const month = (rows: PayrollMonth['rows']): PayrollMonth => ({
+  month: '2026-12', workforceSize: 'FIVE_OR_MORE', insuranceRatesProvisional: false,
+  totals: { grossPay: 41280, totalDeduction: 1000, netPay: 40280, membersWithoutWage: 0 }, rows,
+});
+const laborRow = (memberId: number, name: string, withWage: boolean): PayrollMonth['rows'][number] => ({
+  memberId, memberName: name, memberStatus: 'ACTIVE', deductionType: 'NONE', workMinutes: 240,
+  estimatedMinutes: 0, overtimeMinutes: 0, nightMinutes: 0, holidayMinutes: 0, holidayOver8Minutes: 0,
+  weeklyHolidayMinutes: 0, estimated: false,
+  amounts: withWage ? { basePay: 41280, weeklyHolidayPay: 0, overtimePay: 0, nightPay: 0, holidayPay: 0, grossPay: 41280,
+    incomeTax: 0, localIncomeTax: 0, nationalPension: 0, healthInsurance: 0, longTermCare: 0,
+    employmentInsurance: 1000, totalDeduction: 1000, netPay: 40280 } : null,
+  lines: [], warnings: withWage ? [] : ['WAGE_NOT_SET'], excludedItems: [],
+});
+
+describe('급여', () => {
+  it('인건비: 총 인건비·실지급 합은 Stat, md 미만이면 표 대신 카드(이름 + 지급 총액 + 근무·실지급)', async () => {
+    await render(<LaborCostTable storeId={3} data={month([laborRow(7, '김직원', true), laborRow(8, '이직원', false)])} />);
+    expect(document.querySelector('table')).toBeNull();
+    const stats = [...document.querySelectorAll('[data-testid="stat"]')].map((el) => textOf(el));
+    expect(stats).toEqual(['2026년 12월 총 인건비41,280원', '실지급 합40,280원']);
+    const cards = [...document.querySelectorAll('[data-testid="labor-card"]')];
+    expect(textOf(cards[0])).toContain('김직원');
+    expect(textOf(cards[0])).toContain('41,280원');
+    expect(textOf(cards[0])).toContain('근무 4시간 · 공제 1,000원 · 실지급 40,280원');
+    expect(textOf(cards[1])).toContain('시급을 정해 주세요');
+
+    // 누르면 계산 근거
+    await click(cards[0].querySelector('button')!);
+    expect(cards[0].querySelector('button')!.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('인건비: md 이상이면 표', async () => {
+    mockWidth(true);
+    await render(<LaborCostTable storeId={3} data={month([laborRow(7, '김직원', true)])} />);
+    expect(document.querySelector('table')).not.toBeNull();
+    expect(document.querySelector('[data-testid="labor-cards"]')).toBeNull();
+  });
+
+  it('내 명세서가 없으면 빈 화면, 직원에게는 버튼 없이 안내 (학원은 원장님)', async () => {
+    api.getMyStores.mockResolvedValue([myStore('EMPLOYEE')]);
+    await page('payroll', <PayrollPage />);
+    let empty = await emptyState();
+    expect(textOf(empty)).toContain('아직 받은 명세서가 없어요');
+    expect(textOf(empty)).toContain('사장님이 월 근태를 마감하면');
+    expect(empty.querySelector('a, button')).toBeNull();
+
+    api.getMyStores.mockResolvedValue([myStore('EMPLOYEE', 'ACADEMY')]);
+    await page('payroll', <PayrollPage />);
+    empty = await emptyState();
+    expect(textOf(empty)).toContain('원장님이 월 근태를 마감하면');
   });
 });

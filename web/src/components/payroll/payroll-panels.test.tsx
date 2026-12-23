@@ -33,7 +33,8 @@ describe('사장님 인건비 표', () => {
   const html = markup(<LaborCostTable storeId={1} data={MONTH} />);
 
   it('총 인건비 = 지급 총액 합, 사업주 부담 보험료 제외, 시급 없는 직원 수', () => {
-    expect(textOf(html)).toContain('2026년 12월 총 인건비 41,280원');
+    // 총 인건비는 Stat(이름 + 굵은 숫자 + 단위)
+    expect(html).toMatch(/<dt[^>]*>2026년 12월 총 인건비<\/dt><dd[^>]*>41,280<span[^>]*>원<\/span><\/dd>/);
     expect(textOf(html)).toContain('사업주 부담 보험료는 빠져 있어요.');
     expect(textOf(html)).toContain('시급이 정해지지 않은 직원 1명은 합계에 들어가지 않았어요.');
   });

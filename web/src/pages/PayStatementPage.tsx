@@ -5,6 +5,8 @@ import { getStatement, type PayStatement } from '@/api/payroll';
 import { PrintableStatement } from '@/components/payroll/printable-statement';
 import { AppShell } from '@/components/ui/app-shell';
 import { FormError } from '@/components/ui/auth-shared';
+import { PageHeader } from '@/components/ui/page-header';
+import { LoadingBlock } from '@/components/ui/skeleton';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { usePayrollAccess } from '@/lib/usePayrollAccess';
 
@@ -33,10 +35,12 @@ export default function PayStatementPage() {
   if (access.kind === 'none') return <Navigate to="/stores" replace state={{ alert: FORBIDDEN_MESSAGE }} />;
   const shown = accessError ?? error;
   return (
-    <AppShell title="임금명세서"
-      description={<Link to={`/stores/${storeId}/payroll`} className="text-violet-500 hover:underline">명세서 목록으로</Link>}>
+    // 헤더만 공통 틀 (설계 3.1). 명세서 본문·인쇄(PrintableStatement)는 그대로이고, 헤더는 인쇄에서 빠진다(print:hidden)
+    <AppShell header={<PageHeader
+      eyebrow={<Link to={`/stores/${storeId}/payroll`} className="text-violet-500 hover:underline">명세서 목록으로</Link>}
+      title="임금명세서" />}>
       <FormError message={shown?.message} details={shown?.details} />
-      {statement === null && !shown && <p className="text-muted-foreground">불러오는 중...</p>}
+      {statement === null && !shown && <LoadingBlock />}
       {statement && <PrintableStatement statement={statement} />}
     </AppShell>
   );
