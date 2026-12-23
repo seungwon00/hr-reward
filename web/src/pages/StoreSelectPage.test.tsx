@@ -39,7 +39,7 @@ describe('내 일터 카드 (jsdom, 설계 2.1)', () => {
     await waitFor(() => document.querySelectorAll('[data-testid="enter-store"]').length === 4);
 
     const enter = [...document.querySelectorAll('[data-testid="enter-store"]')].map((a) => a.getAttribute('href'));
-    expect(enter).toEqual(['/stores/1/attendance?tab=today', '/stores/2/work', '/stores/3/today', '/stores/4/work']);
+    expect(enter).toEqual(['/stores/1/today', '/stores/2/work', '/stores/3/today', '/stores/4/work']);
     expect(document.querySelector('nav[aria-label$="메뉴"]')).toBeNull();
     expect(textOf(cards()[0])).toContain('사장님');
     expect(textOf(cards()[2])).toContain('실장님');

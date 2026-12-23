@@ -18,7 +18,7 @@ import { FormError } from '@/components/ui/auth-shared';
 import { PageHeader } from '@/components/ui/page-header';
 import { ShellError, ShellLoading } from '@/components/ui/page-state';
 import { LoadingBlock } from '@/components/ui/skeleton';
-import { clockTime, groupByStatus, isPastStart, itemDate, seoulNow, TODAY_GROUPS } from '@/lib/attendance';
+import { clockTime, groupByStatus, itemDate, seoulNow, TODAY_GROUPS, todayItems } from '@/lib/attendance';
 import { isClosedDate } from '@/lib/closing';
 import { canAddToSchedule, canEditRecord } from '@/lib/correction';
 import { useCurrentUser } from '@/lib/currentUser';
@@ -119,9 +119,6 @@ export default function AttendancePage() {
     </div>
   );
 
-  // 매장은 오늘 탭이 메뉴 "오늘", 다른 탭이 "출퇴근". 학원은 모두 "강사" 묶음의 출퇴근
-  const section = store.type !== 'ACADEMY' && tab === 'today' ? 'today' : 'attendance';
-
   const viewer: Viewer = {
     isOwner: store.role === 'OWNER',
     myMemberId: members.find((m) => m.userId === me?.userId)?.memberId ?? null,
@@ -129,11 +126,9 @@ export default function AttendancePage() {
   };
 
   return (
-    <AppShell title={store.name} nav={<StoreNav store={store} current={section} />}
-      tabs={<StoreGroupTabs store={store} current={section} />} wide storeType={store.type}
-      header={section === 'today'
-        ? <PageHeader eyebrow={store.name} title="오늘" description={`오늘 ${terms.member} 출근 현황이에요.`} />
-        : <PageHeader eyebrow={store.name} title="출퇴근" description="출퇴근 기록과 수정 요청, 근태 마감을 처리해요." />}>
+    <AppShell title={store.name} nav={<StoreNav store={store} current="attendance" />}
+      tabs={<StoreGroupTabs store={store} current="attendance" />} wide storeType={store.type}
+      header={<PageHeader eyebrow={store.name} title="출퇴근" description="출퇴근 기록과 수정 요청, 근태 마감을 처리해요." />}>
       {tab === 'today' && <TodayPanel storeId={storeId} tabs={tabs} />}
       {tab === 'records' && (
         <RecordsPanel storeId={storeId} tabs={tabs} members={members} viewer={viewer} onChanged={refreshPending} />
@@ -181,7 +176,9 @@ function TodayPanel({ storeId, tabs }: { storeId: number; tabs: React.ReactNode 
     };
   }, [handleError, storeId]);
 
-  const groups = items ? groupByStatus(items) : null;
+  // 오늘(서울 날짜) 근무만, 미출근·예정은 불러온 시각 기준 (매장 "오늘" 요약과 같은 계산)
+  const today = items ? todayItems(items, loadedAt) : null;
+  const groups = today ? groupByStatus(today, loadedAt) : null;
   const action = (
     <div className="flex flex-wrap items-center gap-2">
       {tabs}
@@ -196,10 +193,10 @@ function TodayPanel({ storeId, tabs }: { storeId: number; tabs: React.ReactNode 
       <div className="flex flex-col gap-6">
         <FormError message={error?.message} details={error?.details} />
         {groups === null && <LoadingBlock />}
-        {items?.length === 0 && <p className="text-sm text-muted-foreground">오늘 근무 일정과 출근 기록이 없어요.</p>}
-        {groups && items && items.length > 0 && (
+        {today?.length === 0 && <p className="text-sm text-muted-foreground">오늘 근무 일정과 출근 기록이 없어요.</p>}
+        {groups && today && today.length > 0 && (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {TODAY_GROUPS.filter((g) => groups[g.key].length > 0 || g.key !== 'MISSING_CLOCK_OUT').map((g) => (
+            {TODAY_GROUPS.filter((g) => groups[g.key].length > 0 || (g.key !== 'MISSING_CLOCK_OUT' && g.key !== 'SCHEDULED')).map((g) => (
               <section key={g.key} data-testid={`today-group-${g.key}`} className="flex flex-col gap-2 rounded-2xl border border-border p-4">
                 <h3 className="flex items-center justify-between text-sm font-semibold">
                   {g.label}
@@ -214,11 +211,6 @@ function TodayPanel({ storeId, tabs }: { storeId: number; tabs: React.ReactNode 
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-medium">{i.memberName}</span>
                           <FlagBadges item={i} />
-                          {isPastStart(i, loadedAt) && (
-                            <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">
-                              시작 시각 지남
-                            </span>
-                          )}
                         </div>
                         <span className="tabular-nums text-xs text-muted-foreground">
                           {i.scheduledStartAt && i.scheduledEndAt ? `일정 ${shiftLabel(i.scheduledStartAt, i.scheduledEndAt)}` : '일정 외 근무'}

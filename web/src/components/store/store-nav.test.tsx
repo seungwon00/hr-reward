@@ -54,13 +54,13 @@ describe('하단 탭 (jsdom, 설계 2.3)', () => {
 });
 
 describe('위쪽 메뉴와 묶음 화면 탭 (jsdom)', () => {
-  it('매장 사장님: 오늘·출퇴근은 같은 화면의 다른 탭 주소', async () => {
+  it('매장 사장님: 오늘은 오늘 요약, 출퇴근은 출퇴근 화면', async () => {
     await render(<StoreNav store={store('STORE', 'OWNER')} current="today" />);
     const top = document.querySelector('nav[aria-label="한빛 메뉴"]')!;
 
     expect(top.className).toContain('md:flex');
     expect([...top.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
-      '/stores/3/attendance?tab=today', '/stores/3/schedules', '/stores/3/attendance?tab=pending',
+      '/stores/3/today', '/stores/3/schedules', '/stores/3/attendance',
       '/stores/3/payroll', '/stores/3/coupons', '/stores/3/manage',
     ]);
     expect(top.querySelector('[aria-current="page"]')!.textContent).toBe('오늘');
@@ -82,7 +82,7 @@ describe('위쪽 메뉴와 묶음 화면 탭 (jsdom)', () => {
 
   it('매장 매니저 내 근무·명세서 탭도 같은 규칙, 묶음 밖 화면이면 아무것도 없다', async () => {
     await render(<StoreGroupTabs store={store('STORE', 'MANAGER')} current="payroll" />);
-    expect([...document.querySelectorAll('nav[aria-label="내 근무·명세서 화면"] a')].map((a) => textOf(a))).toEqual(['내 근무', '내 명세서']);
+    expect([...document.querySelectorAll('nav[aria-label="내 근무·명세서 화면"] a')].map((a) => textOf(a))).toEqual(['일정·기록', '명세서']);
 
     await render(<StoreGroupTabs store={store('STORE', 'MANAGER')} current="schedules" />);
     expect(document.querySelector('nav')).toBeNull();

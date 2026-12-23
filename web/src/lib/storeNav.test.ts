@@ -29,16 +29,18 @@ describe('storeNav: 역할 6종 메뉴', () => {
     expect(paths(items)).toEqual(['work', 'my-classes', 'coupons', 'payroll']);
   });
 
-  it('매장 사장님: 오늘은 출퇴근 오늘 탭, 출퇴근은 같은 화면의 다른 탭', () => {
+  it('매장 사장님: 오늘은 오늘 요약(today), 출퇴근은 출퇴근 화면', () => {
     const { items } = storeNav(store('STORE', 'OWNER'), 'today');
     expect(labels(items)).toEqual(['오늘', '근무표', '출퇴근', '급여', '쿠폰', '설정']);
-    expect(paths(items)).toEqual(['attendance?tab=today', 'schedules', 'attendance?tab=pending', 'payroll', 'coupons', 'manage']);
+    expect(paths(items)).toEqual(['today', 'schedules', 'attendance', 'payroll', 'coupons', 'manage']);
   });
 
-  it('매장 매니저: 내 근무·명세서를 한 메뉴로 묶는다', () => {
+  it('매장 매니저: 내 근무·명세서를 한 메뉴로 묶고 work·payroll을 탭으로 오간다 (D9)', () => {
     const { items } = storeNav(store('STORE', 'MANAGER'), 'today');
     expect(labels(items)).toEqual(['오늘', '근무표', '출퇴근', '쿠폰', '내 근무·명세서', '설정']);
-    expect(labels(items.find((i) => i.key === 'mine')!.tabs)).toEqual(['내 근무', '내 명세서']);
+    expect(paths(items)).toEqual(['today', 'schedules', 'attendance', 'coupons', 'work', 'manage']);
+    expect(labels(items.find((i) => i.key === 'mine')!.tabs)).toEqual(['일정·기록', '명세서']);
+    expect(paths(items.find((i) => i.key === 'mine')!.tabs)).toEqual(['work', 'payroll']);
   });
 
   it('매장 직원', () => {
@@ -67,7 +69,7 @@ describe('storeNav: 지금 화면 표시와 묶음 메뉴의 페이지 탭', () 
     expect(storeNav(store('STORE', 'OWNER'), 'schedules').tabs).toBeNull();
   });
 
-  it('매장 출퇴근 화면: 오늘 탭이면 "오늘", 다른 탭이면 "출퇴근"이 현재', () => {
+  it('매장: 오늘 요약이면 "오늘", 출퇴근 화면이면 "출퇴근"이 현재', () => {
     const current = (section: 'today' | 'attendance') =>
       storeNav(store('STORE', 'OWNER'), section).items.filter((i) => i.current).map((i) => i.label);
     expect(current('today')).toEqual(['오늘']);
@@ -76,7 +78,7 @@ describe('storeNav: 지금 화면 표시와 묶음 메뉴의 페이지 탭', () 
 
   it('매장 매니저가 내 명세서 화면이면 내 근무·명세서 탭', () => {
     const { tabs } = storeNav(store('STORE', 'MANAGER'), 'payroll');
-    expect(labels(tabs)).toEqual(['내 근무', '내 명세서']);
+    expect(labels(tabs)).toEqual(['일정·기록', '명세서']);
     expect(tabs!.find((t) => t.current)!.path).toBe('payroll');
   });
 });
@@ -107,12 +109,12 @@ describe('bottomNav: 앞 4개 + 더보기', () => {
 });
 
 describe('homePathOf: 첫 화면', () => {
-  it('학원 원장·실장은 오늘, 매장 사장님·매니저는 출퇴근 오늘 탭, 나머지는 내 근무', () => {
+  it('학원 원장·실장·매장 사장님·매니저는 오늘(today), 나머지는 내 근무', () => {
     expect(homePathOf(store('ACADEMY', 'OWNER'))).toBe('today');
     expect(homePathOf(store('ACADEMY', 'MANAGER'))).toBe('today');
     expect(homePathOf(store('ACADEMY', 'EMPLOYEE'))).toBe('work');
-    expect(homePathOf(store('STORE', 'OWNER'))).toBe('attendance?tab=today');
-    expect(homePathOf(store('STORE', 'MANAGER'))).toBe('attendance?tab=today');
+    expect(homePathOf(store('STORE', 'OWNER'))).toBe('today');
+    expect(homePathOf(store('STORE', 'MANAGER'))).toBe('today');
     expect(homePathOf(store('STORE', 'EMPLOYEE'))).toBe('work');
   });
 
