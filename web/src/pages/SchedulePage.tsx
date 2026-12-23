@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router';
-import { ChevronDown, ChevronLeft, ChevronRight, Copy, Lock, Plus } from 'lucide-react';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router';
+import { ChevronDown, Copy, Lock, Plus } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { ApiError } from '@/api/client';
 import { getClosedPeriodsBetween, type ClosedPeriod } from '@/api/closing';
@@ -10,6 +10,8 @@ import {
 } from '@/api/schedule';
 import { getMembers } from '@/api/store';
 import { cancelSwap, openSwap, revertSwap } from '@/api/swap';
+import { CalendarHeader, type CalendarView } from '@/components/calendar/calendar-header';
+import { WeekTimeGrid, type TimeGridColumn } from '@/components/calendar/week-time-grid';
 import { ShiftDescription } from '@/components/schedule/swap-panels';
 import { StoreGroupTabs, StoreNav } from '@/components/store/store-nav';
 import { EmptyRoster } from '@/components/illustrations/empty-roster';
@@ -18,15 +20,15 @@ import { buttonStyles } from '@/components/ui/button-styles';
 import { FormError } from '@/components/ui/auth-shared';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
-import { Section } from '@/components/ui/section';
 import { ShellError, ShellLoading } from '@/components/ui/page-state';
 import { LoadingBlock } from '@/components/ui/skeleton';
 import { NumberFieldError, NumberInput } from '@/components/ui/number-input';
 import {
   addDays, breakLabel, businessDate, dayLabel, hoursLabel, monthDayLabel, isBreakBelowLegalMinimum, isWeeklyHolidayAllowanceEligible,
-  legalMinimumBreakMinutes, requiredBreakForWork, scheduleLabel, seoulToday, shiftMinutes, shiftTimes, toShiftRange, weekDates, weekStartOf,
+  legalMinimumBreakMinutes, requiredBreakForWork, scheduleLabel, seoulToday, shiftLabel, shiftMinutes, shiftTimes, toShiftRange, weekDates, weekStartOf,
 } from '@/lib/schedule';
 import { monthLabel } from '@/lib/calendar';
+import { DAY_MINUTES, minutesOf, type TimeBlock } from '@/lib/calendarLayout';
 import { isClosedDate } from '@/lib/closing';
 import { useNumberField } from '@/lib/numberField';
 import {
@@ -74,8 +76,11 @@ interface Row {
 
 // new: 상단 "근무 추가" 버튼. 직원과 날짜를 폼에서 고른다
 type Editing =
-  /** 상단 "근무 추가"(직원·날짜를 고름). date가 있으면 그 날짜로 시작 (모바일 요일 카드의 "근무 추가") */
-  | { mode: 'new'; date?: string }
+  /**
+   * 상단 "근무 추가"(직원·날짜를 고름). date가 있으면 그 날짜로 시작 (모바일 요일 카드, 시간대 보기의 빈 칸).
+   * slot은 같은 날짜의 여러 빈 칸(시간대 보기)을 서로 다른 창으로 구분하는 데만 쓴다
+   */
+  | { mode: 'new'; date?: string; slot?: string }
   | { mode: 'create'; row: Row; date: string }
   | { mode: 'edit'; row: Row; schedule: Schedule };
 
@@ -133,6 +138,15 @@ interface Drag {
 
 const SNAP_MS = 200;
 
+/** 데스크톱 근무표 보기: 직원별(직원 행 × 요일 표, 기본) / 시간대(같은 주를 시간 축으로). 주소 ?view=staff|time */
+type BoardView = 'staff' | 'time';
+const BOARD_VIEWS: CalendarView<BoardView>[] = [
+  { key: 'staff', label: '직원별' },
+  { key: 'time', label: '시간대' },
+];
+/** ?view= 값. 없거나 모르는 값이면 직원별 */
+const boardViewOf = (value: string | null): BoardView => (value === 'time' ? 'time' : 'staff');
+
 function WeeklyBoard({ storeId }: { storeId: number }) {
   const terms = useOrgTerms();
   const handleError = useApiErrorHandler();
@@ -150,6 +164,16 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
   const [snapTo, setSnapTo] = useState<number | null>(null);
   const weeksRef = useRef<HTMLDivElement>(null);
   const blockRefs = useRef<(HTMLElement | null)[]>([]);
+  // 보기 전환은 데스크톱(md 이상)에서만. 모바일은 늘 요일 카드(WeekCards)라 전환을 숨긴다
+  const wide = useMediaQuery(MD_QUERY, true);
+  const [params, setParams] = useSearchParams();
+  const view = boardViewOf(params.get('view'));
+  const setView = (next: BoardView) => setParams((prev) => {
+    const updated = new URLSearchParams(prev);
+    if (next === 'staff') updated.delete('view');
+    else updated.set('view', next);
+    return updated;
+  }, { replace: true });
 
   useEffect(() => {
     let ignore = false;
@@ -282,38 +306,32 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
     </EditorPopover>
   );
 
-  // 좁은 화면: 주 이동(◀ 기간 ▶)은 한 줄, "이번 주"는 자리가 모자라면 그 아래로 내려가고(flex-wrap),
-  // "지난주 복사"·"근무 추가"는 다음 줄. 버튼 글자는 꺾지 않는다(whitespace-nowrap). sm 미만에서는 기간을 요일 없이 짧게
+  // 머리 한 줄(CalendarHeader): 기간 제목 + ◀ 이번 주 ▶ + (데스크톱) 직원별/시간대 + 지난주 복사·근무 추가.
+  // 좁은 화면에서는 줄을 넘겨 카드 안에 들어오고 버튼 글자는 꺾지 않는다. sm 미만에서는 기간을 요일 없이 짧게
   const toolbar = (
-    <div data-testid="schedule-toolbar" className="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
-      <div data-testid="schedule-week-nav" className="flex min-w-0 flex-wrap items-center gap-2">
-        <div className="flex items-center gap-2">
-          <button type="button" aria-label="이전 주" className={buttonStyles.secondary} onClick={() => moveWeek(addDays(weekStart, -7))}>
-            <ChevronLeft className="h-4 w-4" />
+    <CalendarHeader testId="schedule-toolbar"
+      title={<span data-testid="board-range">
+        <span className="hidden sm:inline">{rangeLabel(weekStart, shownLastDay)}</span>
+        <span className="sm:hidden">{shortRangeLabel(weekStart, shownLastDay)}</span>
+      </span>}
+      prevLabel="이전 주" nextLabel="다음 주" todayLabel="이번 주"
+      onPrev={() => moveWeek(addDays(weekStart, -7))} onNext={() => moveWeek(addDays(weekStart, 7))}
+      onToday={() => moveWeek(weekStartOf(today))}
+      views={wide ? BOARD_VIEWS : undefined} view={view} onViewChange={setView} viewsLabel="근무표 보기"
+      actions={(
+        <>
+          <button type="button" disabled={copying || board === null || weekHasLock}
+            title={weekHasLock ? '근태가 마감된 날이 있는 주에는 복사할 수 없어요' : undefined}
+            className={`${buttonStyles.secondary} flex items-center gap-1.5 whitespace-nowrap`} onClick={copy}>
+            <Copy className="h-4 w-4" /> {copying ? '복사 중...' : '지난주 복사'}
           </button>
-          <span data-testid="board-range" className="whitespace-nowrap text-center text-sm font-medium tabular-nums sm:min-w-36">
-            <span className="hidden sm:inline">{rangeLabel(weekStart, shownLastDay)}</span>
-            <span className="sm:hidden">{shortRangeLabel(weekStart, shownLastDay)}</span>
-          </span>
-          <button type="button" aria-label="다음 주" className={buttonStyles.secondary} onClick={() => moveWeek(addDays(weekStart, 7))}>
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
-        <button type="button" className={`${buttonStyles.secondary} whitespace-nowrap`} onClick={() => moveWeek(weekStartOf(today))}>이번 주</button>
-      </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <button type="button" disabled={copying || board === null || weekHasLock}
-          title={weekHasLock ? '근태가 마감된 날이 있는 주에는 복사할 수 없어요' : undefined}
-          className={`${buttonStyles.secondary} flex items-center gap-1.5 whitespace-nowrap`} onClick={copy}>
-          <Copy className="h-4 w-4" /> {copying ? '복사 중...' : '지난주 복사'}
-        </button>
-        {activeRows.length > 0 && openDates.length > 0 && editorFor({ mode: 'new' }, (
-          <button type="button" className={`${buttonStyles.primarySmall} flex items-center gap-1.5 whitespace-nowrap`}>
-            <Plus className="h-4 w-4" /> 근무 추가
-          </button>
-        ))}
-      </div>
-    </div>
+          {activeRows.length > 0 && openDates.length > 0 && editorFor({ mode: 'new' }, (
+            <button type="button" className={`${buttonStyles.primarySmall} flex items-center gap-1.5 whitespace-nowrap`}>
+              <Plus className="h-4 w-4" /> 근무 추가
+            </button>
+          ))}
+        </>
+      )} />
   );
 
   const expandOptions = [
@@ -324,7 +342,8 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
   const heightStyle = drag ? drag.height : snapTo;
 
   return (
-    <Section title="근무표" action={toolbar}>
+    <section aria-label="근무표" className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 md:p-6">
+      {toolbar}
       <div className="flex flex-col gap-4">
         {confirmDialog}
         {notice && <p role="status" className="rounded-2xl bg-violet-500/10 px-4 py-3 text-sm text-violet-600">{notice}</p>}
@@ -352,7 +371,7 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
                         {rangeLabel(ws, addDays(ws, 6))}
                       </h3>
                     )}
-                    <WeekView dates={weekDates(ws)} board={board} today={today} isLocked={isLocked} editorFor={editorFor} />
+                    <WeekView dates={weekDates(ws)} board={board} today={today} isLocked={isLocked} editorFor={editorFor} view={view} />
                   </section>
                 ))}
               </div>
@@ -403,7 +422,7 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
           </>
         )}
       </div>
-    </Section>
+    </section>
   );
 }
 
@@ -416,12 +435,75 @@ interface WeekProps {
 }
 
 /**
- * 한 주 근무표: md(768px) 이상은 표, 그보다 좁으면 요일별 카드 (설계 3.5).
+ * 한 주 근무표: md(768px) 이상은 직원별 표(기본) 또는 시간대 보기, 그보다 좁으면 요일별 카드 (설계 3.5).
  * useMediaQuery는 첫 렌더부터 실제 화면 폭을 읽어 표 → 카드 깜빡임이 없다. matchMedia가 없으면(서버 렌더) 표
  */
-export function WeekView(props: WeekProps) {
+export function WeekView({ view = 'staff', ...props }: WeekProps & { view?: BoardView }) {
   const wide = useMediaQuery(MD_QUERY, true);
-  return wide ? <WeekTable {...props} /> : <WeekCards {...props} />;
+  if (!wide) return <WeekCards {...props} />;
+  return view === 'time' ? <WeekTimeView {...props} /> : <WeekTable {...props} />;
+}
+
+interface ShiftBlock extends TimeBlock {
+  schedule: Schedule;
+  row: Row;
+}
+
+/**
+ * 시간대 보기: 같은 주를 시간 축(WeekTimeGrid)으로. 블록은 표와 같은 editorFor로 수정, 마감된 날은 표와 같이 막는다.
+ * 빈 칸을 누르면 그 날짜로 "근무 추가"(직원 고름). 야간 근무는 시작한 날 24시까지 그리고 "익일 02:00"으로 적는다
+ */
+export function WeekTimeView({ dates, board, today, isLocked, editorFor }: WeekProps) {
+  const rowOf = new Map(board.rows.map((r) => [r.memberId, r]));
+  const canAddAny = board.rows.some((r) => r.active);
+  const blocks: ShiftBlock[] = board.schedules
+    .filter((s) => dates.includes(businessDate(s.startAt)) && rowOf.has(s.memberId))
+    .map((s) => ({
+      id: s.scheduleId,
+      columnKey: businessDate(s.startAt),
+      startMin: minutesOf(s.startAt),
+      endMin: businessDate(s.endAt) !== businessDate(s.startAt) ? DAY_MINUTES : minutesOf(s.endAt),
+      schedule: s,
+      row: rowOf.get(s.memberId)!,
+    }));
+  const columns: TimeGridColumn[] = dates.map((date) => ({
+    key: date, label: dayLabel(date), highlight: date === today, locked: isLocked(date),
+  }));
+
+  return (
+    <WeekTimeGrid label={`${rangeLabel(dates[0], dates[dates.length - 1])} 시간대 근무표`} columns={columns} items={blocks}
+      renderSlot={(date, hour) => (!isLocked(date) && canAddAny ? editorFor({ mode: 'new', date, slot: `-${hour}` }, (
+        <button type="button" aria-label={`${dayLabel(date)} ${String(hour).padStart(2, '0')}시 근무 추가`}
+          className="h-full w-full hover:bg-violet-500/5 focus-visible:bg-violet-500/5 data-[state=open]:bg-violet-500/10" />
+      )) : null)}
+      renderBlock={({ schedule: s, row }) => {
+        const swapText = swapChipLabel(s.swap);
+        const label = `${row.name} ${dayLabel(businessDate(s.startAt))} ${scheduleLabel(s)}${swapText ? ` ${swapText}` : ''}`;
+        const body = (
+          <>
+            <span className="truncate font-semibold">{row.name}{!row.active && <span className="ml-1 font-normal">퇴사</span>}</span>
+            <span className="truncate tabular-nums">{shiftLabel(s.startAt, s.endAt)}</span>
+            {swapText && <span data-testid="swap-chip" className="truncate font-semibold text-amber-700 dark:text-amber-400">{swapText}</span>}
+          </>
+        );
+        const base = 'flex h-full w-full flex-col overflow-hidden rounded-lg px-1.5 py-1 text-left text-xs leading-tight';
+        if (isLocked(businessDate(s.startAt))) {
+          return (
+            <button type="button" disabled aria-label={`${label} 근태 마감됨`} className={`${base} bg-foreground/5 text-muted-foreground`}>
+              {body}
+            </button>
+          );
+        }
+        return editorFor({ mode: 'edit', row, schedule: s }, (
+          <button type="button" aria-label={`${label} 수정`}
+            className={`${base} text-violet-700 data-[state=open]:ring-2 data-[state=open]:ring-violet-400 dark:text-violet-300 ${
+              s.swap?.status === 'OPEN' ? 'bg-amber-500/15 ring-1 ring-inset ring-amber-400/60' : 'bg-violet-500/15 hover:bg-violet-500/25'
+            }`}>
+            {body}
+          </button>
+        ));
+      }} />
+  );
 }
 
 /**
@@ -522,9 +604,11 @@ export function WeekTable({ dates, board, today, isLocked, editorFor }: WeekProp
   return (
     // 모바일은 기존처럼 넓게 두고 가로 스크롤, 데스크톱은 1440px 화면(패널 약 1050px)에 스크롤 없이 들어가는 폭.
     // 그보다 좁은 창에서만 스크롤이 생기고, 이름·합계 열은 고정된다
+    // 둥근 카드 테두리 + 가는 구분선 (달력 보기와 같은 모양). overflow를 자르지 않아 sticky 열이 그대로 동작한다
+    <div data-testid="week-table" className="rounded-2xl border border-border">
     <table className="w-full min-w-[64rem] table-fixed border-collapse text-sm sm:min-w-[50rem]">
       <thead>
-        <tr>
+        <tr className="border-b border-border">
           <th className={`w-24 p-2 text-left font-medium text-muted-foreground ${STICKY_LEFT}`}>{terms.member}</th>
           {dates.map((date) => (
             <th key={date} className={`p-2 text-left font-medium ${date === today ? 'text-violet-600' : 'text-muted-foreground'}`}>
@@ -644,11 +728,12 @@ export function WeekTable({ dates, board, today, isLocked, editorFor }: WeekProp
         })}
       </tbody>
     </table>
+    </div>
   );
 }
 
 const editingKey = (editing: Editing) => {
-  if (editing.mode === 'new') return `new${editing.date ?? ''}`;
+  if (editing.mode === 'new') return `new${editing.date ?? ''}${editing.slot ?? ''}`;
   return editing.mode === 'edit' ? `e${editing.schedule.scheduleId}` : `c${editing.row.memberId}-${editing.date}`;
 };
 
