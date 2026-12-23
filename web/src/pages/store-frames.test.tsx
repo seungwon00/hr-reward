@@ -152,24 +152,25 @@ describe('근무표 화면', () => {
     expect(empty.querySelector('a')!.getAttribute('href')).toBe('/stores/3/manage#invitation');
   });
 
-  it('머리 줄(CalendarHeader): 기간 제목 + ◀ 이번 주 ▶, 지난주 복사·근무 추가는 오른쪽 묶음. 좁으면 줄을 넘기고 글자는 꺾지 않는다', async () => {
+  it('머리(CalendarHeader): 가운데 [◀] 기간 [▶] + 아래 "이번 주", 오른쪽 지난주 복사·근무 추가. 좁으면 줄을 넘기고 글자는 꺾지 않는다', async () => {
     await page('schedules', <SchedulePage />);
     const toolbar = await waitFor(() => document.querySelector('[data-testid="schedule-toolbar"]'));
-    // 좁은 화면은 세로로 쌓이고(flex-col), 넓으면 한 줄
-    expect(toolbar.className).toContain('flex-col');
-    expect(toolbar.className).toContain('lg:flex-row');
+    expect(toolbar.className).toContain('md:grid-cols-[1fr_auto_1fr]');
     const nav = toolbar.querySelector('[data-testid="calendar-nav"]')!;
-    const actions = toolbar.querySelector('[data-testid="calendar-actions"]')!;
-    expect(nav.querySelector('[aria-label="이전 주"]')).not.toBeNull();
-    expect(textOf(actions)).toContain('지난주 복사');
-    // 375px·320px에서 카드 밖으로 나가지 않게: 줄이 모자라면 넘기고(flex-wrap) 글자는 꺾지 않는다
-    expect(nav.className).toContain('flex-wrap');
-    expect(actions.className).toContain('flex-wrap');
-    const thisWeek = [...nav.querySelectorAll('button')].find((b) => textOf(b) === '이번 주')!;
+    expect([...nav.children].map((el) => el.getAttribute('aria-label') ?? el.getAttribute('data-testid')))
+      .toEqual(['이전 주', 'calendar-title', '다음 주']);
+    const thisWeek = toolbar.querySelector('[data-testid="calendar-today"]')!;
+    expect(textOf(thisWeek)).toBe('이번 주');
     expect(thisWeek.className).toContain('whitespace-nowrap');
-    // 좁은 화면에서는 기간을 요일 없이 짧게
+    const actions = toolbar.querySelector('[data-testid="calendar-actions"]')!;
+    expect(textOf(actions)).toContain('지난주 복사');
+    // 320px에서 넘치지 않게: 줄 넘김 허용 + 좁은 화면에서는 버튼 옆 여백을 줄인다
+    expect(actions.className).toContain('flex-wrap');
+    expect(actions.querySelector('button')!.className).toContain('max-sm:px-3');
+    // lg 미만에서는 기간을 요일 없이 짧게, 버튼 아이콘은 숨김
     const range = toolbar.querySelector('[data-testid="board-range"]')!;
-    expect(textOf(range.querySelector('.sm\\:hidden')!)).toMatch(/^\d+\/\d+ ~ \d+\/\d+$/);
+    expect(textOf(range.querySelector('.lg\\:hidden')!)).toMatch(/^\d+\/\d+ ~ \d+\/\d+$/);
+    expect(actions.querySelector('svg')!.getAttribute('class')).toContain('max-lg:hidden');
   });
 });
 

@@ -117,4 +117,45 @@ describe('CalendarHeader', () => {
       onToday={() => {}} views={[{ key: 'staff', label: '직원별' }]} view="staff" onViewChange={onView} />);
     expect(document.querySelector('[role="group"]')).toBeNull();
   });
+
+  const header = (views?: { key: string; label: string }[], extra?: React.ReactNode) => render(
+    <CalendarHeader testId="h" title="2026년 12월" prevLabel="이전 달" nextLabel="다음 달" todayLabel="이번 달"
+      onPrev={() => {}} onNext={() => {}} onToday={() => {}} views={views} view={views?.[0]?.key} onViewChange={() => {}}
+      actions={extra} />,
+  );
+  const part = (id: string) => document.querySelector(`[data-testid="${id}"]`)!;
+
+  it('데스크톱 3칸 [왼쪽 보기 | 가운데 ◀ 제목 ▶ + 오늘 | 오른쪽 버튼]: 양옆 폭이 달라도 제목이 정가운데', async () => {
+    await header([{ key: 'a', label: '직원별' }, { key: 'b', label: '시간대' }], <button type="button">근무 추가</button>);
+    const root = part('h');
+    expect(root.className).toContain('md:grid-cols-[1fr_auto_1fr]');
+    expect([...root.children].map((c) => c.getAttribute('data-testid'))).toEqual(['calendar-left', 'calendar-center', 'calendar-actions']);
+    expect(part('calendar-left').querySelector('[role="group"]')).not.toBeNull();
+    expect(part('calendar-center').className).toContain('items-center');
+    expect(textOf(part('calendar-actions'))).toBe('근무 추가');
+    expect(part('calendar-actions').className).toContain('md:justify-end');
+  });
+
+  it('보기가 1개 이하이고 버튼이 없어도 왼쪽·오른쪽 칸은 남아 가운데가 흔들리지 않는다 (왼쪽 빈 칸은 모바일에서만 숨김)', async () => {
+    await header([{ key: 'a', label: '직원별' }]);
+    const root = part('h');
+    expect(root.children).toHaveLength(3);
+    const left = part('calendar-left');
+    expect(left.children).toHaveLength(0);
+    expect(left.className).toContain('hidden md:flex');
+    expect(part('calendar-actions').children).toHaveLength(0);
+  });
+
+  it('모바일 줄 순서: 1줄 ◀ 제목 ▶, 2줄 오늘, 3줄 버튼 (보기 전환은 그 아래), 화살표 이름', async () => {
+    await header([{ key: 'a', label: '직원별' }, { key: 'b', label: '시간대' }], <button type="button">근무 추가</button>);
+    expect(part('calendar-center').className).toContain('order-1');
+    expect(part('calendar-actions').className).toContain('order-2');
+    expect(part('calendar-left').className).toContain('order-3');
+    // 가운데 안: 화살표·제목 줄 다음에 "이번 달"
+    expect([...part('calendar-center').children].map((c) => c.getAttribute('data-testid'))).toEqual(['calendar-nav', 'calendar-today']);
+    const [prev, title, next] = [...part('calendar-nav').children];
+    expect(prev.getAttribute('aria-label')).toBe('이전 달');
+    expect(textOf(title)).toBe('2026년 12월');
+    expect(next.getAttribute('aria-label')).toBe('다음 달');
+  });
 });

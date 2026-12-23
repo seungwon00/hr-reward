@@ -62,4 +62,16 @@ describe('내 근무 달력: 그 달 일정이 없을 때', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(shown()).toBeNull();
   });
+
+  it('머리: 가운데 [◀ 이전 달] 2030년 1월 [다음 달 ▶], 요약·보기 크기는 오른쪽 칸', async () => {
+    api.getMyRecords.mockResolvedValue([]);
+    await render(<WorkCalendar storeId={1} refreshKey={0} />);
+    const nav = await waitFor(() => document.querySelector('[data-testid="calendar-header"] [data-testid="calendar-nav"]'));
+    const [prev, title, next] = [...nav!.children];
+    expect(prev.getAttribute('aria-label')).toBe('이전 달');
+    expect(title.textContent).toBe('2030년 1월');
+    expect(next.getAttribute('aria-label')).toBe('다음 달');
+    const right = document.querySelector('[data-testid="calendar-header"] [data-testid="calendar-actions"]')!;
+    expect(right.querySelector('[data-testid="calendar-summary"]')).not.toBeNull();
+  });
 });

@@ -352,13 +352,13 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
     </EditorPopover>
   );
 
-  // 머리 한 줄(CalendarHeader): 기간 제목 + ◀ 이번 주 ▶ + (데스크톱) 직원별/시간대 + 지난주 복사·근무 추가.
-  // 좁은 화면에서는 줄을 넘겨 카드 안에 들어오고 버튼 글자는 꺾지 않는다. sm 미만에서는 기간을 요일 없이 짧게
+  // 머리(CalendarHeader): 가운데 [◀] 기간 [▶] + "이번 주", 왼쪽 직원별/시간대(데스크톱), 오른쪽 지난주 복사·근무 추가.
+  // lg 미만에서는 기간을 요일 없이 짧게, 버튼 아이콘을 숨겨 320px·768px에서도 버튼 둘이 한 줄에 들어오게 한다
   const toolbar = (
     <CalendarHeader testId="schedule-toolbar"
       title={<span data-testid="board-range">
-        <span className="hidden sm:inline">{rangeLabel(weekStart, shownLastDay)}</span>
-        <span className="sm:hidden">{shortRangeLabel(weekStart, shownLastDay)}</span>
+        <span className="hidden lg:inline">{rangeLabel(weekStart, shownLastDay)}</span>
+        <span className="lg:hidden">{shortRangeLabel(weekStart, shownLastDay)}</span>
       </span>}
       prevLabel="이전 주" nextLabel="다음 주" todayLabel="이번 주"
       onPrev={() => moveWeek(addDays(weekStart, -7))} onNext={() => moveWeek(addDays(weekStart, 7))}
@@ -368,12 +368,12 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
         <>
           <button type="button" disabled={copying || board === null || weekHasLock}
             title={weekHasLock ? '근태가 마감된 날이 있는 주에는 복사할 수 없어요' : undefined}
-            className={`${buttonStyles.secondary} flex items-center gap-1.5 whitespace-nowrap`} onClick={copy}>
-            <Copy className="h-4 w-4" /> {copying ? '복사 중...' : '지난주 복사'}
+            className={`${buttonStyles.secondary} flex items-center gap-1.5 whitespace-nowrap max-sm:px-3`} onClick={copy}>
+            <Copy className="h-4 w-4 max-lg:hidden" /> {copying ? '복사 중...' : '지난주 복사'}
           </button>
           {activeRows.length > 0 && openDates.length > 0 && editorFor({ mode: 'new' }, (
-            <button type="button" className={`${buttonStyles.primarySmall} flex items-center gap-1.5 whitespace-nowrap`}>
-              <Plus className="h-4 w-4" /> 근무 추가
+            <button type="button" className={`${buttonStyles.primarySmall} flex items-center gap-1.5 whitespace-nowrap max-sm:px-3`}>
+              <Plus className="h-4 w-4 max-lg:hidden" /> 근무 추가
             </button>
           ))}
         </>
