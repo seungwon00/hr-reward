@@ -7,6 +7,8 @@ import type { PayrollMonth } from '@/api/payroll';
 import { LaborCostTable } from '@/components/payroll/labor-cost-panel';
 import PayrollPage from '@/pages/PayrollPage';
 import SchedulePage, { WeekView } from '@/pages/SchedulePage';
+import StoreCreatePage from '@/pages/StoreCreatePage';
+import StoreJoinPage from '@/pages/StoreJoinPage';
 import StoreManagePage from '@/pages/StoreManagePage';
 import WorkPage from '@/pages/WorkPage';
 import { cleanup, click, render, textOf, waitFor } from '@/test/dom';
@@ -270,5 +272,21 @@ describe('내 근무: 빈 일정·빈 기록 (역할별)', () => {
     const empty = await waitFor(() => [...document.querySelectorAll('[data-testid="empty-state"]')]
       .find((el) => textOf(el).includes('최근 근무 기록이 없어요')));
     expect(empty.querySelector('a, button')).toBeNull();
+  });
+});
+
+describe('만들기·가입 화면', () => {
+  it('가입: 공통 헤더 + 승인 대기 안내', async () => {
+    await render(<StoreJoinPage />, { path: '/stores/join' });
+    expect(textOf(document.querySelector('h1')!)).toBe('초대 코드로 가입하기');
+    expect(document.querySelector('h1')!.className).toContain('font-semibold');
+    expect(textOf(document.querySelector('[data-testid="join-pending-notice"]')!)).toContain('승인할 때까지 내 일터에 승인 대기로 보여요');
+    expect(document.querySelector('a[href="/stores"]')).not.toBeNull();
+  });
+
+  it('만들기: 공통 헤더 (종류에 따라 매장/학원)', async () => {
+    await render(<StoreCreatePage />, { path: '/stores/new?for=academy' });
+    expect(textOf(document.querySelector('h1')!)).toBe('학원 만들기');
+    expect(document.querySelector('a[href="/stores"]')).not.toBeNull();
   });
 });
