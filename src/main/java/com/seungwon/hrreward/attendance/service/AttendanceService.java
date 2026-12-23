@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -95,11 +96,11 @@ public class AttendanceService {
         return toItem(record.getSchedule(), record, now, null);
     }
 
-    // 오늘 시작하는 내 근무 + 지금 열린 내 기록 (전날 시작한 야간 근무 포함)
+    // 오늘 근무(todaySchedules 참고) + 오늘 시작한 일정 외 근무 + 지금 열린 내 기록 (전날 시작한 야간 근무 포함)
     public List<WorkItemResponse> getMyToday(Long storeId, Long userId) {
         LocalDate today = LocalDate.now(clock);
         return assemble(
-                scheduleService.findSchedulesOfUser(storeId, userId, today.atStartOfDay(), today.plusDays(1).atStartOfDay()),
+                todaySchedules(today, (from, to) -> scheduleService.findSchedulesOfUser(storeId, userId, from, to)),
                 recordRepository.findUnscheduledOfUser(storeId, userId, today.atStartOfDay(), today.plusDays(1).atStartOfDay()),
                 recordRepository.findOpenByStore(storeId, userId));
     }
@@ -114,15 +115,29 @@ public class AttendanceService {
                 List.of());
     }
 
-    // 관리자: 오늘 시작하는 매장 근무 + 지금 열린 기록
+    // 관리자: 매장의 오늘 근무(todaySchedules 참고) + 오늘 시작한 일정 외 근무 + 지금 열린 기록
     public List<WorkItemResponse> getToday(Long storeId) {
         LocalDate today = LocalDate.now(clock);
         LocalDateTime start = today.atStartOfDay();
         LocalDateTime end = today.plusDays(1).atStartOfDay();
         return assemble(
-                scheduleService.findSchedules(storeId, null, start, end),
+                todaySchedules(today, (from, to) -> scheduleService.findSchedules(storeId, null, from, to)),
                 recordRepository.findUnscheduled(storeId, null, start, end),
                 recordRepository.findOpenByStore(storeId, null));
+    }
+
+    /**
+     * 오늘 화면의 일정: 오늘 시작한 일정 + 어제 시작해서 아직 끝나지 않은 일정(자정을 넘긴 야간 근무).
+     * 끝난 어제 일정은 넣지 않는다. 일정의 소속 날짜(근무 기록·마감·급여)는 그대로 시작일이라
+     * 어제 일정이 오늘 기록으로 집계되지는 않는다 (이 목록은 오늘 화면 표시용)
+     */
+    private List<WorkSchedule> todaySchedules(LocalDate today,
+                                              BiFunction<LocalDateTime, LocalDateTime, List<WorkSchedule>> find) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        List<WorkSchedule> schedules = new ArrayList<>(find.apply(today.minusDays(1).atStartOfDay(), today.atStartOfDay())
+                .stream().filter(s -> s.getEndAt().isAfter(now)).toList());
+        schedules.addAll(find.apply(today.atStartOfDay(), today.plusDays(1).atStartOfDay()));
+        return schedules;
     }
 
     // 관리자: 기간 근무 기록. memberId가 다른 매장 직원이면 404 M005
