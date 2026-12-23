@@ -47,6 +47,8 @@ call() {
   tmp=$(mktemp)
   req=$(mktemp)
   local args=(-s -o "$tmp" -w '%{http_code}' -X "$method" "$API_URL$path" -H 'Content-Type: application/json; charset=utf-8')
+  # CSRF 헤더: AuthCsrfFilter가 auth(login·reissue·logout)와 키오스크 POST에 요구한다 (없으면 403 A012)
+  args+=(-H 'X-Requested-With: XMLHttpRequest')
   [[ -n $token ]] && args+=(-H "Authorization: Bearer $token")
   if [[ -n $data ]]; then
     printf '%s' "$data" >"$req"
