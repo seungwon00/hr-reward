@@ -422,6 +422,22 @@ describe('근무표: 시간대 보기 (데스크톱)', () => {
     expect(document.querySelector('[data-testid="time-grid-body"]')!.getAttribute('data-scroll-to')).toBe(String(8 * 60));
   });
 
+  it('직원별 표: 날짜·주간 합계 머리와 근무 칩은 칸 가운데, 직원 이름 열은 왼쪽', async () => {
+    mockWidth(true);
+    await render(<WeekView dates={DATES} board={board} today="2026-12-14" isLocked={() => false} editorFor={editorFor} />);
+    const days = [...document.querySelectorAll('[data-testid="week-table-day"]')];
+    expect(days).toHaveLength(7);
+    for (const th of days) {
+      expect(th.className).toContain('text-center');
+      expect(th.querySelector('span')!.className).toContain('justify-center');
+    }
+    expect(document.querySelector('[data-testid="week-table-total"]')!.className).toContain('text-center');
+    expect(document.querySelector('thead th')!.className).toContain('text-left');
+    const chip = document.querySelector('[aria-label="김직원 12/15 (화) 09:00 ~ 13:00 · 휴게 30분 수정"]')!;
+    expect(chip.className).toContain('items-center');
+    expect(chip.className).toContain('text-center');
+  });
+
   it('WeekView: 넓으면 view에 따라 표/시간대, 좁으면 늘 요일 카드', async () => {
     mockWidth(true);
     await render(<WeekView dates={DATES} board={board} today="2026-12-14" isLocked={() => false} editorFor={editorFor} view="time" />);

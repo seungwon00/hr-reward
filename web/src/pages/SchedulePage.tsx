@@ -646,14 +646,14 @@ export function WeekTable({ dates, board, today, isLocked, editorFor }: WeekProp
         <tr className="border-b border-border">
           <th className={`w-24 p-2 text-left font-medium text-muted-foreground ${STICKY_LEFT}`}>{terms.member}</th>
           {dates.map((date) => (
-            <th key={date} className={`p-2 text-left font-medium ${date === today ? 'text-violet-600' : 'text-muted-foreground'}`}>
-              <span className="flex items-center gap-1">
+            <th key={date} data-testid="week-table-day" className={`p-2 text-center font-medium ${date === today ? 'text-violet-600' : 'text-muted-foreground'}`}>
+              <span className="flex items-center justify-center gap-1">
                 {dayLabel(date)}
                 {isLocked(date) && <Lock data-testid="day-locked" aria-label="근태 마감됨" className="h-3.5 w-3.5" />}
               </span>
             </th>
           ))}
-          <th className={`w-24 p-2 text-left font-medium text-muted-foreground ${STICKY_RIGHT}`}
+          <th data-testid="week-table-total" className={`w-24 p-2 text-center font-medium text-muted-foreground ${STICKY_RIGHT}`}
             title="휴게시간을 뺀 실근무 시간. 주 15시간 이상이면 주휴수당 대상 (주마다 따로 판단)">
             주간 합계
           </th>
@@ -697,7 +697,7 @@ export function WeekTable({ dates, board, today, isLocked, editorFor }: WeekProp
                           return (
                             <button key={s.scheduleId} type="button" disabled title={`${scheduleLabel(s)}${swapText ? ` · ${swapText}` : ''} · 근태 마감됨`}
                               aria-label={`${row.name} ${dayLabel(date)} ${scheduleLabel(s)}${swapText ? ` ${swapText}` : ''} 근태 마감됨`}
-                              className={`flex ${SIZE.cell} w-full items-center gap-1 overflow-hidden rounded-xl bg-foreground/5 px-1.5 text-left ${SIZE.time} font-medium tabular-nums text-muted-foreground`}>
+                              className={`flex ${SIZE.cell} w-full items-center justify-center gap-1 overflow-hidden rounded-xl bg-foreground/5 px-1.5 text-center ${SIZE.time} font-medium tabular-nums text-muted-foreground`}>
                               <Lock className="h-3 w-3 shrink-0" />
                               <span className="truncate">
                                 {start}–{end}{overnight && <sup className={`ml-0.5 ${SIZE.sub}`}>+1</sup>}
@@ -711,7 +711,7 @@ export function WeekTable({ dates, board, today, isLocked, editorFor }: WeekProp
                               // 칩이 칸 너비를 다 쓰고, 칩 자체를 컨테이너로 삼아 좁을수록 시간 글자를 줄인다
                               <button type="button" title={swapText ? `${scheduleLabel(s)} · ${swapText}` : scheduleLabel(s)}
                                 aria-label={`${row.name} ${dayLabel(date)} ${scheduleLabel(s)}${swapText ? ` ${swapText}` : ''} 수정`}
-                                className={`@container flex ${SIZE.cell} w-full flex-col justify-center overflow-hidden rounded-xl px-1.5 text-left font-medium leading-tight tabular-nums text-violet-700 data-[state=open]:ring-2 data-[state=open]:ring-violet-400 dark:text-violet-300 ${
+                                className={`@container flex ${SIZE.cell} w-full flex-col items-center justify-center overflow-hidden rounded-xl px-1.5 text-center font-medium leading-tight tabular-nums text-violet-700 data-[state=open]:ring-2 data-[state=open]:ring-violet-400 dark:text-violet-300 ${
                                   s.swap?.status === 'OPEN'
                                     ? 'bg-amber-500/10 ring-1 ring-inset ring-amber-400/60 hover:bg-amber-500/20'
                                     : 'bg-violet-500/10 hover:bg-violet-500/20'
@@ -749,7 +749,7 @@ export function WeekTable({ dates, board, today, isLocked, editorFor }: WeekProp
               })}
               <td className={`p-2 align-middle ${STICKY_RIGHT}`}>
                 {/* 주휴는 주마다 따로 판단. 배지는 합계 시간 아래 줄 */}
-                <div className="flex flex-col items-start gap-1 whitespace-nowrap">
+                <div className="flex flex-col items-center gap-1 whitespace-nowrap">
                   <span data-testid="weekly-total" className="font-medium tabular-nums">{hoursLabel(weekly)}</span>
                   {isWeeklyHolidayAllowanceEligible(weekly) && (
                     <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-600">
