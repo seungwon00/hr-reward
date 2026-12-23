@@ -138,6 +138,34 @@ describe('매장 오늘 요약', () => {
   });
 });
 
+describe('자정을 넘긴 야간 근무 (지금 01-07 09:30)', () => {
+  const overnight = { scheduledStartAt: '2030-01-06T23:48:00', scheduledEndAt: '2030-01-07T10:00:00' };
+
+  it('어제 시작해 아직 안 끝난 근무: 근무 중이면 목록 + 출근 숫자 (#77 회귀), 날짜를 붙여 표시', async () => {
+    api.getStoreToday.mockResolvedValue([
+      work('야간근무', 'WORKING', { ...overnight, clockInAt: '2030-01-07T00:05:00', late: true }),
+      work('야간미출', 'BEFORE_WORK', overnight),
+    ]);
+    await page('/stores/3/today');
+    await waitFor(() => document.querySelector('[data-testid="today-workers"]'));
+
+    expect(stats()).toEqual({ 출근: '1명', 지각: '1명', 미출근: '1명', '승인 대기': '2건' });
+    expect(textOf(worker('야간근무')!)).toContain('1/6 23:48 ~ 익일 10:00');
+    expect(textOf(worker('야간미출')!)).toContain('미출근');
+  });
+
+  it('오래된 미퇴근은 목록에만 보이고 출근 숫자에는 세지 않는다', async () => {
+    api.getStoreToday.mockResolvedValue([work('미퇴근', 'MISSING_CLOCK_OUT', {
+      scheduledStartAt: '2030-01-05T09:00:00', scheduledEndAt: '2030-01-05T18:00:00', clockInAt: '2030-01-05T09:00:00',
+    })]);
+    await page('/stores/3/today');
+    await waitFor(() => document.querySelector('[data-testid="today-workers"]'));
+
+    expect(stats()['출근']).toBe('0명');
+    expect(textOf(worker('미퇴근')!)).toContain('1/5 09:00 ~ 18:00');
+  });
+});
+
 describe('예전 주소와 학원은 그대로', () => {
   it('attendance?tab=today는 출퇴근 화면 오늘 탭이 열리고, 미출근·예정 숫자가 오늘 요약과 같다', async () => {
     await page('/stores/3/attendance?tab=today');

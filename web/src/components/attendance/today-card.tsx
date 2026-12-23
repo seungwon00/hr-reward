@@ -9,14 +9,16 @@ import { FormError } from '@/components/ui/auth-shared';
 import {
   clockInButton, clockTime, itemDate, missedClockOuts, seoulNow, todayCard, todayListItems, willLinkSchedule,
 } from '@/lib/attendance';
-import { dayLabel, hoursLabel, scheduleLabel } from '@/lib/schedule';
+import { dayLabel, hoursLabel, monthDayLabel, scheduleLabel } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useConfirm } from '@/lib/useConfirm';
 
-const scheduleOf = (item: WorkItem) =>
-  item.scheduledStartAt && item.scheduledEndAt
-    ? scheduleLabel({ startAt: item.scheduledStartAt, endAt: item.scheduledEndAt, breakMinutes: item.breakMinutes ?? 0 })
-    : null;
+/** 일정 시간 (휴게 포함). 어제 시작한 야간 근무면 날짜를 붙인다: "12/23 23:48 ~ 익일 04:48" */
+const scheduleOf = (item: WorkItem, now: string) => {
+  if (!item.scheduledStartAt || !item.scheduledEndAt) return null;
+  const label = scheduleLabel({ startAt: item.scheduledStartAt, endAt: item.scheduledEndAt, breakMinutes: item.breakMinutes ?? 0 });
+  return itemDate(item) === now.slice(0, 10) ? label : `${monthDayLabel(itemDate(item))} ${label}`;
+};
 
 // 근무 화면(매장 "오늘" 요약의 매니저 내 출퇴근)의 오늘 출퇴근 카드. 출근·퇴근 후 onChanged로 내 근무 기록을 다시 불러오게 한다
 export function TodayCard({ storeId, onChanged, title = '오늘 근무' }: {
@@ -93,6 +95,7 @@ export function TodayCard({ storeId, onChanged, title = '오늘 근무' }: {
   }
 
   const card = todayCard(items);
+  const now = seoulNow();
   const missed = missedClockOuts(items);
   const listed = todayListItems(items);
 
@@ -116,7 +119,7 @@ export function TodayCard({ storeId, onChanged, title = '오늘 근무' }: {
                   근무 중 <span className="tabular-nums text-violet-600">{clockTime(card.item.clockInAt!)}</span>부터
                 </p>
                 <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-                  {scheduleOf(card.item) ? `일정 ${scheduleOf(card.item)}` : '일정 외 근무'}
+                  {scheduleOf(card.item, now) ? `일정 ${scheduleOf(card.item, now)}` : '일정 외 근무'}
                   <FlagBadges item={card.item} />
                 </div>
               </>
@@ -125,7 +128,7 @@ export function TodayCard({ storeId, onChanged, title = '오늘 근무' }: {
               <>
                 <p className="text-2xl font-light tracking-tight">출근 전</p>
                 <p className="text-sm text-muted-foreground">
-                  {card.next ? `오늘 일정 ${scheduleOf(card.next)}` : '오늘 남은 근무 일정이 없어요.'}
+                  {card.next ? `${itemDate(card.next) === now.slice(0, 10) ? '오늘 ' : ''}일정 ${scheduleOf(card.next, now)}` : '오늘 남은 근무 일정이 없어요.'}
                 </p>
               </>
             )}
@@ -168,7 +171,7 @@ export function TodayCard({ storeId, onChanged, title = '오늘 근무' }: {
             {listed.map((i) => (
               <li key={`${i.scheduleId ?? 'u'}-${i.attendanceId ?? 'n'}`} className="flex flex-wrap items-center gap-2 py-2.5">
                 <StatusBadge status={i.status} />
-                <span className="tabular-nums">{scheduleOf(i) ?? '일정 외 근무'}</span>
+                <span className="tabular-nums">{scheduleOf(i, now) ?? '일정 외 근무'}</span>
                 {i.clockInAt && (
                   <span className="tabular-nums text-muted-foreground">
                     출근 {clockTime(i.clockInAt)}{i.clockOutAt && ` · 퇴근 ${clockTime(i.clockOutAt)}`}

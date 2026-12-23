@@ -16,8 +16,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Section } from '@/components/ui/section';
 import { LoadingBlock } from '@/components/ui/skeleton';
 import { Stat, StatRow } from '@/components/ui/stat';
-import { clockTime, isPastStart, seoulNow, todayItems, todaySummary } from '@/lib/attendance';
-import { shiftLabel } from '@/lib/schedule';
+import { clockTime, isPastStart, seoulNow, todayItems, todayShiftLabel, todaySummary } from '@/lib/attendance';
 import { termsFor } from '@/lib/orgTerms';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
@@ -115,7 +114,7 @@ export default function StoreTodayPage({ store }: { store: MyStore }) {
                   <FlagBadges item={i} />
                 </div>
                 <span className="tabular-nums text-xs text-muted-foreground">
-                  {i.scheduledStartAt && i.scheduledEndAt ? shiftLabel(i.scheduledStartAt, i.scheduledEndAt) : '일정 외 근무'}
+                  {todayShiftLabel(i, loadedAt) ?? '일정 외 근무'}
                   {i.clockInAt && ` · 출근 ${clockTime(i.clockInAt)}`}
                   {i.clockOutAt && ` · 퇴근 ${clockTime(i.clockOutAt)}`}
                 </span>
