@@ -33,6 +33,9 @@ export function dayLabel(date: string): string {
   return `${d.getUTCMonth() + 1}/${d.getUTCDate()} (${WEEKDAYS[d.getUTCDay()]})`;
 }
 
+/** "12/23" (요일 없이) */
+export const monthDayLabel = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
+
 /** 근무는 시작한 날에 속한다 */
 export const businessDate = (startAt: string) => startAt.slice(0, 10);
 

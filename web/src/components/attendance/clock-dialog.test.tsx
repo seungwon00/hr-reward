@@ -29,6 +29,22 @@ afterEach(() => {
 });
 
 describe('출근·퇴근 다이얼로그 (jsdom)', () => {
+  it('0시 이후 어제 시작한 야간 근무: 날짜를 붙여 보여 주고, 일정 외 근무 확인 없이 바로 출근한다', async () => {
+    // 서울 2030-01-08 00:10, 일정 01-07 23:48 ~ 01-08 04:48
+    vi.setSystemTime(new Date('2030-01-07T15:10:00Z'));
+    api.getMyToday.mockResolvedValue([item({ scheduledStartAt: '2030-01-07T23:48:00', scheduledEndAt: '2030-01-08T04:48:00' })]);
+    await render(<TodayCard storeId={1} onChanged={() => {}} />);
+
+    const status = await waitFor(() => document.querySelector('[data-testid="today-status"]'));
+    expect(textOf(status)).toContain('일정 1/7 23:48 ~ 익일 04:48');
+    expect(textOf(status)).not.toContain('오늘 남은 근무 일정이 없어요');
+    expect(button('일정 외 근무 시작')).toBeNull();
+
+    await click(button('출근하기')!);
+    await waitFor(() => api.clockIn.mock.calls.length > 0);
+    expect(dialog()).toBeNull();
+  });
+
   it('일정에 연결되지 않는 출근은 지금 시각을 크게 보여 주고 "출근하기"로 확인한다', async () => {
     api.getMyToday.mockResolvedValue([item({})]);
     await render(<TodayCard storeId={1} onChanged={() => {}} />);

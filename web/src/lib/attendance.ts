@@ -1,4 +1,5 @@
 import type { WorkItem, WorkStatus } from '@/api/attendance';
+import { addDays, monthDayLabel, shiftLabel } from '@/lib/schedule';
 
 // 출퇴근 화면 계산. 시각은 서버와 같은 Asia/Seoul 로컬 시각 문자열로만 비교한다
 
@@ -117,26 +118,53 @@ export function groupByStatus(items: WorkItem[], now: string): Record<TodayGroup
 export const itemDate = (item: WorkItem) => (item.scheduledStartAt ?? item.clockInAt ?? '').slice(0, 10);
 
 /**
- * 오늘(Asia/Seoul, now의 날짜) 근무만. 서버의 오늘 목록과 같은 기준(일정 시작일, 일정 외면 출근일)이고,
- * 화면을 연 채 자정을 넘기면 어제 근무가 오늘 숫자에 섞이지 않게 한다
+ * 오늘 근무 일정(Asia/Seoul, now 기준): 오늘 시작한 일정 + 어제 시작해서 아직 끝나지 않은 일정(자정을 넘긴 야간 근무).
+ * 서버의 오늘 목록과 같은 규칙. 일정의 소속 날짜(근무 기록·마감·급여)는 그대로 시작일이다
  */
-export const todayItems = (items: WorkItem[], now: string) => items.filter((i) => itemDate(i) === now.slice(0, 10));
+export function isTodayShift(item: WorkItem, now: string): boolean {
+  const today = now.slice(0, 10);
+  const date = itemDate(item);
+  if (date === today) return true;
+  return date === addDays(today, -1) && item.scheduledEndAt !== null && item.scheduledEndAt > now;
+}
+
+/**
+ * 오늘 화면에 보일 근무: 오늘 근무 일정(isTodayShift) + 열린 기록(근무 중, 퇴근 가능 시간이 지난 미퇴근).
+ * 서버는 열린 기록을 날짜와 관계없이 모두 보내므로(미퇴근 안내용) 그대로 두고, 끝난 어제 일정만 뺀다.
+ * 화면을 연 채 자정을 넘겨도 끝난 어제 근무가 오늘에 섞이지 않는다
+ */
+export const todayItems = (items: WorkItem[], now: string) => items.filter((i) =>
+  isTodayShift(i, now) || i.status === 'WORKING' || i.status === 'MISSING_CLOCK_OUT');
+
+/** 오늘 "출근" 숫자에 들어가는 근무: 근무 중이거나 오늘 근무 일정. 오래된 미퇴근은 목록(미퇴근 묶음)에만 */
+const countsToday = (item: WorkItem, now: string) => item.status === 'WORKING' || isTodayShift(item, now);
+
+/**
+ * 오늘 목록의 근무 시간. 시작일이 오늘이 아니면 날짜를 붙인다: "12/23 23:48 ~ 익일 04:48" (근무 기록 표와 같은 형식).
+ * 일정 외 근무면 null
+ */
+export function todayShiftLabel(item: WorkItem, now: string): string | null {
+  if (!item.scheduledStartAt || !item.scheduledEndAt) return null;
+  const label = shiftLabel(item.scheduledStartAt, item.scheduledEndAt);
+  const date = itemDate(item);
+  return date === now.slice(0, 10) ? label : `${monthDayLabel(date)} ${label}`;
+}
 
 export interface TodaySummary {
-  /** 출근한 사람(근무 중·미퇴근·퇴근 완료) */
+  /** 출근한 사람(근무 중·미퇴근·퇴근 완료). 오늘 근무 일정이 아닌 오래된 미퇴근은 세지 않는다 */
   clockedIn: number;
   late: number;
   /** 미출근: 시작 시각이 지났는데 출근 기록이 없음. 결근은 세지 않는다 */
   noShow: number;
 }
 
-/** 매장 "오늘" 요약 숫자 (오늘 근무만, groupByStatus와 같은 묶음) */
+/** 매장 "오늘" 요약 숫자 (오늘 근무, groupByStatus와 같은 묶음) */
 export function todaySummary(items: WorkItem[], now: string): TodaySummary {
-  const today = todayItems(items, now);
-  const groups = groupByStatus(today, now);
+  const counted = todayItems(items, now).filter((i) => countsToday(i, now));
+  const groups = groupByStatus(counted, now);
   return {
     clockedIn: groups.WORKING.length + groups.MISSING_CLOCK_OUT.length + groups.COMPLETED.length,
-    late: today.filter((i) => i.late).length,
+    late: counted.filter((i) => i.late).length,
     noShow: groups.BEFORE_WORK.length,
   };
 }

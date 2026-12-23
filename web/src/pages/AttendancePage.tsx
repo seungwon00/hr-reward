@@ -18,11 +18,11 @@ import { FormError } from '@/components/ui/auth-shared';
 import { PageHeader } from '@/components/ui/page-header';
 import { ShellError, ShellLoading } from '@/components/ui/page-state';
 import { LoadingBlock } from '@/components/ui/skeleton';
-import { clockTime, groupByStatus, itemDate, seoulNow, TODAY_GROUPS, todayItems } from '@/lib/attendance';
+import { clockTime, groupByStatus, itemDate, seoulNow, TODAY_GROUPS, todayItems, todayShiftLabel } from '@/lib/attendance';
 import { isClosedDate } from '@/lib/closing';
 import { canAddToSchedule, canEditRecord } from '@/lib/correction';
 import { useCurrentUser } from '@/lib/currentUser';
-import { addDays, hoursLabel, seoulToday, shiftLabel, weekStartOf } from '@/lib/schedule';
+import { addDays, hoursLabel, seoulToday, weekStartOf } from '@/lib/schedule';
 import { canManageStore } from '@/lib/storeRole';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useMyStore } from '@/lib/useMyStore';
@@ -213,7 +213,7 @@ function TodayPanel({ storeId, tabs }: { storeId: number; tabs: React.ReactNode 
                           <FlagBadges item={i} />
                         </div>
                         <span className="tabular-nums text-xs text-muted-foreground">
-                          {i.scheduledStartAt && i.scheduledEndAt ? `일정 ${shiftLabel(i.scheduledStartAt, i.scheduledEndAt)}` : '일정 외 근무'}
+                          {todayShiftLabel(i, loadedAt) ? `일정 ${todayShiftLabel(i, loadedAt)}` : '일정 외 근무'}
                           {i.clockInAt && ` · 출근 ${clockTime(i.clockInAt)}`}
                           {i.clockOutAt && ` · 퇴근 ${clockTime(i.clockOutAt)}`}
                           {i.workMinutes !== null && ` · 실근무 ${hoursLabel(i.workMinutes)}`}
