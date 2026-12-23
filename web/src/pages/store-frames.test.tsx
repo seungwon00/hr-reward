@@ -3,7 +3,9 @@ import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Schedule } from '@/api/schedule';
 import type { MyStore, StoreRole, StoreType } from '@/api/store';
+import type { ClosingMonth, MemberSummary } from '@/api/closing';
 import type { PayrollMonth } from '@/api/payroll';
+import { SummaryTable, SwapHistoryTable } from '@/components/attendance/closing-panel';
 import { LaborCostTable } from '@/components/payroll/labor-cost-panel';
 import PayrollPage from '@/pages/PayrollPage';
 import SchedulePage, { WeekView } from '@/pages/SchedulePage';
@@ -288,5 +290,45 @@ describe('만들기·가입 화면', () => {
     await render(<StoreCreatePage />, { path: '/stores/new?for=academy' });
     expect(textOf(document.querySelector('h1')!)).toBe('학원 만들기');
     expect(document.querySelector('a[href="/stores"]')).not.toBeNull();
+  });
+});
+
+const summary = (memberId: number, name: string, missing: number): MemberSummary => ({
+  memberId, memberName: name, memberStatus: 'ACTIVE', scheduleCount: 12, workDayCount: 11, workMinutes: 2640,
+  lateCount: 1, earlyLeaveCount: 0, absentCount: 1, missingClockOutCount: missing, unscheduledCount: 0,
+  swapSentCount: 0, swapTakenCount: 1, swapCoveredCount: 1,
+});
+
+describe('근태 마감', () => {
+  const data = { summaries: [summary(7, '김직원', 0), summary(8, '이직원', 2)] } as unknown as ClosingMonth;
+
+  it('요약: md 미만이면 카드(이름 + 실근무, 보조 줄 횟수), 미퇴근이 있으면 강조', async () => {
+    await render(<SummaryTable data={data} />);
+    expect(document.querySelector('table')).toBeNull();
+    const cards = [...document.querySelectorAll('[data-testid="closing-summary-card"]')];
+    expect(cards).toHaveLength(2);
+    expect(textOf(cards[0])).toContain('김직원44시간');
+    expect(textOf(cards[0])).toContain('일정 12 · 출근일 11');
+    expect(textOf(cards[0])).toContain('지각 1 · 조퇴 0 · 결근 1');
+    expect(textOf(cards[0])).toContain('대타 보냄 0 / 받음 1(완료 1)');
+    const missing = [...cards[1].querySelectorAll('span')].find((el) => textOf(el) === '미퇴근 2')!;
+    expect(missing.className).toContain('text-destructive');
+  });
+
+  it('요약: md 이상이면 표', async () => {
+    mockWidth(true);
+    await render(<SummaryTable data={data} />);
+    expect(document.querySelectorAll('[data-testid="closing-summary-row"]')).toHaveLength(2);
+    expect(document.querySelector('[data-testid="closing-summary-cards"]')).toBeNull();
+  });
+
+  it('대타 내역 표는 가로 스크롤 그대로, 모바일에서만 "옆으로 밀어 보기" 안내와 오른쪽 그림자', async () => {
+    await render(<SwapHistoryTable swaps={[]} />);
+    expect(document.querySelector('table')).not.toBeNull();
+    expect(textOf(document.querySelector('[data-testid="scroll-hint"]')!)).toBe('옆으로 밀어 보기 →');
+    expect(document.querySelector('[data-testid="scroll-hint"]')!.className).toContain('md:hidden');
+    const shadow = document.querySelector('[data-testid="scroll-shadow"]')!;
+    expect(shadow.getAttribute('aria-hidden')).toBe('true');
+    expect(shadow.className).toContain('md:hidden');
   });
 });
