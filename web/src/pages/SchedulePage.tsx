@@ -557,17 +557,19 @@ export function WeekTimeView({ dates, board, today, isLocked, editorFor, nowMin 
         const time = shiftLabel(s.startAt, s.endAt);
         const label = `${row.name} ${dayLabel(businessDate(s.startAt))} ${scheduleLabel(s)}${swapText ? ` ${swapText}` : ''}`;
         const compact = lanes >= COMPACT_LANES;
-        // 1줄 이름(좁아도 앞 글자가 잘리지 않게 말줄임 없이 자른다), 2줄 시간. 좁으면 이름만
+        // 1줄 이름(좁아도 앞 글자가 잘리지 않게 말줄임 없이 자른다), 2줄 시간. 좁으면 이름만.
+        // 글자는 블록 위쪽에 붙여(sticky) 스크롤로 블록 시작이 가려져도(긴 근무·야간 근무) 이름이 보이게
         const body = (
-          <>
+          <span data-testid="block-text" className="sticky top-0 flex flex-col">
             <span data-testid="block-name" className="min-w-[2em] overflow-hidden whitespace-nowrap font-semibold">
               {row.name}{!row.active && <span className="ml-1 font-normal">퇴사</span>}
             </span>
             {!compact && <span data-testid="block-time" className="truncate tabular-nums">{time}</span>}
             {swapText && !compact && <span data-testid="swap-chip" className="truncate font-semibold text-amber-700 dark:text-amber-400">{swapText}</span>}
-          </>
+          </span>
         );
-        const base = 'flex h-full w-full flex-col overflow-hidden rounded-lg px-1 py-1 text-left text-xs leading-tight';
+        // overflow-clip: 넘치는 글자는 자르되 스크롤 영역을 만들지 않아 안쪽 sticky가 시간 칸 스크롤을 따라간다
+        const base = 'flex h-full w-full flex-col overflow-clip rounded-lg px-1 py-1 text-left text-xs leading-tight';
         const title = `${row.name} ${time}${swapText ? ` · ${swapText}` : ''}`;
         if (isLocked(businessDate(s.startAt))) {
           return (
