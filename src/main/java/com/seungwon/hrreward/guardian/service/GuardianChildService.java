@@ -7,7 +7,6 @@ import com.seungwon.hrreward.guardian.dto.response.ChildConsentFormResponse;
 import com.seungwon.hrreward.guardian.dto.response.ChildCouponResponse;
 import com.seungwon.hrreward.guardian.dto.response.ChildPointsResponse;
 import com.seungwon.hrreward.guardian.dto.response.GuardianChildResponse;
-import com.seungwon.hrreward.guardian.repository.GuardianLinkRepository;
 import com.seungwon.hrreward.student.domain.ConsentForm;
 import com.seungwon.hrreward.student.domain.Student;
 import com.seungwon.hrreward.student.domain.StudentStatus;
@@ -35,7 +34,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class GuardianChildService {
 
-    private final GuardianLinkRepository linkRepository;
     private final GuardianAuthService guardianAuth;
     private final GuardianFeedService feedService;
     private final StudentService studentService;
@@ -45,9 +43,9 @@ public class GuardianChildService {
     private final AcademySettingsService settingsService;
     private final Clock clock;
 
-    /** 연결된 자녀 (연결한 순). 동의를 철회한 자녀는 상태·파기 예정일만 */
+    /** 연결된 자녀 (연결한 순). 동의를 철회한 자녀는 상태·파기 예정일만, 보관 기간이 지난 자녀는 빠진다 */
     public List<GuardianChildResponse> getChildren(Long userId) {
-        return linkRepository.findActiveByUser(userId).stream().map(this::toChild).toList();
+        return guardianAuth.retainedLinks(userId).stream().map(this::toChild).toList();
     }
 
     public GuardianChildResponse getChild(Long userId, Long studentId) {

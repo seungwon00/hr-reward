@@ -82,6 +82,44 @@ class GuardianAccessTest extends GuardianApiTestSupport {
         }
     }
 
+    // 파기 배치가 꺼져 있어도 보관 기간이 지나면 이미 파기된 것으로 본다: 파기 예정일 당일까지 200, 다음 날 404
+    @Test
+    void aChildWhoLeftIsHiddenOnceRetentionEnds() throws Exception {
+        Long guardian = linkedGuardian(storeId, owner, minjun);
+        postAs(owner, studentsUrl(storeId) + "/" + minjun + "/leave").andExpect(status().isOk());
+        assertThat(jdbcTemplate.queryForObject("SELECT purge_after FROM students WHERE id = ?", String.class, minjun))
+                .isEqualTo("2028-03-01"); // 퇴원일 + 365일
+
+        now("2028-03-01T23:59:00");
+        for (String path : DETAIL_PATHS) {
+            getAs(guardian, childUrl(minjun) + path).andExpect(status().isOk());
+        }
+        getAs(guardian, GUARDIAN + "/children").andExpect(jsonPath("$", hasSize(1)));
+
+        now("2028-03-02T00:00:00");
+        for (String path : DETAIL_PATHS) {
+            getAs(guardian, childUrl(minjun) + path)
+                    .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("G003"));
+        }
+        getAs(guardian, GUARDIAN + "/children").andExpect(jsonPath("$", hasSize(0)));
+        getAs(guardian, GUARDIAN + "/feed")
+                .andExpect(jsonPath("$.items", hasSize(0))).andExpect(jsonPath("$.unreadCount").value(0));
+        // 연결 해제는 여전히 할 수 있다
+        deleteAs(guardian, childUrl(minjun)).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void aWithdrawnChildDisappearsAfterThePurgeDate() throws Exception {
+        Long guardian = linkedGuardian(storeId, owner, minjun);
+        postAs(owner, studentsUrl(storeId) + "/" + minjun + "/consents/withdraw", "{\"guardianName\":\"김보호\"}")
+                .andExpect(status().isOk());
+        getAs(guardian, GUARDIAN + "/children").andExpect(jsonPath("$", hasSize(1)));
+
+        now("2027-03-03T00:00:00");
+        getAs(guardian, GUARDIAN + "/children").andExpect(jsonPath("$", hasSize(0)));
+        getAs(guardian, GUARDIAN + "/feed").andExpect(jsonPath("$.items", hasSize(0)));
+    }
+
     @Test
     void aWithdrawnChildShowsOnlyStatusAndPurgeDate() throws Exception {
         Long guardian = linkedGuardian(storeId, owner, minjun);

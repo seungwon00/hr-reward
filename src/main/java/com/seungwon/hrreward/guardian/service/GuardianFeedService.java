@@ -42,6 +42,7 @@ public class GuardianFeedService {
     static final int PAGE_SIZE = 30;
 
     private final GuardianLinkRepository linkRepository;
+    private final GuardianAuthService guardianAuth;
     private final StudentService studentService;
     private final StudentAttendanceQueryService attendanceQueryService;
     private final StudentPointService pointService;
@@ -57,7 +58,7 @@ public class GuardianFeedService {
      */
     public GuardianFeedResponse getFeed(Long userId, String cursor) {
         FeedCursor at = cursor == null || cursor.isBlank() ? FeedCursor.LATEST : FeedCursor.parse(cursor);
-        List<GuardianLink> links = linkRepository.findActiveByUser(userId);
+        List<GuardianLink> links = guardianAuth.retainedLinks(userId); // 보관 기간이 지난 자녀는 빠진다
         int fetch = PAGE_SIZE + 1;
         Map<Long, GuardianLink> byStudent = links.stream()
                 .collect(Collectors.toMap(l -> l.getStudent().getId(), Function.identity()));
