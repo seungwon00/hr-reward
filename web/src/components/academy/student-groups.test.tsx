@@ -14,6 +14,10 @@ const api = vi.hoisted(() => ({
   renameStudentGroup: vi.fn(),
 }));
 vi.mock('@/api/academy', async (original) => ({ ...(await original<typeof import('@/api/academy')>()), ...api }));
+// 학생 상세의 보호자 섹션은 이 테스트에서 보지 않는다
+vi.mock('@/api/guardian', async (original) => ({
+  ...(await original<typeof import('@/api/guardian')>()), getStudentGuardians: () => Promise.resolve({ guardians: [], activeCode: null }),
+}));
 
 const groups: StudentGroup[] = [
   { groupId: 1, name: '초등부', sortOrder: 1, studentCount: 2 },
