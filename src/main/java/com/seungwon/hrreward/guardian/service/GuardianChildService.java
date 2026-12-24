@@ -1,0 +1,130 @@
+package com.seungwon.hrreward.guardian.service;
+
+import com.seungwon.hrreward.coupon.service.CouponService;
+import com.seungwon.hrreward.guardian.domain.GuardianLink;
+import com.seungwon.hrreward.guardian.dto.response.ChildAttendanceResponse;
+import com.seungwon.hrreward.guardian.dto.response.ChildConsentFormResponse;
+import com.seungwon.hrreward.guardian.dto.response.ChildCouponResponse;
+import com.seungwon.hrreward.guardian.dto.response.ChildPointsResponse;
+import com.seungwon.hrreward.guardian.dto.response.GuardianChildResponse;
+import com.seungwon.hrreward.guardian.repository.GuardianLinkRepository;
+import com.seungwon.hrreward.student.domain.ConsentForm;
+import com.seungwon.hrreward.student.domain.Student;
+import com.seungwon.hrreward.student.domain.StudentStatus;
+import com.seungwon.hrreward.student.service.AcademySettingsService;
+import com.seungwon.hrreward.student.service.StudentService;
+import com.seungwon.hrreward.studentattendance.domain.StudentVisit;
+import com.seungwon.hrreward.studentattendance.service.StudentAttendanceQueryService;
+import com.seungwon.hrreward.studentpoint.service.StudentPointService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.List;
+
+/**
+ * 학부모가 보는 자녀 정보와 앱 동의·철회 (설계 6.4). 학부모는 쓰기 권한이 없다: 조회, 앱 동의·철회, 연결 해제만.
+ * 모든 조회는 {@link GuardianAuthService}로 연결을 확인한 자녀만, 응답에는 그 자녀 것만 담는다.
+ * 생년월일·만 나이는 보호자에게도 내려 주지 않는다 (보호자는 이미 알고, 화면에 쓸 곳이 없다 — 최소 제공)
+ */
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
+public class GuardianChildService {
+
+    private final GuardianLinkRepository linkRepository;
+    private final GuardianAuthService guardianAuth;
+    private final GuardianFeedService feedService;
+    private final StudentService studentService;
+    private final StudentAttendanceQueryService attendanceQueryService;
+    private final StudentPointService pointService;
+    private final CouponService couponService;
+    private final AcademySettingsService settingsService;
+    private final Clock clock;
+
+    /** 연결된 자녀 (연결한 순). 동의를 철회한 자녀는 상태·파기 예정일만 */
+    public List<GuardianChildResponse> getChildren(Long userId) {
+        return linkRepository.findActiveByUser(userId).stream().map(this::toChild).toList();
+    }
+
+    public GuardianChildResponse getChild(Long userId, Long studentId) {
+        return toChild(guardianAuth.requireLinked(userId, studentId));
+    }
+
+    /** @param month 비우면 이번 달 */
+    public ChildAttendanceResponse getAttendance(Long userId, Long studentId, YearMonth month) {
+        Student student = guardianAuth.requireViewable(userId, studentId).getStudent();
+        YearMonth target = month == null ? YearMonth.now(clock) : month;
+        return ChildAttendanceResponse.from(
+                attendanceQueryService.getMonthForGuardian(student.getStore().getId(), studentId, target));
+    }
+
+    public ChildPointsResponse getPoints(Long userId, Long studentId) {
+        Student student = guardianAuth.requireViewable(userId, studentId).getStudent();
+        return ChildPointsResponse.from(pointService.getPoints(student.getStore().getId(), studentId));
+    }
+
+    public List<ChildCouponResponse> getCoupons(Long userId, Long studentId) {
+        Student student = guardianAuth.requireViewable(userId, studentId).getStudent();
+        return couponService.getStudentCoupons(student.getStore().getId(), studentId).stream()
+                .map(ChildCouponResponse::from).toList();
+    }
+
+    public ChildConsentFormResponse getConsentForm(Long userId, Long studentId) {
+        Student student = guardianAuth.requireViewable(userId, studentId).getStudent();
+        return consentForm(userId, student);
+    }
+
+    /** 앱 동의 (서면 동의의 보강, 설계 8.2): 수강 중인 자녀만, 화면에 보여 준 문안이 지금 버전일 때만 */
+    @Transactional
+    public ChildConsentFormResponse grantConsent(Long userId, Long studentId, String consentVersion) {
+        Student student = guardianAuth.requireViewable(userId, studentId).getStudent();
+        studentService.grantByGuardian(student.getStore().getId(), studentId, userId, consentVersion);
+        return consentForm(userId, student);
+    }
+
+    /**
+     * 앱 철회: 즉시 사용 중지(PIN·적립·상세 조회)하고 생년월일을 비운다. 파기는 유예 뒤
+     * (그 사이 원장이 서면 동의를 다시 기록하면 되살아난다). 연결된 다른 보호자의 피드에도 철회가 보인다
+     */
+    @Transactional
+    public GuardianChildResponse withdrawConsent(Long userId, Long studentId) {
+        GuardianLink link = guardianAuth.requireViewable(userId, studentId);
+        studentService.withdrawByGuardian(link.getStudent().getStore().getId(), studentId, userId);
+        return toChild(link);
+    }
+
+    private ChildConsentFormResponse consentForm(Long userId, Student student) {
+        ChildConsentFormResponse.MyConsent mine = studentService.latestAppGrant(student.getId(), userId)
+                .map(c -> new ChildConsentFormResponse.MyConsent(c.getConsentVersion(), c.getOccurredAt(),
+                        ConsentForm.CURRENT_VERSION.equals(c.getConsentVersion())))
+                .orElse(null);
+        Long storeId = student.getStore().getId();
+        return new ChildConsentFormResponse(student.getId(), student.getName(), student.getStore().getName(),
+                ConsentForm.CURRENT_VERSION, settingsService.getOrDefault(storeId).getRetentionDaysAfterLeave(), mine);
+    }
+
+    private GuardianChildResponse toChild(GuardianLink link) {
+        Student student = link.getStudent();
+        long unread = feedService.unreadCount(link);
+        if (!GuardianAuthService.isViewable(student.getStatus())) {
+            return new GuardianChildResponse(student.getId(), student.getName(), student.getStore().getId(),
+                    student.getStore().getName(), student.getStatus(),
+                    student.isConsentWithdrawn() ? student.getPurgeAfter() : null, null, null, unread);
+        }
+        return new GuardianChildResponse(student.getId(), student.getName(), student.getStore().getId(),
+                student.getStore().getName(), student.getStatus(), null, student.getPointBalance(),
+                student.getStatus() == StudentStatus.ACTIVE ? today(student) : null, unread);
+    }
+
+    private GuardianChildResponse.Today today(Student student) {
+        List<StudentVisit> visits = attendanceQueryService.visitsOn(student.getId(), LocalDate.now(clock));
+        StudentVisit last = visits.isEmpty() ? null : visits.getLast();
+        return new GuardianChildResponse.Today(last == null ? null : last.getEffectiveCheckInAt(),
+                last == null ? null : last.getEffectiveCheckOutAt(),
+                attendanceQueryService.isInAcademyNow(student.getId()));
+    }
+}
