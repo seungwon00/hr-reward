@@ -87,6 +87,20 @@ class ScheduleYearSummaryTest extends StoreApiTestSupport {
     }
 
     @Test
+    void myEndpointReturnsOnlyOwnShiftsEvenForOwner() throws Exception {
+        Long manager = createUser();
+        Long managerMemberId = addActiveManager(storeId, owner, manager);
+        createSchedule(owner, storeId, managerMemberId, "2030-05-01T09:00:00", "2030-05-01T12:00:00");
+
+        getAs(manager, summaryUrl() + "/me?year=2030")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.days", hasSize(1)))
+                .andExpect(jsonPath("$.days[0].date").value("2030-05-01"))
+                .andExpect(jsonPath("$.days[0].minutes").value(180));
+        getAs(owner, summaryUrl() + "/me?year=2030").andExpect(jsonPath("$.days", hasSize(0)));
+    }
+
+    @Test
     void outsiderIsForbiddenAndOtherStoreMemberIsNotFound() throws Exception {
         Long otherOwner = createUser();
         Long otherStore = createStore(otherOwner);

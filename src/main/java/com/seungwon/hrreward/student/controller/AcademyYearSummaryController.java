@@ -26,4 +26,11 @@ public class AcademyYearSummaryController {
                                                      @RequestParam(required = false) Long teacherId) {
         return yearSummaryService.getYearSummary(storeId, userId, year, teacherId);
     }
+
+    @GetMapping("/year-summary/me")
+    @PreAuthorize("@storeAuth.hasRole(#storeId, 'EMPLOYEE')")
+    public AcademyYearSummaryResponse getMyYearSummary(@PathVariable Long storeId, @AuthenticationPrincipal Long userId,
+                                                       @RequestParam int year) {
+        return yearSummaryService.getMyYearSummary(storeId, userId, year);
+    }
 }

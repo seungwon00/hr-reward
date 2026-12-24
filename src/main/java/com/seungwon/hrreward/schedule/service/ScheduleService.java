@@ -74,7 +74,16 @@ public class ScheduleService {
      */
     public ScheduleYearSummaryResponse getYearSummary(Long storeId, Long userId, int year, Long memberId) {
         PublicHolidayService.requireYearInRange(year);
-        Long target = summaryTarget(storeId, userId, memberId);
+        return yearSummary(storeId, year, summaryTarget(storeId, userId, memberId));
+    }
+
+    // 내 근무 연간 달력: 역할과 관계없이 본인 근무만 (사장님·매니저도)
+    public ScheduleYearSummaryResponse getMyYearSummary(Long storeId, Long userId, int year) {
+        PublicHolidayService.requireYearInRange(year);
+        return yearSummary(storeId, year, storeMemberService.getActor(storeId, userId).memberId());
+    }
+
+    private ScheduleYearSummaryResponse yearSummary(Long storeId, int year, Long target) {
         LocalDate first = LocalDate.of(year, 1, 1);
         List<WorkSchedule> schedules = scheduleRepository.findByStoreWithMember(
                 storeId, first.atStartOfDay(), first.plusYears(1).atStartOfDay());

@@ -121,6 +121,13 @@ class AcademyYearSummaryTest extends AcademyApiTestSupport {
     }
 
     @Test
+    void myEndpointReturnsOnlyOwnClassesEvenForOwner() throws Exception {
+        getAs(teacher, summaryUrl() + "/me?year=2027").andExpect(jsonPath("$.days", hasSize(43)));
+        // 원장님은 담당 수업이 없어 회차 없음
+        getAs(owner, summaryUrl() + "/me?year=2027").andExpect(jsonPath("$.days", hasSize(0)));
+    }
+
+    @Test
     void managerSeesAllAndOtherAcademyIsHidden() throws Exception {
         Long manager = createUser();
         addActiveManager(storeId, owner, manager);

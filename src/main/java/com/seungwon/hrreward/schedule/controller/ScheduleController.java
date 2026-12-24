@@ -48,6 +48,13 @@ public class ScheduleController {
         return scheduleService.getYearSummary(storeId, userId, year, memberId);
     }
 
+    @GetMapping("/year-summary/me")
+    @PreAuthorize("@storeAuth.hasRole(#storeId, 'EMPLOYEE')")
+    public ScheduleYearSummaryResponse getMyYearSummary(@PathVariable Long storeId,
+                                                        @AuthenticationPrincipal Long userId, @RequestParam int year) {
+        return scheduleService.getMyYearSummary(storeId, userId, year);
+    }
+
     @GetMapping("/me")
     @PreAuthorize("@storeAuth.hasRole(#storeId, 'EMPLOYEE')")
     public List<ScheduleResponse> getMySchedules(@PathVariable Long storeId, @AuthenticationPrincipal Long userId,

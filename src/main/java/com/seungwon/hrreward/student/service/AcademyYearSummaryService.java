@@ -34,7 +34,17 @@ public class AcademyYearSummaryService {
     public AcademyYearSummaryResponse getYearSummary(Long storeId, Long userId, int year, Long teacherId) {
         storeService.requireAcademy(storeId);
         PublicHolidayService.requireYearInRange(year);
-        Long teacher = teacherTarget(storeId, userId, teacherId);
+        return yearSummary(storeId, year, teacherTarget(storeId, userId, teacherId));
+    }
+
+    // 내 수업 연간 달력: 역할과 관계없이 본인이 담당하는 수업만 (원장님이 직접 가르치는 경우도)
+    public AcademyYearSummaryResponse getMyYearSummary(Long storeId, Long userId, int year) {
+        storeService.requireAcademy(storeId);
+        PublicHolidayService.requireYearInRange(year);
+        return yearSummary(storeId, year, storeMemberService.getActor(storeId, userId).memberId());
+    }
+
+    private AcademyYearSummaryResponse yearSummary(Long storeId, int year, Long teacher) {
         LocalDate from = LocalDate.of(year, 1, 1);
         LocalDate to = LocalDate.of(year, 12, 31);
 
