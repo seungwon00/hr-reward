@@ -1,11 +1,14 @@
 package com.seungwon.hrreward.guardian.service;
 
+import com.seungwon.hrreward.global.exception.BusinessException;
+import com.seungwon.hrreward.global.exception.ErrorCode;
 import com.seungwon.hrreward.guardian.domain.GuardianLink;
 import com.seungwon.hrreward.guardian.dto.response.GuardianFeedResponse;
 import com.seungwon.hrreward.guardian.dto.response.GuardianFeedResponse.Item;
 import com.seungwon.hrreward.guardian.dto.response.GuardianFeedResponse.Type;
 import com.seungwon.hrreward.guardian.repository.GuardianLinkRepository;
 import com.seungwon.hrreward.student.domain.ConsentMethod;
+import com.seungwon.hrreward.student.domain.StudentConsent;
 import com.seungwon.hrreward.student.service.StudentService;
 import com.seungwon.hrreward.studentattendance.domain.StudentVisit;
 import com.seungwon.hrreward.studentattendance.service.StudentAttendanceQueryService;
@@ -37,8 +40,6 @@ import java.util.stream.Collectors;
 public class GuardianFeedService {
 
     static final int PAGE_SIZE = 30;
-    // before가 없으면 가장 최근부터 (시각 비교의 상한만 둔다. DATETIME 최댓값 안쪽)
-    private static final LocalDateTime LATEST = LocalDateTime.of(9999, 12, 31, 0, 0);
 
     private final GuardianLinkRepository linkRepository;
     private final StudentService studentService;
@@ -47,14 +48,16 @@ public class GuardianFeedService {
     private final Clock clock;
 
     /**
-     * 최근 것부터 {@value #PAGE_SIZE}개. 종류마다 before보다 앞의 최근 {@value #PAGE_SIZE}+1개를 읽어 합친 뒤 자른다
-     * (종류별로 정렬해 읽으므로 합친 결과의 앞 {@value #PAGE_SIZE}개는 빠짐이 없고, 하나 더 있으면 다음 쪽이 있다)
+     * 최근 것부터 {@value #PAGE_SIZE}개. 순서는 (시각, 종류, 원본 id) 내림차순 — 방문·포인트·동의 기록은 표가 달라
+     * id가 겹칠 수 있으므로 종류까지 넣은 복합 커서로 자른다(같은 시각 항목이 쪽 경계에서 빠지지 않게).
+     * 종류마다 커서보다 앞의 최근 {@value #PAGE_SIZE}+1개를 읽어 합친 뒤 자른다
+     * (종류별로 같은 순서로 읽으므로 합친 결과의 앞 {@value #PAGE_SIZE}개는 빠짐이 없고, 하나 더 있으면 다음 쪽이 있다)
      *
-     * @param before 비우면 가장 최근부터
+     * @param cursor 이전 응답의 nextCursor. 비우면 가장 최근부터
      */
-    public GuardianFeedResponse getFeed(Long userId, LocalDateTime before) {
+    public GuardianFeedResponse getFeed(Long userId, String cursor) {
+        FeedCursor at = cursor == null || cursor.isBlank() ? FeedCursor.LATEST : FeedCursor.parse(cursor);
         List<GuardianLink> links = linkRepository.findActiveByUser(userId);
-        LocalDateTime until = before == null ? LATEST : before;
         int fetch = PAGE_SIZE + 1;
         Map<Long, GuardianLink> byStudent = links.stream()
                 .collect(Collectors.toMap(l -> l.getStudent().getId(), Function.identity()));
@@ -62,28 +65,35 @@ public class GuardianFeedService {
                 .filter(l -> GuardianAuthService.isViewable(l.getStudent().getStatus()))
                 .map(l -> l.getStudent().getId()).toList();
 
-        List<Item> items = new ArrayList<>();
-        for (StudentVisit v : attendanceQueryService.findCheckInsBefore(viewable, until, fetch)) {
-            items.add(item(Type.CHECK_IN, byStudent.get(v.getStudent().getId()), v.getEffectiveCheckInAt(),
-                    null, null, null, null));
+        List<Entry> entries = new ArrayList<>();
+        for (StudentVisit v : attendanceQueryService.findCheckInsBefore(viewable, at.time(),
+                at.idBoundFor(Type.CHECK_IN), fetch)) {
+            entries.add(entry(Type.CHECK_IN, v.getId(), byStudent.get(v.getStudent().getId()),
+                    v.getEffectiveCheckInAt(), null, null, null, null));
         }
-        for (StudentVisit v : attendanceQueryService.findCheckOutsBefore(viewable, until, fetch)) {
-            items.add(item(Type.CHECK_OUT, byStudent.get(v.getStudent().getId()), v.getEffectiveCheckOutAt(),
-                    null, null, null, null));
+        for (StudentVisit v : attendanceQueryService.findCheckOutsBefore(viewable, at.time(),
+                at.idBoundFor(Type.CHECK_OUT), fetch)) {
+            entries.add(entry(Type.CHECK_OUT, v.getId(), byStudent.get(v.getStudent().getId()),
+                    v.getEffectiveCheckOutAt(), null, null, null, null));
         }
-        for (PointLedgerEntry e : pointService.findEntriesBefore(viewable, until, fetch)) {
-            items.add(item(Type.POINTS, byStudent.get(e.getStudent().getId()), e.getCreatedAt(),
+        for (PointLedgerEntry e : pointService.findEntriesBefore(viewable, at.time(), at.idBoundFor(Type.POINTS),
+                fetch)) {
+            entries.add(entry(Type.POINTS, e.getId(), byStudent.get(e.getStudent().getId()), e.getCreatedAt(),
                     e.getAmount(), e.getType(), e.getMemo(), null));
         }
-        studentService.findWithdrawalsBefore(byStudent.keySet(), until, fetch).forEach(c ->
-                items.add(item(Type.CONSENT_WITHDRAWN, byStudent.get(c.getStudent().getId()), c.getOccurredAt(),
-                        null, null, null, c.getMethod())));
+        for (StudentConsent c : studentService.findWithdrawalsBefore(byStudent.keySet(), at.time(),
+                at.idBoundFor(Type.CONSENT_WITHDRAWN), fetch)) {
+            entries.add(entry(Type.CONSENT_WITHDRAWN, c.getId(), byStudent.get(c.getStudent().getId()),
+                    c.getOccurredAt(), null, null, null, c.getMethod()));
+        }
 
-        items.sort(Comparator.comparing(Item::occurredAt).reversed());
-        List<Item> page = items.size() > PAGE_SIZE ? items.subList(0, PAGE_SIZE) : items;
-        LocalDateTime next = items.size() > PAGE_SIZE ? page.getLast().occurredAt() : null;
+        entries.sort(Comparator.comparing((Entry e) -> e.item().occurredAt())
+                .thenComparing(e -> e.item().type())
+                .thenComparing(Entry::id).reversed());
+        List<Entry> page = entries.size() > PAGE_SIZE ? entries.subList(0, PAGE_SIZE) : entries;
+        String next = entries.size() > PAGE_SIZE ? FeedCursor.of(page.getLast()).format() : null;
         long unread = links.stream().mapToLong(this::unreadCount).sum();
-        return new GuardianFeedResponse(List.copyOf(page), unread, next);
+        return new GuardianFeedResponse(page.stream().map(Entry::item).toList(), unread, next);
     }
 
     /** 피드를 지금까지 읽었다 (모든 자녀) */
@@ -105,9 +115,50 @@ public class GuardianFeedService {
                 + pointService.countEntriesAfter(studentId, after);
     }
 
-    private static Item item(Type type, GuardianLink link, LocalDateTime at, Integer amount,
-                             LedgerType ledgerType, String memo, ConsentMethod method) {
-        return new Item(type, link.getStudent().getId(), link.getStudent().getName(), at, amount, ledgerType, memo,
-                method, at.isAfter(link.seenUntil()));
+    private static Entry entry(Type type, Long id, GuardianLink link, LocalDateTime at, Integer amount,
+                               LedgerType ledgerType, String memo, ConsentMethod method) {
+        return new Entry(new Item(type, link.getStudent().getId(), link.getStudent().getName(), at, amount,
+                ledgerType, memo, method, at.isAfter(link.seenUntil())), id);
+    }
+
+    // 피드 항목과 원본 행 id (커서용, 응답에는 넣지 않는다)
+    private record Entry(Item item, Long id) {
+    }
+
+    /**
+     * 피드 커서 (시각, 종류, 원본 id). 형식 {@code 2027-03-02T11:05:00_POINTS_42}.
+     * 종류 순서는 {@link Type} 선언 순서 (같은 시각이면 뒤에 선언된 종류가 먼저 보인다)
+     */
+    record FeedCursor(LocalDateTime time, Type type, long id) {
+
+        // 커서가 없으면 가장 최근부터 (DATETIME 최댓값 안쪽)
+        static final FeedCursor LATEST = new FeedCursor(LocalDateTime.of(9999, 12, 31, 0, 0),
+                Type.values()[Type.values().length - 1], Long.MAX_VALUE);
+
+        static FeedCursor of(Entry e) {
+            return new FeedCursor(e.item().occurredAt(), e.item().type(), e.id());
+        }
+
+        static FeedCursor parse(String value) {
+            String[] parts = value.split("_", 3);
+            try {
+                return new FeedCursor(LocalDateTime.parse(parts[0]), Type.valueOf(parts[1]), Long.parseLong(parts[2]));
+            } catch (RuntimeException e) {
+                throw new BusinessException(ErrorCode.INVALID_INPUT);
+            }
+        }
+
+        String format() {
+            return time + "_" + type + "_" + id;
+        }
+
+        /**
+         * 이 종류에서 커서 시각과 같은 시각인 행 중 어디까지 앞인가: 종류 순서가 커서보다 앞(작음)이면 모두,
+         * 같으면 id가 작은 것만, 뒤(큼)면 하나도 없다
+         */
+        Long idBoundFor(Type source) {
+            int order = source.compareTo(type);
+            return order < 0 ? Long.MAX_VALUE : order == 0 ? id : Long.MIN_VALUE;
+        }
     }
 }

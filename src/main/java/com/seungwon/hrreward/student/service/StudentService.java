@@ -234,10 +234,11 @@ public class StudentService {
         return mine.filter(g -> lastWithdrawal.isEmpty() || isAfter(g, lastWithdrawal.get()));
     }
 
-    /** 보호자 피드: 자녀들의 철회 기록 (최근 것부터) */
-    public List<StudentConsent> findWithdrawalsBefore(Collection<Long> studentIds, LocalDateTime before, int limit) {
+    /** 보호자 피드: 자녀들의 철회 기록 (최근 것부터, (시각, id)가 (before, beforeId)보다 앞) */
+    public List<StudentConsent> findWithdrawalsBefore(Collection<Long> studentIds, LocalDateTime before,
+                                                      Long beforeId, int limit) {
         return studentIds.isEmpty() ? List.of()
-                : consentRepository.findWithdrawalsBefore(studentIds, before, PageRequest.of(0, limit));
+                : consentRepository.findWithdrawalsBefore(studentIds, before, beforeId, PageRequest.of(0, limit));
     }
 
     public long countWithdrawalsAfter(Long studentId, LocalDateTime after) {

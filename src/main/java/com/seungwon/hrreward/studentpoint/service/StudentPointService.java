@@ -184,10 +184,11 @@ public class StudentPointService {
         return new KioskPoints(Math.max(0, student.getPointBalance() - balanceBefore), student.getPointBalance(), next);
     }
 
-    /** 보호자 피드: 자녀들의 포인트 내역 (최근 것부터). 보호자 확인은 부르는 쪽이 한다 */
-    public List<PointLedgerEntry> findEntriesBefore(Collection<Long> studentIds, LocalDateTime before, int limit) {
+    /** 보호자 피드: 자녀들의 포인트 내역 (최근 것부터, (시각, id)가 (before, beforeId)보다 앞). 보호자 확인은 부르는 쪽이 한다 */
+    public List<PointLedgerEntry> findEntriesBefore(Collection<Long> studentIds, LocalDateTime before, Long beforeId,
+                                                    int limit) {
         return studentIds.isEmpty() ? List.of()
-                : ledgerRepository.findByStudentsBefore(studentIds, before, PageRequest.of(0, limit));
+                : ledgerRepository.findByStudentsBefore(studentIds, before, beforeId, PageRequest.of(0, limit));
     }
 
     public long countEntriesAfter(Long studentId, LocalDateTime after) {

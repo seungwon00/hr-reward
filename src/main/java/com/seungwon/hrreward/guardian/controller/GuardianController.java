@@ -15,7 +15,6 @@ import com.seungwon.hrreward.guardian.service.GuardianLinkService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -28,7 +27,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.List;
 
@@ -98,9 +96,8 @@ public class GuardianController {
 
     @GetMapping("/feed")
     public GuardianFeedResponse getFeed(@AuthenticationPrincipal Long userId,
-                                        @RequestParam(required = false)
-                                        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime before) {
-        return feedService.getFeed(userId, before);
+                                        @RequestParam(required = false) String cursor) {
+        return feedService.getFeed(userId, cursor);
     }
 
     @PostMapping("/feed/seen")

@@ -14,15 +14,16 @@ public interface StudentConsentRepository extends JpaRepository<StudentConsent, 
 
     List<StudentConsent> findByStudentIdOrderByOccurredAtAscIdAsc(Long studentId);
 
-    // 보호자 피드: 자녀들의 철회 기록 (최근 것부터, before보다 앞)
+    // 보호자 피드: 자녀들의 철회 기록 (최근 것부터, (시각, id)가 (before, beforeId)보다 앞)
     @Query("""
             select c from StudentConsent c join fetch c.student
             where c.student.id in :studentIds and c.kind = com.seungwon.hrreward.student.domain.ConsentKind.WITHDRAW
-              and c.occurredAt < :before
+              and (c.occurredAt < :before or (c.occurredAt = :before and c.id < :beforeId))
             order by c.occurredAt desc, c.id desc
             """)
     List<StudentConsent> findWithdrawalsBefore(@Param("studentIds") Collection<Long> studentIds,
-                                               @Param("before") LocalDateTime before, Pageable pageable);
+                                               @Param("before") LocalDateTime before, @Param("beforeId") Long beforeId,
+                                               Pageable pageable);
 
     @Query("""
             select count(c) from StudentConsent c
