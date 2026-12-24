@@ -5,6 +5,7 @@ import { getMyRecords, type WorkItem } from '@/api/attendance';
 import { FORBIDDEN_MESSAGE, type ErrorView } from '@/api/errorMessage';
 import { getMySchedules, type Schedule } from '@/api/schedule';
 import { RewardProgressCard } from '@/components/attendance/reward-progress-card';
+import { MyYearView } from '@/components/attendance/my-year-view';
 import { MyPayrollCard } from '@/components/payroll/my-payroll-card';
 import { TodayCard } from '@/components/attendance/today-card';
 import { WorkCalendar } from '@/components/attendance/work-calendar';
@@ -44,7 +45,9 @@ export default function WorkPage() {
       tabs={<StoreGroupTabs store={store} current="work" />} storeType={store.type}
       header={<PageHeader eyebrow={store.name} title="내 근무" description="오늘 출퇴근하고, 내 근무 일정과 기록을 봐요." />}>
       <WorkContent storeId={storeId} canEditSchedules={canManageStore(store.role, store.status)}
-        showRewards={store.role !== 'OWNER'} />
+        showRewards={store.role !== 'OWNER'}
+        lessonsYearLink={store.type === 'ACADEMY' && !canManageStore(store.role, store.status)
+          ? `/stores/${storeId}/my-classes?view=year` : undefined} />
     </AppShell>
   );
 }
@@ -52,10 +55,12 @@ export default function WorkPage() {
 // 순서: 대타 구해요 배지 → 오늘 근무 → 보상 진행 상황 → 이번 달 예상 급여 → 내 근무 일정 → 내 대타 내역 → 내 근무 기록.
 // 출근·퇴근·대타 받기·올리기·취소하면 나머지를 다시 불러온다. 사장님은 보상 대상이 아니라 진행 상황 카드가 없고,
 // 인건비는 급여 화면에서 보므로 예상 급여 카드도 없다
-function WorkContent({ storeId, canEditSchedules, showRewards }: {
+function WorkContent({ storeId, canEditSchedules, showRewards, lessonsYearLink }: {
   storeId: number;
   canEditSchedules: boolean;
   showRewards: boolean;
+  /** 학원 강사: 연간 보기에 "내 수업 연간 보기" 링크 */
+  lessonsYearLink?: string;
 }) {
   const [version, setVersion] = useState(0);
   const changed = () => setVersion((v) => v + 1);
@@ -66,26 +71,28 @@ function WorkContent({ storeId, canEditSchedules, showRewards }: {
       {showRewards && <RewardProgressCard storeId={storeId} refreshKey={version} />}
       {showRewards && <MyPayrollCard storeId={storeId} refreshKey={version} />}
       <MySchedulePanel storeId={storeId} canEditSchedules={canEditSchedules} refreshKey={version}
-        onChanged={changed} />
+        onChanged={changed} lessonsYearLink={lessonsYearLink} />
       <MySwapHistory storeId={storeId} refreshKey={version} />
       <MyRecordsPanel key={version} storeId={storeId} />
     </>
   );
 }
 
-type ScheduleView = 'calendar' | 'list';
+type ScheduleView = 'calendar' | 'list' | 'year';
 
 const VIEWS: { key: ScheduleView; label: string }[] = [
   { key: 'calendar', label: '달력' },
   { key: 'list', label: '목록' },
+  { key: 'year', label: '연간' },
 ];
 
-// 내 근무 일정: 달력(기본) / 목록 전환
-function MySchedulePanel({ storeId, canEditSchedules, refreshKey, onChanged }: {
+// 내 근무 일정: 달력(기본) / 목록 / 연간(본인 근무만) 전환
+function MySchedulePanel({ storeId, canEditSchedules, refreshKey, onChanged, lessonsYearLink }: {
   storeId: number;
   canEditSchedules: boolean;
   refreshKey: number;
   onChanged: () => void;
+  lessonsYearLink?: string;
 }) {
   const terms = useOrgTerms();
   const [view, setView] = useState<ScheduleView>('calendar');
@@ -111,9 +118,9 @@ function MySchedulePanel({ storeId, canEditSchedules, refreshKey, onChanged }: {
   );
   return (
     <Section title="내 근무 일정" action={tabs}>
-      {view === 'calendar'
-        ? <WorkCalendar storeId={storeId} refreshKey={refreshKey} onChanged={onChanged} emptyNotice={calendarEmpty} />
-        : <MyScheduleList key={refreshKey} storeId={storeId} canEditSchedules={canEditSchedules} onChanged={onChanged} />}
+      {view === 'calendar' && <WorkCalendar storeId={storeId} refreshKey={refreshKey} onChanged={onChanged} emptyNotice={calendarEmpty} />}
+      {view === 'list' && <MyScheduleList key={refreshKey} storeId={storeId} canEditSchedules={canEditSchedules} onChanged={onChanged} />}
+      {view === 'year' && <MyYearView key={refreshKey} storeId={storeId} lessonsLink={lessonsYearLink} />}
     </Section>
   );
 }
