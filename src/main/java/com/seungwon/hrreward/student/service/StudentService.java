@@ -10,7 +10,9 @@ import com.seungwon.hrreward.student.domain.IssuedPin;
 import com.seungwon.hrreward.student.domain.Student;
 import com.seungwon.hrreward.student.domain.ConsentForm;
 import com.seungwon.hrreward.student.domain.ConsentKind;
+import com.seungwon.hrreward.student.domain.ConsentMethod;
 import com.seungwon.hrreward.student.domain.StudentConsent;
+import com.seungwon.hrreward.student.domain.StudentDeactivatedEvent;
 import com.seungwon.hrreward.student.domain.StudentGroup;
 import com.seungwon.hrreward.student.domain.StudentStatus;
 import com.seungwon.hrreward.student.dto.request.ConsentWithdrawRequest;
@@ -28,7 +30,9 @@ import com.seungwon.hrreward.student.repository.StudentConsentRepository;
 import com.seungwon.hrreward.student.repository.StudentRepository;
 import com.seungwon.hrreward.user.service.UserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -51,6 +55,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class StudentService {
 
+    /** 학부모 앱 철회 뒤 파기까지 기다리는 날 (그 사이 원장이 서면 동의를 다시 기록하면 되살린다) */
+    public static final int APP_WITHDRAWAL_GRACE_DAYS = 3;
+
     private final StudentRepository studentRepository;
     private final StudentConsentRepository consentRepository;
     private final ClassEnrollmentRepository enrollmentRepository;
@@ -61,6 +68,7 @@ public class StudentService {
     private final StudentGroupService groupService;
     private final StoreService storeService;
     private final UserService userService;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     @Transactional
@@ -121,16 +129,25 @@ public class StudentService {
 
     /**
      * 보호자 서면 동의를 다시 기록한다 (지금 문안 버전으로). 동의서 문안이 바뀌어 새 동의서를 받았을 때 —
-     * 예: 생년월일 항목이 없는 v1 동의 학생에게 v2 동의서를 받으면 생년월일을 입력할 수 있다
+     * 예: 생년월일 항목이 없는 v1 동의 학생에게 v2 동의서를 받으면 생년월일을 입력할 수 있다.
+     * 철회한 학생이 아직 파기 전(파기 예정일까지)이면 되살린다: 파기 예정을 비우고 수강 중으로, 새 PIN은 응답에 1회만 (수강은 다시)
      */
     @Transactional
     public StudentDetailResponse recordConsent(Long storeId, Long studentId, Long userId, PaperConsentRequest request) {
         storeService.requireAcademy(storeId);
         Student student = lockStudent(storeId, studentId);
-        student.requireActive();
+        LocalDateTime now = LocalDateTime.now(clock);
+        IssuedPin restoredPin = null;
+        if (student.isConsentWithdrawn()) {
+            restoredPin = issuePin(storeId);
+            student.restoreConsent(restoredPin, now);
+            savePinHolder(student);
+        } else {
+            student.requireActive();
+        }
         consentRepository.save(StudentConsent.paperGrant(student, request.guardianName(),
-                userService.getReference(userId), request.evidenceNote(), LocalDateTime.now(clock)));
-        return toDetail(student);
+                userService.getReference(userId), request.evidenceNote(), now));
+        return toDetail(student, restoredPin == null ? null : restoredPin.pin());
     }
 
     // PIN을 잃어버렸거나 남이 알게 됐을 때. 예전 PIN은 바로 못 쓴다
@@ -153,6 +170,7 @@ public class StudentService {
         LocalDateTime now = LocalDateTime.now(clock);
         student.leave(now, settingsService.getOrDefault(storeId).getRetentionDaysAfterLeave());
         endEnrollments(student, now.toLocalDate());
+        events.publishEvent(new StudentDeactivatedEvent(student.getId()));
         return StudentResponse.of(student, List.of(), now.toLocalDate());
     }
 
@@ -167,7 +185,63 @@ public class StudentService {
         consentRepository.save(StudentConsent.paperWithdraw(student, request.guardianName(),
                 userService.getReference(userId), request.evidenceNote(), now));
         endEnrollments(student, now.toLocalDate());
+        events.publishEvent(new StudentDeactivatedEvent(student.getId()));
         return toDetail(student);
+    }
+
+    /**
+     * 연결된 학부모의 앱 동의 (서면 동의의 보강). 수강 중인 학생만, 지금 문안 버전으로만.
+     * 이 보호자가 지금 문안으로 이미 동의했고 그 뒤 철회가 없으면 N001. 보호자 확인은 부르는 쪽(보호자 도메인)이 한다
+     */
+    @Transactional
+    public void grantByGuardian(Long storeId, Long studentId, Long guardianUserId, String consentVersion) {
+        if (!ConsentForm.CURRENT_VERSION.equals(consentVersion)) {
+            throw new BusinessException(ErrorCode.CONSENT_VERSION_OUTDATED);
+        }
+        Student student = lockStudent(storeId, studentId);
+        student.requireActive();
+        if (latestAppGrant(studentId, guardianUserId)
+                .filter(c -> ConsentForm.CURRENT_VERSION.equals(c.getConsentVersion())).isPresent()) {
+            throw new BusinessException(ErrorCode.CONSENT_ALREADY_GRANTED);
+        }
+        consentRepository.save(StudentConsent.appGrant(student, userService.getReference(guardianUserId),
+                LocalDateTime.now(clock)));
+    }
+
+    /**
+     * 연결된 학부모의 앱 철회: 즉시 사용 중지(PIN 삭제·수강 종료·생년월일 비움)하고, 파기는 유예 뒤
+     * ({@link #APP_WITHDRAWAL_GRACE_DAYS}일). 퇴원한 학생도 철회할 수 있다
+     */
+    @Transactional
+    public void withdrawByGuardian(Long storeId, Long studentId, Long guardianUserId) {
+        Student student = lockStudent(storeId, studentId);
+        LocalDateTime now = LocalDateTime.now(clock);
+        student.withdrawConsent(now, APP_WITHDRAWAL_GRACE_DAYS);
+        consentRepository.save(StudentConsent.appWithdraw(student, userService.getReference(guardianUserId), now));
+        endEnrollments(student, now.toLocalDate());
+        events.publishEvent(new StudentDeactivatedEvent(student.getId()));
+    }
+
+    /** 이 보호자의 앱 동의가 아직 유효한가: 가장 최근 동의·철회 기록이 이 보호자의 앱 동의일 때 그 기록 */
+    public Optional<StudentConsent> latestAppGrant(Long studentId, Long guardianUserId) {
+        List<StudentConsent> consents = consentRepository.findByStudentIdOrderByOccurredAtAscIdAsc(studentId);
+        Optional<StudentConsent> mine = consents.reversed().stream()
+                .filter(c -> c.getKind() == ConsentKind.GRANT && c.getMethod() == ConsentMethod.APP
+                        && c.getGuardianUser().getId().equals(guardianUserId))
+                .findFirst();
+        Optional<StudentConsent> lastWithdrawal = consents.reversed().stream()
+                .filter(c -> c.getKind() == ConsentKind.WITHDRAW).findFirst();
+        return mine.filter(g -> lastWithdrawal.isEmpty() || isAfter(g, lastWithdrawal.get()));
+    }
+
+    /** 보호자 피드: 자녀들의 철회 기록 (최근 것부터) */
+    public List<StudentConsent> findWithdrawalsBefore(Collection<Long> studentIds, LocalDateTime before, int limit) {
+        return studentIds.isEmpty() ? List.of()
+                : consentRepository.findWithdrawalsBefore(studentIds, before, PageRequest.of(0, limit));
+    }
+
+    public long countWithdrawalsAfter(Long studentId, LocalDateTime after) {
+        return consentRepository.countWithdrawalsAfter(studentId, after);
     }
 
     /** 태블릿 PIN 조회: 그 학원의 수강 중(ACTIVE) 학생만. PIN은 HMAC으로만 비교한다 */
@@ -250,13 +324,22 @@ public class StudentService {
     }
 
     private StudentDetailResponse toDetail(Student student) {
+        return toDetail(student, null);
+    }
+
+    private StudentDetailResponse toDetail(Student student, String newPin) {
         List<StudentConsent> consents = consentRepository.findByStudentIdOrderByOccurredAtAscIdAsc(student.getId());
         return new StudentDetailResponse(toResponse(student), consents.stream().map(ConsentResponse::from).toList(),
-                coversBirthDate(consents));
+                coversBirthDate(consents), newPin);
     }
 
     private boolean birthDateConsented(Student student) {
         return coversBirthDate(consentRepository.findByStudentIdOrderByOccurredAtAscIdAsc(student.getId()));
+    }
+
+    private static boolean isAfter(StudentConsent a, StudentConsent b) {
+        int byTime = a.getOccurredAt().compareTo(b.getOccurredAt());
+        return byTime > 0 || (byTime == 0 && a.getId() > b.getId());
     }
 
     // 가장 최근 동의(GRANT) 기록의 문안 버전이 생년월일을 포함하는가

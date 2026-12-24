@@ -88,6 +88,49 @@ class StudentTest {
         assertThat(student.getLeftAt()).isEqualTo(NOW);
     }
 
+    @Test
+    void appWithdrawalStopsUseNowButWaitsBeforePurge() {
+        Student student = student();
+        student.changeDetails(LocalDate.parse("2019-05-10"), null, NOW.toLocalDate());
+
+        student.withdrawConsent(NOW, 3);
+
+        assertThat(student.isConsentWithdrawn()).isTrue();
+        assertThat(student.getPinHmac()).isNull();
+        assertThat(student.getBirthDate()).isNull();
+        assertThat(student.getPurgeAfter()).isEqualTo(LocalDate.parse("2027-03-05"));
+    }
+
+    @Test
+    void consentRecordedAgainBeforePurgeRestoresTheStudentWithANewPin() {
+        Student student = student();
+        student.withdrawConsent(NOW, 3);
+        IssuedPin newPin = new IssuedPin("5678", "b".repeat(64), 1);
+
+        student.restoreConsent(newPin, LocalDateTime.parse("2027-03-05T18:00")); // 파기 예정일 당일까지
+
+        assertThat(student.getStatus()).isEqualTo(StudentStatus.ACTIVE);
+        assertThat(student.getPurgeAfter()).isNull();
+        assertThat(student.getPinHmac()).isEqualTo("b".repeat(64));
+    }
+
+    @Test
+    void cannotRestoreAfterThePurgeDateOrAStudentWhoLeftOrIsActive() {
+        Student late = student();
+        late.withdrawConsent(NOW, 3);
+        IssuedPin newPin = new IssuedPin("5678", "b".repeat(64), 1);
+        assertThatThrownBy(() -> late.restoreConsent(newPin, LocalDateTime.parse("2027-03-06T00:00")))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.STUDENT_NOT_ACTIVE);
+
+        Student left = student();
+        left.leave(NOW, 365);
+        left.withdrawConsent(NOW, 3);
+        assertThatThrownBy(() -> left.restoreConsent(newPin, NOW)).isInstanceOf(BusinessException.class);
+
+        assertThatThrownBy(() -> student().restoreConsent(newPin, NOW)).isInstanceOf(BusinessException.class);
+    }
+
     // ---------------- 생년월일·만 나이 (설계 academy.md 15.2) ----------------
 
     private static final LocalDate TODAY = NOW.toLocalDate();
