@@ -5,7 +5,6 @@ import com.seungwon.hrreward.student.AcademyApiTestSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.time.LocalDate;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -62,7 +61,7 @@ class AcademyYearSummaryTest extends AcademyApiTestSupport {
         getAs(owner, summaryUrl() + "?year=2027")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.year").value(2027))
-                .andExpect(jsonPath("$.storeFirstYear").value(LocalDate.now().getYear()))
+                .andExpect(jsonPath("$.storeFirstYear").value(2027)) // 학원을 만든 날 = 테스트 시계 오늘(2027-03-02)
                 // 3/3(수): A반 휴강 → B반만
                 .andExpect(jsonPath("$.days[?(@.date == '2027-03-03')].sessionCount").value(1))
                 // 3/8(월): A반 월요일

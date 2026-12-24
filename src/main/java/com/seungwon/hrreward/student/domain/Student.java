@@ -161,13 +161,40 @@ public class Student extends BaseTimeEntity {
      * 퇴원한 학생도 철회할 수 있다 (보관 기간을 기다리지 않고 파기)
      */
     public void withdrawConsent(LocalDateTime now) {
+        withdrawConsent(now, 0);
+    }
+
+    /**
+     * @param graceDays 파기까지 기다리는 날 수. 원장 서면 철회는 0(당일), 학부모 앱 철회는 유예를 둔다 —
+     *                  그 사이 원장이 서면 동의를 다시 기록하면 되살린다({@link #restoreConsent})
+     */
+    public void withdrawConsent(LocalDateTime now, int graceDays) {
         if (status == StudentStatus.CONSENT_WITHDRAWN) {
             throw new BusinessException(ErrorCode.CONSENT_NOT_GRANTED);
         }
         this.status = StudentStatus.CONSENT_WITHDRAWN;
-        this.purgeAfter = now.toLocalDate();
+        this.purgeAfter = now.toLocalDate().plusDays(graceDays);
         this.birthDate = null;
         clearPin();
+    }
+
+    /**
+     * 철회 뒤 파기 전(파기 예정일까지)에 원장이 서면 동의를 다시 받았다: 파기 예정을 비우고 수강 중으로 되돌린다.
+     * 예전 PIN은 철회 때 지웠으므로 새 PIN을 준다. 수강·생년월일은 원장이 다시 등록한다. 퇴원 뒤 철회한 학생은 되돌리지 않는다
+     */
+    public void restoreConsent(IssuedPin pin, LocalDateTime now) {
+        LocalDate today = now.toLocalDate();
+        if (status != StudentStatus.CONSENT_WITHDRAWN || leftAt != null
+                || purgeAfter == null || today.isAfter(purgeAfter)) {
+            throw new BusinessException(ErrorCode.STUDENT_NOT_ACTIVE);
+        }
+        this.status = StudentStatus.ACTIVE;
+        this.purgeAfter = null;
+        setPin(pin, now);
+    }
+
+    public boolean isConsentWithdrawn() {
+        return status == StudentStatus.CONSENT_WITHDRAWN;
     }
 
     /** 포인트 원장에 행을 더할 때 잔액 캐시도 함께 (학생 행을 잠근 상태에서) */

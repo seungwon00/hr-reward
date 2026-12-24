@@ -2,6 +2,7 @@ package com.seungwon.hrreward.studentattendance.repository;
 
 import com.seungwon.hrreward.studentattendance.domain.StudentVisit;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -36,4 +37,38 @@ public interface StudentVisitRepository extends JpaRepository<StudentVisit, Long
             """)
     List<StudentVisit> findByStudentsBetween(@Param("studentIds") Collection<Long> studentIds,
                                              @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    // 보호자 피드: 등원 (무효 제외, 최근 것부터, (시각, id)가 (before, beforeId)보다 앞)
+    @Query("""
+            select v from StudentVisit v join fetch v.student
+            where v.student.id in :studentIds and v.voidedAt is null
+              and (v.effectiveCheckInAt < :before or (v.effectiveCheckInAt = :before and v.id < :beforeId))
+            order by v.effectiveCheckInAt desc, v.id desc
+            """)
+    List<StudentVisit> findCheckInsBefore(@Param("studentIds") Collection<Long> studentIds,
+                                          @Param("before") LocalDateTime before, @Param("beforeId") Long beforeId,
+                                          Pageable pageable);
+
+    // 보호자 피드: 하원 (무효·하원 기록 없음 제외, 최근 것부터, (시각, id)가 (before, beforeId)보다 앞)
+    @Query("""
+            select v from StudentVisit v join fetch v.student
+            where v.student.id in :studentIds and v.voidedAt is null and v.effectiveCheckOutAt is not null
+              and (v.effectiveCheckOutAt < :before or (v.effectiveCheckOutAt = :before and v.id < :beforeId))
+            order by v.effectiveCheckOutAt desc, v.id desc
+            """)
+    List<StudentVisit> findCheckOutsBefore(@Param("studentIds") Collection<Long> studentIds,
+                                           @Param("before") LocalDateTime before, @Param("beforeId") Long beforeId,
+                                           Pageable pageable);
+
+    @Query("""
+            select count(v) from StudentVisit v
+            where v.student.id = :studentId and v.voidedAt is null and v.effectiveCheckInAt > :after
+            """)
+    long countCheckInsAfter(@Param("studentId") Long studentId, @Param("after") LocalDateTime after);
+
+    @Query("""
+            select count(v) from StudentVisit v
+            where v.student.id = :studentId and v.voidedAt is null and v.effectiveCheckOutAt > :after
+            """)
+    long countCheckOutsAfter(@Param("studentId") Long studentId, @Param("after") LocalDateTime after);
 }

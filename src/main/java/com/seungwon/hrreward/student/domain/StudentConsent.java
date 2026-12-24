@@ -83,6 +83,31 @@ public class StudentConsent {
         this.occurredAt = occurredAt;
     }
 
+    // 학부모가 앱에서 직접 (이메일 인증된 계정·시각·지금 문안 버전이 증거)
+    private StudentConsent(Student student, ConsentKind kind, User guardianUser, LocalDateTime occurredAt) {
+        this.student = student;
+        this.kind = kind;
+        this.method = ConsentMethod.APP;
+        this.consentVersion = ConsentForm.CURRENT_VERSION;
+        this.guardianUser = guardianUser;
+        this.occurredAt = occurredAt;
+    }
+
+    // 연결된 학부모가 앱에서 동의서를 읽고 동의 (서면 동의의 보강, 설계 8.2)
+    public static StudentConsent appGrant(Student student, User guardianUser, LocalDateTime now) {
+        return new StudentConsent(student, ConsentKind.GRANT, guardianUser, now);
+    }
+
+    // 연결된 학부모가 앱에서 철회
+    public static StudentConsent appWithdraw(Student student, User guardianUser, LocalDateTime now) {
+        return new StudentConsent(student, ConsentKind.WITHDRAW, guardianUser, now);
+    }
+
+    /** 동의·철회한 보호자 이름: 서면이면 적힌 이름, 앱이면 계정 이름 */
+    public String guardianDisplayName() {
+        return guardianName != null ? guardianName : guardianUser == null ? null : guardianUser.getName();
+    }
+
     // 원장·실장이 보호자의 서면 동의를 받았다고 기록
     public static StudentConsent paperGrant(Student student, String guardianName, User recordedBy,
                                             String evidenceNote, LocalDateTime now) {

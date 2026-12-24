@@ -32,7 +32,10 @@ public enum RateLimitPolicy {
     KIOSK_PIN_FAILURE_DEVICE(20, Duration.ofHours(1)),
     KIOSK_PIN_FAILURE_DEVICE_DAY(50, Duration.ofHours(24)),
     // 태블릿 페어링: 틀린 코드만 IP별로 센다 (인증 전 공개 경로)
-    KIOSK_PAIR_FAILURE_IP(10, Duration.ofHours(1));
+    KIOSK_PAIR_FAILURE_IP(10, Duration.ofHours(1)),
+    // 보호자 연결 코드: 맞지 않는 코드(G001)만 사용자별·IP별로 센다 (설계 7.3)
+    GUARDIAN_LINK_FAILURE_USER(10, Duration.ofHours(1)),
+    GUARDIAN_LINK_FAILURE_IP(30, Duration.ofHours(1));
 
     private final int limit;
     private final Duration window;

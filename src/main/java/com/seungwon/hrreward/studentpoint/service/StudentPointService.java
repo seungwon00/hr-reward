@@ -32,7 +32,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.YearMonth;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -65,13 +67,16 @@ public class StudentPointService {
 
     /**
      * 출석이 바뀌었다: 그 날짜가 속한 기간의 출석 횟수에 맞춰 규칙 적립을 맞춘다 (월 마감에서 판정하는 규칙은 제외).
-     * 학생 행은 부르는 쪽(출석 변경)이 이미 잠갔다
+     * 학생 행은 부르는 쪽(출석 변경)이 이미 잠갔다. 보호자 동의를 철회한 학생은 적립하지 않는다 (철회 = 즉시 사용 중지)
      *
      * @param visitId 태블릿 등원·하원이면 적립 출처, 그 밖에는 null
      */
     @Transactional
     public void reconcileAttendance(Long storeId, Long studentId, LocalDate date, Long visitId) {
         Student student = studentService.lockStudentEntity(storeId, studentId);
+        if (student.isConsentWithdrawn()) {
+            return;
+        }
         for (StudentRewardRule rule : ruleRepository.findByStoreIdAndActiveTrueOrderById(storeId)) {
             StudentMetricSource source = source(rule.getMetric());
             if (source.judgedOnClosing()) {
@@ -83,7 +88,7 @@ public class StudentPointService {
         }
     }
 
-    /** 학생 월 마감: 개근 규칙 적립 (학생 행은 마감이 잠갔다) */
+    /** 학생 월 마감: 개근 규칙 적립 (학생 행은 마감이 잠갔다). 보호자 동의를 철회한 학생은 빼고 */
     @Transactional
     public void awardOnClosing(Long storeId, Long closingId, YearMonth month, List<Long> perfectStudentIds) {
         List<StudentRewardRule> rules = ruleRepository.findByStoreIdAndActiveTrueOrderById(storeId).stream()
@@ -91,6 +96,9 @@ public class StudentPointService {
                 .toList();
         for (Long studentId : perfectStudentIds) {
             Student student = studentService.lockStudentEntity(storeId, studentId);
+            if (student.isConsentWithdrawn()) {
+                continue;
+            }
             for (StudentRewardRule rule : rules) {
                 awarder.reconcile(student, rule, month.toString(), 1, LedgerRefType.STUDENT_CLOSING, closingId);
             }
@@ -174,6 +182,17 @@ public class StudentPointService {
                 .map(p -> new KioskPoints.NextReward(p.name(), p.iconKey(), p.remaining()))
                 .orElse(null);
         return new KioskPoints(Math.max(0, student.getPointBalance() - balanceBefore), student.getPointBalance(), next);
+    }
+
+    /** 보호자 피드: 자녀들의 포인트 내역 (최근 것부터, (시각, id)가 (before, beforeId)보다 앞). 보호자 확인은 부르는 쪽이 한다 */
+    public List<PointLedgerEntry> findEntriesBefore(Collection<Long> studentIds, LocalDateTime before, Long beforeId,
+                                                    int limit) {
+        return studentIds.isEmpty() ? List.of()
+                : ledgerRepository.findByStudentsBefore(studentIds, before, beforeId, PageRequest.of(0, limit));
+    }
+
+    public long countEntriesAfter(Long studentId, LocalDateTime after) {
+        return ledgerRepository.countByStudentIdAndCreatedAtAfter(studentId, after);
     }
 
     public int balanceOf(Long storeId, Long studentId) {

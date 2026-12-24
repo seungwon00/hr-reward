@@ -74,12 +74,13 @@ public class StudentController {
         return studentService.leave(storeId, studentId);
     }
 
-    // 새 동의서를 받아 동의를 다시 기록 (지금 문안 버전)
+    // 새 동의서를 받아 동의를 다시 기록 (지금 문안 버전). 철회한 학생을 되살리면 새 PIN이 담긴다 → no-store
     @PostMapping("/{studentId}/consents")
-    public StudentDetailResponse recordConsent(@PathVariable Long storeId, @PathVariable Long studentId,
-                                               @AuthenticationPrincipal Long userId,
-                                               @Valid @RequestBody PaperConsentRequest request) {
-        return studentService.recordConsent(storeId, studentId, userId, request);
+    public ResponseEntity<StudentDetailResponse> recordConsent(@PathVariable Long storeId, @PathVariable Long studentId,
+                                                               @AuthenticationPrincipal Long userId,
+                                                               @Valid @RequestBody PaperConsentRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(studentService.recordConsent(storeId, studentId, userId, request));
     }
 
     @PostMapping("/{studentId}/consents/withdraw")

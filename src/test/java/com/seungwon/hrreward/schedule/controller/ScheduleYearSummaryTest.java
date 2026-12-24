@@ -1,5 +1,6 @@
 package com.seungwon.hrreward.schedule.controller;
 
+import com.seungwon.hrreward.global.config.ClockConfig;
 import com.seungwon.hrreward.store.StoreApiTestSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,7 +44,7 @@ class ScheduleYearSummaryTest extends StoreApiTestSupport {
         getAs(owner, summaryUrl() + "?year=2030")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.year").value(2030))
-                .andExpect(jsonPath("$.storeFirstYear").value(LocalDate.now().getYear()))
+                .andExpect(jsonPath("$.storeFirstYear").value(LocalDate.now(ClockConfig.ZONE).getYear()))
                 .andExpect(jsonPath("$.days", hasSize(2)))
                 .andExpect(jsonPath("$.days[0].date").value("2030-03-04"))
                 .andExpect(jsonPath("$.days[0].shiftCount").value(2))

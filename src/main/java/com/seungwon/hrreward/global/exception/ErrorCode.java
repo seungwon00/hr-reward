@@ -166,8 +166,17 @@ public enum ErrorCode {
     EXCHANGE_ITEM_UNAVAILABLE(HttpStatus.CONFLICT, "B003", "지금 교환할 수 없는 상품입니다."),
     EXCHANGE_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "B004", "교환 상품을 찾을 수 없습니다."),
 
+    // Guardian (보호자). 연결 코드 실패는 없음·만료·사용됨을 구분하지 않는다(G001), 남의 자녀는 404(G003)로 숨긴다
+    LINK_CODE_INVALID(HttpStatus.BAD_REQUEST, "G001", "연결 코드가 맞지 않거나 만료되었습니다."),
+    ALREADY_LINKED(HttpStatus.CONFLICT, "G002", "이미 연결된 자녀입니다."),
+    CHILD_NOT_FOUND(HttpStatus.NOT_FOUND, "G003", "자녀 정보를 찾을 수 없습니다."),
+    GUARDIAN_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "G004", "보호자는 4명까지 연결할 수 있습니다."),
+    GUARDIAN_LINK_NOT_FOUND(HttpStatus.NOT_FOUND, "G005", "보호자 연결을 찾을 수 없습니다."),
+
     // Consent (보호자 동의)
-    CONSENT_NOT_GRANTED(HttpStatus.CONFLICT, "N002", "철회할 동의가 없습니다.");
+    CONSENT_ALREADY_GRANTED(HttpStatus.CONFLICT, "N001", "이미 동의가 기록되어 있습니다."),
+    CONSENT_NOT_GRANTED(HttpStatus.CONFLICT, "N002", "철회할 동의가 없습니다."),
+    CONSENT_VERSION_OUTDATED(HttpStatus.CONFLICT, "N003", "동의서가 바뀌었습니다. 새 동의서를 확인하고 다시 동의해 주세요.");
 
     private final HttpStatus status;
     private final String code;

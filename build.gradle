@@ -52,4 +52,13 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+    // 운영 서버(Ubuntu·Docker)처럼 JVM 기본 시간대를 UTC로 둔다: 앱 시각은 Clock(Asia/Seoul)만 따라야 한다
+    systemProperty 'user.timezone', 'UTC'
+    // 끝나면 한 줄 요약
+    afterSuite { desc, result ->
+        if (desc.parent == null) {
+            println "${result.testCount} tests, ${result.successfulTestCount} passed, " +
+                    "${result.failedTestCount} failed, ${result.skippedTestCount} skipped"
+        }
+    }
 }

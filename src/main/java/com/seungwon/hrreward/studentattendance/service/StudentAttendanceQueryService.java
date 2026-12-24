@@ -30,6 +30,7 @@ import com.seungwon.hrreward.studentattendance.dto.response.TodayBoardResponse.B
 import com.seungwon.hrreward.studentattendance.repository.StudentSessionMarkRepository;
 import com.seungwon.hrreward.studentattendance.repository.StudentVisitRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -91,7 +92,40 @@ public class StudentAttendanceQueryService {
      */
     public StudentAttendanceResponse getMonth(Long storeId, Long userId, Long studentId, YearMonth month) {
         storeService.requireAcademy(storeId);
-        Long teacher = teacherFilter(storeId, userId);
+        return month(storeId, teacherFilter(storeId, userId), studentId, month);
+    }
+
+    /** 보호자가 보는 자녀의 한 달 (전체 회차·방문). 보호자 확인은 부르는 쪽(보호자 도메인)이 한다 */
+    public StudentAttendanceResponse getMonthForGuardian(Long storeId, Long studentId, YearMonth month) {
+        return month(storeId, null, studentId, month);
+    }
+
+    /** 그날 등원한 방문 (무효 제외, 이른 것부터) */
+    public List<StudentVisit> visitsOn(Long studentId, LocalDate date) {
+        return visitRepository.findByStudentsBetween(List.of(studentId), date.atStartOfDay(),
+                date.plusDays(1).atStartOfDay()).stream().filter(v -> !v.isVoided()).toList();
+    }
+
+    /** 보호자 피드: 자녀들의 등원 (최근 것부터, (시각, 방문 id)가 (before, beforeId)보다 앞) */
+    public List<StudentVisit> findCheckInsBefore(Collection<Long> studentIds, LocalDateTime before, Long beforeId,
+                                                 int limit) {
+        return studentIds.isEmpty() ? List.of()
+                : visitRepository.findCheckInsBefore(studentIds, before, beforeId, PageRequest.of(0, limit));
+    }
+
+    /** 보호자 피드: 자녀들의 하원 (최근 것부터, (시각, 방문 id)가 (before, beforeId)보다 앞) */
+    public List<StudentVisit> findCheckOutsBefore(Collection<Long> studentIds, LocalDateTime before, Long beforeId,
+                                                  int limit) {
+        return studentIds.isEmpty() ? List.of()
+                : visitRepository.findCheckOutsBefore(studentIds, before, beforeId, PageRequest.of(0, limit));
+    }
+
+    /** 이 시각 뒤의 등원·하원 수 (보호자 피드 안 읽음) */
+    public long countVisitEventsAfter(Long studentId, LocalDateTime after) {
+        return visitRepository.countCheckInsAfter(studentId, after) + visitRepository.countCheckOutsAfter(studentId, after);
+    }
+
+    private StudentAttendanceResponse month(Long storeId, Long teacher, Long studentId, YearMonth month) {
         Student student = studentService.getStudentEntity(storeId, studentId);
         LocalDateTime now = LocalDateTime.now(clock);
         LocalDate from = month.atDay(1);
