@@ -106,18 +106,16 @@ public class StudentAttendanceQueryService {
                 date.plusDays(1).atStartOfDay()).stream().filter(v -> !v.isVoided()).toList();
     }
 
-    /** 보호자 피드: 자녀들의 등원 (최근 것부터, (시각, 방문 id)가 (before, beforeId)보다 앞) */
-    public List<StudentVisit> findCheckInsBefore(Collection<Long> studentIds, LocalDateTime before, Long beforeId,
-                                                 int limit) {
-        return studentIds.isEmpty() ? List.of()
-                : visitRepository.findCheckInsBefore(studentIds, before, beforeId, PageRequest.of(0, limit));
+    /** 보호자 피드: 자녀의 등원 (after 뒤, 최근 것부터, (시각, 방문 id)가 (before, beforeId)보다 앞) */
+    public List<StudentVisit> findCheckIns(Long studentId, LocalDateTime after, LocalDateTime before, Long beforeId,
+                                           int limit) {
+        return visitRepository.findCheckInsBetween(studentId, after, before, beforeId, PageRequest.of(0, limit));
     }
 
-    /** 보호자 피드: 자녀들의 하원 (최근 것부터, (시각, 방문 id)가 (before, beforeId)보다 앞) */
-    public List<StudentVisit> findCheckOutsBefore(Collection<Long> studentIds, LocalDateTime before, Long beforeId,
-                                                  int limit) {
-        return studentIds.isEmpty() ? List.of()
-                : visitRepository.findCheckOutsBefore(studentIds, before, beforeId, PageRequest.of(0, limit));
+    /** 보호자 피드: 자녀의 하원 (after 뒤, 최근 것부터, (시각, 방문 id)가 (before, beforeId)보다 앞) */
+    public List<StudentVisit> findCheckOuts(Long studentId, LocalDateTime after, LocalDateTime before, Long beforeId,
+                                            int limit) {
+        return visitRepository.findCheckOutsBetween(studentId, after, before, beforeId, PageRequest.of(0, limit));
     }
 
     /** 이 시각 뒤의 등원·하원 수 (보호자 피드 안 읽음) */

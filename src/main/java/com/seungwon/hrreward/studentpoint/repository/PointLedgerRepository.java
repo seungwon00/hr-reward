@@ -8,7 +8,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -50,14 +49,14 @@ public interface PointLedgerRepository extends JpaRepository<PointLedgerEntry, L
             """)
     List<PointLedgerEntry> findRecent(@Param("studentId") Long studentId, Pageable pageable);
 
-    // 보호자 피드: 자녀들의 포인트 내역 (최근 것부터, (시각, id)가 (before, beforeId)보다 앞)
+    // 보호자 피드: 한 학생의 포인트 내역 (after 뒤, 최근 것부터, (시각, id)가 (before, beforeId)보다 앞)
     @Query("""
             select l from PointLedgerEntry l join fetch l.student
-            where l.student.id in :studentIds
+            where l.student.id = :studentId and l.createdAt > :after
               and (l.createdAt < :before or (l.createdAt = :before and l.id < :beforeId))
             order by l.createdAt desc, l.id desc
             """)
-    List<PointLedgerEntry> findByStudentsBefore(@Param("studentIds") Collection<Long> studentIds,
+    List<PointLedgerEntry> findByStudentBetween(@Param("studentId") Long studentId, @Param("after") LocalDateTime after,
                                                 @Param("before") LocalDateTime before, @Param("beforeId") Long beforeId,
                                                 Pageable pageable);
 

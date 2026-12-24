@@ -97,11 +97,18 @@ class GuardianConsentTest extends GuardianApiTestSupport {
                     .andExpect(jsonPath("$[0].status").value("CONSENT_WITHDRAWN"))
                     .andExpect(jsonPath("$[0].purgeAfter").value("2027-03-05"));
         }
+        // 철회 알림은 같은 자녀의 다른 보호자에게만 (철회한 본인 피드·배지에는 없다)
         getAs(father, GUARDIAN + "/feed")
                 .andExpect(jsonPath("$.items[0].type").value("CONSENT_WITHDRAWN"))
                 .andExpect(jsonPath("$.items[0].consentMethod").value("APP"))
                 .andExpect(jsonPath("$.items[0].occurredAt").value(TODAY + "T11:00:00"))
-                .andExpect(jsonPath("$.items[0].unread").value(true));
+                .andExpect(jsonPath("$.items[0].unread").value(true))
+                .andExpect(jsonPath("$.unreadCount").value(1));
+        getAs(father, GUARDIAN + "/children").andExpect(jsonPath("$[0].unreadCount").value(1));
+        getAs(mother, GUARDIAN + "/feed")
+                .andExpect(jsonPath("$.items[?(@.type == 'CONSENT_WITHDRAWN')]", hasSize(0)))
+                .andExpect(jsonPath("$.unreadCount").value(0));
+        getAs(mother, GUARDIAN + "/children").andExpect(jsonPath("$[0].unreadCount").value(0));
 
         // 원장 화면: 누가·언제·파기 예정일
         String motherName = jdbcTemplate.queryForObject("SELECT name FROM users WHERE id = ?", String.class, mother);

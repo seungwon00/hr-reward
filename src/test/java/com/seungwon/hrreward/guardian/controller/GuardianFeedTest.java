@@ -72,15 +72,29 @@ class GuardianFeedTest extends GuardianApiTestSupport {
                 .andExpect(jsonPath("$.items[2].unread").value(false));
     }
 
+    // 유출된 코드로 연결한 사람이 지난 기록을 한꺼번에 보지 못하게: 피드·안 읽음은 연결한 뒤의 일만 (달력·포인트 내역은 전체)
     @Test
-    void eventsBeforeLinkingAreAlreadyRead() throws Exception {
+    void onlyEventsAfterLinkingAreInTheFeed() throws Exception {
         attendToday();
         now(TODAY + "T17:00:00");
         Long late = linkedGuardian(storeId, owner, minjun.studentId());
 
         getAs(late, GUARDIAN + "/feed")
-                .andExpect(jsonPath("$.items", hasSize(3)))
+                .andExpect(jsonPath("$.items", hasSize(0)))
                 .andExpect(jsonPath("$.unreadCount").value(0));
+        getAs(late, GUARDIAN + "/children").andExpect(jsonPath("$[0].unreadCount").value(0));
+        getAs(late, childUrl(minjun.studentId()) + "/points").andExpect(jsonPath("$.ledger", hasSize(1)));
+        getAs(late, childUrl(minjun.studentId()) + "/attendance?month=2027-03")
+                .andExpect(jsonPath("$.visits", hasSize(1)));
+
+        now("2027-03-03T14:55:00");
+        tap(tablet, minjun.pin()).andExpect(status().isOk());
+        getAs(late, GUARDIAN + "/feed")
+                .andExpect(jsonPath("$.items", hasSize(2)))
+                .andExpect(jsonPath("$.items[0].type").value("POINTS"))
+                .andExpect(jsonPath("$.items[1].type").value("CHECK_IN"))
+                .andExpect(jsonPath("$.items[1].occurredAt").value("2027-03-03T14:55:00"))
+                .andExpect(jsonPath("$.unreadCount").value(2));
     }
 
     @Test

@@ -234,15 +234,18 @@ public class StudentService {
         return mine.filter(g -> lastWithdrawal.isEmpty() || isAfter(g, lastWithdrawal.get()));
     }
 
-    /** 보호자 피드: 자녀들의 철회 기록 (최근 것부터, (시각, id)가 (before, beforeId)보다 앞) */
-    public List<StudentConsent> findWithdrawalsBefore(Collection<Long> studentIds, LocalDateTime before,
-                                                      Long beforeId, int limit) {
-        return studentIds.isEmpty() ? List.of()
-                : consentRepository.findWithdrawalsBefore(studentIds, before, beforeId, PageRequest.of(0, limit));
+    /**
+     * 보호자 피드: 자녀의 철회 기록 (after 뒤, 최근 것부터, (시각, id)가 (before, beforeId)보다 앞).
+     * 보는 사람(viewerId)이 앱에서 직접 한 철회는 빼고 같은 자녀의 다른 보호자에게만 알린다
+     */
+    public List<StudentConsent> findWithdrawals(Long studentId, Long viewerId, LocalDateTime after,
+                                                LocalDateTime before, Long beforeId, int limit) {
+        return consentRepository.findWithdrawalsBetween(studentId, viewerId, after, before, beforeId,
+                PageRequest.of(0, limit));
     }
 
-    public long countWithdrawalsAfter(Long studentId, LocalDateTime after) {
-        return consentRepository.countWithdrawalsAfter(studentId, after);
+    public long countWithdrawalsAfter(Long studentId, Long viewerId, LocalDateTime after) {
+        return consentRepository.countWithdrawalsAfter(studentId, viewerId, after);
     }
 
     /** 태블릿 PIN 조회: 그 학원의 수강 중(ACTIVE) 학생만. PIN은 HMAC으로만 비교한다 */

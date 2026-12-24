@@ -34,7 +34,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
-import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -184,11 +183,10 @@ public class StudentPointService {
         return new KioskPoints(Math.max(0, student.getPointBalance() - balanceBefore), student.getPointBalance(), next);
     }
 
-    /** 보호자 피드: 자녀들의 포인트 내역 (최근 것부터, (시각, id)가 (before, beforeId)보다 앞). 보호자 확인은 부르는 쪽이 한다 */
-    public List<PointLedgerEntry> findEntriesBefore(Collection<Long> studentIds, LocalDateTime before, Long beforeId,
-                                                    int limit) {
-        return studentIds.isEmpty() ? List.of()
-                : ledgerRepository.findByStudentsBefore(studentIds, before, beforeId, PageRequest.of(0, limit));
+    /** 보호자 피드: 자녀의 포인트 내역 (after 뒤, 최근 것부터, (시각, id)가 (before, beforeId)보다 앞). 보호자 확인은 부르는 쪽이 한다 */
+    public List<PointLedgerEntry> findEntries(Long studentId, LocalDateTime after, LocalDateTime before, Long beforeId,
+                                              int limit) {
+        return ledgerRepository.findByStudentBetween(studentId, after, before, beforeId, PageRequest.of(0, limit));
     }
 
     public long countEntriesAfter(Long studentId, LocalDateTime after) {
