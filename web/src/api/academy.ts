@@ -61,6 +61,8 @@ export interface StudentDetail {
   consents: Consent[];
   /** 가장 최근 동의가 생년월일을 수집 항목에 넣은 문안(v2 이상)인가. 아니면 생년월일을 입력할 수 없다 */
   birthDateConsented: boolean;
+  /** 동의 철회 뒤 파기 전에 서면 동의를 다시 기록해 되살렸을 때만 새 PIN 원문 (이 응답에서만 한 번). 그 밖에는 null */
+  pin?: string | null;
 }
 
 /** 등록·재발급 직후에만 받는 PIN 원문. 서버는 원문을 저장하지 않아 다시 볼 수 없다 */
