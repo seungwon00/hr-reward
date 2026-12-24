@@ -7,6 +7,7 @@ import { AcademyShell } from '@/components/academy/academy-shell';
 import { ClassEditor } from '@/components/academy/class-editor';
 import { HolidaysPanel } from '@/components/academy/holidays-panel';
 import { LessonTimetable } from '@/components/academy/lesson-timetable';
+import { LessonYearView } from '@/components/academy/lesson-year-view';
 import { ViewSwitch, type CalendarView } from '@/components/calendar/calendar-header';
 import { INPUT } from '@/components/coupon/coupon-shared';
 import { EmptyTimetable } from '@/components/illustrations/empty-timetable';
@@ -25,12 +26,20 @@ import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
 const W = ACADEMY_WORDS;
 
-/** 보기: 시간표(기본) / 목록. 주소 ?view=list, 없거나 모르는 값이면 시간표 */
-type LessonsView = 'timetable' | 'list';
+/** 보기: 시간표(기본) / 목록 / 연간. 주소 ?view=list|year, 없거나 모르는 값이면 시간표 */
+type LessonsView = 'timetable' | 'list' | 'year';
 const LESSONS_VIEWS: CalendarView<LessonsView>[] = [
   { key: 'timetable', label: '시간표' },
   { key: 'list', label: '목록' },
+  { key: 'year', label: '연간' },
 ];
+const lessonsViewOf = (value: string | null): LessonsView => (value === 'list' || value === 'year' ? value : 'timetable');
+
+/** 연간 달력에서 날짜를 누르면: 아래 휴원·휴강 등록으로 옮겨 날짜 칸에 초점 (등록은 그 화면에서) */
+const goToHolidays = () => {
+  document.getElementById('academy-holidays')?.scrollIntoView?.({ block: 'start' });
+  document.getElementById('holiday-date')?.focus();
+};
 
 /** "수업 만들기": 새 수업 이름 칸(목록 보기)으로 */
 const focusNewClass = () => {
@@ -79,11 +88,12 @@ function Classes({ storeId }: { storeId: number }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorView | null>(null);
   const [params, setParams] = useSearchParams();
-  const view: LessonsView = params.get('view') === 'list' ? 'list' : 'timetable';
+  const view = lessonsViewOf(params.get('view'));
   const setView = (next: LessonsView) => setParams((prev) => {
     const updated = new URLSearchParams(prev);
     if (next === 'timetable') updated.delete('view');
     else updated.set('view', next);
+    if (next !== 'year') updated.delete('year');
     return updated;
   }, { replace: true });
   // 시간표에서 고른 수업: 목록으로 바꿔 그 수업 관리(수정)를 펼친다
@@ -167,6 +177,12 @@ function Classes({ storeId }: { storeId: number }) {
               views={LESSONS_VIEWS} view={view} onViewChange={setView}
               onOpen={(c) => { setOpenClassId(c.classId); setView('list'); }} />
           )}
+        </Section>
+      )}
+      {view === 'year' && (
+        <Section title="연간 달력">
+          <LessonYearView storeId={storeId} classes={classes ?? []} views={LESSONS_VIEWS} view={view} onViewChange={setView}
+            onSelectDate={goToHolidays} />
         </Section>
       )}
       {/* 목록 보기: 시간표 머리와 같은 보기 전환을 목록 위에 */}

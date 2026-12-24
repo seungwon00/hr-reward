@@ -12,6 +12,7 @@ import { getMembers } from '@/api/store';
 import { cancelSwap, openSwap, revertSwap } from '@/api/swap';
 import { CalendarHeader, type CalendarView } from '@/components/calendar/calendar-header';
 import { WeekTimeGrid, type TimeGridColumn } from '@/components/calendar/week-time-grid';
+import { ScheduleYearView } from '@/components/schedule/schedule-year-view';
 import { ShiftDescription } from '@/components/schedule/swap-panels';
 import { StoreGroupTabs, StoreNav } from '@/components/store/store-nav';
 import { EmptyRoster } from '@/components/illustrations/empty-roster';
@@ -50,6 +51,7 @@ import { useOrgTerms } from '@/lib/useOrgTerms';
 export default function SchedulePage() {
   const storeId = Number(useParams().storeId);
   const { store, error, retry } = useMyStore(storeId);
+  const [params] = useSearchParams();
 
   if (error) return <ShellError title="근무표" error={error} onRetry={retry} wide />;
   if (store === undefined) return <ShellLoading wide />;
@@ -62,7 +64,7 @@ export default function SchedulePage() {
       tabs={<StoreGroupTabs store={store} current="schedules" />} storeType={store.type} wide
       header={<PageHeader eyebrow={store.name} title="근무표"
         description={`${termsFor(store.type).member} 근무를 짜고, 주휴 대상을 확인해요.`} />}>
-      <WeeklyBoard storeId={storeId} />
+      {params.get('view') === 'year' ? <YearBoard storeId={storeId} /> : <WeeklyBoard storeId={storeId} />}
     </AppShell>
   );
 }
@@ -128,14 +130,59 @@ const rangeLabel = (from: string, to: string) => `${dayLabel(from)} ~ ${dayLabel
 /** 좁은 화면용 기간: "12/14 ~ 12/20" (요일 없이) */
 const shortRangeLabel = (from: string, to: string) => `${monthDayLabel(from)} ~ ${monthDayLabel(to)}`;
 
-/** 데스크톱 근무표 보기: 직원별(직원 행 × 요일 표, 기본) / 시간대(같은 주를 시간 축으로). 주소 ?view=staff|time */
+/**
+ * 데스크톱 근무표 보기: 직원별(직원 행 × 요일 표, 기본) / 시간대(같은 주를 시간 축으로) / 연간(1~12월 달력).
+ * 주소 ?view=staff|time|year. 모바일은 직원별 요일 카드만이고, 연간은 머리 아래 버튼으로 연다
+ */
 type BoardView = 'staff' | 'time';
-const BOARD_VIEWS: CalendarView<BoardView>[] = [
+type ScheduleView = BoardView | 'year';
+const BOARD_VIEWS: CalendarView<ScheduleView>[] = [
   { key: 'staff', label: '직원별' },
   { key: 'time', label: '시간대' },
+  { key: 'year', label: '연간' },
 ];
-/** ?view= 값. 없거나 모르는 값이면 직원별 */
+/** ?view= 값 (주간 보기). 없거나 모르는 값이면 직원별. 연간은 SchedulePage가 먼저 가른다 */
 const boardViewOf = (value: string | null): BoardView => (value === 'time' ? 'time' : 'staff');
+
+/** ?view= 바꾸기. 직원별이면 지우고, 연간이 아니면 연도(?year)도 지운다 */
+function useSetScheduleView() {
+  const [, setParams] = useSearchParams();
+  return useCallback((next: ScheduleView, extra: Record<string, string> = {}) => setParams((prev) => {
+    const updated = new URLSearchParams(prev);
+    if (next === 'staff') updated.delete('view');
+    else updated.set('view', next);
+    if (next !== 'year') updated.delete('year');
+    for (const [key, value] of Object.entries(extra)) updated.set(key, value);
+    return updated;
+  }, { replace: true }), [setParams]);
+}
+
+/**
+ * 연간 보기. 날짜를 누르면 그 주 직원별(?week=), 월 이름을 누르면 그 달 범위(?week=&span=month)로.
+ * 주간 근무표는 처음 그릴 때 이 값을 한 번 읽고 주소에서 지운다
+ */
+function YearBoard({ storeId }: { storeId: number }) {
+  const wide = useMediaQuery(MD_QUERY, true);
+  const setView = useSetScheduleView();
+  return (
+    <section aria-label="근무표" className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 md:p-6">
+      <ScheduleYearView storeId={storeId}
+        views={wide ? BOARD_VIEWS : undefined} view="year" onViewChange={(next) => setView(next)}
+        onBack={wide ? undefined : () => setView('staff')}
+        onPickWeek={(date) => setView('staff', { week: weekStartOf(date) })}
+        onPickMonth={(month) => setView('staff', { week: firstWeekOf(month), span: 'month' })} />
+    </section>
+  );
+}
+
+/** 그 달의 첫 주 (주는 목요일이 있는 달에 속한다: monthOfWeek와 같은 규칙) */
+const firstWeekOf = (month: string) => {
+  const start = weekStartOf(`${month}-01`);
+  return monthOfWeek(start) === month ? start : addDays(start, 7);
+};
+
+/** ?week= (연간 보기에서 고른 날짜). 날짜 모양이 아니면 null */
+const weekParamOf = (value: string | null) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? weekStartOf(value) : null);
 
 /** 목록 끝에 닿으면 자동으로 이어 붙이는 최대 주 수. 넘으면 "더 보기" 버튼으로 한 주씩 */
 export const AUTO_WEEKS_MAX = 8;
@@ -174,7 +221,11 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
   const handleError = useApiErrorHandler();
   const [confirm, confirmDialog] = useConfirm();
   const today = seoulToday();
-  const [weekStart, setWeekStart] = useState(() => weekStartOf(today));
+  const [params, setParams] = useSearchParams();
+  // 연간 보기에서 날짜·월을 골라 왔으면 그 주(그 달 범위)부터, 아니면 이번 주
+  const [initialWeek] = useState(() => weekParamOf(params.get('week')));
+  const [initialSpanMonth] = useState(() => initialWeek !== null && params.get('span') === 'month');
+  const [weekStart, setWeekStart] = useState(() => initialWeek ?? weekStartOf(today));
   // 처음 불러오는 범위: 그 달(boardRange, 최대 6주). 1주/2주/이번 달은 이 안에서 시작 범위를 정한다
   const [base, setBase] = useState<Board | null>(null);
   // 그 달 범위를 넘어 이어 붙인 주 (주 시작일 → 데이터). 이미 받은 주는 다시 요청하지 않는다
@@ -185,7 +236,10 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
   const [copying, setCopying] = useState(false);
   // 시작 범위(사용자 선택, 기억). 주를 옮기면 그 달 마지막 주를 넘지 않게 줄인다
   const [preferredWeeks, setPreferredWeeks] = useState(readExpandedWeeks);
-  const [shownWeeks, setShownWeeks] = useState(() => clampWeeks(readExpandedWeeks(), maxExpandWeeks(weekStartOf(today))));
+  const [shownWeeks, setShownWeeks] = useState(() => {
+    const start = initialWeek ?? weekStartOf(today);
+    return initialSpanMonth ? maxExpandWeeks(start) : clampWeeks(readExpandedWeeks(), maxExpandWeeks(start));
+  });
   const [loadingMore, setLoadingMore] = useState(false);
   const loadingRef = useRef(false);
   const [announce, setAnnounce] = useState('');
@@ -193,14 +247,19 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
   const sentinelRef = useRef<HTMLDivElement>(null);
   // 보기 전환은 데스크톱(md 이상)에서만. 모바일은 늘 요일 카드(WeekCards)라 전환을 숨긴다
   const wide = useMediaQuery(MD_QUERY, true);
-  const [params, setParams] = useSearchParams();
   const view = boardViewOf(params.get('view'));
-  const setView = (next: BoardView) => setParams((prev) => {
-    const updated = new URLSearchParams(prev);
-    if (next === 'staff') updated.delete('view');
-    else updated.set('view', next);
-    return updated;
-  }, { replace: true });
+  const setView = useSetScheduleView();
+
+  // 연간 보기에서 넘겨받은 주(?week, ?span)는 한 번만 쓰고 주소에서 지운다 (이후 주 이동과 어긋나지 않게)
+  useEffect(() => {
+    if (!params.has('week') && !params.has('span')) return;
+    setParams((prev) => {
+      const updated = new URLSearchParams(prev);
+      updated.delete('week');
+      updated.delete('span');
+      return updated;
+    }, { replace: true });
+  }, [params, setParams]);
 
   useEffect(() => {
     let ignore = false;
@@ -389,6 +448,12 @@ function WeeklyBoard({ storeId }: { storeId: number }) {
   return (
     <section ref={sectionRef} aria-label="근무표" className="flex scroll-mt-6 flex-col gap-4 rounded-2xl border border-border bg-card p-5 md:p-6">
       {toolbar}
+      {/* 모바일: 주간 보기 전환은 숨긴 그대로, 연간 보기만 따로 연다 */}
+      {!wide && (
+        <button type="button" data-testid="open-year-view" className={`${buttonStyles.secondary} self-center`} onClick={() => setView('year')}>
+          연간 보기
+        </button>
+      )}
       <div className="flex flex-col gap-4">
         {confirmDialog}
         {notice && <p role="status" className="rounded-2xl bg-violet-500/10 px-4 py-3 text-sm text-violet-600">{notice}</p>}

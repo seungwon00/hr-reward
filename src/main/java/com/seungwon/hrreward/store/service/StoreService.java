@@ -135,6 +135,11 @@ public class StoreService {
         return store;
     }
 
+    // 매장을 만든 해 (연간 달력의 ◀ 끝 연도). storeAuth를 통과한 storeId에만 쓴다
+    public int getCreatedYear(Long storeId) {
+        return getStore(storeId).getCreatedAt().getYear();
+    }
+
     // 다른 도메인에서 연관관계를 걸 때 사용. storeAuth를 통과한 storeId(존재 보장)에만 사용한다
     public Store getReference(Long storeId) {
         return storeRepository.getReferenceById(storeId);

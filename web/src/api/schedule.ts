@@ -28,6 +28,24 @@ export interface ScheduleCopyResult {
   skippedCount: number;
 }
 
+/** 연간 달력: 날짜별 근무 합계 (근무 시작일 기준, 근무 없는 날은 빠진다) */
+export interface ScheduleYearDay {
+  date: string;
+  shiftCount: number;
+  memberCount: number;
+  /** 실근무 시간(분, 휴게 제외) */
+  minutes: number;
+}
+
+export interface ScheduleYearSummary {
+  year: number;
+  /** 매장을 만든 해. 연간 달력 ◀의 끝 */
+  storeFirstYear: number;
+  days: ScheduleYearDay[];
+  /** 근태가 마감된 달 (1~12) */
+  closedMonths: number[];
+}
+
 const schedulesPath = (storeId: number) => `/api/v1/stores/${storeId}/schedules`;
 const period = (from: string, to: string) => `?from=${from}&to=${to}`;
 
@@ -36,6 +54,14 @@ export const getSchedules = (storeId: number, from: string, to: string) =>
 
 export const getMySchedules = (storeId: number, from: string, to: string) =>
   apiRequest<Schedule[]>(`${schedulesPath(storeId)}/me${period(from, to)}`);
+
+/** 사장님·매니저: 매장 전체 또는 memberId 한 명. 직원은 본인만 */
+export const getScheduleYearSummary = (storeId: number, year: number, memberId?: number | null) =>
+  apiRequest<ScheduleYearSummary>(`${schedulesPath(storeId)}/year-summary?year=${year}${memberId ? `&memberId=${memberId}` : ''}`);
+
+/** 역할과 관계없이 본인 근무만 (내 근무) */
+export const getMyScheduleYearSummary = (storeId: number, year: number) =>
+  apiRequest<ScheduleYearSummary>(`${schedulesPath(storeId)}/year-summary/me?year=${year}`);
 
 export const createSchedule = (storeId: number, memberId: number, input: ScheduleInput) =>
   apiRequest<Schedule>(schedulesPath(storeId), { method: 'POST', body: { memberId, ...input } });

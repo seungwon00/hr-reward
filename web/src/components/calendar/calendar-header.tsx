@@ -37,7 +37,7 @@ export function ViewSwitch<K extends string>({ views, view, onChange, label }: {
  * 권한·데이터는 부르는 쪽이 정한다
  */
 export function CalendarHeader<K extends string>({
-  title, prevLabel, nextLabel, todayLabel, onPrev, onNext, onToday, showToday = true, prevDisabled = false,
+  title, prevLabel, nextLabel, todayLabel, onPrev, onNext, onToday, showToday = true, prevDisabled = false, nextDisabled = false,
   views, view, onViewChange, viewsLabel = '보기', extra, actions, testId,
 }: {
   /** 예: "2026년 12월", "12/21 ~ 12/27" */
@@ -54,6 +54,8 @@ export function CalendarHeader<K extends string>({
   showToday?: boolean;
   /** ◀를 막는다 (예: 지난 시간표 데이터가 없는 학원 시간표의 이번 주) */
   prevDisabled?: boolean;
+  /** ▶를 막는다 (예: 공휴일 데이터가 있는 마지막 해의 연간 달력) */
+  nextDisabled?: boolean;
   views?: readonly CalendarView<K>[];
   view?: K;
   onViewChange?: (key: K) => void;
@@ -79,7 +81,7 @@ export function CalendarHeader<K extends string>({
             <ChevronLeft className="h-4 w-4" />
           </button>
           <h2 data-testid="calendar-title" className="whitespace-nowrap text-center text-base font-semibold tabular-nums sm:text-lg md:text-xl lg:text-2xl">{title}</h2>
-          <button type="button" aria-label={nextLabel} className={`${buttonStyles.secondary} shrink-0 px-2 sm:px-2.5`} onClick={onNext}>
+          <button type="button" aria-label={nextLabel} disabled={nextDisabled} className={`${buttonStyles.secondary} shrink-0 px-2 sm:px-2.5`} onClick={onNext}>
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>

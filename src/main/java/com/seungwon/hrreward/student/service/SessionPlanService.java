@@ -17,10 +17,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 /**
@@ -129,6 +132,36 @@ public class SessionPlanService {
         return scheduleRepository.getReferenceById(scheduleId);
     }
 
+    /**
+     * 연간 달력용 수업 (운영을 멈춘 수업 포함: 멈춘 날 이후 시간표는 이미 끝나 있다).
+     *
+     * @param teacherMemberId 있으면 그 강사가 지금 담당하는 수업만
+     */
+    public List<AcademyClass> classesOf(Long storeId, Long teacherMemberId) {
+        return classRepository.findByStore(storeId, true).stream()
+                .filter(c -> teacherMemberId == null || c.isTaughtBy(teacherMemberId))
+                .toList();
+    }
+
+    /** [from, to] 날짜별 회차 수 (시간표 유효 기간·요일, 휴원·휴강 반영). 회차가 없는 날은 빠진다. 날짜 순 */
+    public SortedMap<LocalDate, Integer> sessionCounts(Long storeId, Collection<Long> classIds, LocalDate from,
+                                                       LocalDate to) {
+        SortedMap<LocalDate, Integer> counts = new TreeMap<>();
+        if (classIds.isEmpty()) {
+            return counts;
+        }
+        List<ClassSchedule> schedules = scheduleRepository.findOverlapping(classIds, from, to);
+        Holidays holidays = holidays(storeId, from, to);
+        for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
+            for (ClassSchedule schedule : schedules) {
+                if (holdsOn(schedule, date, holidays)) {
+                    counts.merge(date, 1, Integer::sum);
+                }
+            }
+        }
+        return counts;
+    }
+
     public List<AcademyHoliday> holidaysBetween(Long storeId, LocalDate from, LocalDate to) {
         return holidayRepository.findBetween(storeId, from, to);
     }
@@ -157,10 +190,15 @@ public class SessionPlanService {
     }
 
     // 학원 전체 휴원(반 없음) 또는 그 반 휴강이면 그날 그 반 회차가 없다
-    private record Holidays(List<AcademyHoliday> holidays) {
+    // 날짜별로 묶어 두어 1년 치를 셀 때도 날마다 목록 전체를 훑지 않는다
+    private record Holidays(Map<LocalDate, List<AcademyHoliday>> byDate) {
+        Holidays(List<AcademyHoliday> holidays) {
+            this(holidays.stream().collect(Collectors.groupingBy(AcademyHoliday::getHolidayDate)));
+        }
+
         boolean closes(LocalDate date, Long classId) {
-            return holidays.stream().anyMatch(h -> h.getHolidayDate().equals(date)
-                    && (h.getAcademyClass() == null || h.getAcademyClass().getId().equals(classId)));
+            return byDate.getOrDefault(date, List.of()).stream()
+                    .anyMatch(h -> h.getAcademyClass() == null || h.getAcademyClass().getId().equals(classId));
         }
     }
 }
