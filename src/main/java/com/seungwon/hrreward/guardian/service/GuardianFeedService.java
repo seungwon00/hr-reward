@@ -24,14 +24,11 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
  * 보호자 앱 안 알림 (설계 6.4): 별도 테이블 없이 방문·포인트 원장·동의 기록에서 만든다.
- * 등원·하원·포인트는 볼 수 있는 자녀(수강 중·퇴원 뒤 보관 중)만, 동의 철회는 연결된 자녀 모두
- * (다른 보호자가 앱에서 철회했거나 학원에 서면으로 철회한 것도 알린다).
+ * 자녀마다 연결한 시각(linked_at) 뒤의 일만 보인다. 등원·하원·포인트는 볼 수 있는 자녀(수강 중·퇴원 뒤 보관 중)만,
+ * 동의 철회는 연결된 자녀 모두 — 학원 서면 철회와 다른 보호자의 앱 철회 (보는 사람 본인이 한 철회는 알리지 않는다).
  * 안 읽음 = 연결별로 마지막으로 본 시각(본 적 없으면 연결한 시각) 뒤의 일
  */
 @Service
@@ -60,32 +57,33 @@ public class GuardianFeedService {
         FeedCursor at = cursor == null || cursor.isBlank() ? FeedCursor.LATEST : FeedCursor.parse(cursor);
         List<GuardianLink> links = guardianAuth.retainedLinks(userId); // 보관 기간이 지난 자녀는 빠진다
         int fetch = PAGE_SIZE + 1;
-        Map<Long, GuardianLink> byStudent = links.stream()
-                .collect(Collectors.toMap(l -> l.getStudent().getId(), Function.identity()));
-        List<Long> viewable = links.stream()
-                .filter(l -> GuardianAuthService.isViewable(l.getStudent().getStatus()))
-                .map(l -> l.getStudent().getId()).toList();
 
+        // 자녀(연결)마다 연결한 시각 뒤의 일만: 유출된 코드로 연결한 사람이 지난 기록을 한꺼번에 보지 못하게 (최소 제공).
+        // 출석 달력·포인트 내역·쿠폰은 자녀 화면에서 전체를 본다
         List<Entry> entries = new ArrayList<>();
-        for (StudentVisit v : attendanceQueryService.findCheckInsBefore(viewable, at.time(),
-                at.idBoundFor(Type.CHECK_IN), fetch)) {
-            entries.add(entry(Type.CHECK_IN, v.getId(), byStudent.get(v.getStudent().getId()),
-                    v.getEffectiveCheckInAt(), null, null, null, null));
-        }
-        for (StudentVisit v : attendanceQueryService.findCheckOutsBefore(viewable, at.time(),
-                at.idBoundFor(Type.CHECK_OUT), fetch)) {
-            entries.add(entry(Type.CHECK_OUT, v.getId(), byStudent.get(v.getStudent().getId()),
-                    v.getEffectiveCheckOutAt(), null, null, null, null));
-        }
-        for (PointLedgerEntry e : pointService.findEntriesBefore(viewable, at.time(), at.idBoundFor(Type.POINTS),
-                fetch)) {
-            entries.add(entry(Type.POINTS, e.getId(), byStudent.get(e.getStudent().getId()), e.getCreatedAt(),
-                    e.getAmount(), e.getType(), e.getMemo(), null));
-        }
-        for (StudentConsent c : studentService.findWithdrawalsBefore(byStudent.keySet(), at.time(),
-                at.idBoundFor(Type.CONSENT_WITHDRAWN), fetch)) {
-            entries.add(entry(Type.CONSENT_WITHDRAWN, c.getId(), byStudent.get(c.getStudent().getId()),
-                    c.getOccurredAt(), null, null, null, c.getMethod()));
+        for (GuardianLink link : links) {
+            Long studentId = link.getStudent().getId();
+            LocalDateTime after = link.getLinkedAt();
+            if (GuardianAuthService.isViewable(link.getStudent().getStatus())) {
+                for (StudentVisit v : attendanceQueryService.findCheckIns(studentId, after, at.time(),
+                        at.idBoundFor(Type.CHECK_IN), fetch)) {
+                    entries.add(entry(Type.CHECK_IN, v.getId(), link, v.getEffectiveCheckInAt(), null, null, null, null));
+                }
+                for (StudentVisit v : attendanceQueryService.findCheckOuts(studentId, after, at.time(),
+                        at.idBoundFor(Type.CHECK_OUT), fetch)) {
+                    entries.add(entry(Type.CHECK_OUT, v.getId(), link, v.getEffectiveCheckOutAt(), null, null, null, null));
+                }
+                for (PointLedgerEntry e : pointService.findEntries(studentId, after, at.time(),
+                        at.idBoundFor(Type.POINTS), fetch)) {
+                    entries.add(entry(Type.POINTS, e.getId(), link, e.getCreatedAt(), e.getAmount(), e.getType(),
+                            e.getMemo(), null));
+                }
+            }
+            for (StudentConsent c : studentService.findWithdrawals(studentId, userId, after, at.time(),
+                    at.idBoundFor(Type.CONSENT_WITHDRAWN), fetch)) {
+                entries.add(entry(Type.CONSENT_WITHDRAWN, c.getId(), link, c.getOccurredAt(), null, null, null,
+                        c.getMethod()));
+            }
         }
 
         entries.sort(Comparator.comparing((Entry e) -> e.item().occurredAt())
@@ -104,11 +102,11 @@ public class GuardianFeedService {
         linkRepository.findActiveByUser(userId).forEach(l -> l.markSeen(now));
     }
 
-    /** 이 연결에서 안 읽은 일 수 */
+    /** 이 연결에서 안 읽은 일 수 (마지막으로 본 시각, 본 적 없으면 연결한 시각 뒤. 본인이 한 철회는 빼고) */
     public long unreadCount(GuardianLink link) {
         Long studentId = link.getStudent().getId();
         LocalDateTime after = link.seenUntil();
-        long withdrawals = studentService.countWithdrawalsAfter(studentId, after);
+        long withdrawals = studentService.countWithdrawalsAfter(studentId, link.getUser().getId(), after);
         if (!GuardianAuthService.isViewable(link.getStudent().getStatus())) {
             return withdrawals;
         }

@@ -38,7 +38,7 @@ export const TONE_CLASS: Record<Tone, string> = {
 };
 
 /** 판정 + 함께 붙는 표시 ("지각 · 조퇴", "출석 · 하원 기록 없음") */
-export function attendanceLabel(a: SessionAttendance): string {
+export function attendanceLabel(a: Pick<SessionAttendance, 'status' | 'earlyLeave' | 'missingCheckOut'>): string {
   const parts = [SESSION_STATUS_LABEL[a.status]];
   if (a.status === 'LATE' && a.earlyLeave) parts.push('조퇴');
   if (a.missingCheckOut) parts.push('하원 기록 없음');

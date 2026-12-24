@@ -71,6 +71,7 @@ function Students({ store, registering, onRegistering }: {
   const [recommendSix, setRecommendSix] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const [issued, setIssued] = useState<StudentPin | null>(null);
+  const [restored, setRestored] = useState(false);
   const [version, setVersion] = useState(0);
   const [error, setError] = useState<ErrorView | null>(null);
 
@@ -105,8 +106,9 @@ function Students({ store, registering, onRegistering }: {
   }, [storeId, version, listVersion]);
 
   const changed = () => setVersion((v) => v + 1);
-  const showPin = (pin: StudentPin) => {
+  const showPin = (pin: StudentPin, options?: { restored?: boolean }) => {
     setIssued(pin);
+    setRestored(options?.restored ?? false);
     changed();
   };
   const registered = (pin: StudentPin) => {
@@ -118,7 +120,8 @@ function Students({ store, registering, onRegistering }: {
   const detail = selected !== null && (
     <>
       <StudentDetailPanel key={`${selected}-${version}`} storeId={storeId} studentId={selected} groups={groups} today={seoulToday()}
-        onChanged={() => setListVersion((v) => v + 1)} onPinIssued={showPin} onClose={desktop ? () => setSelected(null) : undefined} />
+        academyName={store.name} onChanged={() => setListVersion((v) => v + 1)} onPinIssued={showPin}
+        onClose={desktop ? () => setSelected(null) : undefined} />
       <StudentAttendancePanel key={`attendance-${selected}`} storeId={storeId} studentId={selected} today={seoulToday()} />
     </>
   );
@@ -126,7 +129,7 @@ function Students({ store, registering, onRegistering }: {
 
   return (
     <>
-      {issued && <PinReveal issued={issued} academyName={store.name} onClose={() => setIssued(null)} />}
+      {issued && <PinReveal issued={issued} academyName={store.name} restored={restored} onClose={() => setIssued(null)} />}
       {/* PIN 카드를 인쇄할 때는 카드만 나오게 나머지는 숨긴다 */}
       <div className={`flex flex-col gap-6 md:gap-8 ${issued ? 'print:hidden' : ''}`}>
         {recommendSix && (

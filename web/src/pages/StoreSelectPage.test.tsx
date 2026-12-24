@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
+import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GuardianChild } from '@/api/guardian';
 import type { MyStore, StoreRole, StoreType } from '@/api/store';
 import StoreSelectPage from '@/pages/StoreSelectPage';
 import { cleanup, render, textOf, waitFor } from '@/test/dom';
 
-const api = vi.hoisted(() => ({ getMyStores: vi.fn(), getFormerStores: vi.fn(), getMe: vi.fn() }));
+const api = vi.hoisted(() => ({ getMyStores: vi.fn(), getFormerStores: vi.fn(), getMe: vi.fn(), getChildren: vi.fn() }));
 vi.mock('@/api/store', async (original) => ({ ...(await original<typeof import('@/api/store')>()), getMyStores: api.getMyStores }));
 vi.mock('@/api/payroll', async (original) => ({ ...(await original<typeof import('@/api/payroll')>()), getFormerStores: api.getFormerStores }));
 vi.mock('@/api/user', () => ({ getMe: api.getMe }));
+vi.mock('@/api/guardian', async (original) => ({ ...(await original<typeof import('@/api/guardian')>()), getChildren: api.getChildren }));
 
 const store = (storeId: number, type: StoreType, role: StoreRole, over: Partial<MyStore> = {}): MyStore => ({
   storeId, name: `일터${storeId}`, type, role, status: 'ACTIVE', pendingCount: null, memberCount: null,
@@ -17,6 +20,7 @@ const store = (storeId: number, type: StoreType, role: StoreRole, over: Partial<
 beforeEach(() => {
   localStorage.setItem('hr-reward.menu-notice.v1', 'seen');
   api.getFormerStores.mockResolvedValue([]);
+  api.getChildren.mockResolvedValue([]);
   api.getMe.mockResolvedValue({ userId: 1, name: '김사장', email: 'a@example.com', emailVerified: true });
 });
 afterEach(() => {
@@ -75,7 +79,7 @@ describe('내 일터 카드 (jsdom, 설계 2.1)', () => {
     resolve([]);
     const empty = await waitFor(() => document.querySelector<HTMLElement>('[data-testid="empty-state"]'));
     expect(textOf(empty)).toContain('아직 소속된 곳이 없어요');
-    expect([...empty.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/stores/new', '/stores/join']);
+    expect([...empty.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/stores/new', '/stores/join', '/guardian/link']);
     expect(empty.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
   });
 
@@ -83,5 +87,49 @@ describe('내 일터 카드 (jsdom, 설계 2.1)', () => {
     api.getMyStores.mockResolvedValue([]);
     await render(<StoreSelectPage />);
     expect(document.querySelector('h1')!.textContent).toBe('내 일터');
+  });
+});
+
+const child = (studentId: number, name: string, unreadCount = 0): GuardianChild => ({
+  studentId, name, storeId: 9, academyName: '한빛학원', status: 'ACTIVE', purgeAfter: null, pointBalance: 0,
+  today: null, unreadCount,
+});
+
+function Where() {
+  return <p data-testid="where">{useLocation().pathname}</p>;
+}
+
+describe('로그인 후 첫 화면 (보호자)', () => {
+  it('소속된 곳이 없고 자녀가 있으면 /guardian으로', async () => {
+    api.getMyStores.mockResolvedValue([]);
+    api.getChildren.mockResolvedValue([child(7, '김민준')]);
+    await render(
+      <Routes>
+        <Route path="/stores" element={<StoreSelectPage />} />
+        <Route path="/guardian" element={<Where />} />
+      </Routes>, { path: '/stores' });
+
+    expect(textOf(await waitFor(() => document.querySelector('[data-testid="where"]'))!)).toBe('/guardian');
+  });
+
+  it('둘 다 있으면 내 일터에 "내 자녀" 카드 (새 알림 수와 함께)', async () => {
+    api.getMyStores.mockResolvedValue([store(1, 'STORE', 'EMPLOYEE')]);
+    api.getChildren.mockResolvedValue([child(7, '김민준', 2), child(8, '김서연', 1)]);
+    await render(<StoreSelectPage />);
+
+    const card = await waitFor(() => document.querySelector<HTMLAnchorElement>('[data-testid="my-children-card"]'));
+    expect(card.getAttribute('href')).toBe('/guardian');
+    expect(textOf(card)).toContain('김민준, 김서연');
+    expect(textOf(card)).toContain('새 알림 3개');
+    expect(document.querySelectorAll('[data-testid="enter-store"]')).toHaveLength(1);
+  });
+
+  it('자녀 목록을 못 불러와도 내 일터는 그대로', async () => {
+    api.getMyStores.mockResolvedValue([store(1, 'STORE', 'EMPLOYEE')]);
+    api.getChildren.mockRejectedValue(new Error('down'));
+    await render(<StoreSelectPage />);
+
+    await waitFor(() => document.querySelector('[data-testid="enter-store"]'));
+    expect(document.querySelector('[data-testid="my-children-card"]')).toBeNull();
   });
 });

@@ -10,6 +10,12 @@ import ClassesPage from '@/pages/ClassesPage';
 import ConsentFormPage from '@/pages/ConsentFormPage';
 import CouponPage from '@/pages/CouponPage';
 import ForgotPasswordPage from '@/pages/ForgotPasswordPage';
+import GuardianChildPage from '@/pages/guardian/GuardianChildPage';
+import GuardianConsentPage from '@/pages/guardian/GuardianConsentPage';
+import GuardianFeedPage from '@/pages/guardian/GuardianFeedPage';
+import GuardianHomePage from '@/pages/guardian/GuardianHomePage';
+import GuardianLinkPage from '@/pages/guardian/GuardianLinkPage';
+import GuardianMePage from '@/pages/guardian/GuardianMePage';
 import KioskPage from '@/pages/KioskPage';
 import LandingPage from '@/pages/LandingPage';
 import LoginPage from '@/pages/LoginPage';
@@ -45,6 +51,14 @@ function RequireAuth({ children }: { children: ReactNode }) {
 export default function App() {
   return (
     <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
+  );
+}
+
+// 경로 정의 (테스트는 MemoryRouter 안에서 이것만 그린다)
+export function AppRoutes() {
+  return (
       <Routes>
         {/* 랜딩: 첫 화면(고르기)과 업종별 소개. 예전 /?for=academy는 LandingPage가 /academy로 바꿔 준다 */}
         <Route path="/" element={<LandingPage />} />
@@ -80,6 +94,13 @@ export default function App() {
           <Route path="/stores/:storeId/classes" element={<ClassesPage />} />
           <Route path="/stores/:storeId/points" element={<AcademyPointsPage />} />
           <Route path="/stores/:storeId/my-classes" element={<MyClassesPage />} />
+          {/* 보호자(학부모): 매장 메뉴와 섞지 않는 별도 화면 */}
+          <Route path="/guardian" element={<GuardianHomePage />} />
+          <Route path="/guardian/link" element={<GuardianLinkPage />} />
+          <Route path="/guardian/feed" element={<GuardianFeedPage />} />
+          <Route path="/guardian/me" element={<GuardianMePage />} />
+          <Route path="/guardian/children/:studentId" element={<GuardianChildPage />} />
+          <Route path="/guardian/children/:studentId/consent" element={<GuardianConsentPage />} />
         </Route>
         {DevIllustrationsPage && (
           <Route path="/dev/illustrations" element={<Suspense fallback={null}><DevIllustrationsPage /></Suspense>} />
@@ -88,6 +109,5 @@ export default function App() {
         <Route path="/home" element={<Navigate to="/stores" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </BrowserRouter>
   );
 }

@@ -5,6 +5,7 @@ import {
 } from '@/api/academy';
 import type { ErrorView } from '@/api/errorMessage';
 import { StudentExtraFields } from '@/components/academy/student-extra-fields';
+import { StudentGuardiansPanel } from '@/components/academy/student-guardians-panel';
 import { INPUT } from '@/components/coupon/coupon-shared';
 import { FormError } from '@/components/ui/auth-shared';
 import { buttonStyles } from '@/components/ui/button-styles';
@@ -12,6 +13,7 @@ import { Section } from '@/components/ui/section';
 import { LoadingBlock } from '@/components/ui/skeleton';
 import { ACADEMY_WORDS } from '@/lib/orgTerms';
 import { birthLabel, GRADES, newestConsentsFirst, STUDENT_STATUS_LABEL } from '@/lib/academy';
+import { appWithdrawal, monthDay } from '@/lib/guardian';
 import { dayLabel } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useConfirm } from '@/lib/useConfirm';
@@ -19,15 +21,18 @@ import { usePrompt } from '@/lib/usePrompt';
 
 const dateTime = (value: string) => `${dayLabel(value.slice(0, 10))} ${value.slice(11, 16)}`;
 
-// 학생 상세: 이름·학년·생년월일·소속 반 수정, PIN 재발급, 퇴원, 보호자 동의 철회, 동의 기록
-export function StudentDetailPanel({ storeId, studentId, groups, today, onChanged, onPinIssued, onClose }: {
+// 학생 상세: 이름·학년·생년월일·소속 반 수정, PIN 재발급, 퇴원, 보호자 동의 철회, 동의 기록, 보호자 연결
+export function StudentDetailPanel({ storeId, studentId, groups, today, academyName = '', onChanged, onPinIssued, onClose }: {
   storeId: number;
   studentId: number;
   groups: StudentGroup[];
   /** "YYYY-MM-DD" (Asia/Seoul) — 학년 추천 기준 */
   today: string;
+  /** 보호자 연결 안내문에 적는 학원 이름 */
+  academyName?: string;
   onChanged: () => void;
-  onPinIssued: (issued: StudentPin) => void;
+  /** restored: 동의 철회 뒤 서면 동의를 다시 기록해 되살리며 받은 새 PIN */
+  onPinIssued: (issued: StudentPin, options?: { restored?: boolean }) => void;
   /** 있으면 "닫기" 버튼 (데스크톱 오른쪽 칸. 모바일 시트는 시트의 닫기를 쓴다) */
   onClose?: () => void;
 }) {
@@ -80,6 +85,7 @@ export function StudentDetailPanel({ storeId, studentId, groups, today, onChange
   const s = detail.student;
   const active = s.status === 'ACTIVE';
   const withdrawn = s.status === 'CONSENT_WITHDRAWN';
+  const byApp = appWithdrawal(detail);
 
   const save = () => run(async () => {
     const updated = await updateStudent(storeId, studentId, {
@@ -111,15 +117,22 @@ export function StudentDetailPanel({ storeId, studentId, groups, today, onChange
     });
   };
 
-  // 새 동의서(지금 문안)를 받았을 때 동의를 다시 기록한다 — 동의 철회 기록과 같은 보호자 이름 입력 흐름
+  // 새 동의서(지금 문안)를 받았을 때 동의를 다시 기록한다 — 동의 철회 기록과 같은 보호자 이름 입력 흐름.
+  // 철회한 학생을 파기 전에 되살리면 응답에 새 PIN이 온다 → PIN 카드를 다시 보여 준다
   const reconsent = async () => {
     const guardianName = await prompt({
-      title: '새 동의서를 받아 동의를 다시 기록할까요?',
-      description: '보호자에게 지금 문안(생년월일 항목이 있는 동의서)으로 서면 동의를 받은 경우에만 기록하세요.',
+      title: withdrawn ? '서면 동의를 다시 받아 되살릴까요?' : '새 동의서를 받아 동의를 다시 기록할까요?',
+      description: withdrawn
+        ? '보호자에게 서면 동의를 다시 받은 경우에만 기록하세요. 새 PIN이 발급되고, 수강 수업·생년월일은 다시 입력해야 해요.'
+        : '보호자에게 지금 문안(생년월일 항목이 있는 동의서)으로 서면 동의를 받은 경우에만 기록하세요.',
       label: '동의한 보호자 이름', maxLength: 50, required: true, confirmLabel: '동의 기록',
     });
     if (guardianName === null) return;
-    void run(async () => setDetail(await recordConsent(storeId, studentId, { received: true, guardianName })));
+    void run(async () => {
+      const result = await recordConsent(storeId, studentId, { received: true, guardianName });
+      setDetail(result);
+      if (result.pin) onPinIssued({ student: result.student, pin: result.pin }, { restored: true });
+    });
   };
 
   const withdraw = async () => {
@@ -139,6 +152,19 @@ export function StudentDetailPanel({ storeId, studentId, groups, today, onChange
       {promptDialog}
       <div className="flex flex-col gap-5">
         <FormError message={error?.message} details={error?.details} />
+        {byApp && (
+          <div role="status" data-testid="app-withdrawal-banner"
+            className="flex flex-col items-start gap-2 rounded-2xl bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
+            <p>
+              <strong className="font-medium">{byApp.guardianName}님이 앱에서 동의를 철회했어요</strong>
+              {byApp.purgeAfter && ` · ${monthDay(byApp.purgeAfter)} 파기 예정`}
+            </p>
+            <p className="text-xs">파기 전에 보호자에게 서면 동의를 다시 받으면 되살릴 수 있어요 (새 PIN 발급, 수강 수업·생년월일은 다시 입력).</p>
+            <button type="button" disabled={busy} className={buttonStyles.secondary} onClick={() => void reconsent()}>
+              서면 동의 다시 기록
+            </button>
+          </div>
+        )}
         {!withdrawn && (
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-end gap-3">
@@ -190,6 +216,8 @@ export function StudentDetailPanel({ storeId, studentId, groups, today, onChange
             <button type="button" disabled={busy} className={buttonStyles.danger} onClick={() => void leave()}>퇴원</button>
           </div>
         )}
+        <StudentGuardiansPanel storeId={storeId} studentId={studentId} studentName={s.name} academyName={academyName}
+          active={active} />
         <section className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">보호자 동의 기록</h3>
