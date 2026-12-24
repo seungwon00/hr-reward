@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import { getMyClasses, type AcademyClass } from '@/api/academy';
 import type { ErrorView } from '@/api/errorMessage';
 import { AcademyShell } from '@/components/academy/academy-shell';
 import { ClassSummary } from '@/components/academy/class-card';
 import { LessonTimetable } from '@/components/academy/lesson-timetable';
+import { LessonYearView } from '@/components/academy/lesson-year-view';
 import { TodayBoardPanel } from '@/components/academy/today-board';
+import type { CalendarView } from '@/components/calendar/calendar-header';
 import { EmptyRoster } from '@/components/illustrations/empty-roster';
 import { FormError } from '@/components/ui/auth-shared';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -17,6 +19,13 @@ import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useOrgTerms } from '@/lib/useOrgTerms';
 
 const W = ACADEMY_WORDS;
+
+/** 보기: 주간 시간표(기본) / 연간(본인 수업만). 주소 ?view=year, 없거나 모르는 값이면 시간표 */
+type MyLessonsView = 'timetable' | 'year';
+const MY_LESSONS_VIEWS: CalendarView<MyLessonsView>[] = [
+  { key: 'timetable', label: '시간표' },
+  { key: 'year', label: '연간' },
+];
 
 // 강사: 담당 수업의 주간 시간표, 오늘 출석, 수업·학생 (조회만)
 export default function MyClassesPage() {
@@ -40,6 +49,16 @@ function MyClasses({ storeId }: { storeId: number }) {
   const today = seoulToday();
   const [classes, setClasses] = useState<AcademyClass[] | null>(null);
   const [error, setError] = useState<ErrorView | null>(null);
+  const [params, setParams] = useSearchParams();
+  const view: MyLessonsView = params.get('view') === 'year' ? 'year' : 'timetable';
+  const setView = (next: MyLessonsView) => setParams((prev) => {
+    const updated = new URLSearchParams(prev);
+    if (next === 'timetable') {
+      updated.delete('view');
+      updated.delete('year');
+    } else updated.set('view', next);
+    return updated;
+  }, { replace: true });
 
   useEffect(() => {
     let ignore = false;
@@ -59,14 +78,16 @@ function MyClasses({ storeId }: { storeId: number }) {
 
   return (
     <>
-      <Section title="주간 시간표">
+      <Section title={view === 'year' ? '연간 달력' : '주간 시간표'}>
         <FormError message={error?.message} details={error?.details} />
-        {classes === null && !error && <LoadingBlock />}
+        {view === 'timetable' && classes === null && !error && <LoadingBlock />}
         {/* 자기 수업만 받으므로 강사 필터는 없다. 블록을 누르면 아래 그 수업 요약으로 */}
-        {classes && (
+        {view === 'timetable' && classes && (
           <LessonTimetable classes={classes} today={today} empty={empty}
+            views={MY_LESSONS_VIEWS} view={view} onViewChange={setView}
             onOpen={(c) => document.getElementById(`lesson-${c.classId}`)?.scrollIntoView?.({ block: 'start' })} />
         )}
+        {view === 'year' && <LessonYearView storeId={storeId} mine views={MY_LESSONS_VIEWS} view={view} onViewChange={setView} />}
       </Section>
       {classes && classes.length > 0 && (
         <Section title={W.myLessons}>

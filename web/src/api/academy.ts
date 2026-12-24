@@ -150,6 +150,29 @@ export interface ConsentFormInfo {
   retentionDaysAfterLeave: number;
 }
 
+/** 연간 달력: 날짜별 수업 회차 수 (회차 없는 날은 빠진다) */
+export interface AcademyYearDay {
+  date: string;
+  sessionCount: number;
+}
+
+/** ACADEMY: 학원 전체 휴원, CLASS: 그 수업 휴강 */
+export interface AcademyClosure {
+  date: string;
+  scope: 'ACADEMY' | 'CLASS';
+  classId: number | null;
+  className: string | null;
+  reason: string | null;
+}
+
+export interface AcademyYearSummary {
+  year: number;
+  /** 학원을 만든 해. 연간 달력 ◀의 끝 */
+  storeFirstYear: number;
+  days: AcademyYearDay[];
+  closures: AcademyClosure[];
+}
+
 const base = (storeId: number) => `/api/v1/stores/${storeId}`;
 const studentPath = (storeId: number, studentId: number) => `${base(storeId)}/students/${studentId}`;
 const classPath = (storeId: number, classId: number) => `${base(storeId)}/classes/${classId}`;
@@ -239,6 +262,14 @@ export const createHoliday = (storeId: number, body: { date: string; classId: nu
 
 export const deleteHoliday = (storeId: number, holidayId: number) =>
   apiRequest<void>(`${base(storeId)}/academy-holidays/${holidayId}`, { method: 'DELETE' });
+
+/** 원장·실장: 전체 또는 teacherId 한 명. 강사는 본인 수업만 */
+export const getAcademyYearSummary = (storeId: number, year: number, teacherId?: number | null) =>
+  apiRequest<AcademyYearSummary>(`${base(storeId)}/academy/year-summary?year=${year}${teacherId ? `&teacherId=${teacherId}` : ''}`);
+
+/** 역할과 관계없이 본인이 담당하는 수업만 (내 수업) */
+export const getMyAcademyYearSummary = (storeId: number, year: number) =>
+  apiRequest<AcademyYearSummary>(`${base(storeId)}/academy/year-summary/me?year=${year}`);
 
 export const getAcademySettings = (storeId: number) => apiRequest<AcademySettings>(`${base(storeId)}/academy-settings`);
 

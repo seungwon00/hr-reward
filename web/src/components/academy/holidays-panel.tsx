@@ -49,7 +49,7 @@ export function HolidaysPanel({ storeId, classes, today }: { storeId: number; cl
   };
 
   return (
-    <Section title="휴원·휴강" description="휴원·휴강한 날은 학생 출석에서 결석으로 보지 않아요.">
+    <Section id="academy-holidays" title="휴원·휴강" description="휴원·휴강한 날은 학생 출석에서 결석으로 보지 않아요.">
       <div className="flex flex-col gap-4">
         <FormError message={error?.message} details={error?.details} />
         <form className="flex flex-wrap items-end gap-3" onSubmit={add}>
