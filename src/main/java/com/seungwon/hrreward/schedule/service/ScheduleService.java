@@ -2,16 +2,19 @@ package com.seungwon.hrreward.schedule.service;
 
 import com.seungwon.hrreward.global.exception.BusinessException;
 import com.seungwon.hrreward.global.exception.ErrorCode;
+import com.seungwon.hrreward.payroll.service.PublicHolidayService;
 import com.seungwon.hrreward.schedule.domain.WorkSchedule;
 import com.seungwon.hrreward.schedule.dto.request.ScheduleCreateRequest;
 import com.seungwon.hrreward.schedule.dto.request.ScheduleUpdateRequest;
 import com.seungwon.hrreward.schedule.dto.response.ScheduleCopyResponse;
 import com.seungwon.hrreward.schedule.dto.response.ScheduleResponse;
 import com.seungwon.hrreward.schedule.dto.response.ScheduleSwapResponse;
+import com.seungwon.hrreward.schedule.dto.response.ScheduleYearSummaryResponse;
 import com.seungwon.hrreward.schedule.repository.WorkScheduleRepository;
 import com.seungwon.hrreward.store.domain.StoreMember;
 import com.seungwon.hrreward.store.domain.StoreMemberLeftEvent;
 import com.seungwon.hrreward.store.domain.StoreMemberStatus;
+import com.seungwon.hrreward.store.domain.StoreRole;
 import com.seungwon.hrreward.store.service.StoreMemberService;
 import com.seungwon.hrreward.store.service.StoreService;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +33,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -61,6 +65,42 @@ public class ScheduleService {
         validatePeriod(from, to);
         return withSwaps(scheduleRepository.findByStoreAndUser(
                 storeId, userId, from.atStartOfDay(), to.plusDays(1).atStartOfDay()));
+    }
+
+    /**
+     * 연간 달력: 그 해 날짜별 근무 수·근무한 직원 수·근무 시간(휴게 제외). 근무 시작일 기준.
+     * 사장님·매니저는 매장 전체 또는 memberId 한 명, 직원은 본인만 (memberId를 비우면 본인, 다른 사람이면 403).
+     * 다른 매장의 memberId면 404
+     */
+    public ScheduleYearSummaryResponse getYearSummary(Long storeId, Long userId, int year, Long memberId) {
+        PublicHolidayService.requireYearInRange(year);
+        Long target = summaryTarget(storeId, userId, memberId);
+        LocalDate first = LocalDate.of(year, 1, 1);
+        List<WorkSchedule> schedules = scheduleRepository.findByStoreWithMember(
+                storeId, first.atStartOfDay(), first.plusYears(1).atStartOfDay());
+
+        Map<LocalDate, List<WorkSchedule>> byDate = schedules.stream()
+                .filter(s -> target == null || s.getMember().getId().equals(target))
+                .collect(Collectors.groupingBy(s -> s.getStartAt().toLocalDate(), TreeMap::new, Collectors.toList()));
+        List<ScheduleYearSummaryResponse.Day> days = byDate.entrySet().stream()
+                .map(e -> new ScheduleYearSummaryResponse.Day(e.getKey(), e.getValue().size(),
+                        (int) e.getValue().stream().map(s -> s.getMember().getId()).distinct().count(),
+                        e.getValue().stream().mapToLong(WorkSchedule::workMinutes).sum()))
+                .toList();
+        return new ScheduleYearSummaryResponse(year, storeService.getCreatedYear(storeId), days,
+                closedPeriodChecker.closedMonths(storeId, year));
+    }
+
+    // 집계할 직원 (null = 매장 전체)
+    private Long summaryTarget(Long storeId, Long userId, Long memberId) {
+        StoreMemberService.Actor actor = storeMemberService.getActor(storeId, userId);
+        if (!actor.role().isAtLeast(StoreRole.MANAGER)) {
+            if (memberId != null && !memberId.equals(actor.memberId())) {
+                throw new BusinessException(ErrorCode.FORBIDDEN);
+            }
+            return actor.memberId();
+        }
+        return memberId == null ? null : storeMemberService.getMember(storeId, memberId).getId();
     }
 
     /**

@@ -5,6 +5,7 @@ import com.seungwon.hrreward.schedule.dto.request.ScheduleCreateRequest;
 import com.seungwon.hrreward.schedule.dto.request.ScheduleUpdateRequest;
 import com.seungwon.hrreward.schedule.dto.response.ScheduleCopyResponse;
 import com.seungwon.hrreward.schedule.dto.response.ScheduleResponse;
+import com.seungwon.hrreward.schedule.dto.response.ScheduleYearSummaryResponse;
 import com.seungwon.hrreward.schedule.service.ScheduleService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +38,14 @@ public class ScheduleController {
     public List<ScheduleResponse> getSchedules(@PathVariable Long storeId,
                                                @RequestParam LocalDate from, @RequestParam LocalDate to) {
         return scheduleService.getSchedules(storeId, from, to);
+    }
+
+    @GetMapping("/year-summary")
+    @PreAuthorize("@storeAuth.hasRole(#storeId, 'EMPLOYEE')")
+    public ScheduleYearSummaryResponse getYearSummary(@PathVariable Long storeId, @AuthenticationPrincipal Long userId,
+                                                      @RequestParam int year,
+                                                      @RequestParam(required = false) Long memberId) {
+        return scheduleService.getYearSummary(storeId, userId, year, memberId);
     }
 
     @GetMapping("/me")
