@@ -93,6 +93,13 @@ describe('자녀 목록', () => {
     expect(cards[0].getAttribute('href')).toBe('/guardian/children/7');
     expect(textOf(cards[1])).toContain('오늘 아직 등원 전');
     expect(textOf(document.querySelector('[data-testid="unread-badge"]')!)).toBe('3');
+    // 화면 읽기: 탭 이름에 안 읽은 수, 숫자 배지는 숨김 (위쪽 탭·하단 탭 둘 다)
+    for (const nav of ['보호자 메뉴', '보호자 하단 메뉴']) {
+      const feedTab = document.querySelector(`nav[aria-label="${nav}"] a[href="/guardian/feed"]`)!;
+      expect(feedTab.getAttribute('aria-label')).toBe('알림, 안 읽은 알림 3개');
+      expect(feedTab.querySelector('[data-testid="unread-badge"]')!.getAttribute('aria-hidden')).toBe('true');
+      expect(document.querySelector(`nav[aria-label="${nav}"] a[href="/guardian"]`)!.getAttribute('aria-label')).toBe('자녀');
+    }
   });
 
   it('동의를 철회한 자녀는 "동의 철회됨 · 파기 예정"만, 상세 링크가 없다', async () => {
@@ -209,6 +216,9 @@ describe('알림', () => {
     expect(items[0].dataset.unread).toBe('true');
     await waitFor(() => api.markFeedSeen.mock.calls.length > 0);
     await waitFor(() => !document.querySelector('[data-testid="unread-badge"]'));
+    for (const nav of ['보호자 메뉴', '보호자 하단 메뉴']) {
+      expect(document.querySelector(`nav[aria-label="${nav}"] a[href="/guardian/feed"]`)!.getAttribute('aria-label')).toBe('알림');
+    }
 
     // jsdom에는 IntersectionObserver가 없어 버튼으로
     await click(button('더 보기')!);

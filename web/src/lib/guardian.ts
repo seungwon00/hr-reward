@@ -71,6 +71,9 @@ export const canOpenChild = (child: GuardianChild) => child.status === 'ACTIVE' 
 /** 하단 탭 "알림" 배지: 자녀별 안 읽음 합계 */
 export const unreadTotal = (children: GuardianChild[]) => children.reduce((sum, c) => sum + c.unreadCount, 0);
 
+/** 알림 탭 이름 (화면 읽기): "알림, 안 읽은 알림 3개" / 0이면 "알림" */
+export const unreadTabLabel = (label: string, unread: number) => (unread > 0 ? `${label}, 안 읽은 알림 ${unread}개` : label);
+
 /** 로그인 후 첫 화면: 소속된 곳이 없고 자녀가 있으면 보호자 홈으로 */
 export const opensGuardianHome = (stores: MyStore[], children: GuardianChild[]) =>
   stores.length === 0 && children.length > 0;

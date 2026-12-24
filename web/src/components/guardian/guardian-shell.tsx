@@ -4,7 +4,7 @@ import { Bell, Baby, UserRound, type LucideIcon } from 'lucide-react';
 import { getChildren } from '@/api/guardian';
 import { AppShell } from '@/components/ui/app-shell';
 import { PageHeader } from '@/components/ui/page-header';
-import { unreadTotal } from '@/lib/guardian';
+import { unreadTabLabel, unreadTotal } from '@/lib/guardian';
 
 export type GuardianTab = 'children' | 'feed' | 'me';
 
@@ -40,8 +40,9 @@ export function GuardianShell({ current, title, eyebrow, description, action, un
   }, [unread]);
   const count = unread ?? fetched ?? 0;
 
+  // 숫자 배지는 장식(aria-hidden): 화면 읽기 프로그램은 탭 이름 "알림, 안 읽은 알림 N개"로 듣는다
   const badge = (key: GuardianTab) => key === 'feed' && count > 0 && (
-    <span data-testid="unread-badge" aria-label={`안 읽은 알림 ${count}개`}
+    <span data-testid="unread-badge" aria-hidden="true"
       className="ml-1 inline-flex min-w-5 items-center justify-center rounded-full bg-violet-600 px-1.5 text-[11px] font-semibold text-white">
       {count > 99 ? '99+' : count}
     </span>
@@ -52,7 +53,7 @@ export function GuardianShell({ current, title, eyebrow, description, action, un
       tabs={(
         <nav aria-label="보호자 메뉴" className="hidden gap-4 border-b border-border text-sm md:flex print:hidden">
           {TABS.map((t) => (
-            <Link key={t.key} to={t.path} aria-current={t.key === current ? 'page' : undefined}
+            <Link key={t.key} to={t.path} aria-current={t.key === current ? 'page' : undefined} aria-label={t.key === 'feed' ? unreadTabLabel(t.label, count) : t.label}
               className={`flex items-center border-b-2 px-1 pb-2 font-medium ${t.key === current
                 ? 'border-accent-strong text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
               {t.label}{badge(t.key)}
@@ -68,7 +69,7 @@ export function GuardianShell({ current, title, eyebrow, description, action, un
             const Icon = t.icon;
             return (
               <li key={t.key}>
-                <Link to={t.path} aria-current={t.key === current ? 'page' : undefined}
+                <Link to={t.path} aria-current={t.key === current ? 'page' : undefined} aria-label={t.key === 'feed' ? unreadTabLabel(t.label, count) : t.label}
                   className={`${SLOT} ${t.key === current ? 'text-accent-strong' : 'text-muted-foreground'}`}>
                   <Icon className="h-5 w-5" aria-hidden="true" />
                   <span className="flex items-center">{t.label}{badge(t.key)}</span>

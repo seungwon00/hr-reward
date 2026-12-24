@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { GuardianChild } from '@/api/guardian';
 import {
-  childStatusLabel, feedText, formatLinkCode, linkGuideUrl, linkRetryMessage, monthDay, opensGuardianHome, todayLabel, unreadTotal,
+  childStatusLabel, feedText, formatLinkCode, linkGuideUrl, linkRetryMessage, monthDay, opensGuardianHome, todayLabel, unreadTabLabel,
+  unreadTotal,
 } from '@/lib/guardian';
 
 const child = (over: Partial<GuardianChild> = {}): GuardianChild => ({
@@ -40,6 +41,8 @@ describe('보호자 화면 문구', () => {
     expect(opensGuardianHome([], [child()])).toBe(true);
     expect(opensGuardianHome([], [])).toBe(false);
     expect(unreadTotal([child({ unreadCount: 2 }), child({ unreadCount: 3 })])).toBe(5);
+    expect(unreadTabLabel('알림', 3)).toBe('알림, 안 읽은 알림 3개');
+    expect(unreadTabLabel('알림', 0)).toBe('알림');
   });
 
   it('피드 문구', () => {
