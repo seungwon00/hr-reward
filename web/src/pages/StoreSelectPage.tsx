@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router';
-import { ArrowRight, ChevronRight, FileText, Gift, KeyRound, Plus, Users } from 'lucide-react';
+import { Link, Navigate, useLocation } from 'react-router';
+import { ArrowRight, Baby, ChevronRight, FileText, Gift, KeyRound, Plus, Users } from 'lucide-react';
 import type { ErrorView } from '@/api/errorMessage';
+import { getChildren, type GuardianChild } from '@/api/guardian';
 import { getFormerStores, type FormerStore } from '@/api/payroll';
 import { getMyStores, type MyStore } from '@/api/store';
 import { EmptyWorkplace } from '@/components/illustrations/empty-workplace';
@@ -12,6 +13,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { MenuNotice } from '@/components/ui/menu-notice';
 import { PageHeader } from '@/components/ui/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
+import { GUARDIAN_LINK_PATH, opensGuardianHome, unreadTotal } from '@/lib/guardian';
 import { homePathOf } from '@/lib/storeNav';
 import { canManageStore, canUseWork } from '@/lib/storeRole';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
@@ -24,6 +26,8 @@ export default function StoreSelectPage() {
   const { notice, alert } = (useLocation().state as { notice?: string; alert?: string } | null) ?? {};
   const [stores, setStores] = useState<MyStore[] | null>(null);
   const [formerStores, setFormerStores] = useState<FormerStore[]>([]);
+  // 보호자로 연결된 자녀 (부가 정보라 실패하면 없는 것으로)
+  const [children, setChildren] = useState<GuardianChild[] | null>(null);
   const [error, setError] = useState<ErrorView | null>(null);
 
   useEffect(() => {
@@ -35,10 +39,19 @@ export default function StoreSelectPage() {
     getFormerStores()
       .then((result) => !ignore && setFormerStores(result))
       .catch(() => undefined);
+    getChildren()
+      .then((result) => !ignore && setChildren(result))
+      .catch(() => !ignore && setChildren([]));
     return () => {
       ignore = true;
     };
   }, [handleError]);
+
+  // 로그인 후 첫 화면: 소속된 곳이 없고 자녀만 있으면 보호자 홈으로 (안내 문구는 그대로 넘긴다)
+  if (stores && children && opensGuardianHome(stores, children)) {
+    return <Navigate to="/guardian" replace state={notice ? { notice } : null} />;
+  }
+  const ready = stores !== null && children !== null;
 
   return (
     <AppShell header={<PageHeader title="내 일터" description="들어갈 곳을 고르세요." />} wide>
@@ -51,9 +64,11 @@ export default function StoreSelectPage() {
       )}
       <FormError message={error?.message} details={error?.details} />
 
-      {stores === null && !error && <StoreCardsLoading />}
+      {!ready && !error && <StoreCardsLoading />}
 
-      {stores?.length === 0 && <EmptyStores />}
+      {ready && children.length > 0 && <MyChildrenCard list={children} />}
+
+      {ready && stores.length === 0 && <EmptyStores />}
 
       {stores && stores.length > 0 && (
         <>
@@ -176,6 +191,26 @@ function StoreCardsLoading() {
   );
 }
 
+// 보호자이기도 하면 소속된 곳 위에 "내 자녀" 카드 (설계 6.6)
+function MyChildrenCard({ list }: { list: GuardianChild[] }) {
+  const unread = unreadTotal(list);
+  return (
+    <Link to="/guardian" data-testid="my-children-card"
+      className="flex items-center gap-4 rounded-3xl border border-border p-5 hover:bg-foreground/5">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-violet-500/10 text-violet-600">
+        <Baby className="h-5 w-5" aria-hidden="true" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="font-semibold">내 자녀</span>
+        <span className="truncate text-sm text-muted-foreground">
+          {list.map((c) => c.name).join(', ')}{unread > 0 && ` · 새 알림 ${unread}개`}
+        </span>
+      </span>
+      <ChevronRight className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+    </Link>
+  );
+}
+
 function EmptyStores() {
   return (
     <EmptyState illustration={EmptyWorkplace} title="아직 소속된 곳이 없어요"
@@ -187,6 +222,9 @@ function EmptyStores() {
           </Link>
           <Link to="/stores/join" className={`${buttonStyles.secondary} flex items-center gap-1.5`}>
             <KeyRound className="h-4 w-4" aria-hidden="true" /> 초대 코드로 가입하기
+          </Link>
+          <Link to={GUARDIAN_LINK_PATH} data-testid="guardian-link-entry" className={`${buttonStyles.secondary} flex items-center gap-1.5`}>
+            <Baby className="h-4 w-4" aria-hidden="true" /> 학부모이신가요? 자녀 연결하기
           </Link>
         </>
       )} />
