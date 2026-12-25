@@ -5,6 +5,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
@@ -32,6 +33,31 @@ import java.util.List;
 @EnableConfigurationProperties({JwtProperties.class, CorsProperties.class, RefreshCookieProperties.class})
 public class SecurityConfig {
 
+    /** 로그인 없이 쓰는 GET */
+    public static final String[] PUBLIC_GET_PATHS = {"/actuator/health", "/api/v1/terms"};
+
+    /** 로그인 없이 쓰는 POST */
+    public static final String[] PUBLIC_POST_PATHS = {
+            "/api/v1/auth/signup",
+            "/api/v1/auth/login",
+            "/api/v1/auth/reissue",
+            // 쿠키의 리프레시 토큰이 곧 증명. 액세스 토큰이 만료돼도 로그아웃할 수 있게
+            "/api/v1/auth/logout",
+            "/api/v1/auth/password-reset/request",
+            "/api/v1/auth/password-reset/confirm",
+            // 학원 태블릿 연결: 원장이 발급한 1회용 코드가 증명 (틀린 코드는 IP별 제한)
+            KioskCookies.PATH + "/pair"};
+
+    /** API 문서(springdoc) 경로. 문서가 켜져 있을 때만 로그인 없이 연다 */
+    static final String[] API_DOCS_PATHS = {"/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**"};
+
+    /**
+     * API 문서가 켜져 있나 (local 프로필만 true, 운영 기본값 false). 꺼져 있으면 문서 경로를 permitAll에 넣지 않는다 —
+     * 운영에서 springdoc을 실수로 켜도 로그인 없이는 볼 수 없게 두 겹으로 막는다
+     */
+    @Value("${springdoc.api-docs.enabled:false}")
+    private boolean apiDocsEnabled;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    JwtTokenProvider jwtTokenProvider,
@@ -49,27 +75,24 @@ public class SecurityConfig {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/api/v1/terms").permitAll()
-                        .requestMatchers(HttpMethod.POST,
-                                "/api/v1/auth/signup",
-                                "/api/v1/auth/login",
-                                "/api/v1/auth/reissue",
-                                // 쿠키의 리프레시 토큰이 곧 증명. 액세스 토큰이 만료돼도 로그아웃할 수 있게
-                                "/api/v1/auth/logout",
-                                "/api/v1/auth/password-reset/request",
-                                "/api/v1/auth/password-reset/confirm",
-                                // 학원 태블릿 연결: 원장이 발급한 1회용 코드가 증명 (틀린 코드는 IP별 제한)
-                                KioskCookies.PATH + "/pair").permitAll()
-                        // 주체를 경로로 나눈다 (설계 academy.md 4.1): 태블릿은 태블릿 API만, 사람은 그 밖의 API만.
-                        // 기존 컨트롤러는 principal을 Long userId로 받으므로 단말 주체가 아예 닿지 않게 필터 체인에서 막는다
-                        .requestMatchers(KioskCookies.PATH + "/**").hasRole(KioskAuthenticationFilter.ROLE)
-                        // 이메일 인증 전에도 쓸 수 있는 API: 내 정보(인증 여부 확인), 인증 코드 발송·확인, 모든 기기에서 로그아웃
-                        .requestMatchers(HttpMethod.GET, "/api/v1/users/me").hasRole(JwtAuthenticationFilter.ROLE)
-                        .requestMatchers("/api/v1/auth/email-verification/**").hasRole(JwtAuthenticationFilter.ROLE)
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout-all").hasRole(JwtAuthenticationFilter.ROLE)
-                        // 그 밖의 사용자 API는 이메일 인증을 마쳐야 한다. 인증 전이면 403 A008 (JwtAuthenticationEntryPoint)
-                        .anyRequest().hasRole(JwtAuthenticationFilter.VERIFIED_ROLE))
+                .authorizeHttpRequests(auth -> {
+                    if (apiDocsEnabled) {
+                        // 문서 조회만 연다. 문서에서 부르는 API는 아래 규칙 그대로 인증이 필요하다
+                        auth.requestMatchers(HttpMethod.GET, API_DOCS_PATHS).permitAll();
+                    }
+                    auth
+                            .requestMatchers(HttpMethod.GET, PUBLIC_GET_PATHS).permitAll()
+                            .requestMatchers(HttpMethod.POST, PUBLIC_POST_PATHS).permitAll()
+                            // 주체를 경로로 나눈다 (설계 academy.md 4.1): 태블릿은 태블릿 API만, 사람은 그 밖의 API만.
+                            // 기존 컨트롤러는 principal을 Long userId로 받으므로 단말 주체가 아예 닿지 않게 필터 체인에서 막는다
+                            .requestMatchers(KioskCookies.PATH + "/**").hasRole(KioskAuthenticationFilter.ROLE)
+                            // 이메일 인증 전에도 쓸 수 있는 API: 내 정보(인증 여부 확인), 인증 코드 발송·확인, 모든 기기에서 로그아웃
+                            .requestMatchers(HttpMethod.GET, "/api/v1/users/me").hasRole(JwtAuthenticationFilter.ROLE)
+                            .requestMatchers("/api/v1/auth/email-verification/**").hasRole(JwtAuthenticationFilter.ROLE)
+                            .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout-all").hasRole(JwtAuthenticationFilter.ROLE)
+                            // 그 밖의 사용자 API는 이메일 인증을 마쳐야 한다. 인증 전이면 403 A008 (JwtAuthenticationEntryPoint)
+                            .anyRequest().hasRole(JwtAuthenticationFilter.VERIFIED_ROLE);
+                })
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint(entryPoint)
                         .accessDeniedHandler(entryPoint))

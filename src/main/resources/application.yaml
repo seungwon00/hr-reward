@@ -27,6 +27,14 @@ spring:
       mail.smtp.timeout: 5000
       mail.smtp.writetimeout: 5000
 
+# API 문서 (springdoc): 운영 기본값은 꺼짐. local 프로필에서만 켠다 (application-local.yaml).
+# 꺼져 있으면 SecurityConfig도 문서 경로를 permitAll에 넣지 않는다
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
 management:
   health:
     mail:
