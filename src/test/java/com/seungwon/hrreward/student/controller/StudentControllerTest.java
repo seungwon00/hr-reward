@@ -41,7 +41,7 @@ class StudentControllerTest extends AcademyApiTestSupport {
                 .andExpect(jsonPath("$.consents", hasSize(1)))
                 .andExpect(jsonPath("$.consents[0].kind").value("GRANT"))
                 .andExpect(jsonPath("$.consents[0].method").value("PAPER"))
-                .andExpect(jsonPath("$.consents[0].consentVersion").value("2026-12-v2"))
+                .andExpect(jsonPath("$.consents[0].consentVersion").value("2026-12-v3"))
                 .andExpect(jsonPath("$.consents[0].guardianName").value("김보호"))
                 .andExpect(jsonPath("$.consents[0].evidenceNote").value("수강신청서 철"));
     }
@@ -263,15 +263,30 @@ class StudentControllerTest extends AcademyApiTestSupport {
         patchAs(owner, studentsUrl(storeId) + "/" + studentId, "{\"name\":\"김민수\",\"grade\":\"E4\"}")
                 .andExpect(status().isOk());
 
-        // 새 동의서(v2)를 받아 동의를 다시 기록하면 입력할 수 있다
+        // 새 동의서(지금 문안)를 받아 동의를 다시 기록하면 입력할 수 있다
         postAs(owner, studentsUrl(storeId) + "/" + studentId + "/consents",
                 "{\"received\":true,\"guardianName\":\"김보호\",\"evidenceNote\":\"새 동의서\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.consents", hasSize(2)))
                 .andExpect(jsonPath("$.consents[1].kind").value("GRANT"))
-                .andExpect(jsonPath("$.consents[1].consentVersion").value("2026-12-v2"))
+                .andExpect(jsonPath("$.consents[1].consentVersion").value("2026-12-v3"))
                 .andExpect(jsonPath("$.birthDateConsented").value(true));
         patchAs(owner, studentsUrl(storeId) + "/" + studentId, withBirthDate)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.birthDate").value("2019-05-01"));
+    }
+
+    @Test
+    void aV2ConsentStillAllowsTheBirthDateAfterV3() throws Exception {
+        Long owner = createUser();
+        Long storeId = createAcademy(owner);
+        Long studentId = registerStudentId(storeId, owner, "김민수");
+        // v3 전에 v2 동의서로 받은 학생: 다시 동의를 받지 않아도 그대로 유효
+        jdbcTemplate.update("UPDATE student_consents SET consent_version = '2026-12-v2' WHERE student_id = ?", studentId);
+
+        getAs(owner, studentsUrl(storeId) + "/" + studentId).andExpect(jsonPath("$.birthDateConsented").value(true));
+        patchAs(owner, studentsUrl(storeId) + "/" + studentId,
+                "{\"name\":\"김민수\",\"grade\":\"E3\",\"birthDate\":\"2019-05-01\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.birthDate").value("2019-05-01"));
     }
@@ -292,7 +307,7 @@ class StudentControllerTest extends AcademyApiTestSupport {
 
         getAs(owner, studentsUrl(storeId) + "/" + studentId)
                 .andExpect(jsonPath("$.birthDateConsented").value(true))
-                .andExpect(jsonPath("$.consents[0].consentVersion").value("2026-12-v2"));
+                .andExpect(jsonPath("$.consents[0].consentVersion").value("2026-12-v3"));
     }
 
     @Test

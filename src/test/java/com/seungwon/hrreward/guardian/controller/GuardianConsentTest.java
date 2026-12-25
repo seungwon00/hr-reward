@@ -18,7 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // 그 사이 원장이 서면 동의를 다시 기록하면 되살아난다. 원장 화면에 누가·언제·파기 예정일, 다른 보호자 피드에 철회
 class GuardianConsentTest extends GuardianApiTestSupport {
 
-    private static final String VERSION = "2026-12-v2";
+    private static final String VERSION = "2026-12-v3";
 
     @Test
     void appConsentUsesTheCurrentFormOnlyOnce() throws Exception {
@@ -32,9 +32,10 @@ class GuardianConsentTest extends GuardianApiTestSupport {
                 .andExpect(jsonPath("$.studentName").value("김민준"))
                 .andExpect(jsonPath("$.consentVersion").value(VERSION))
                 .andExpect(jsonPath("$.retentionDaysAfterLeave").value(365))
+                .andExpect(jsonPath("$.graceDays").value(3))
                 .andExpect(jsonPath("$.myConsent").value(nullValue()));
 
-        grant(guardian, studentId, "2026-12-v1")
+        grant(guardian, studentId, "2026-12-v2")
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("N003"));
         grant(guardian, studentId, VERSION)
                 .andExpect(status().isOk())
@@ -97,18 +98,6 @@ class GuardianConsentTest extends GuardianApiTestSupport {
                     .andExpect(jsonPath("$[0].status").value("CONSENT_WITHDRAWN"))
                     .andExpect(jsonPath("$[0].purgeAfter").value("2027-03-05"));
         }
-        // 철회 알림은 같은 자녀의 다른 보호자에게만 (철회한 본인 피드·배지에는 없다)
-        getAs(father, GUARDIAN + "/feed")
-                .andExpect(jsonPath("$.items[0].type").value("CONSENT_WITHDRAWN"))
-                .andExpect(jsonPath("$.items[0].consentMethod").value("APP"))
-                .andExpect(jsonPath("$.items[0].occurredAt").value(TODAY + "T11:00:00"))
-                .andExpect(jsonPath("$.items[0].unread").value(true))
-                .andExpect(jsonPath("$.unreadCount").value(1));
-        getAs(father, GUARDIAN + "/children").andExpect(jsonPath("$[0].unreadCount").value(1));
-        getAs(mother, GUARDIAN + "/feed")
-                .andExpect(jsonPath("$.items[?(@.type == 'CONSENT_WITHDRAWN')]", hasSize(0)))
-                .andExpect(jsonPath("$.unreadCount").value(0));
-        getAs(mother, GUARDIAN + "/children").andExpect(jsonPath("$[0].unreadCount").value(0));
 
         // 원장 화면: 누가·언제·파기 예정일
         String motherName = jdbcTemplate.queryForObject("SELECT name FROM users WHERE id = ?", String.class, mother);
@@ -119,6 +108,53 @@ class GuardianConsentTest extends GuardianApiTestSupport {
                 .andExpect(jsonPath("$.consents[1].method").value("APP"))
                 .andExpect(jsonPath("$.consents[1].guardianName").value(motherName))
                 .andExpect(jsonPath("$.consents[1].occurredAt").value(TODAY + "T11:00:00"));
+    }
+
+    @Test
+    void withdrawalNoticeGoesOnlyToOtherGuardians() throws Exception {
+        Long owner = createUser();
+        Long storeId = createAcademy(owner);
+        Long studentId = registerStudentId(storeId, owner, "김민준");
+        Long mother = linkedGuardian(storeId, owner, studentId);
+        Long father = linkedGuardian(storeId, owner, studentId);
+        now(TODAY + "T11:00:00");
+
+        postAs(mother, childUrl(studentId) + "/consents/withdraw").andExpect(status().isOk());
+
+        // 같은 자녀의 다른 보호자: 피드에 철회 알림, 안 읽음 1
+        getAs(father, GUARDIAN + "/feed")
+                .andExpect(jsonPath("$.items[0].type").value("CONSENT_WITHDRAWN"))
+                .andExpect(jsonPath("$.items[0].consentMethod").value("APP"))
+                .andExpect(jsonPath("$.items[0].occurredAt").value(TODAY + "T11:00:00"))
+                .andExpect(jsonPath("$.items[0].unread").value(true))
+                .andExpect(jsonPath("$.unreadCount").value(1));
+        getAs(father, GUARDIAN + "/children").andExpect(jsonPath("$[0].unreadCount").value(1));
+        // 철회한 본인: 피드·배지에 없다
+        getAs(mother, GUARDIAN + "/feed")
+                .andExpect(jsonPath("$.items[?(@.type == 'CONSENT_WITHDRAWN')]", hasSize(0)))
+                .andExpect(jsonPath("$.unreadCount").value(0));
+        getAs(mother, GUARDIAN + "/children").andExpect(jsonPath("$[0].unreadCount").value(0));
+    }
+
+    @Test
+    void anAppConsentToAnOlderFormStaysButCanBeGivenAgain() throws Exception {
+        Long owner = createUser();
+        Long storeId = createAcademy(owner);
+        Long studentId = registerStudentId(storeId, owner, "김민준");
+        Long guardian = linkedGuardian(storeId, owner, studentId);
+        grant(guardian, studentId, VERSION).andExpect(status().isOk());
+        // v3 전에 v2 문안으로 한 앱 동의
+        jdbcTemplate.update("UPDATE student_consents SET consent_version = '2026-12-v2' WHERE student_id = ? AND method = 'APP'",
+                studentId);
+
+        getAs(guardian, childUrl(studentId) + "/consent-form")
+                .andExpect(jsonPath("$.myConsent.consentVersion").value("2026-12-v2"))
+                .andExpect(jsonPath("$.myConsent.upToDate").value(false));
+        // 다시 동의는 선택: 학생 이용은 그대로
+        getAs(guardian, childUrl(studentId) + "/points").andExpect(status().isOk());
+        grant(guardian, studentId, VERSION)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.myConsent.upToDate").value(true));
     }
 
     @Test

@@ -28,11 +28,15 @@ describe('PIN 카드', () => {
 
 describe('보호자 동의서', () => {
   it('문안 버전과 퇴원 후 보유 기간, 철회·거부 권리', () => {
-    const text = textOf(markup(<ConsentFormDocument form={{ academyName: '한빛학원', consentVersion: '2026-12-v2', retentionDaysAfterLeave: 365 }} />));
-    expect(text).toContain('동의서 문안 2026-12-v2');
+    const text = textOf(markup(<ConsentFormDocument form={{ academyName: '한빛학원', consentVersion: '2026-12-v3', retentionDaysAfterLeave: 365, graceDays: 3 }} />));
+    expect(text).toContain('동의서 문안 2026-12-v3');
     expect(text).toContain('퇴원 후 1년');
     expect(text).toContain('제22조의2');
     expect(text).toContain('동의 철회');
+    // v3: 철회하면 즉시 멈추고, 서면은 다음 날·앱은 유예(graceDays) 뒤 파기 (예전 "요청 즉시 파기"는 실제와 달랐다)
+    expect(text).toContain('요청하면 즉시 출석 PIN 사용과 정보 처리를 멈추고');
+    expect(text).toContain('학원에 서면으로 철회하면 다음 날, 보호자 앱으로 철회하면 3일이 지난 뒤 파기합니다');
+    expect(text).not.toContain('요청 즉시 출석 PIN 사용을 멈추고 학생 정보를 파기합니다');
     expect(text).toContain('동의 거부 권리');
     // v2: 생년월일은 선택 항목, 이용 목적에 나이 확인·보호자 동의 필요 여부 확인 (설계 academy.md 15.2)
     expect(text).toContain('생년월일(선택)');

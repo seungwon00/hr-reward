@@ -50,7 +50,7 @@ const coupons: ChildCoupon[] = [{
   issuedAt: '2027-03-01T10:00:00', expiresAt: '2027-03-31T23:59:59', lastValidDate: '2027-03-31', daysLeft: 29, usedAt: null,
 }];
 const consentForm: ChildConsentForm = {
-  studentId: 7, studentName: '김민준', academyName: '한빛학원', consentVersion: '2026-12-v2', retentionDaysAfterLeave: 365,
+  studentId: 7, studentName: '김민준', academyName: '한빛학원', consentVersion: '2026-12-v3', retentionDaysAfterLeave: 365, graceDays: 3,
   myConsent: null,
 };
 const feedItem = (i: number, unread = false): FeedItem => ({
@@ -245,13 +245,13 @@ describe('보호자 동의', () => {
   );
 
   it('동의서 문안(학원이 인쇄하는 것과 같은)을 보여 주고 지금 버전으로 동의한다', async () => {
-    api.grantChildConsent.mockResolvedValue({ ...consentForm, myConsent: { consentVersion: '2026-12-v2', agreedAt: '2027-03-02T10:00:00', upToDate: true } });
+    api.grantChildConsent.mockResolvedValue({ ...consentForm, myConsent: { consentVersion: '2026-12-v3', agreedAt: '2027-03-02T10:00:00', upToDate: true } });
     await render(page(), { path: '/guardian/children/7/consent' });
 
     await waitFor(() => document.querySelector('[data-testid="consent-form"]'));
     expect(textOf(document.querySelector('[data-testid="consent-form"]')!)).toContain('한빛학원');
     await click(button('위 내용에 동의합니다')!);
-    expect(api.grantChildConsent).toHaveBeenCalledWith(7, '2026-12-v2');
+    expect(api.grantChildConsent).toHaveBeenCalledWith(7, '2026-12-v3');
     await waitFor(() => textOf(document.querySelector('[data-testid="my-consent"]')!).includes('3월 2일에 앱으로 동의했어요'));
     expect(button('위 내용에 동의합니다')).toBeNull();
   });
@@ -262,7 +262,7 @@ describe('보호자 동의', () => {
 
     await click(button('동의 철회')!);
     const first = await waitFor(dialog);
-    expect(textOf(first)).toContain('철회하면 출석·포인트가 바로 멈추고, 3일 뒤 기록이 모두 지워져요. 되돌리려면 학원에 서면 동의를 다시 해야 해요.');
+    expect(textOf(first)).toContain('철회하면 출석·포인트가 바로 멈추고, 3일이 지난 뒤 기록이 모두 지워져요. 되돌리려면 학원에 서면 동의를 다시 해야 해요.');
     await click(button('닫기', first)!);
     await waitFor(() => !dialog());
     expect(api.withdrawChildConsent).not.toHaveBeenCalled();

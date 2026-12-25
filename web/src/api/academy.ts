@@ -150,6 +150,8 @@ export interface ConsentFormInfo {
   academyName: string;
   consentVersion: string;
   retentionDaysAfterLeave: number;
+  /** 보호자 앱 철회 뒤 파기까지 기다리는 날 */
+  graceDays: number;
 }
 
 /** 연간 달력: 날짜별 수업 회차 수 (회차 없는 날은 빠진다) */

@@ -112,6 +112,8 @@ export interface ChildConsentForm {
   academyName: string;
   consentVersion: string;
   retentionDaysAfterLeave: number;
+  /** 앱 철회 뒤 파기까지 기다리는 날 (철회 확인 문구·동의서 문안) */
+  graceDays: number;
   myConsent: { consentVersion: string; agreedAt: string; upToDate: boolean } | null;
 }
 
