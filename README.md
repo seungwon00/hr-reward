@@ -177,10 +177,24 @@ cd web && npm run lint      # oxlint (브라우저 기본 창 금지, jsx-a11y �
 
 - 규모(작성 시점): 백엔드 **1,094개**, 웹 **901개**(89개 파일)
 - 백엔드 테스트는 JVM 기본 시간대를 UTC로 두고 돈다(운영 서버와 같게). 끝나면 `N tests, N passed, …` 한 줄 요약을 찍는다
-- GitHub Actions(`.github/workflows/ci.yml`)가 PR과 main push마다 세 job을 돌린다
+- GitHub Actions(`.github/workflows/ci.yml`)가 PR과 main push마다 네 job을 돌린다
   - `secret-scan`: gitleaks로 전체 히스토리 비밀값 검사
   - `test`: `./gradlew test`
   - `web`: `npm ci` → lint → test → build
+  - `e2e`: MySQL·Redis·Mailpit 서비스 컨테이너 + Playwright. 실패하면 리포트·트레이스·스크린샷·백엔드 로그를 artifact(`e2e-report`)로 올린다
+
+### E2E 테스트 (Playwright)
+
+```bash
+docker compose up -d && cd web && npm run e2e
+```
+
+- 핵심 흐름 4개: 가입·이메일 인증·로그인 / 매장 근무표·출퇴근 / 학원 학생 등록·태블릿 PIN 등원 / 보호자 연결 코드 (`web/e2e/*.e2e.ts`)
+- 위 한 줄이 백엔드와 웹을 알아서 띄운다. **개발 환경과 겹치지 않게** 백엔드는 포트 `8081` + 별도 스키마 `hr_reward_e2e`(빈 스키마에 Flyway가 생성), 웹은 빌드 결과를 `vite preview`(4173)로 띄운다. 개발 서버(8080·5173)가 켜져 있어도 된다
+- 사전 조건: `.env`(로컬 실행 1단계), `npx playwright install chromium`(처음 한 번)
+- 테스트 데이터는 테스트마다 API로 새로 만들고 서로 공유하지 않는다. 시작할 때 로컬 Redis의 요청 횟수 제한 키(`rl:*`)만 지운다(가입 IP 제한에 걸리지 않게)
+- 지각·조퇴·야간처럼 시각에 따라 달라지는 판정은 E2E에서 보지 않고 백엔드 테스트(고정 시계)가 맡는다
+- 실패하면 `web/test-results`에 트레이스·스크린샷·영상이 남는다. `npx playwright show-report`로 보고, `npm run e2e:ui`로 단계별 실행
 
 ## 문서
 

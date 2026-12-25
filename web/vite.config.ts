@@ -18,4 +18,10 @@ export default defineConfig({
       '/api': 'http://localhost:8080',
     },
   },
+  // E2E(vite preview): 개발 서버(8080)와 겹치지 않게 E2E 백엔드(8081)로 넘긴다 (playwright.config.ts)
+  preview: {
+    proxy: {
+      '/api': 'http://localhost:8081',
+    },
+  },
 })
