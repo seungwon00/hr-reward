@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -22,6 +23,21 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     Optional<Student> findByIdAndStoreIdForUpdate(@Param("id") Long id, @Param("storeId") Long storeId);
 
     boolean existsByStoreIdAndPinHmac(Long storeId, String pinHmac);
+
+    // 학생 파기 배치: 학원을 가리지 않고 학생 행만 잠근다 (원장 화면의 보관 기간 필터를 거치지 않는다)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from Student s where s.id = :id")
+    Optional<Student> findByIdForUpdate(@Param("id") Long id);
+
+    // 학생 파기 배치 대상: 파기 예정일이 지난 학생 (당일까지는 남는다)
+    @Query("""
+            select new com.seungwon.hrreward.student.repository.PurgeTarget(s.id, s.store.id)
+            from Student s where s.purgeAfter < :today order by s.id
+            """)
+    List<PurgeTarget> findPurgeTargets(@Param("today") LocalDate today);
+
+    // 원장 화면 "파기 대기": 보관 기간이 끝났지만 배치가 아직 지우지 않은 학생 수
+    long countByStoreIdAndPurgeAfterBefore(Long storeId, LocalDate today);
 
     // 학생 월 마감: 학원의 학생 행을 id 순으로 잠가 그 사이 출석 수정·적립과 직렬화한다
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -53,4 +69,9 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update Student s set s.group = null where s.store.id = :storeId and s.group.id = :groupId")
     int clearGroup(@Param("storeId") Long storeId, @Param("groupId") Long groupId);
+
+    // 학생 파기 배치: 학생 행 (하위 표를 모두 지운 뒤). 엔티티 remove 대신 쿼리로 — 영속성 컨텍스트에 남은 연관이 다시 flush되지 않게
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from Student x where x.id = :studentId")
+    int deletePurged(@Param("studentId") Long studentId);
 }

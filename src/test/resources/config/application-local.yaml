@@ -1,0 +1,5 @@
+# 테스트도 기본 프로필(local)로 뜨므로 main의 application-local.yaml(개발: 파기 배치 03:30)이 함께 읽힌다.
+# 프로필 설정은 config/application.yaml보다 앞서므로 여기서 다시 끈다 (이유는 config/application.yaml의 student-purge 주석)
+app:
+  student-purge:
+    cron: "-"

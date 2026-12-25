@@ -78,7 +78,7 @@ public class Student extends BaseTimeEntity {
     @Column(name = "left_at")
     private LocalDateTime leftAt;
 
-    // 이 날짜가 지나면 개인정보를 파기한다 (파기 배치는 후속 PR)
+    // 이 날짜가 지나면 개인정보를 파기한다 (studentpurge.StudentPurgeJob, 당일까지는 남는다)
     @Column(name = "purge_after")
     private LocalDate purgeAfter;
 
@@ -191,6 +191,14 @@ public class Student extends BaseTimeEntity {
         this.status = StudentStatus.ACTIVE;
         this.purgeAfter = null;
         setPin(pin, now);
+    }
+
+    /**
+     * 보관 기간 안인가: 파기 예정이 없거나 파기 예정일이 아직 안 지났다 (당일까지 남는다).
+     * 지났으면 파기 배치가 아직 돌지 않았어도 이미 파기된 것으로 본다 (원장·학부모 화면 모두)
+     */
+    public boolean isRetainedOn(LocalDate today) {
+        return purgeAfter == null || !today.isAfter(purgeAfter);
     }
 
     public boolean isConsentWithdrawn() {

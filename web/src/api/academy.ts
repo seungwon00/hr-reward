@@ -192,6 +192,10 @@ export function getStudents(storeId: number,
   return apiRequest<Student[]>(`${base(storeId)}/students${query ? `?${query}` : ''}`);
 }
 
+/** 보관 기간이 끝나 파기를 기다리는 학생 수 (목록·상세에서는 빠진다. 이름은 주지 않는다) */
+export const getPurgePending = (storeId: number) =>
+  apiRequest<{ count: number }>(`${base(storeId)}/students/purge-pending`);
+
 export const registerStudent = (storeId: number, request: StudentRegisterRequest) =>
   apiRequest<StudentPin>(`${base(storeId)}/students`, { method: 'POST', body: request });
 

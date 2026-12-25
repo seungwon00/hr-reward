@@ -5,6 +5,7 @@ import com.seungwon.hrreward.student.dto.request.ConsentWithdrawRequest;
 import com.seungwon.hrreward.student.dto.request.PaperConsentRequest;
 import com.seungwon.hrreward.student.dto.request.StudentRegisterRequest;
 import com.seungwon.hrreward.student.dto.request.StudentUpdateRequest;
+import com.seungwon.hrreward.student.dto.response.PurgePendingResponse;
 import com.seungwon.hrreward.student.dto.response.StudentDetailResponse;
 import com.seungwon.hrreward.student.dto.response.StudentPinResponse;
 import com.seungwon.hrreward.student.dto.response.StudentResponse;
@@ -50,6 +51,12 @@ public class StudentController {
                                              @RequestParam(required = false) Long groupId,
                                              @RequestParam(required = false) String q) {
         return studentService.getStudents(storeId, status, classId, groupId, q);
+    }
+
+    // 보관 기간이 끝나 파기를 기다리는 학생 수 (목록·상세에서는 빠진다)
+    @GetMapping("/purge-pending")
+    public PurgePendingResponse getPurgePending(@PathVariable Long storeId) {
+        return studentService.countPurgePending(storeId);
     }
 
     @GetMapping("/{studentId}")

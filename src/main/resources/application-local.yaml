@@ -25,3 +25,8 @@ logging:
   level:
     org.hibernate.SQL: debug
     org.hibernate.orm.jdbc.bind: trace
+
+app:
+  student-purge:
+    # 개발: 매일 03:30 (Asia/Seoul)
+    cron: "0 30 3 * * *"

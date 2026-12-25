@@ -10,6 +10,10 @@ cors:
 app:
   async:
     enabled: false
+  student-purge:
+    # 테스트에서는 꺼 둔다: 진짜 시계로 03:30에 배치가 돌면 테스트 DB 행을 지워 가끔만 실패하는 테스트가 생긴다.
+    # StudentPurgeTest는 StudentPurgeJob.run()을 직접 부르고, 등록 여부는 StudentPurgeSchedulingTest가 켜서 확인한다
+    cron: "-"
   verification:
     # 테스트 전용 더미 키 ("hr-reward-test-only-code-secret-not-for-production"의 Base64)
     code-secret: aHItcmV3YXJkLXRlc3Qtb25seS1jb2RlLXNlY3JldC1ub3QtZm9yLXByb2R1Y3Rpb24=

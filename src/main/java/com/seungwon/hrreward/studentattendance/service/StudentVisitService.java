@@ -175,4 +175,10 @@ public class StudentVisitService {
             throw new BusinessException(ErrorCode.KIOSK_TOO_SOON);
         }
     }
+
+    /** 학생 파기 배치 5단계: 그 학생의 방문 기록 전부 (무효 처리한 것 포함) */
+    @Transactional
+    public void deleteAllOfStudent(Long studentId) {
+        visitRepository.deleteAllOfStudent(studentId);
+    }
 }

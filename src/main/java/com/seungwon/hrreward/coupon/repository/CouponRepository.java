@@ -7,6 +7,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -114,4 +115,9 @@ public interface CouponRepository extends JpaRepository<Coupon, Long> {
 
         Long getCount();
     }
+
+    // 학생 파기 배치: 한 학생의 쿠폰 전부 (포인트 원장 행을 FK로 가리키므로 원장보다 먼저)
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from Coupon x where x.student.id = :studentId")
+    int deleteAllOfStudent(@Param("studentId") Long studentId);
 }
