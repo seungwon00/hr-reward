@@ -19,7 +19,7 @@
 - **근무표**: 주간·월간·연간 보기, 공휴일 표시, 겹치는 일정 방지, 대타 요청·수락·승인
 - **출퇴근**: 일정과 연결되는 출근·퇴근, 지각·조퇴·결근·미퇴근 판정, 직원의 수정 요청과 관리자 승인
 - **근태 마감·보상**: 월 마감 스냅샷, 보상 규칙(개근·누적 근무)으로 대상자를 뽑아 쿠폰 지급, 쿠폰함·사용 처리
-- **급여**: 기본급·주휴·연장·야간·휴일 가산, 공제를 분 단위로 계산하고 임금명세서 발행(PDF 인쇄)
+- **급여**: 기본급·주휴와 연장·야간·휴일 가산을 분 단위로 계산하고 임금명세서 발행(PDF 인쇄). 공제는 3.3% 또는 4대보험 **근사치** 안내(근로소득세 미포함, 세금 신고는 하지 않음)
 - **계정**: 초대 코드 가입·승인, 이메일 인증, 비밀번호 재설정, 모든 기기에서 로그아웃
 
 ### 학원 (원장·실장·강사·보호자)
@@ -41,7 +41,7 @@ flowchart LR
     subgraph API["Spring Boot API"]
         Jwt["JWT 필터<br/>Authorization: Bearer"]
         KioskF["태블릿 필터<br/>hr_kiosk 쿠키"]
-        Csrf["CSRF 헤더 검사<br/>쿠키 쓰는 POST"]
+        Csrf["CSRF 헤더 검사<br/>(X-Requested-With)"]
         Domains["도메인 서비스<br/>매장·근태·급여·쿠폰<br/>학생·출석·포인트·보호자"]
         Purge["파기 배치<br/>@Scheduled 03:30"]
     end
@@ -50,10 +50,14 @@ flowchart LR
     Redis[("Redis<br/>리프레시 토큰·횟수 제한<br/>태블릿 확정 토큰")]
     Mail["메일<br/>SMTP (로컬은 Mailpit)"]
 
-    Web -->|"/api · 리프레시 쿠키"| Csrf
-    Kiosk -->|"/api/v1/kiosk/**"| Csrf
-    Csrf --> Jwt --> Domains
-    Csrf --> KioskF --> Domains
+    Web -->|"일반 요청 (Bearer)"| Jwt
+    Web -->|"쿠키 쓰는 POST<br/>로그인·재발급·로그아웃"| Csrf
+    Kiosk -->|"태블릿 GET"| KioskF
+    Kiosk -->|"태블릿 POST"| Csrf
+    Csrf --> Jwt
+    Csrf --> KioskF
+    Jwt --> Domains
+    KioskF --> Domains
     Domains --> MySQL
     Domains --> Redis
     Domains -->|"인증 코드·재설정 링크"| Mail
@@ -76,7 +80,7 @@ flowchart LR
 
 ## 설계에서 신경 쓴 점
 
-1. **동시성** — 같은 학생의 등원·수정·포인트 적립은 학생 행을 `SELECT … FOR UPDATE`로 잠가 한 줄로 세우고, "열린 출근 기록 1개", "활성 보호자 연결 1개" 같은 규칙은 생성 컬럼 + UNIQUE로 DB가 마지막에 막는다. ([`attendance-correction.md`](docs/design/attendance-correction.md) 5장, [`academy.md`](docs/design/academy.md))
+1. **동시성** — 같은 학생의 등원·수정·포인트 적립은 학생 행을 `SELECT … FOR UPDATE`로 잠가 한 줄로 세운다. "직원당 열린 출근 기록 1개", "같은 보호자-학생 중복 연결 금지"는 생성 컬럼 + UNIQUE로 DB가 마지막에 막고, 학생당 보호자 최대 4명은 학생 행을 잠근 서비스에서 검사한다. 대타는 여러 명이 같은 요청을 동시에 수락해도 1명만 성공한다: 정해진 잠금 순서(매장 `FOR SHARE` → 직원 행 id 순 `FOR UPDATE`) 뒤에 요청을 다시 읽어 검증하고, 일정당 열린 요청 1개는 생성 컬럼 UNIQUE가 보장한다. ([`attendance-correction.md`](docs/design/attendance-correction.md) 5장, [`shift-swap.md`](docs/design/shift-swap.md) 6장, [`academy.md`](docs/design/academy.md))
 2. **급여 엔진** — 근무를 분 단위로 쪼개 그 분의 실제 날짜·시각으로 시급·최저임금·야간·휴일을 정하고, 5인 미만·초단시간 예외와 주휴수당을 법 조항 근거와 함께 계산한다. ([`payroll.md`](docs/design/payroll.md))
 3. **아동 개인정보** — 학생 PIN은 HMAC으로만 저장하고, 생년월일은 원장·실장만 보며, 보호자 응답에는 필요한 것만 담는다. 보호자 서면 동의 없이 등록할 수 없다. ([`academy.md`](docs/design/academy.md) 8장)
 4. **동의 철회와 파기** — 철회하면 즉시 PIN·적립·조회를 멈추고, 파기 예정일이 지나면 학생 1명씩 트랜잭션으로 9개 표를 FK 순서대로 지운다. 철회 증거는 학생을 알아볼 수 없는 익명 기록으로만 남긴다. ([`academy.md`](docs/design/academy.md) 결정 21~24)
