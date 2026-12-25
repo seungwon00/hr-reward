@@ -102,7 +102,8 @@ public class GuardianChildService {
                 .orElse(null);
         Long storeId = student.getStore().getId();
         return new ChildConsentFormResponse(student.getId(), student.getName(), student.getStore().getName(),
-                ConsentForm.CURRENT_VERSION, settingsService.getOrDefault(storeId).getRetentionDaysAfterLeave(), mine);
+                ConsentForm.CURRENT_VERSION, settingsService.getOrDefault(storeId).getRetentionDaysAfterLeave(),
+                StudentService.APP_WITHDRAWAL_GRACE_DAYS, mine);
     }
 
     private GuardianChildResponse toChild(GuardianLink link) {

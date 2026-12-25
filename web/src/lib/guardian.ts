@@ -7,12 +7,6 @@ import { clockOf } from '@/lib/studentAttendance';
 
 // 보호자 화면 공통 (원장 학생 상세의 "보호자" 섹션과 학부모 화면)
 
-/**
- * 학부모 앱 철회 뒤 파기까지 기다리는 날 (서버 StudentService.APP_WITHDRAWAL_GRACE_DAYS와 같은 값).
- * 철회 전 확인 문구에만 쓴다 — 화면에 보이는 파기 예정일은 항상 서버 응답(purgeAfter)
- */
-export const APP_WITHDRAWAL_GRACE_DAYS = 3;
-
 /** 학부모가 코드를 넣는 화면 */
 export const GUARDIAN_LINK_PATH = '/guardian/link';
 
@@ -36,9 +30,12 @@ export function appWithdrawal(detail: StudentDetail): { guardianName: string; pu
   return { guardianName: latest.guardianName ?? '보호자', purgeAfter: detail.student.purgeAfter };
 }
 
-/** 철회 전 확인 문구 (1단계) */
-export const withdrawWarning = () =>
-  `철회하면 출석·포인트가 바로 멈추고, ${APP_WITHDRAWAL_GRACE_DAYS}일 뒤 기록이 모두 지워져요. `
+/**
+ * 철회 전 확인 문구 (1단계). graceDays는 동의서 응답값(앱 철회 뒤 파기까지 기다리는 날) —
+ * 화면에 보이는 파기 예정일은 항상 서버 응답(purgeAfter)
+ */
+export const withdrawWarning = (graceDays: number) =>
+  `철회하면 출석·포인트가 바로 멈추고, ${graceDays}일이 지난 뒤 기록이 모두 지워져요. `
   + '되돌리려면 학원에 서면 동의를 다시 해야 해요.';
 
 /** 연결 코드를 너무 많이 틀렸을 때(429). Retry-After를 못 읽으면 시간 없이 */

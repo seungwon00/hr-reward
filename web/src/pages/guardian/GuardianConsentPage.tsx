@@ -51,7 +51,7 @@ export default function GuardianConsentPage() {
 
   const withdraw = async () => {
     if (!form) return;
-    if (!(await confirm({ title: '보호자 동의를 철회할까요?', description: withdrawWarning(), confirmLabel: '다음', danger: true }))) return;
+    if (!(await confirm({ title: '보호자 동의를 철회할까요?', description: withdrawWarning(form.graceDays), confirmLabel: '다음', danger: true }))) return;
     if (!(await confirm({
       title: '정말 철회할까요?',
       description: `${form.studentName} 학생의 태블릿 출석과 포인트가 지금 멈춰요. 학원과 연결된 다른 보호자에게도 철회가 알려져요.`,

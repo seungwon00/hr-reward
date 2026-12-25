@@ -46,8 +46,9 @@ class AcademySettingsControllerTest extends AcademyApiTestSupport {
         getAs(owner, "/api/v1/stores/" + storeId + "/academy-consent-form")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.academyName").value("한빛학원"))
-                .andExpect(jsonPath("$.consentVersion").value("2026-12-v2"))
-                .andExpect(jsonPath("$.retentionDaysAfterLeave").value(365));
+                .andExpect(jsonPath("$.consentVersion").value("2026-12-v3"))
+                .andExpect(jsonPath("$.retentionDaysAfterLeave").value(365))
+                .andExpect(jsonPath("$.graceDays").value(3));
     }
 
     @Test

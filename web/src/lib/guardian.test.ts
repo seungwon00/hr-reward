@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GuardianChild } from '@/api/guardian';
 import {
   childStatusLabel, feedText, formatLinkCode, linkGuideUrl, linkRetryMessage, monthDay, opensGuardianHome, todayLabel, unreadTabLabel,
-  unreadTotal,
+  unreadTotal, withdrawWarning,
 } from '@/lib/guardian';
 
 const child = (over: Partial<GuardianChild> = {}): GuardianChild => ({
@@ -23,6 +23,11 @@ describe('보호자 화면 문구', () => {
     expect(todayLabel({ checkInAt: '2027-03-02T14:55:00', checkOutAt: null, inAcademy: true })).toBe('14:55 등원 · 학원에 있어요');
     expect(todayLabel({ checkInAt: '2027-03-02T14:55:00', checkOutAt: '2027-03-02T16:05:00', inAcademy: false }))
       .toBe('14:55 등원 · 16:05 하원');
+  });
+
+  it('철회 확인 문구의 유예 일수는 동의서 응답값(graceDays)', () => {
+    expect(withdrawWarning(3)).toContain('3일이 지난 뒤 기록이 모두 지워져요');
+    expect(withdrawWarning(5)).toContain('5일이 지난 뒤');
   });
 
   it('철회한 자녀는 파기 예정일(서버 값), 퇴원은 "퇴원", 수강 중은 없음', () => {

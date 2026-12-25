@@ -37,11 +37,11 @@ public class AcademySettingsService {
         return toResponse(storeId, settingsRepository.save(settings));
     }
 
-    // 인쇄용 동의서: 학원 이름, 문안 버전, 퇴원 후 보유 기간
+    // 인쇄용 동의서: 학원 이름, 문안 버전, 퇴원 후 보유 기간, 앱 철회 유예
     public ConsentFormResponse getConsentForm(Long storeId) {
         Store store = storeService.requireAcademy(storeId);
         return new ConsentFormResponse(store.getName(), ConsentForm.CURRENT_VERSION,
-                getOrDefault(storeId).getRetentionDaysAfterLeave());
+                getOrDefault(storeId).getRetentionDaysAfterLeave(), StudentService.APP_WITHDRAWAL_GRACE_DAYS);
     }
 
     // 행이 없으면 저장하지 않은 기본값. 출석 판정(지각·조퇴 허용)·태블릿(PIN 길이)도 쓴다
