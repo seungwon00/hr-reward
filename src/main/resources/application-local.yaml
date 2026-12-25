@@ -30,3 +30,10 @@ app:
   student-purge:
     # 개발: 매일 03:30 (Asia/Seoul)
     cron: "0 30 3 * * *"
+
+# API 문서: http://localhost:8080/swagger-ui/index.html , 원본 JSON http://localhost:8080/v3/api-docs
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

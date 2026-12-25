@@ -36,11 +36,14 @@ public class AuthCsrfFilter extends OncePerRequestFilter {
 
     private final HandlerExceptionResolver resolver;
 
+    /** 이 요청에 {@link #HEADER}가 필요한가: 쿠키를 쓰는 POST (API 문서도 이 기준으로 헤더를 적는다) */
+    public static boolean requiresHeader(String method, String uri) {
+        return HttpMethod.POST.matches(method) && (COOKIE_PATHS.contains(uri) || uri.startsWith(KIOSK_PREFIX));
+    }
+
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String uri = request.getRequestURI();
-        return !(HttpMethod.POST.matches(request.getMethod())
-                && (COOKIE_PATHS.contains(uri) || uri.startsWith(KIOSK_PREFIX)));
+        return !requiresHeader(request.getMethod(), request.getRequestURI());
     }
 
     @Override
