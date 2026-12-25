@@ -116,6 +116,31 @@ class StudentControllerTest extends AcademyApiTestSupport {
     }
 
     @Test
+    void studentsPastTheirPurgeDateAreHiddenAndOnlyCounted() throws Exception {
+        Long owner = createUser();
+        Long storeId = createAcademy(owner);
+        Long withdrawn = registerStudentId(storeId, owner, "김철회");
+        registerStudentId(storeId, owner, "이수강");
+        postAs(owner, studentsUrl(storeId) + "/" + withdrawn + "/consents/withdraw", "{\"guardianName\":\"김보호\"}")
+                .andExpect(status().isOk());
+
+        // 파기 예정일(당일)까지는 그대로 보인다
+        getAs(owner, studentsUrl(storeId) + "?status=CONSENT_WITHDRAWN").andExpect(jsonPath("$", hasSize(1)));
+        getAs(owner, studentsUrl(storeId) + "/purge-pending").andExpect(jsonPath("$.count").value(0));
+
+        // 다음 날: 배치가 꺼져 있어 행이 남았어도 목록·상세에서 빠지고 수만 안내한다 (이름은 주지 않는다)
+        now("2027-03-03T10:00:00");
+        getAs(owner, studentsUrl(storeId) + "?status=CONSENT_WITHDRAWN").andExpect(jsonPath("$", hasSize(0)));
+        getAs(owner, studentsUrl(storeId) + "/" + withdrawn)
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("E001"));
+        getAs(owner, studentsUrl(storeId) + "/purge-pending")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.count").value(1))
+                .andExpect(jsonPath("$.length()").value(1));
+        getAs(owner, studentsUrl(storeId)).andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
     void withdrawingConsentStopsUseImmediatelyAndIsRecorded() throws Exception {
         Long owner = createUser();
         Long storeId = createAcademy(owner);

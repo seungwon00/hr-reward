@@ -11,6 +11,7 @@ import com.seungwon.hrreward.student.domain.Student;
 import com.seungwon.hrreward.student.domain.ConsentForm;
 import com.seungwon.hrreward.student.domain.ConsentKind;
 import com.seungwon.hrreward.student.domain.ConsentMethod;
+import com.seungwon.hrreward.student.domain.ConsentWithdrawalRecord;
 import com.seungwon.hrreward.student.domain.StudentConsent;
 import com.seungwon.hrreward.student.domain.StudentDeactivatedEvent;
 import com.seungwon.hrreward.student.domain.StudentGroup;
@@ -21,11 +22,14 @@ import com.seungwon.hrreward.student.dto.request.StudentRegisterRequest;
 import com.seungwon.hrreward.student.dto.request.StudentUpdateRequest;
 import com.seungwon.hrreward.student.dto.response.ClassRef;
 import com.seungwon.hrreward.student.dto.response.ConsentResponse;
+import com.seungwon.hrreward.student.dto.response.PurgePendingResponse;
 import com.seungwon.hrreward.student.dto.response.StudentDetailResponse;
 import com.seungwon.hrreward.student.dto.response.StudentPinResponse;
 import com.seungwon.hrreward.student.dto.response.StudentResponse;
 import com.seungwon.hrreward.student.repository.AcademyClassRepository;
 import com.seungwon.hrreward.student.repository.ClassEnrollmentRepository;
+import com.seungwon.hrreward.student.repository.ConsentWithdrawalRecordRepository;
+import com.seungwon.hrreward.student.repository.PurgeTarget;
 import com.seungwon.hrreward.student.repository.StudentConsentRepository;
 import com.seungwon.hrreward.student.repository.StudentRepository;
 import com.seungwon.hrreward.user.service.UserService;
@@ -61,6 +65,7 @@ public class StudentService {
     private final StudentRepository studentRepository;
     private final StudentConsentRepository consentRepository;
     private final ClassEnrollmentRepository enrollmentRepository;
+    private final ConsentWithdrawalRecordRepository withdrawalRecordRepository;
     private final AcademyClassRepository classRepository;
     private final AcademySettingsService settingsService;
     private final StudentPinIssuer pinIssuer;
@@ -96,17 +101,26 @@ public class StudentService {
      * @param status 비우면 수강 중(ACTIVE)만
      * @param classId 있으면 그 반을 수강 중인 학생만
      * @param groupId 있으면 그 소속 반 학생만
+     * 보관 기간이 끝난 학생(파기 대기)은 빠진다 — 수는 {@link #countPurgePending}
      */
     public List<StudentResponse> getStudents(Long storeId, StudentStatus status, Long classId, Long groupId, String q) {
         storeService.requireAcademy(storeId);
         List<Student> students = studentRepository.search(storeId, List.of(status == null ? StudentStatus.ACTIVE : status),
                 q == null || q.isBlank() ? null : q.strip(), groupId);
-        Map<Long, List<ClassRef>> classes = ongoingClasses(students);
         LocalDate today = LocalDate.now(clock);
+        students = students.stream().filter(s -> s.isRetainedOn(today)).toList();
+        Map<Long, List<ClassRef>> classes = ongoingClasses(students);
         return students.stream()
                 .map(s -> StudentResponse.of(s, classes.getOrDefault(s.getId(), List.of()), today))
                 .filter(r -> classId == null || r.classes().stream().anyMatch(c -> c.classId().equals(classId)))
                 .toList();
+    }
+
+    /** 원장 화면 "파기 대기": 보관 기간이 끝났지만 파기 배치가 아직 지우지 않은 학생 수 (이름은 주지 않는다) */
+    public PurgePendingResponse countPurgePending(Long storeId) {
+        storeService.requireAcademy(storeId);
+        return new PurgePendingResponse(
+                studentRepository.countByStoreIdAndPurgeAfterBefore(storeId, LocalDate.now(clock)));
     }
 
     public StudentDetailResponse getStudent(Long storeId, Long studentId) {
@@ -276,6 +290,44 @@ public class StudentService {
         return studentIds.isEmpty() ? List.of() : studentRepository.findAllForUpdate(storeId, studentIds);
     }
 
+    /** 학생 파기 배치 대상 (파기 예정일 &lt; today) */
+    public List<PurgeTarget> findPurgeTargets(LocalDate today) {
+        return studentRepository.findPurgeTargets(today);
+    }
+
+    /**
+     * 학생 파기 배치 0단계: 학생 행을 잠그고 아직 파기 대상인지 다시 본다.
+     * 이미 지워졌거나(다시 돈 배치) 그 사이 서면 동의로 되살아났으면 empty
+     */
+    @Transactional
+    public Optional<Student> lockForPurge(Long studentId, LocalDate today) {
+        return studentRepository.findByIdForUpdate(studentId).filter(s -> !s.isRetainedOn(today));
+    }
+
+    /** 학생 파기 배치 6단계: 수강 기록 */
+    @Transactional
+    public void deleteEnrollmentsOf(Long studentId) {
+        enrollmentRepository.deleteAllOfStudent(studentId);
+    }
+
+    /**
+     * 학생 파기 배치 8·9단계: 동의를 철회한 학생이면 마지막 철회 기록에서 익명 기록을 남기고(결정 23),
+     * 동의 기록과 학생 행을 지운다. 퇴원 뒤 보관 기간이 끝난 학생은 익명 기록이 없다
+     */
+    @Transactional
+    public void purgeConsentsAndStudent(Long studentId, Long storeId, boolean consentWithdrawn, LocalDateTime now) {
+        if (consentWithdrawn) {
+            StudentConsent withdrawal = consentRepository.findByStudentIdOrderByOccurredAtAscIdAsc(studentId)
+                    .reversed().stream()
+                    .filter(c -> c.getKind() == ConsentKind.WITHDRAW)
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalStateException("철회한 학생에 철회 기록이 없다"));
+            withdrawalRecordRepository.saveAndFlush(ConsentWithdrawalRecord.of(withdrawal, storeId, now));
+        }
+        consentRepository.deleteAllOfStudent(studentId);
+        studentRepository.deletePurged(studentId);
+    }
+
     private IssuedPin issuePin(Long storeId) {
         int length = settingsService.getOrDefault(storeId).getPinLength();
         return pinIssuer.issue(storeId, length, hmac -> studentRepository.existsByStoreIdAndPinHmac(storeId, hmac));
@@ -355,14 +407,16 @@ public class StudentService {
                 .orElse(false);
     }
 
-    // 다른 학원의 학생이면 존재를 드러내지 않도록 404
+    // 다른 학원의 학생이면 존재를 드러내지 않도록 404. 보관 기간이 끝난 학생도 이미 파기된 것으로 보고 404
     private Student getStudentOf(Long storeId, Long studentId) {
         return studentRepository.findByIdAndStoreId(studentId, storeId)
+                .filter(s -> s.isRetainedOn(LocalDate.now(clock)))
                 .orElseThrow(() -> new BusinessException(ErrorCode.STUDENT_NOT_FOUND));
     }
 
     private Student lockStudent(Long storeId, Long studentId) {
         return studentRepository.findByIdAndStoreIdForUpdate(studentId, storeId)
+                .filter(s -> s.isRetainedOn(LocalDate.now(clock)))
                 .orElseThrow(() -> new BusinessException(ErrorCode.STUDENT_NOT_FOUND));
     }
 }

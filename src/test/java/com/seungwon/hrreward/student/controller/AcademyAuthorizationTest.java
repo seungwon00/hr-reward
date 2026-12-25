@@ -15,7 +15,7 @@ class AcademyAuthorizationTest extends AcademyApiTestSupport {
         Long owner = createUser();
         Long storeId = createStore(owner);
 
-        for (String path : new String[]{"/students", "/classes", "/classes/mine", "/academy-settings",
+        for (String path : new String[]{"/students", "/students/purge-pending", "/classes", "/classes/mine", "/academy-settings",
                 "/academy-consent-form", "/academy-holidays?from=2027-03-01&to=2027-03-31"}) {
             getAs(owner, "/api/v1/stores/" + storeId + path)
                     .andExpect(status().isNotFound())
@@ -36,6 +36,7 @@ class AcademyAuthorizationTest extends AcademyApiTestSupport {
 
         getAs(teacher, studentsUrl(storeId)).andExpect(status().isForbidden());
         getAs(teacher, studentsUrl(storeId) + "/" + studentId).andExpect(status().isForbidden());
+        getAs(teacher, studentsUrl(storeId) + "/purge-pending").andExpect(status().isForbidden());
         postAs(teacher, studentsUrl(storeId), studentJson("박서연", "[]")).andExpect(status().isForbidden());
         getAs(teacher, classesUrl(storeId)).andExpect(status().isForbidden());
         postAs(teacher, classesUrl(storeId), "{\"name\":\"A반\"}").andExpect(status().isForbidden());

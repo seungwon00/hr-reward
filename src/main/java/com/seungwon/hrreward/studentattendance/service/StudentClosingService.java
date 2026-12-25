@@ -120,4 +120,10 @@ public class StudentClosingService {
                                                       List<StudentClosingSummary> summaries) {
         return StudentClosingResponse.of(closing, summaries.stream().map(Summary::from).toList());
     }
+
+    /** 학생 파기 배치 3단계: 마감 결과의 그 학생 줄 (마감 자체는 학원 단위라 남는다) */
+    @Transactional
+    public void deleteSummariesOfStudent(Long studentId) {
+        summaryRepository.deleteAllOfStudent(studentId);
+    }
 }

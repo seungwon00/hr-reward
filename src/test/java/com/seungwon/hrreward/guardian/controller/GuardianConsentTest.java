@@ -191,9 +191,10 @@ class GuardianConsentTest extends GuardianApiTestSupport {
         postAs(guardian, childUrl(studentId) + "/consents/withdraw").andExpect(status().isOk());
         now("2027-03-06T09:00:00");
 
+        // 파기 예정일(3월 5일)이 지났으면 배치가 아직 돌지 않았어도 이미 파기된 것으로 본다 (원장 화면에서도 404)
         postAs(owner, studentsUrl(storeId) + "/" + studentId + "/consents",
                 "{\"received\":true,\"guardianName\":\"김보호\"}")
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("E003"));
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("E001"));
     }
 
     @Test

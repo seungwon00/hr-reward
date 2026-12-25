@@ -2,6 +2,7 @@ package com.seungwon.hrreward.studentattendance.repository;
 
 import com.seungwon.hrreward.studentattendance.domain.StudentSessionMark;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -28,4 +29,9 @@ public interface StudentSessionMarkRepository extends JpaRepository<StudentSessi
             """)
     List<StudentSessionMark> findByStudentsBetween(@Param("studentIds") Collection<Long> studentIds,
                                                    @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    // 학생 파기 배치: 한 학생의 회차 표시 전부
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from StudentSessionMark x where x.student.id = :studentId")
+    int deleteAllOfStudent(@Param("studentId") Long studentId);
 }

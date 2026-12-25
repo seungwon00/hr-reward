@@ -58,6 +58,10 @@ app:
   student:
     # 학생 PIN HMAC 키. Base64 (디코딩 후 32바이트 이상), 다른 키들과 다른 값. 기본값 없음: 미설정 시 기동 실패
     pin-secret: ${STUDENT_PIN_SECRET}
+  student-purge:
+    # 학생 파기 배치 (매일 새벽, Asia/Seoul). "-"이면 꺼짐(운영 기본값).
+    # 학원법 장부(출석부) 보존 의무를 확인한 뒤에만 켠다 (academy.md 14장). 켤 때 예: STUDENT_PURGE_CRON="0 30 3 * * *"
+    cron: "${STUDENT_PURGE_CRON:-}"
   async:
     # 메일 발송·재설정 요청 처리를 별도 스레드에서. 테스트에서는 false(호출한 스레드에서 바로 실행)
     enabled: true

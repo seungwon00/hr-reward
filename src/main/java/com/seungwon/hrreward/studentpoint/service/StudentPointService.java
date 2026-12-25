@@ -236,4 +236,10 @@ public class StudentPointService {
     private Map<StudentRewardMetric, StudentMetricSource> sources() {
         return metricSources.stream().collect(Collectors.toMap(StudentMetricSource::metric, Function.identity()));
     }
+
+    /** 학생 파기 배치 2단계: 그 학생의 포인트 원장 전부 */
+    @Transactional
+    public void deleteLedgerOfStudent(Long studentId) {
+        ledgerRepository.deleteAllOfStudent(studentId);
+    }
 }

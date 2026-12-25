@@ -22,7 +22,7 @@ const api = vi.hoisted(() => ({
   searchCoupons: vi.fn(), redeemCoupon: vi.fn(),
   getStudentBalances: vi.fn(), getExchangeItems: vi.fn(), getRewardRules: vi.fn(), getStudentClosings: vi.fn(),
   getStudents: vi.fn(), getClasses: vi.fn(), getStudentGroups: vi.fn(), getAcademySettings: vi.fn(), getStudent: vi.fn(),
-  getMyClasses: vi.fn(), getStudentMonth: vi.fn(), getTodayBoard: vi.fn(),
+  getPurgePending: vi.fn(), getMyClasses: vi.fn(), getStudentMonth: vi.fn(), getTodayBoard: vi.fn(),
 }));
 const media = vi.hoisted(() => ({ desktop: true }));
 vi.mock('@/api/store', async (o) => ({ ...(await o<typeof import('@/api/store')>()), getMyStores: api.getMyStores, getMembers: api.getMembers }));
@@ -34,7 +34,7 @@ vi.mock('@/api/studentPoints', async (o) => ({
 vi.mock('@/api/academy', async (o) => ({
   ...(await o<typeof import('@/api/academy')>()), getStudents: api.getStudents, getClasses: api.getClasses,
   getStudentGroups: api.getStudentGroups, getAcademySettings: api.getAcademySettings, getStudent: api.getStudent,
-  getMyClasses: api.getMyClasses,
+  getPurgePending: api.getPurgePending, getMyClasses: api.getMyClasses,
 }));
 vi.mock('@/api/studentAttendance', async (o) => ({
   ...(await o<typeof import('@/api/studentAttendance')>()), getStudentMonth: api.getStudentMonth, getTodayBoard: api.getTodayBoard,
@@ -90,6 +90,7 @@ beforeEach(() => {
   api.getClasses.mockResolvedValue([]);
   api.getStudentGroups.mockResolvedValue([]);
   api.getAcademySettings.mockResolvedValue({ recommendSixDigitPin: false });
+  api.getPurgePending.mockResolvedValue({ count: 0 });
   api.getMyClasses.mockResolvedValue([]);
   api.getTodayBoard.mockResolvedValue({ date: '2030-01-07', sessions: [] });
   api.getStudentMonth.mockResolvedValue({ studentId: 31, name: '김민준', month: '2030-01', sessions: [], visits: [], holidays: [] });
@@ -238,6 +239,19 @@ describe('학생 화면 배치', () => {
     await click(button('닫기', sheet)!);
     await waitFor(() => !document.querySelector('[data-testid="student-sheet"]'));
     expect(document.querySelectorAll('[data-testid="student-row"]')).toHaveLength(2);
+  });
+  it('보관 기간이 끝나 파기를 기다리는 학생이 있으면 수만 안내하고(이름 없음), 없으면 안내도 없다', async () => {
+    await page('/stores/1/students', <StudentsPage />, '/stores/:storeId/students');
+    await waitFor(() => document.querySelectorAll('[data-testid="student-row"]').length === 2);
+    expect(document.querySelector('[data-testid="purge-pending-notice"]')).toBeNull();
+    cleanup();
+
+    api.getPurgePending.mockResolvedValue({ count: 2 });
+    await page('/stores/1/students', <StudentsPage />, '/stores/:storeId/students');
+    const notice = await waitFor(() => document.querySelector('[data-testid="purge-pending-notice"]'));
+    expect(textOf(notice)).toBe('보관 기간이 끝난 학생 2명 · 파기 대기. 목록에서는 빠졌고, 기록은 곧 지워져요.');
+    expect(notice.getAttribute('role')).toBe('status');
+    expect(api.getPurgePending).toHaveBeenCalledWith(1);
   });
 });
 

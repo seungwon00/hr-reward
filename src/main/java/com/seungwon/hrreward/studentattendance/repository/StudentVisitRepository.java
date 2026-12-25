@@ -5,6 +5,7 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -71,4 +72,9 @@ public interface StudentVisitRepository extends JpaRepository<StudentVisit, Long
             where v.student.id = :studentId and v.voidedAt is null and v.effectiveCheckOutAt > :after
             """)
     long countCheckOutsAfter(@Param("studentId") Long studentId, @Param("after") LocalDateTime after);
+
+    // 학생 파기 배치: 한 학생의 방문 기록 전부 (무효 처리한 것 포함)
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from StudentVisit x where x.student.id = :studentId")
+    int deleteAllOfStudent(@Param("studentId") Long studentId);
 }

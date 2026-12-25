@@ -265,4 +265,10 @@ public class CouponService {
         }
         throw new IllegalStateException("쿠폰 코드 생성 실패: 충돌이 반복됨");
     }
+
+    /** 학생 파기 배치 1단계: 그 학생이 받은 쿠폰 전부 (포인트 원장을 FK로 가리키므로 원장보다 먼저) */
+    @Transactional
+    public void deleteAllOfStudent(Long studentId) {
+        couponRepository.deleteAllOfStudent(studentId);
+    }
 }

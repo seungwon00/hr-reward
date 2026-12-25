@@ -56,7 +56,7 @@ public class GuardianAuthService {
 
     /** 파기 예정이 없거나 파기 예정일이 아직 안 지났다 (당일까지 남아 있다) */
     static boolean isRetained(Student student, LocalDate today) {
-        return student.getPurgeAfter() == null || !today.isAfter(student.getPurgeAfter());
+        return student.isRetainedOn(today);
     }
 
     static boolean isViewable(StudentStatus status) {

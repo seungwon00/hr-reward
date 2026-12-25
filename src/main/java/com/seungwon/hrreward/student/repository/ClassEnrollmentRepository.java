@@ -2,6 +2,7 @@ package com.seungwon.hrreward.student.repository;
 
 import com.seungwon.hrreward.student.domain.ClassEnrollment;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -55,4 +56,9 @@ public interface ClassEnrollmentRepository extends JpaRepository<ClassEnrollment
             order by e.student.name, e.student.id
             """)
     List<ClassEnrollment> findByClassesOn(@Param("classIds") Collection<Long> classIds, @Param("date") LocalDate date);
+
+    // 학생 파기 배치: 한 학생의 수강 기록 전부 (끝난 것 포함)
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from ClassEnrollment x where x.student.id = :studentId")
+    int deleteAllOfStudent(@Param("studentId") Long studentId);
 }

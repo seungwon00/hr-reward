@@ -3,6 +3,7 @@ package com.seungwon.hrreward.student.repository;
 import com.seungwon.hrreward.student.domain.StudentConsent;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -32,4 +33,9 @@ public interface StudentConsentRepository extends JpaRepository<StudentConsent, 
             """)
     long countWithdrawalsAfter(@Param("studentId") Long studentId, @Param("viewerId") Long viewerId,
                                @Param("after") LocalDateTime after);
+
+    // 학생 파기 배치: 한 학생의 동의·철회 기록 전부 (철회였다면 익명 기록을 먼저 남긴다)
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from StudentConsent x where x.student.id = :studentId")
+    int deleteAllOfStudent(@Param("studentId") Long studentId);
 }

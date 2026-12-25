@@ -177,4 +177,11 @@ public class GuardianLinkService {
             codeRepository.flush();
         });
     }
+
+    /** 학생 파기 배치 7단계: 그 학생의 연결 코드와 보호자 연결 전부 (해제·사용·폐기한 것 포함) */
+    @Transactional
+    public void deleteAllOfStudent(Long studentId) {
+        codeRepository.deleteAllOfStudent(studentId);
+        linkRepository.deleteAllOfStudent(studentId);
+    }
 }

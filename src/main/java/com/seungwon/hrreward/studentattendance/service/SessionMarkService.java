@@ -71,4 +71,10 @@ public class SessionMarkService {
         markRepository.flush();
         events.publishEvent(new StudentAttendanceChangedEvent(storeId, studentId, mark.getSessionDate(), null));
     }
+
+    /** 학생 파기 배치 4단계: 그 학생의 회차 표시 전부 */
+    @Transactional
+    public void deleteAllOfStudent(Long studentId) {
+        markRepository.deleteAllOfStudent(studentId);
+    }
 }

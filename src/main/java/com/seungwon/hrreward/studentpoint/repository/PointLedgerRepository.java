@@ -4,6 +4,7 @@ import com.seungwon.hrreward.studentpoint.domain.LedgerRefType;
 import com.seungwon.hrreward.studentpoint.domain.PointLedgerEntry;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -61,4 +62,9 @@ public interface PointLedgerRepository extends JpaRepository<PointLedgerEntry, L
                                                 Pageable pageable);
 
     long countByStudentIdAndCreatedAtAfter(Long studentId, LocalDateTime after);
+
+    // 학생 파기 배치: 한 학생의 포인트 원장 전부
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from PointLedgerEntry x where x.student.id = :studentId")
+    int deleteAllOfStudent(@Param("studentId") Long studentId);
 }

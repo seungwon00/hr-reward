@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Plus, Search } from 'lucide-react';
 import {
-  getAcademySettings, getClasses, getStudentGroups, getStudents, type AcademyClass, type Student, type StudentGroup,
+  getAcademySettings, getClasses, getPurgePending, getStudentGroups, getStudents, type AcademyClass, type Student, type StudentGroup,
   type StudentPin, type StudentStatus,
 } from '@/api/academy';
 import type { ErrorView } from '@/api/errorMessage';
@@ -69,6 +69,7 @@ function Students({ store, registering, onRegistering }: {
   const [counts, setCounts] = useState<{ active: number; pending: number } | null>(null);
   const [classes, setClasses] = useState<AcademyClass[]>([]);
   const [recommendSix, setRecommendSix] = useState(false);
+  const [purgePending, setPurgePending] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [issued, setIssued] = useState<StudentPin | null>(null);
   const [restored, setRestored] = useState(false);
@@ -99,6 +100,7 @@ function Students({ store, registering, onRegistering }: {
       setGroupId((current) => (current !== '' && !result.some((g) => g.groupId === current) ? '' : current));
     }).catch(() => undefined);
     getAcademySettings(storeId).then((s) => setRecommendSix(s.recommendSixDigitPin)).catch(() => undefined);
+    getPurgePending(storeId).then((p) => setPurgePending(p.count)).catch(() => undefined);
     // 위쪽 숫자: 수강 중 / 동의 대기 (필터와 상관없이 학원 전체)
     Promise.all([getStudents(storeId, { status: 'ACTIVE' }), getStudents(storeId, { status: 'PENDING_CONSENT' })])
       .then(([active, pending]) => setCounts({ active: active.length, pending: pending.length }))
@@ -139,6 +141,12 @@ function Students({ store, registering, onRegistering }: {
             {store.role === 'OWNER'
               ? <Link to={`/stores/${storeId}/manage#academy-settings`} className="underline">학원 설정에서 바꾸기</Link>
               : '원장님께 학원 설정 변경을 요청하세요.'}
+          </p>
+        )}
+        {purgePending > 0 && (
+          <p role="status" data-testid="purge-pending-notice"
+            className="rounded-2xl bg-foreground/5 px-4 py-3 text-sm text-muted-foreground">
+            보관 기간이 끝난 학생 {purgePending}명 · 파기 대기. 목록에서는 빠졌고, 기록은 곧 지워져요.
           </p>
         )}
         {counts && (
