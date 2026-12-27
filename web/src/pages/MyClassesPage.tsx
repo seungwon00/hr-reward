@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from 'react-router';
 import { getMyClasses, type AcademyClass } from '@/api/academy';
 import type { ErrorView } from '@/api/errorMessage';
 import { AcademyShell } from '@/components/academy/academy-shell';
+import { AttendanceNoticesPanel } from '@/components/academy/attendance-notices-panel';
 import { ClassSummary } from '@/components/academy/class-card';
 import { LessonTimetable } from '@/components/academy/lesson-timetable';
 import { LessonYearView } from '@/components/academy/lesson-year-view';
@@ -17,6 +18,7 @@ import { ACADEMY_WORDS, josa } from '@/lib/orgTerms';
 import { seoulToday } from '@/lib/schedule';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 import { useOrgTerms } from '@/lib/useOrgTerms';
+import { canManageStore } from '@/lib/storeRole';
 
 const W = ACADEMY_WORDS;
 
@@ -33,9 +35,12 @@ export default function MyClassesPage() {
   return (
     <AcademyShell storeId={storeId} current="my-classes" title={W.myLessons} require="member"
       header={{ description: `맡은 ${W.lesson}의 시간표와 오늘 출석, 학생을 봐요.` }}>
-      {() => (
+      {(store) => (
         <>
           <TodayBoardPanel storeId={storeId} />
+          {/* 담당 수업 학생의 오늘 연락만 (서버가 거름). 처리는 원장·실장 */}
+          <AttendanceNoticesPanel storeId={storeId} source={{ date: seoulToday() }}
+            canDecide={canManageStore(store.role, store.status)} />
           <MyClasses storeId={storeId} />
         </>
       )}

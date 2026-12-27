@@ -2,6 +2,7 @@ import { apiRequest } from '@/api/client';
 import type { StudentStatus } from '@/api/academy';
 import type { CouponStatus } from '@/api/coupon';
 import type { SessionStatus } from '@/api/studentAttendance';
+import type { AttendanceNoticeStatus, AttendanceNoticeType } from '@/api/attendanceNotice';
 import type { LedgerType, NextItem, RuleProgress } from '@/api/studentPoints';
 
 // 보호자(학부모) 기능 (설계 academy.md 6.1·6.4, 서버 #84). 생년월일은 어떤 보호자 응답에도 없다
@@ -118,7 +119,7 @@ export interface ChildConsentForm {
   myConsent: { consentVersion: string; agreedAt: string; upToDate: boolean } | null;
 }
 
-export type FeedType = 'CHECK_IN' | 'CHECK_OUT' | 'POINTS' | 'CONSENT_WITHDRAWN';
+export type FeedType = 'CHECK_IN' | 'CHECK_OUT' | 'POINTS' | 'CONSENT_WITHDRAWN' | 'ATTENDANCE_NOTICE';
 
 export interface FeedItem {
   type: FeedType;
@@ -129,6 +130,8 @@ export interface FeedItem {
   ledgerType: LedgerType | null;
   memo: string | null;
   consentMethod: 'PAPER' | 'APP' | null;
+  /** 출석 연락 처리 결과일 때만 */
+  notice: { type: AttendanceNoticeType; date: string; status: AttendanceNoticeStatus } | null;
   unread: boolean;
 }
 

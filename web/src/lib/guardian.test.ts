@@ -52,9 +52,14 @@ describe('보호자 화면 문구', () => {
 
   it('피드 문구', () => {
     const base = { studentId: 7, studentName: '김민준', occurredAt: '2027-03-02T14:55:00', amount: null, ledgerType: null,
-      memo: null, consentMethod: null, unread: false } as const;
+      memo: null, consentMethod: null, notice: null, unread: false } as const;
     expect(feedText({ ...base, type: 'CHECK_IN' })).toBe('김민준 등원');
     expect(feedText({ ...base, type: 'POINTS', amount: -50, ledgerType: 'ADJUST', memo: '분실' })).toBe('김민준 직접 차감 −50점 · 분실');
     expect(feedText({ ...base, type: 'CONSENT_WITHDRAWN', consentMethod: 'APP' })).toBe('김민준 보호자 동의 철회 (보호자 앱)');
+    // 출석 연락 처리 결과
+    expect(feedText({ ...base, type: 'ATTENDANCE_NOTICE', notice: { type: 'ABSENT', date: '2027-03-09', status: 'CONFIRMED' } }))
+      .toBe('김민준 3/9 (화) 결석해요 연락을 학원이 확인했어요');
+    expect(feedText({ ...base, type: 'ATTENDANCE_NOTICE', notice: { type: 'LATE', date: '2027-03-09', status: 'REJECTED' } }))
+      .toBe('김민준 3/9 (화) 늦어요 연락을 학원이 반려했어요');
   });
 });

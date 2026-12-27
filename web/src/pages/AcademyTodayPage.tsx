@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Tablet } from 'lucide-react';
 import { AcademyShell } from '@/components/academy/academy-shell';
+import { AttendanceNoticesPanel } from '@/components/academy/attendance-notices-panel';
 import { TodayBoardPanel } from '@/components/academy/today-board';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { ACADEMY_WORDS } from '@/lib/orgTerms';
+import { seoulToday } from '@/lib/schedule';
 
 // 학원 원장·실장의 첫 화면: 오늘 수업별 등원·미등원·지각 (학생이 입구 태블릿에 PIN을 누르면 바로 반영)
 export default function AcademyTodayPage() {
@@ -11,14 +14,22 @@ export default function AcademyTodayPage() {
   return (
     <AcademyShell storeId={storeId} current="today" title="오늘 출석" require="manager"
       header={{ description: '학생이 입구 태블릿에 PIN을 누르면 바로 반영돼요.' }}>
-      {() => (
-        <>
-          <TodayBoardPanel storeId={storeId}
-            emptyAction={<Link to={`/stores/${storeId}/classes`} className={buttonStyles.primarySmall}>{ACADEMY_WORDS.lessonsMenu} 정하기</Link>} />
-          <KioskHint storeId={storeId} />
-        </>
-      )}
+      {() => <Today storeId={storeId} />}
     </AcademyShell>
+  );
+}
+
+function Today({ storeId }: { storeId: number }) {
+  // 결석 연락을 확인하면 그날 수업이 사유 결석으로 바뀌므로 출석 보드를 다시 불러온다
+  const [boardKey, setBoardKey] = useState(0);
+  return (
+    <>
+      <TodayBoardPanel key={boardKey} storeId={storeId}
+        emptyAction={<Link to={`/stores/${storeId}/classes`} className={buttonStyles.primarySmall}>{ACADEMY_WORDS.lessonsMenu} 정하기</Link>} />
+      <AttendanceNoticesPanel storeId={storeId} source={{ date: seoulToday() }} canDecide
+        onDecided={() => setBoardKey((k) => k + 1)} />
+      <KioskHint storeId={storeId} />
+    </>
   );
 }
 
