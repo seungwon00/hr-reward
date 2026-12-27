@@ -253,6 +253,8 @@ describe('보호자 동의', () => {
 
     await waitFor(() => document.querySelector('[data-testid="consent-form"]'));
     expect(textOf(document.querySelector('[data-testid="consent-form"]')!)).toContain('한빛학원');
+    // 인쇄용 서명란(학생 이름·보호자 이름·날짜·서명)은 화면에서는 숨기고 인쇄할 때만
+    expect(document.querySelector('[data-testid="consent-signature"]')!.className).toContain('hidden print:block');
     await click(button('위 내용에 동의합니다')!);
     expect(api.grantChildConsent).toHaveBeenCalledWith(7, '2026-12-v3');
     await waitFor(() => textOf(document.querySelector('[data-testid="my-consent"]')!).includes('3월 2일에 앱으로 동의했어요'));

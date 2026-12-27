@@ -55,7 +55,12 @@ function ConsentFormContent({ storeId }: { storeId: number }) {
   );
 }
 
-export function ConsentFormDocument({ form }: { form: ConsentFormInfo }) {
+/**
+ * 동의서 문안. signature: 'always' = 원장 인쇄용(화면에도 서명란), 'print' = 보호자 앱(서명란·체크 줄은 인쇄할 때만).
+ * 보호자 앱에서는 화면의 동의 버튼으로 동의하므로, 서명 빈칸이 화면에 보이면 무엇을 써야 하는지 헷갈린다
+ */
+export function ConsentFormDocument({ form, signature = 'always' }: { form: ConsentFormInfo; signature?: 'always' | 'print' }) {
+  const printOnly = signature === 'print' ? 'hidden print:block' : '';
   const retention = retentionLabel(form.retentionDaysAfterLeave);
   return (
     <article data-testid="consent-form" className="flex flex-col gap-5 rounded-3xl border border-border p-8 text-sm leading-relaxed print:border-0 print:p-0">
@@ -86,6 +91,7 @@ export function ConsentFormDocument({ form }: { form: ConsentFormInfo }) {
           ))}
         </tbody>
       </table>
+      <div data-testid="consent-signature" className={`flex flex-col gap-5 ${printOnly}`}>
       <p className="font-medium">위 내용을 확인했고, 학생의 개인정보 수집·이용에 동의합니다. &nbsp; □ 동의함 &nbsp; □ 동의하지 않음</p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3">
         <dt>학생 이름</dt><dd className="border-b border-border">&nbsp;</dd>
@@ -94,6 +100,7 @@ export function ConsentFormDocument({ form }: { form: ConsentFormInfo }) {
         <dt>학생과의 관계</dt><dd className="border-b border-border">&nbsp;</dd>
         <dt>날짜 · 서명</dt><dd className="border-b border-border">&nbsp;</dd>
       </dl>
+      </div>
       <p className="text-right text-xs text-muted-foreground print:text-foreground" data-testid="consent-version">
         동의서 문안 {form.consentVersion}
       </p>
