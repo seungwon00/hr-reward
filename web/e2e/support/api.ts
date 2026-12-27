@@ -136,3 +136,13 @@ export async function createExchangeItem(request: APIRequestContext, storeId: nu
     headers: auth(owner.token), data: { templateId, price },
   }), `교환 상품 ${name}`);
 }
+
+/** 원장 화면의 학생 포인트: 잔액과 출석 규칙별 이번 기간 횟수 */
+export async function studentPoints(request: APIRequestContext, storeId: number, owner: User, studentName: string) {
+  const balances = await ok<{ studentId: number; name: string }[]>(
+    await request.get(`/api/v1/stores/${storeId}/student-points`, { headers: auth(owner.token) }), '학생 포인트 목록');
+  const { studentId } = balances.find((s) => s.name === studentName)!;
+  return ok<{ balance: number; progress: { threshold: number; count: number }[] }>(
+    await request.get(`/api/v1/stores/${storeId}/students/${studentId}/points`, { headers: auth(owner.token) }),
+    `학생 포인트 ${studentName}`);
+}

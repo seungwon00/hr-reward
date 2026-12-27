@@ -41,6 +41,26 @@ class StudentPointNextItemTest extends GuardianApiTestSupport {
                 .andExpect(jsonPath("$.points.nextItem.attendancesLeft").value(2));
     }
 
+    // 브라우저 확인 사례: 3번마다 +10점, 10번마다 +100점(둘 다 달마다 새로), 간식 1개 20점.
+    // 오늘 첫 등원(이번 달 1번, 0점) 뒤 3번째(+10)·6번째(+10)까지 5번 더. 평균으로 나누면 2번으로 틀렸다
+    @Test
+    void attendanceEstimateFollowsWhenRulesActuallyPay() throws Exception {
+        attendanceRule(storeId, owner, "출석 3번마다 +10점", 3, 10);
+        attendanceRule(storeId, owner, "출석 10번마다 +100점", 10, 100);
+        exchangeItem(storeId, owner, "간식 1개", 20);
+        Long guardian = linkedGuardian(storeId, owner, minjun.studentId());
+
+        now("2027-03-02T15:00:00");
+        tap(tablet, minjun.pin()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.points.balance").value(0))
+                .andExpect(jsonPath("$.points.nextItem.pointsLeft").value(20))
+                .andExpect(jsonPath("$.points.nextItem.attendancesLeft").value(5));
+        getAs(owner, base(storeId) + "/students/" + minjun.studentId() + "/points")
+                .andExpect(jsonPath("$.nextItem.attendancesLeft").value(5));
+        getAs(guardian, childUrl(minjun.studentId()) + "/points")
+                .andExpect(jsonPath("$.nextItem.attendancesLeft").value(5));
+    }
+
     @Test
     void ownerAndGuardianSeeTheSameNextItem() throws Exception {
         exchangeItem(storeId, owner, "간식 1개", 20);

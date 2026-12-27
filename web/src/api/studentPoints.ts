@@ -71,7 +71,10 @@ export interface NextItem {
   price: number;
   /** 0이면 지금 바꿀 수 있음 */
   pointsLeft: number;
-  /** 켜진 출석 횟수 규칙으로 환산한 대략 출석 횟수. 바꿀 수 있거나 환산 못 하면 null */
+  /**
+   * 출석을 1번씩 늘려 보며 켜진 출석 규칙이 주는 포인트를 더해, 남은 포인트에 닿는 출석 횟수 (서버 NextItem.pick).
+   * 바꿀 수 있거나 환산 못 하면 null (규칙 없음, "달마다 새로"만 있고 이번 달 안에 못 닿음, 50번 넘게 걸림)
+   */
   attendancesLeft: number | null;
 }
 

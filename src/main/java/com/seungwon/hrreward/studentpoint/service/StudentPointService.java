@@ -211,14 +211,17 @@ public class StudentPointService {
                 couponService.getStudentCoupons(storeId, student.getId()));
     }
 
-    // 다음 목표 안내 (교환 상품 기준). 지금 바꿀 수 있는 상품만 본다. 상품이 없으면 null
+    // 다음 목표 안내 (교환 상품 기준, 키오스크·보호자·학생 상세가 모두 여기서). 지금 바꿀 수 있는 상품만 본다. 상품이 없으면 null.
+    // 이번 달 남은 날 = 오늘 뒤 남은 날 (오늘 출석은 이미 지금 횟수에 들어 있다고 본다)
     private NextItem nextItem(Long storeId, int balance, List<RuleProgress> progress) {
         List<NextItem.Candidate> items = itemRepository.findByStore(storeId).stream()
                 .filter(PointExchangeItem::isAvailable)
                 .map(i -> new NextItem.Candidate(i.getId(), i.getTemplate().getName(),
                         CouponIcon.keyOf(i.getTemplate().getIcon()), i.getPrice()))
                 .toList();
-        return NextItem.pick(balance, items, progress).orElse(null);
+        LocalDate today = LocalDate.now(clock);
+        int monthDaysLeft = today.lengthOfMonth() - today.getDayOfMonth();
+        return NextItem.pick(balance, items, progress, monthDaysLeft).orElse(null);
     }
 
     // 등원 때 세는 규칙들의 이번 기간 진행 (개근은 월 마감에서만 판정해 빠진다)
