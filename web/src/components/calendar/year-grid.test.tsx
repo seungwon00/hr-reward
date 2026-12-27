@@ -36,10 +36,11 @@ describe('YearGrid', () => {
     expect(day('2026-12-24').className).toContain('ring-2');
   });
 
-  it('공휴일은 빨간 글씨 + title·칸 이름에 이름, 월 아래에 "12/25 기독탄신일"', async () => {
+  it('공휴일은 진한 빨강·굵게 + title·칸 이름에 이름, 월 아래에 "12/25 기독탄신일"', async () => {
     await render(<YearGrid year={2026} today="2026-12-24" label="연간" holidays={HOLIDAYS} />);
     const christmas = day('2026-12-25');
-    expect(christmas.className).toContain('text-destructive');
+    expect(christmas.className).toContain('text-red-700');
+    expect(christmas.className).toContain('font-bold');
     expect(christmas.getAttribute('title')).toBe('기독탄신일');
     expect(christmas.getAttribute('aria-label')).toBe('12월 25일 (금) · 기독탄신일');
     expect(day('2026-03-02').getAttribute('aria-label')).toContain('대체공휴일(3·1절)');
@@ -47,6 +48,28 @@ describe('YearGrid', () => {
     expect([...month('2026-03').querySelectorAll('[data-testid="year-holiday-note"]')].map(textOf))
       .toEqual(['3/1 3·1절', '3/2 대체공휴일(3·1절)']);
     expect(month('2026-04').querySelector('[data-testid="year-month-notes"]')).toBeNull();
+  });
+
+  it('일요일은 공휴일보다 연한 빨강(보통 굵기). 일요일인 공휴일은 공휴일 모양', async () => {
+    await render(<YearGrid year={2026} today="2026-12-24" label="연간" holidays={HOLIDAYS}
+      legend={[{ kind: 'holiday', label: '공휴일' }, { kind: 'sunday', label: '일요일' }]} />);
+    const sunday = day('2026-12-27');
+    expect(sunday.className).toContain('text-red-600');
+    expect(sunday.className).not.toContain('text-red-700');
+    expect(sunday.className).not.toContain('font-bold');
+    // 2026-03-01(3·1절)은 일요일
+    expect(day('2026-03-01').className).toContain('text-red-700');
+    expect(day('2026-03-01').className).not.toContain('text-red-600');
+    // 평일은 빨강 없음
+    expect(day('2026-12-23').className).not.toMatch(/text-red-/);
+
+    const legend = document.querySelector('[data-testid="year-legend"]')!;
+    const swatch = (kind: string) => legend.querySelector(`li[data-kind="${kind}"] span`)!.className;
+    expect([...legend.querySelectorAll('li')].map(textOf)).toEqual(['1공휴일', '1일요일']);
+    expect(swatch('holiday')).toContain('text-red-700');
+    expect(swatch('holiday')).toContain('font-bold');
+    expect(swatch('sunday')).toContain('text-red-600');
+    expect(swatch('sunday')).not.toContain('font-bold');
   });
 
   it('근무량은 0 / 1~2 / 3+ 단계 배경 + 작은 숫자, 범례는 견본과 글자', async () => {

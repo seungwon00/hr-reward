@@ -4,10 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GuardianChild } from '@/api/guardian';
 import type { MyStore, StoreRole, StoreType } from '@/api/store';
 import StoreSelectPage from '@/pages/StoreSelectPage';
-import { cleanup, render, textOf, waitFor } from '@/test/dom';
+import { ApiError } from '@/api/client';
+import { button, cleanup, click, dialog, render, textOf, waitFor } from '@/test/dom';
 
-const api = vi.hoisted(() => ({ getMyStores: vi.fn(), getFormerStores: vi.fn(), getMe: vi.fn(), getChildren: vi.fn() }));
-vi.mock('@/api/store', async (original) => ({ ...(await original<typeof import('@/api/store')>()), getMyStores: api.getMyStores }));
+const api = vi.hoisted(() => ({
+  getMyStores: vi.fn(), getFormerStores: vi.fn(), getMe: vi.fn(), getChildren: vi.fn(), leaveStore: vi.fn(),
+}));
+vi.mock('@/api/store', async (original) => ({
+  ...(await original<typeof import('@/api/store')>()), getMyStores: api.getMyStores, leaveStore: api.leaveStore,
+}));
 vi.mock('@/api/payroll', async (original) => ({ ...(await original<typeof import('@/api/payroll')>()), getFormerStores: api.getFormerStores }));
 vi.mock('@/api/user', () => ({ getMe: api.getMe }));
 vi.mock('@/api/guardian', async (original) => ({ ...(await original<typeof import('@/api/guardian')>()), getChildren: api.getChildren }));
@@ -131,5 +136,57 @@ describe('로그인 후 첫 화면 (보호자)', () => {
 
     await waitFor(() => document.querySelector('[data-testid="enter-store"]'));
     expect(document.querySelector('[data-testid="my-children-card"]')).toBeNull();
+  });
+});
+
+describe('매장 나가기 (#16)', () => {
+  const leaveButtons = () => [...document.querySelectorAll<HTMLButtonElement>('[data-testid="leave-store"]')];
+
+  it('사장님 카드에는 버튼이 없고, 매니저·직원·학원은 "이 매장/학원 나가기"', async () => {
+    api.getMyStores.mockResolvedValue([
+      store(1, 'STORE', 'OWNER'), store(2, 'STORE', 'EMPLOYEE'), store(3, 'ACADEMY', 'MANAGER'),
+      store(4, 'STORE', 'EMPLOYEE', { status: 'PENDING' }),
+    ]);
+    await render(<StoreSelectPage />);
+    await waitFor(() => document.querySelectorAll('[data-testid="enter-store"]').length === 3);
+
+    expect(cards()[0].querySelector('[data-testid="leave-store"]')).toBeNull();
+    expect(leaveButtons().map(textOf)).toEqual(['이 매장 나가기 (일터2)', '이 학원 나가기 (일터3)']);
+  });
+
+  it('확인 다이얼로그(재가입 안내 + 명세서는 퇴사한 곳에서) 뒤 호출하고 목록을 다시 불러온다', async () => {
+    api.getMyStores.mockResolvedValueOnce([store(2, 'STORE', 'EMPLOYEE')]).mockResolvedValue([]);
+    api.leaveStore.mockResolvedValue(undefined);
+    await render(<StoreSelectPage />);
+    await click(await waitFor(() => leaveButtons()[0]));
+
+    const d = await waitFor(dialog);
+    expect(textOf(d)).toContain('일터2에서 나갈까요?');
+    expect(textOf(d)).toContain('다시 들어오려면 새 초대 코드로 신청해야 해요.');
+    expect(textOf(d)).toContain('나가도 지금까지 받은 임금명세서는 ‘퇴사한 곳’에서 계속 볼 수 있어요.');
+    await click(button('매장 나가기', d)!);
+
+    await waitFor(() => api.leaveStore.mock.calls.length === 1);
+    expect(api.leaveStore).toHaveBeenCalledWith(2);
+    await waitFor(() => document.querySelector('[role="status"]')?.textContent?.includes('일터2에서 나왔어요.'));
+    expect(api.getMyStores).toHaveBeenCalledTimes(2);
+    expect(api.getFormerStores).toHaveBeenCalledTimes(2);
+  });
+
+  it('취소하면 호출하지 않는다', async () => {
+    api.getMyStores.mockResolvedValue([store(2, 'STORE', 'EMPLOYEE')]);
+    await render(<StoreSelectPage />);
+    await click(await waitFor(() => leaveButtons()[0]));
+    await click(button('닫기', await waitFor(dialog))!);
+    expect(api.leaveStore).not.toHaveBeenCalled();
+  });
+
+  it('서버가 막으면(409 M002) 그 문구를 보인다', async () => {
+    api.getMyStores.mockResolvedValue([store(2, 'STORE', 'EMPLOYEE')]);
+    api.leaveStore.mockRejectedValue(new ApiError(409, 'M002', '소유자는 퇴사 처리할 수 없습니다.'));
+    await render(<StoreSelectPage />);
+    await click(await waitFor(() => leaveButtons()[0]));
+    await click(button('매장 나가기', await waitFor(dialog))!);
+    await waitFor(() => document.body.textContent?.includes('소유자는 퇴사 처리할 수 없습니다.'));
   });
 });

@@ -85,7 +85,7 @@ export default function GuardianConsentPage() {
               ? `${monthDay(form.myConsent.agreedAt)}에 앱으로 동의했어요${form.myConsent.upToDate ? '' : ' (예전 동의서)'}`
               : '아직 앱으로 동의하지 않았어요. 학원에 낸 서면 동의는 그대로 유효해요.'}
           </p>
-          <ConsentFormDocument form={form} />
+          <ConsentFormDocument form={form} signature="print" />
           <div className="flex flex-wrap gap-2">
             {!form.myConsent?.upToDate && (
               <button type="button" disabled={busy} className={buttonStyles.primary} onClick={() => void grant()}>위 내용에 동의합니다</button>

@@ -1,6 +1,7 @@
 package com.seungwon.hrreward.payroll.repository;
 
 import com.seungwon.hrreward.payroll.domain.PayrollStatement;
+import com.seungwon.hrreward.store.domain.StoreType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -36,11 +37,12 @@ public interface PayrollStatementRepository extends JpaRepository<PayrollStateme
 
     // 퇴사한 매장 중 본인 확정 명세서가 있는 곳 (매장 선택 화면의 "명세서 보기")
     @Query("""
-            select s.store.id as storeId, s.store.name as storeName, count(s) as statementCount
+            select s.store.id as storeId, s.store.name as storeName, s.store.type as storeType,
+                   count(s) as statementCount
             from PayrollStatement s join s.closing c join s.member m
             where m.user.id = :userId and m.status = com.seungwon.hrreward.store.domain.StoreMemberStatus.LEFT
               and c.cancelledAt is null
-            group by s.store.id, s.store.name
+            group by s.store.id, s.store.name, s.store.type
             order by s.store.name
             """)
     List<FormerStore> findFormerStoresWithStatements(@Param("userId") Long userId);
@@ -49,6 +51,8 @@ public interface PayrollStatementRepository extends JpaRepository<PayrollStateme
         Long getStoreId();
 
         String getStoreName();
+
+        StoreType getStoreType();
 
         Long getStatementCount();
     }

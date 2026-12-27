@@ -16,6 +16,7 @@ const LEGEND: YearLegendItem[] = [
   { kind: 'academy-closed', label: '휴원' },
   { kind: 'class-closed', label: '휴강' },
   { kind: 'holiday', label: '공휴일' },
+  { kind: 'sunday', label: '일요일' },
 ];
 
 /**

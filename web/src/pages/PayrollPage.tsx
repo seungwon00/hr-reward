@@ -46,7 +46,7 @@ export default function PayrollPage() {
 
   if (access.kind === 'former') {
     return (
-      <AppShell header={<PageHeader eyebrow={<span className="flex gap-2"><Link to="/stores" className="text-violet-500 hover:underline">내 일터</Link><span>· {access.storeName} (퇴사한 곳)</span></span>}
+      <AppShell storeType={access.storeType} header={<PageHeader eyebrow={<span className="flex gap-2"><Link to="/stores" className="text-violet-500 hover:underline">내 일터</Link><span>· {access.storeName} (퇴사한 곳)</span></span>}
         title="내 명세서" description="지난 임금명세서를 볼 수 있어요." />}>
         <MyStatementsPanel storeId={storeId} />
       </AppShell>

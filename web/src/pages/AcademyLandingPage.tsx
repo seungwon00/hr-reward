@@ -5,14 +5,14 @@ import {
 import { ACADEMY_FAQS } from '@/lib/landingFaq';
 import { IndustryLanding, type IndustryContent } from '@/components/landing/industry-landing';
 
-// 학원 전용 랜딩 (/academy). 순서는 설계 ui-refresh 7.1: 태블릿 출석 → 학생 포인트·교환 → 반·시간표 → 강사 근무·급여 → 준비 중.
+// 학원 전용 랜딩 (/academy). 순서는 설계 ui-refresh 7.1: 태블릿 출석 → 학생 포인트·교환 → 수업·시간표 → 강사 근무·급여 → 준비 중.
 // 태블릿 출석·출석 포인트는 이미 있는 기능이라 본 기능으로, 준비 중에는 학부모 조회·학생 본인 계정만 둔다
 
 const CONTENT: IndustryContent = {
   type: 'ACADEMY',
   eyebrow: '학원용 출석·포인트·강사 관리',
   title: { light: '출석하면 쌓이는 포인트,', strong: '신나게 오는 학원' },
-  lead: '입구 태블릿 출석부터 학생 포인트·교환, 반·시간표, 강사 근무와 급여까지. 학원 운영을 한 곳에서 관리하세요.',
+  lead: '입구 태블릿 출석부터 학생 포인트·교환, 수업·시간표, 강사 근무와 급여까지. 학원 운영을 한 곳에서 관리하세요.',
   hero: <AcademyKioskDemo eager />,
   pains: [
     { title: '"우리 아이 도착했나요?"', body: '아이가 학원에 잘 왔는지, 언제 나갔는지 묻는 연락에 수업 중에도 일일이 확인하게 돼요.' },
@@ -24,7 +24,7 @@ const CONTENT: IndustryContent = {
       icon: Tablet,
       title: '태블릿 출석',
       body: '학생은 입구 태블릿에 출석 번호(PIN)만 누르면 등원·하원이 기록돼요. 학생 계정은 필요 없어요.',
-      points: ['반 시간표로 지각·미등원 자동 판정', '원장님은 오늘 출석 화면에서 등원·아직 안 옴·미등원을 한눈에', '사유 결석 표시와 출석 기록 수정'],
+      points: ['수업 시간표로 지각·미등원 자동 판정', '원장님은 오늘 출석 화면에서 등원·아직 안 옴·미등원을 한눈에', '사유 결석 표시와 출석 기록 수정'],
       demo: <AcademyTodayDemo />,
     },
     {
@@ -36,9 +36,9 @@ const CONTENT: IndustryContent = {
     },
     {
       icon: CalendarDays,
-      title: '반·시간표',
-      body: '반을 만들고 요일·시간과 담당 강사를 정하면 출석 판정과 오늘 출석 화면에 그대로 쓰여요.',
-      points: ['휴원일을 정하면 그날은 출석을 따지지 않음', '월 마감으로 학생별 출석 요약을 남기고 개근 포인트 적립', '강사는 자기 담당 반 학생만 조회'],
+      title: '수업·시간표',
+      body: '수업을 만들고 요일·시간과 담당 강사를 정하면 출석 판정과 오늘 출석 화면에 그대로 쓰여요.',
+      points: ['휴원일을 정하면 그날은 출석을 따지지 않음', '월 마감으로 학생별 출석 요약을 남기고 개근 포인트 적립', '강사는 자기 담당 수업 학생만 조회'],
       demo: <AcademyTimetableDemo />,
     },
     {
@@ -62,7 +62,7 @@ const CONTENT: IndustryContent = {
       icon: Smartphone,
       title: '휴대폰 하나로',
       body: '강사는 휴대폰으로 출퇴근하고, 이번 달 근무와 예상 급여, 대타 요청을 바로 확인해요.',
-      points: ['오늘 수업 일정과 출근 버튼이 첫 화면에', '이번 달 예상 급여와 계산 근거', '담당 반 학생과 자기 임금명세서'],
+      points: ['오늘 수업 일정과 출근 버튼이 첫 화면에', '이번 달 예상 급여와 계산 근거', '담당 수업 학생과 자기 임금명세서'],
       demo: <AcademyTeacherDemo />,
     },
   },

@@ -486,8 +486,8 @@ export function AcademyTimetableDemo({ eager = false }: { eager?: boolean }) {
   ];
   const hours = ['15:00', '16:00', '17:00', '18:00'];
   return (
-    <Device kind="tablet" caption="반·시간표" eager={eager} crop={TIMETABLE_CROP}>
-      <Screen title="반·시간표" sub="12월 25일 휴원">
+    <Device kind="tablet" caption="수업·시간표" eager={eager} crop={TIMETABLE_CROP}>
+      <Screen title="수업·시간표" sub="12월 25일 휴원">
         <div className="grid grid-cols-[2.5rem_repeat(5,minmax(0,1fr))] gap-1">
           <span />
           {DEMO_WEEK.slice(0, 5).map((d) => <span key={d} className="text-center text-[10px] text-muted-foreground">{d}</span>)}

@@ -36,7 +36,7 @@ const CHOICES = [
     to: '/academy',
     title: '학원이에요',
     sub: '보습·예체능 학원과 공부방',
-    points: ['입구 태블릿 출석(PIN)', '출석 포인트와 간식 쿠폰 교환', '반·시간표와 강사 근무·급여'],
+    points: ['입구 태블릿 출석(PIN)', '출석 포인트와 간식 쿠폰 교환', '수업·시간표와 강사 근무·급여'],
     Scene: SceneAcademy,
     bg: 'bg-scene-academy',
     tone: 'academy' as const,
@@ -132,7 +132,7 @@ const COMPARE: { key: Group; group: string; rows: [string, Has, Has][] }[] = [
     rows: [
       ['입구 태블릿 출석 (PIN)', 'no', 'yes'],
       ['학생 포인트 · 교환', 'no', 'yes'],
-      ['반·시간표 · 휴원일', 'no', 'yes'],
+      ['수업·시간표 · 휴원일', 'no', 'yes'],
       ['학생 월 마감 · 개근 포인트', 'no', 'yes'],
       ['학부모 조회·알림', 'no', 'soon'],
       ['학생 본인 계정', 'no', 'soon'],

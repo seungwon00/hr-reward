@@ -27,6 +27,19 @@ describe('PIN 카드', () => {
 });
 
 describe('보호자 동의서', () => {
+  const form = { academyName: '한빛학원', consentVersion: '2026-12-v3', retentionDaysAfterLeave: 365, graceDays: 3 };
+  const signatureClass = (html: string) => /data-testid="consent-signature" class="([^"]*)"/.exec(html)![1];
+
+  it('서명란: 원장 인쇄용은 화면에도 보이고, 보호자 앱은 인쇄할 때만', () => {
+    const director = markup(<ConsentFormDocument form={form} />);
+    expect(signatureClass(director)).not.toContain('hidden');
+    expect(textOf(director)).toContain('보호자(법정대리인) 이름');
+    const guardian = markup(<ConsentFormDocument form={form} signature="print" />);
+    expect(signatureClass(guardian)).toContain('hidden print:block');
+    // 문안은 그대로 (서명란만 숨김)
+    expect(textOf(guardian)).toContain('동의서 문안 2026-12-v3');
+  });
+
   it('문안 버전과 퇴원 후 보유 기간, 철회·거부 권리', () => {
     const text = textOf(markup(<ConsentFormDocument form={{ academyName: '한빛학원', consentVersion: '2026-12-v3', retentionDaysAfterLeave: 365, graceDays: 3 }} />));
     expect(text).toContain('동의서 문안 2026-12-v3');

@@ -109,7 +109,8 @@ function UserMenu({ onLogout, onLogoutAll, loggingOut }: {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <button type="button" data-testid="user-menu"
+        {/* 접근 이름을 "김사장 님 메뉴"로 고정 (보이는 "김사장 님"을 포함). 글자 조각만으로는 일부 도구가 "님"만 읽었다 */}
+        <button type="button" data-testid="user-menu" aria-label={`${me.name} 님 메뉴`}
           className="flex items-center gap-1.5 rounded-2xl px-3 py-2 text-sm font-medium hover:bg-foreground/5 data-[state=open]:bg-foreground/5">
           <UserRound className="h-4 w-4 text-violet-500" />
           <span className="max-w-32 truncate">{me.name}</span> 님

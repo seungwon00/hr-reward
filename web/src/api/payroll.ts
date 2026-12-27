@@ -1,5 +1,5 @@
 import { apiRequest } from '@/api/client';
-import type { MemberStatus } from '@/api/store';
+import type { MemberStatus, StoreType } from '@/api/store';
 
 // 금액은 원 단위 정수, 시간은 분. 서버 payroll 도메인 응답과 같은 모양
 
@@ -167,6 +167,8 @@ export interface PayStatement {
 export interface FormerStore {
   storeId: number;
   name: string;
+  /** 화면 용어(매장/학원)용 */
+  type: StoreType;
   statementCount: number;
 }
 

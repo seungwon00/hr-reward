@@ -193,8 +193,8 @@ describe('첫 화면 / (설계 7.1)', () => {
     const rows = compareRows();
     const row = (label: string) => rows.find((r) => labelText(r.label) === label)!;
     expect(row('위치 출근 인증').tr).toContain('bg-pal-yellow-soft/40');
-    expect(row('반·시간표 · 휴원일').tr).toContain('bg-pal-sky-soft/40');
-    expect(row('반·시간표 · 휴원일').th).toContain('font-semibold');
+    expect(row('수업·시간표 · 휴원일').tr).toContain('bg-pal-sky-soft/40');
+    expect(row('수업·시간표 · 휴원일').th).toContain('font-semibold');
     expect(row('월 근태 마감').tr).toContain('text-sm');
     expect(row('월 근태 마감').th).toContain('py-2');
     // 작은 보라 "학원 전용" 배지는 두 줄에만
@@ -370,10 +370,10 @@ describe('/academy: 학원 전용', () => {
     expect(soon).not.toContain('위치 출근 인증');
   });
 
-  it('기능 순서: 태블릿 출석 → 학생 포인트·교환 → 반·시간표 → 강사 근무·급여, 원장님·강사 용어', () => {
+  it('기능 순서: 태블릿 출석 → 학생 포인트·교환 → 수업·시간표 → 강사 근무·급여, 원장님·강사 용어', () => {
     const text = textOf(markup());
     const from = text.indexOf('주요 기능');
-    const order = ['태블릿 출석', '학생 포인트·교환', '반·시간표', '강사 근무·급여'].map((k) => text.indexOf(k, from));
+    const order = ['태블릿 출석', '학생 포인트·교환', '수업·시간표', '강사 근무·급여'].map((k) => text.indexOf(k, from));
     expect(order.every((i) => i > 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(text).toContain('원장님의 고민 3가지');
