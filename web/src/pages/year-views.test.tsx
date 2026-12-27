@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from 'react';
+import { act, StrictMode } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AcademyClass, AcademyYearSummary } from '@/api/academy';
@@ -273,5 +273,25 @@ describe('학원 수업 연간 (?view=year)', () => {
     expect(api.getAcademyYearSummary).not.toHaveBeenCalled();
     expect(document.querySelector('#year-teacher-filter')).toBeNull();
     expect(day('2026-12-21').tagName).toBe('SPAN');
+  });
+});
+
+// 화면 확인 중 근무표 첫 진입에 일정 요청이 2번 보였다: 개발 모드 StrictMode가 effect를 한 번 더 돌린 것이고,
+// StrictMode가 없는 운영 빌드에서는 1번이다 (main.tsx가 StrictMode로 감싸지만 운영 빌드에서는 두 번 돌리지 않는다)
+describe('근무표 첫 진입 일정 요청 수', () => {
+  const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+
+  it('운영(StrictMode 없음)에서는 1번', async () => {
+    await open('schedules', <SchedulePage />);
+    await waitFor(() => document.querySelector('[data-testid="board-weeks"]'));
+    await settle();
+    expect(api.getSchedules).toHaveBeenCalledTimes(1);
+  });
+
+  it('개발 모드 StrictMode에서만 2번 (effect를 일부러 한 번 더 돌림)', async () => {
+    await open('schedules', <StrictMode><SchedulePage /></StrictMode>);
+    await waitFor(() => document.querySelector('[data-testid="board-weeks"]'));
+    await settle();
+    expect(api.getSchedules).toHaveBeenCalledTimes(2);
   });
 });
