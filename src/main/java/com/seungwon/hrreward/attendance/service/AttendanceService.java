@@ -80,8 +80,8 @@ public class AttendanceService {
         try {
             recordRepository.saveAndFlush(record);
         } catch (DataIntegrityViolationException e) {
-            // 직원 행 잠금으로 막히지만, 열린 기록·일정 연결 유니크 제약이 마지막 방어선
-            throw new BusinessException(ErrorCode.ALREADY_CLOCKED_IN);
+            // 직원 행 잠금으로 막히지만, 열린 기록·일정 연결 유니크 제약이 마지막 방어선. 어느 제약인지 구분하고 그 밖은 그대로 (#37)
+            throw AttendanceConstraints.translate(e);
         }
         return toItem(schedule, record, now, null);
     }
