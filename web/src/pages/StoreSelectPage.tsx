@@ -4,7 +4,7 @@ import { ArrowRight, Baby, ChevronRight, FileText, Gift, KeyRound, Plus, Users }
 import type { ErrorView } from '@/api/errorMessage';
 import { getChildren, type GuardianChild } from '@/api/guardian';
 import { getFormerStores, type FormerStore } from '@/api/payroll';
-import { getMyStores, type MyStore } from '@/api/store';
+import { getMyStores, leaveStore, type MyStore } from '@/api/store';
 import { EmptyWorkplace } from '@/components/illustrations/empty-workplace';
 import { AppShell, PendingBadge, RoleBadge } from '@/components/ui/app-shell';
 import { buttonStyles } from '@/components/ui/button-styles';
@@ -17,6 +17,7 @@ import { GUARDIAN_LINK_PATH, opensGuardianHome, unreadTotal } from '@/lib/guardi
 import { homePathOf } from '@/lib/storeNav';
 import { canManageStore, canUseWork } from '@/lib/storeRole';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { useConfirm } from '@/lib/useConfirm';
 import { termsFor } from '@/lib/orgTerms';
 import { OrgTermsProvider } from '@/components/ui/org-terms-provider';
 
@@ -29,6 +30,10 @@ export default function StoreSelectPage() {
   // 보호자로 연결된 자녀 (부가 정보라 실패하면 없는 것으로)
   const [children, setChildren] = useState<GuardianChild[] | null>(null);
   const [error, setError] = useState<ErrorView | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
+  const [leftNotice, setLeftNotice] = useState<string | null>(null);
+  // 나가기 뒤 목록·퇴사한 곳을 다시 불러온다
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let ignore = false;
@@ -45,7 +50,31 @@ export default function StoreSelectPage() {
     return () => {
       ignore = true;
     };
-  }, [handleError]);
+  }, [handleError, version]);
+
+  // 사장님이 아닌 곳에서만 버튼이 보인다 (#16). 서버가 막으면(409 M002 등) 그 문구를 보인다
+  const leave = async (store: MyStore) => {
+    const terms = termsFor(store.type);
+    const ok = await confirm({
+      title: `${store.name}에서 나갈까요?`,
+      description: <>
+        다시 들어오려면 새 초대 코드로 신청해야 해요.<br />
+        나가도 지금까지 받은 임금명세서는 &lsquo;퇴사한 곳&rsquo;에서 계속 볼 수 있어요.
+      </>,
+      confirmLabel: `${terms.org} 나가기`,
+      danger: true,
+    });
+    if (!ok) return;
+    setError(null);
+    setLeftNotice(null);
+    try {
+      await leaveStore(store.storeId);
+      setLeftNotice(`${store.name}에서 나왔어요.`);
+      setVersion((v) => v + 1);
+    } catch (e) {
+      setError(handleError(e));
+    }
+  };
 
   // 로그인 후 첫 화면: 소속된 곳이 없고 자녀만 있으면 보호자 홈으로 (안내 문구는 그대로 넘긴다)
   if (stores && children && opensGuardianHome(stores, children)) {
@@ -56,11 +85,12 @@ export default function StoreSelectPage() {
   return (
     <AppShell header={<PageHeader title="내 일터" description="들어갈 곳을 고르세요." />} wide>
       <MenuNotice />
+      {confirmDialog}
       {alert && (
         <p role="alert" className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">{alert}</p>
       )}
-      {notice && (
-        <p role="status" className="rounded-2xl bg-violet-500/10 px-4 py-3 text-sm text-violet-600">{notice}</p>
+      {(leftNotice ?? notice) && (
+        <p role="status" className="rounded-2xl bg-violet-500/10 px-4 py-3 text-sm text-violet-600">{leftNotice ?? notice}</p>
       )}
       <FormError message={error?.message} details={error?.details} />
 
@@ -73,7 +103,7 @@ export default function StoreSelectPage() {
       {stores && stores.length > 0 && (
         <>
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {stores.map((store) => <StoreCard key={store.storeId} store={store} />)}
+            {stores.map((store) => <StoreCard key={store.storeId} store={store} onLeave={() => void leave(store)} />)}
           </ul>
           <div className="flex flex-wrap gap-3">
             <Link to="/stores/new" className={`${buttonStyles.secondary} flex items-center gap-2`}>
@@ -124,7 +154,7 @@ const CARD_LINK = 'flex items-center gap-1 rounded-xl px-2 py-1 text-sm font-med
 
 // 카드는 들어가기 + 역할만 (메뉴는 들어간 뒤 lib/storeNav 한 곳). 배지(구성원 수·승인 대기·사용 가능 쿠폰)는 그대로 둔다.
 // 승인 전이면 안내만 보여 준다
-function StoreCard({ store }: { store: MyStore }) {
+function StoreCard({ store, onLeave }: { store: MyStore; onLeave: () => void }) {
   const manageable = canManageStore(store.role, store.status);
   const base = `/stores/${store.storeId}`;
   const terms = termsFor(store.type);
@@ -164,10 +194,19 @@ function StoreCard({ store }: { store: MyStore }) {
       )}
 
       {canUseWork(store.status) ? (
-        <Link to={`${base}/${homePathOf(store)}`} data-testid="enter-store"
-          className={`${buttonStyles.primarySmall} mt-auto flex w-fit items-center gap-1.5`}>
-          들어가기<span className="sr-only"> ({store.name})</span> <ArrowRight className="h-4 w-4" aria-hidden="true" />
-        </Link>
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
+          <Link to={`${base}/${homePathOf(store)}`} data-testid="enter-store"
+            className={`${buttonStyles.primarySmall} flex w-fit items-center gap-1.5`}>
+            들어가기<span className="sr-only"> ({store.name})</span> <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+          {/* 사장님은 나갈 수 없어 버튼이 없다 */}
+          {store.role !== 'OWNER' && (
+            <button type="button" data-testid="leave-store" onClick={onLeave}
+              className="rounded-xl px-2 py-1 text-sm text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:outline-2 focus-visible:outline-destructive">
+              이 {terms.org} 나가기<span className="sr-only"> ({store.name})</span>
+            </button>
+          )}
+        </div>
       ) : (
         <p className="mt-auto text-sm text-muted-foreground">관리자가 승인하면 이용할 수 있어요.</p>
       )}

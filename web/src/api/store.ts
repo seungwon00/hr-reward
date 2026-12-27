@@ -70,6 +70,10 @@ const memberPath = (storeId: number, memberId: number) => `${storePath(storeId)}
 
 export const getMyStores = () => apiRequest<MyStore[]>('/api/v1/me/stores');
 
+/** 본인이 이 매장·학원에서 나간다 (퇴사 처리). 사장님(OWNER)은 409 M002 */
+export const leaveStore = (storeId: number) =>
+  apiRequest<void>(`/api/v1/stores/${storeId}/leave`, { method: 'POST' });
+
 export const createStore = (request: StoreCreateRequest) =>
   apiRequest<StoreCreateResponse>('/api/v1/stores', { method: 'POST', body: request });
 
