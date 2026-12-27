@@ -29,9 +29,17 @@ export interface YearClosure {
 
 /** 범례 한 칸: 견본 모양과 글자 */
 export interface YearLegendItem {
-  kind: WorkLevel | 'dot' | 'academy-closed' | 'class-closed' | 'holiday';
+  kind: WorkLevel | 'dot' | 'academy-closed' | 'class-closed' | 'holiday' | 'sunday';
   label: string;
 }
+
+/**
+ * 공휴일과 일요일 글자색: 공휴일은 진한 빨강 + 굵게, 일요일은 그보다 연한 빨강(보통 굵기).
+ * 작은 숫자라 둘 다 배경 대비 4.5:1 이상인 색 안에서 나눈다 (red-700 / red-600, 어두운 화면은 red-300 / red-400).
+ * 공휴일은 이름이 접근 이름·툴팁·달 아래 목록에 함께 있어 색만으로 전하지 않는다
+ */
+const HOLIDAY_TEXT = 'text-red-700 font-bold dark:text-red-300';
+const SUNDAY_TEXT = 'text-red-600 dark:text-red-400';
 
 const LEVEL_CLASS: Record<WorkLevel, string> = {
   none: '',
@@ -116,7 +124,7 @@ export function YearGrid({
                   : <span data-testid="year-month-title" className="flex items-center gap-1 px-1">{title}</span>}
               </h3>
               <div aria-hidden className="grid grid-cols-7 text-center text-[0.6rem] text-muted-foreground">
-                {WEEKDAYS.map((w, i) => <span key={w} className={i === 6 ? 'text-destructive/70' : ''}>{w}</span>)}
+                {WEEKDAYS.map((w, i) => <span key={w} className={i === 6 ? SUNDAY_TEXT : ''}>{w}</span>)}
               </div>
               <div className="grid grid-cols-7 gap-px">
                 {monthGrid(month).map((date) => {
@@ -135,7 +143,7 @@ export function YearGrid({
                   const tip = [holiday?.name, ...dayClosures.map(closureText)].filter(Boolean).join(' · ') || undefined;
                   const className = `relative flex aspect-square flex-col items-center justify-center rounded-md text-[0.7rem] leading-none tabular-nums motion-safe:transition-colors motion-safe:duration-150 ${
                     LEVEL_CLASS[level]} ${academyClosed ? 'bg-muted text-muted-foreground' : ''} ${
-                    holiday || isSunday ? 'text-destructive' : ''} ${holiday ? 'font-semibold' : ''} ${
+                    holiday ? HOLIDAY_TEXT : isSunday ? SUNDAY_TEXT : ''} ${
                     isToday ? 'ring-2 ring-inset ring-foreground' : ''}`;
                   const content = (
                     <>
@@ -171,7 +179,7 @@ export function YearGrid({
               {(monthHolidays.length > 0 || monthClosures.length > 0) && (
                 <ul data-testid="year-month-notes" className="flex flex-col gap-0.5 px-1 text-[0.65rem] leading-snug">
                   {monthHolidays.map((h) => (
-                    <li key={h.date} data-testid="year-holiday-note" className="text-destructive">{monthDayLabel(h.date)} {h.name}</li>
+                    <li key={h.date} data-testid="year-holiday-note" className={HOLIDAY_TEXT}>{monthDayLabel(h.date)} {h.name}</li>
                   ))}
                   {monthClosures.map((c) => (
                     <li key={`${c.date}-${c.scope}-${c.className ?? ''}`} data-testid="year-closure-note" className="text-muted-foreground">
@@ -212,7 +220,9 @@ function Swatch({ kind }: { kind: YearLegendItem['kind'] }) {
     case 'class-closed':
       return <span aria-hidden className={box}><span className="h-1.5 w-1.5 rotate-45 bg-amber-500" /></span>;
     case 'holiday':
-      return <span aria-hidden className={`${box} text-[0.55rem] font-semibold text-destructive`}>1</span>;
+      return <span aria-hidden className={`${box} text-[0.55rem] ${HOLIDAY_TEXT}`}>1</span>;
+    case 'sunday':
+      return <span aria-hidden className={`${box} text-[0.55rem] ${SUNDAY_TEXT}`}>1</span>;
     default:
       return <span aria-hidden className={`${box} ${LEVEL_CLASS[kind]}`} />;
   }

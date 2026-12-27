@@ -42,7 +42,7 @@ export function MyYearView({ storeId, lessonsLink }: { storeId: number; lessonsL
       {summary && (
         <YearGrid year={year} today={today} label={`${year}년 내 근무 연간 달력`} holidays={holidays} days={days}
           closedMonths={summary.closedMonths} showCounts={false}
-          legend={[{ kind: 'low', label: '근무한 날' }, { kind: 'holiday', label: '공휴일' }]} />
+          legend={[{ kind: 'low', label: '근무한 날' }, { kind: 'holiday', label: '공휴일' }, { kind: 'sunday', label: '일요일' }]} />
       )}
     </div>
   );

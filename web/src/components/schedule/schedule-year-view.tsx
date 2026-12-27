@@ -42,8 +42,8 @@ export function ScheduleYearView<K extends string>({ storeId, views, view, onVie
   const memberName = members.find((m) => m.memberId === memberId)?.name;
   const legend: YearLegendItem[] = memberId === null
     ? [{ kind: 'none', label: '근무 없음' }, { kind: 'low', label: '1~2명' }, { kind: 'high', label: '3명 이상' },
-      { kind: 'holiday', label: '공휴일' }]
-    : [{ kind: 'low', label: `${memberName ?? terms.member} 근무일` }, { kind: 'holiday', label: '공휴일' }];
+      { kind: 'holiday', label: '공휴일' }, { kind: 'sunday', label: '일요일' }]
+    : [{ kind: 'low', label: `${memberName ?? terms.member} 근무일` }, { kind: 'holiday', label: '공휴일' }, { kind: 'sunday', label: '일요일' }];
 
   const filter = (
     <label htmlFor="year-member-filter" className="flex items-center gap-2 text-sm text-muted-foreground">
