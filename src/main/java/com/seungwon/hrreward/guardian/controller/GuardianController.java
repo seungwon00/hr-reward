@@ -12,6 +12,8 @@ import com.seungwon.hrreward.guardian.dto.response.GuardianFeedResponse;
 import com.seungwon.hrreward.guardian.service.GuardianChildService;
 import com.seungwon.hrreward.guardian.service.GuardianFeedService;
 import com.seungwon.hrreward.guardian.service.GuardianLinkService;
+import com.seungwon.hrreward.studentattendance.dto.request.AttendanceNoticeRequest;
+import com.seungwon.hrreward.studentattendance.dto.response.AttendanceNoticeResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -86,6 +88,24 @@ public class GuardianController {
     @PostMapping("/children/{studentId}/consents/withdraw")
     public GuardianChildResponse withdrawConsent(@AuthenticationPrincipal Long userId, @PathVariable Long studentId) {
         return childService.withdrawConsent(userId, studentId);
+    }
+
+    @GetMapping("/children/{studentId}/attendance-notices")
+    public List<AttendanceNoticeResponse> getNotices(@AuthenticationPrincipal Long userId, @PathVariable Long studentId) {
+        return childService.getNotices(userId, studentId);
+    }
+
+    @PostMapping("/children/{studentId}/attendance-notices")
+    @ResponseStatus(HttpStatus.CREATED)
+    public AttendanceNoticeResponse sendNotice(@AuthenticationPrincipal Long userId, @PathVariable Long studentId,
+                                               @Valid @RequestBody AttendanceNoticeRequest request) {
+        return childService.sendNotice(userId, studentId, request.type(), request.date());
+    }
+
+    @PostMapping("/children/{studentId}/attendance-notices/{noticeId}/cancel")
+    public AttendanceNoticeResponse cancelNotice(@AuthenticationPrincipal Long userId, @PathVariable Long studentId,
+                                                 @PathVariable Long noticeId) {
+        return childService.cancelNotice(userId, studentId, noticeId);
     }
 
     @DeleteMapping("/children/{studentId}")

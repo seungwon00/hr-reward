@@ -10,7 +10,10 @@ import com.seungwon.hrreward.guardian.repository.GuardianLinkRepository;
 import com.seungwon.hrreward.student.domain.ConsentMethod;
 import com.seungwon.hrreward.student.domain.StudentConsent;
 import com.seungwon.hrreward.student.service.StudentService;
+import com.seungwon.hrreward.guardian.dto.response.GuardianFeedResponse.Notice;
+import com.seungwon.hrreward.studentattendance.domain.AttendanceNotice;
 import com.seungwon.hrreward.studentattendance.domain.StudentVisit;
+import com.seungwon.hrreward.studentattendance.service.AttendanceNoticeService;
 import com.seungwon.hrreward.studentattendance.service.StudentAttendanceQueryService;
 import com.seungwon.hrreward.studentpoint.domain.LedgerType;
 import com.seungwon.hrreward.studentpoint.domain.PointLedgerEntry;
@@ -26,7 +29,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * 보호자 앱 안 알림 (설계 6.4): 별도 테이블 없이 방문·포인트 원장·동의 기록에서 만든다.
+ * 보호자 앱 안 알림 (설계 6.4): 별도 테이블 없이 방문·포인트 원장·동의 기록·출석 연락(처리 시각)에서 만든다.
  * 자녀마다 연결한 시각(linked_at) 뒤의 일만 보인다. 등원·하원·포인트는 볼 수 있는 자녀(수강 중·퇴원 뒤 보관 중)만,
  * 동의 철회는 연결된 자녀 모두 — 학원 서면 철회와 다른 보호자의 앱 철회 (보는 사람 본인이 한 철회는 알리지 않는다).
  * 안 읽음 = 연결별로 마지막으로 본 시각(본 적 없으면 연결한 시각) 뒤의 일
@@ -43,6 +46,7 @@ public class GuardianFeedService {
     private final StudentService studentService;
     private final StudentAttendanceQueryService attendanceQueryService;
     private final StudentPointService pointService;
+    private final AttendanceNoticeService noticeService;
     private final Clock clock;
 
     /**
@@ -67,22 +71,27 @@ public class GuardianFeedService {
             if (GuardianAuthService.isViewable(link.getStudent().getStatus())) {
                 for (StudentVisit v : attendanceQueryService.findCheckIns(studentId, after, at.time(),
                         at.idBoundFor(Type.CHECK_IN), fetch)) {
-                    entries.add(entry(Type.CHECK_IN, v.getId(), link, v.getEffectiveCheckInAt(), null, null, null, null));
+                    entries.add(entry(Type.CHECK_IN, v.getId(), link, v.getEffectiveCheckInAt(), null, null, null, null, null));
                 }
                 for (StudentVisit v : attendanceQueryService.findCheckOuts(studentId, after, at.time(),
                         at.idBoundFor(Type.CHECK_OUT), fetch)) {
-                    entries.add(entry(Type.CHECK_OUT, v.getId(), link, v.getEffectiveCheckOutAt(), null, null, null, null));
+                    entries.add(entry(Type.CHECK_OUT, v.getId(), link, v.getEffectiveCheckOutAt(), null, null, null, null, null));
                 }
                 for (PointLedgerEntry e : pointService.findEntries(studentId, after, at.time(),
                         at.idBoundFor(Type.POINTS), fetch)) {
                     entries.add(entry(Type.POINTS, e.getId(), link, e.getCreatedAt(), e.getAmount(), e.getType(),
-                            e.getMemo(), null));
+                            e.getMemo(), null, null));
+                }
+                for (AttendanceNotice n : noticeService.findDecided(studentId, after, at.time(),
+                        at.idBoundFor(Type.ATTENDANCE_NOTICE), fetch)) {
+                    entries.add(entry(Type.ATTENDANCE_NOTICE, n.getId(), link, n.getDecidedAt(), null, null, null, null,
+                            new Notice(n.getType(), n.getNoticeDate(), n.getStatus())));
                 }
             }
             for (StudentConsent c : studentService.findWithdrawals(studentId, userId, after, at.time(),
                     at.idBoundFor(Type.CONSENT_WITHDRAWN), fetch)) {
                 entries.add(entry(Type.CONSENT_WITHDRAWN, c.getId(), link, c.getOccurredAt(), null, null, null,
-                        c.getMethod()));
+                        c.getMethod(), null));
             }
         }
 
@@ -111,13 +120,13 @@ public class GuardianFeedService {
             return withdrawals;
         }
         return withdrawals + attendanceQueryService.countVisitEventsAfter(studentId, after)
-                + pointService.countEntriesAfter(studentId, after);
+                + pointService.countEntriesAfter(studentId, after) + noticeService.countDecidedAfter(studentId, after);
     }
 
     private static Entry entry(Type type, Long id, GuardianLink link, LocalDateTime at, Integer amount,
-                               LedgerType ledgerType, String memo, ConsentMethod method) {
+                               LedgerType ledgerType, String memo, ConsentMethod method, Notice notice) {
         return new Entry(new Item(type, link.getStudent().getId(), link.getStudent().getName(), at, amount,
-                ledgerType, memo, method, at.isAfter(link.seenUntil())), id);
+                ledgerType, memo, method, notice, at.isAfter(link.seenUntil())), id);
     }
 
     // 피드 항목과 원본 행 id (커서용, 응답에는 넣지 않는다)

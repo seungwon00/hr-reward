@@ -4,6 +4,7 @@ import com.seungwon.hrreward.coupon.service.CouponService;
 import com.seungwon.hrreward.guardian.service.GuardianLinkService;
 import com.seungwon.hrreward.student.domain.Student;
 import com.seungwon.hrreward.student.service.StudentService;
+import com.seungwon.hrreward.studentattendance.service.AttendanceNoticeService;
 import com.seungwon.hrreward.studentattendance.service.SessionMarkService;
 import com.seungwon.hrreward.studentattendance.service.StudentClosingService;
 import com.seungwon.hrreward.studentattendance.service.StudentVisitService;
@@ -32,6 +33,7 @@ public class StudentPurgeService {
     private final StudentPointService studentPointService;
     private final StudentClosingService closingService;
     private final SessionMarkService sessionMarkService;
+    private final AttendanceNoticeService noticeService;
     private final StudentVisitService visitService;
     private final GuardianLinkService guardianLinkService;
     private final Clock clock;
@@ -52,6 +54,7 @@ public class StudentPurgeService {
         studentPointService.deleteLedgerOfStudent(studentId);   // 2. student_point_ledger
         closingService.deleteSummariesOfStudent(studentId);     // 3. student_closing_summaries
         sessionMarkService.deleteAllOfStudent(studentId);       // 4. student_session_marks
+        noticeService.deleteAllOfStudent(studentId);            // 4-1. attendance_notices (보호자 출석 연락)
         visitService.deleteAllOfStudent(studentId);             // 5. student_visits
         studentService.deleteEnrollmentsOf(studentId);          // 6. class_enrollments
         guardianLinkService.deleteAllOfStudent(studentId);      // 7. student_link_codes, guardian_links

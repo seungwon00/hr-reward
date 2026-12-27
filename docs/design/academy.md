@@ -318,6 +318,18 @@ PR 5 구현 메모 (V20):
 | purged_at | DATETIME(6) | 파기 시각 |
 - 학생·보호자 id와 이름 등 알아볼 수 있는 값은 없다. 철회한 학생을 파기할 때 같은 트랜잭션에서 마지막 철회 기록을 옮겨 남긴다(삽입만)
 
+### 3.6b V25 `attendance_notices.sql` (보호자 출석 연락, 결정 25)
+| 컬럼 | 타입 | 설명 |
+|---|---|---|
+| store_id, student_id | BIGINT FK | |
+| guardian_user_id | BIGINT FK users | 보낸 보호자 |
+| type | VARCHAR(20) | `ABSENT`(결석해요) / `LATE`(늦어요) / `EARLY_LEAVE`(일찍 가요) |
+| notice_date | DATE | 그날 |
+| status | VARCHAR(20) | `PENDING` / `CANCELLED`(보호자 취소) / `CONFIRMED` / `REJECTED` |
+| cancelled_at / decided_by·decided_at | | CHECK로 상태와 맞춘다 |
+| pending_key | 생성 컬럼 UNIQUE | 같은 학생·날짜·종류의 처리 전 연락 1개 |
+- **사유 칸 없음**(결정 25). 학생 파기 대상(8.5 순서의 회차 표시 다음)
+
 ### 3.7 후속(학생 계정) — 이번에 만들지 않음
 - `students.user_id NULL UNIQUE` (학생 계정 연결)
 - `users.account_type`: `STANDARD`/`CHILD`. CHILD는 이메일 없이 학부모가 만든 로그인 ID(`login_id`)로 로그인
@@ -418,6 +430,14 @@ PR 5 구현 메모 (V20):
 - PR 4 구현 메모: 방문 추가는 등원·하원 모두 필요(같은 날, 지난 시각). 아직 안에 있는 방문은 시각 수정 대신 무효 처리(`E017`). 출석 인정은 오늘·지난 수업에만, 사유 결석은 미리 표시 가능. 시간표를 바꿔 아직 시작하지 않은 행이 지워지면 그 회차의 표시도 함께 지운다(FK ON DELETE CASCADE)
 - 수정으로 출석 횟수가 바뀌면 포인트를 다시 맞춘다(5.4 취소 규칙)
 
+### 5.3a 보호자 출석 연락 (결정 25)
+- 보호자(활성 연결 + 자녀 수강 중): 결석해요 / 늦어요 / 일찍 가요 + 날짜(오늘(서울) ~ 30일 뒤, 그 학생 수업이 있는 날). 처리 전에는 연결된 보호자 누구나 취소
+- 원장·실장: 오늘 출석 화면·학생 상세에서 확인 또는 반려. 강사는 그날 자기 담당 수업이 있는 학생의 연락만 본다(처리 불가)
+- **결석해요 확인 → 그날 그 학생의 모든 회차를 사유 결석(EXCUSED)** — 5.3 표시와 같은 경로(마감된 달 E010, 출석 인정 표시가 있는 회차는 덮지 않음). 확인 뒤 표시를 지워도 연락은 CONFIRMED로 남는다
+- **늦어요·일찍 가요 확인 → 판정 그대로**, "미리 연락함"만 남는다 (기존 표시는 사유 결석·출석 인정뿐이라 사유 결석으로 바꾸면 수업을 들은 학생이 결석 처리됨)
+- 현재 규칙(바꾸지 않음): 사유 결석은 출석 횟수(포인트)에 안 들고 개근을 깨지 않는다. 지각·조퇴는 출석으로 세고 개근을 깨지 않는다
+- 처리 결과(확인·반려)는 보호자 피드 `ATTENDANCE_NOTICE`. 앱 밖 알림(푸시·문자) 없음
+
 ### 5.4 포인트·마감 연결
 - **출석 횟수**(ATTENDANCE_DAYS) = 기간 안에서 "그날 수업 회차가 1개 이상 있고, 그 회차에 연결된 방문이 있는 날" 수. 지각 포함, `EXCUSED` 제외, `PRESENT_OVERRIDE` 포함 (11장 결정 8)
 - **포인트용 출석 횟수에서만 쓰는 규칙 (PR 5 리뷰)**: 학원 안에 있는(열린) 방문은 그날 아직 시작하지 않은 수업에 연결된 것으로 센다. 그래서 수업 60분보다 일찍 와도 등원하는 순간 적립되고 태블릿 결과 화면에 "+점"이 바로 뜬다.
@@ -516,6 +536,10 @@ PR 5 구현 메모 (V20):
 | POST `/feed/seen` | |
 | POST `/children/{studentId}/consents` / `.../withdraw` | 앱 동의·철회 |
 | DELETE `/children/{studentId}` | 연결 해제 |
+| GET·POST `/children/{studentId}/attendance-notices` | 출석 연락 목록(날짜 60일 전부터) · 보내기 `{type, date}` |
+| POST `/children/{studentId}/attendance-notices/{noticeId}/cancel` | 처리 전 연락 취소 |
+
+학원 쪽(`/api/v1/stores/{storeId}`): GET `/attendance-notices?date`(강사는 담당 수업 학생만), GET `/students/{studentId}/attendance-notices`, POST `/attendance-notices/{id}/confirm`·`/reject`(원장·실장)
 
 ### 6.5 후속 학생 (`/api/v1/me/student/...`, 설계만)
 GET `/attendance?month`, `/points`, `/coupons`. 쓰기 없음.
@@ -669,6 +693,10 @@ GET `/attendance?month`, `/points`, `/coupons`. 쓰기 없음.
 | B002 | STUDENT_REWARD_RULE_NOT_FOUND | 404 | 보상 규칙을 찾을 수 없습니다. |
 | B003 | EXCHANGE_ITEM_UNAVAILABLE | 409 | 지금 교환할 수 없는 상품입니다. (꺼진 상품 또는 꺼진 쿠폰 종류) |
 | B004 | EXCHANGE_ITEM_NOT_FOUND | 404 | 교환 상품을 찾을 수 없습니다. (PR 5) |
+| E026 | ATTENDANCE_NOTICE_NOT_FOUND | 404 | 출석 연락을 찾을 수 없습니다. |
+| E027 | ATTENDANCE_NOTICE_DATE_INVALID | 400 | 오늘부터 30일 안의 날짜만 보낼 수 있어요. |
+| E028 | ATTENDANCE_NOTICE_DUPLICATE | 409 | 같은 날 같은 연락을 이미 보냈어요. |
+| E029 | ATTENDANCE_NOTICE_ALREADY_CLOSED | 409 | 이미 처리되었거나 취소된 연락입니다. |
 | N001 | CONSENT_ALREADY_GRANTED | 409 | 이미 동의가 기록되어 있습니다. |
 | N002 | CONSENT_NOT_GRANTED | 409 | 철회할 동의가 없습니다. |
 | (위치) | 기존 C001 INVALID_INPUT | 400 | 반경 범위 밖·좌표 누락 |
@@ -726,8 +754,9 @@ GET `/attendance?month`, `/points`, `/coupons`. 쓰기 없음.
 | 20 | 학부모 앱 철회 (2026-12-24 확정) | **즉시 사용 중지**(PIN·포인트 적립·학부모 상세 조회) + 생년월일 비우기 + 미사용 연결 코드 폐기. `purge_after` = 앱 철회는 철회일 + 3일, 원장 서면 철회는 당일. 유예 중 원장이 서면 동의를 다시 기록하면 `purge_after`를 비우고 ACTIVE로(새 PIN 1회 표시). 원장 화면에 "앱 철회: 누가·언제·파기 예정일", 연결된 다른 보호자 피드에 철회 알림. 학부모 자녀 목록에는 "동의 철회됨 · 파기 예정일"만, 상세 API는 404 |
 | 21 | 파기 배치 (2026-12-24 확정) | **6a-2에서**. cron 설정 운영 기본값 `-`(꺼짐), 개발(local)에서만 켬(매일 03:30). 테스트도 꺼 둔다(2026-12-25 변경: 진짜 시계로 배치가 돌아 테스트 행을 지우면 가끔만 실패하는 테스트가 생김. 등록 여부는 스케줄 테스트에서만 켜서 확인). 14장 배포 체크리스트에 "학원법 장부 보존 의무 확인 후 켜기"와 "철회 후 파기 기한" 법 검토를 6a-2와 함께 더한다 |
 | 22 | 동의서 v3 (2026-12-25 확정) | 동의 철회 문구를 실제 동작에 맞춘다: "요청하면 즉시 출석 PIN 사용과 정보 처리를 멈추고, 학원에 서면으로 철회하면 다음 날, 보호자 앱으로 철회하면 {graceDays}일이 지난 뒤 파기"(배치는 `purge_after < 오늘`이라 서면 철회는 다음 날 새벽, 앱 철회는 4일째 새벽에 지운다). `CURRENT_VERSION = 2026-12-v3`. 유예 일수는 동의서 응답 `graceDays`로 내려 웹 상수를 없앤다. **기존 v2 동의는 그대로 유효**(재동의 강제 없음): 수집 항목·목적·보유 기간이 같고 바뀐 것은 처리자가 지킬 파기 시점 안내뿐이다. 생년월일 입력 조건(`coversBirthDate`)은 버전 목록의 순서로 비교하므로 v2·v3 모두 허용. v2에 앱으로 동의한 보호자에게는 다시 동의할 수 있게 보이지만(선택) 학생 이용은 막지 않는다 |
-| 23 | 익명 철회 기록 시점 (2026-12-25 확정) | **파기 직전, 같은 트랜잭션에서** 마지막 철회 기록의 방식·문안 버전·철회 시각을 옮긴다(`purged_at` = 파기 시각). 철회할 때 남기지 않는 이유: 유예 중 되살리면 그 기록을 지우거나 취소 표시해야 하고, 파기 전까지는 `student_consents`에 증거가 그대로 있어 비는 시간이 없다. 되살린 학생은 대상이 아니므로 익명 기록도 없다. 퇴원 뒤 보관 기간이 끝나 파기되는 학생은 남기지 않는다. 파기 순서(FK): coupons → student_point_ledger → student_closing_summaries → student_session_marks → student_visits → class_enrollments → student_link_codes·guardian_links → (익명 기록) student_consents → students. 학생 1명 = 트랜잭션 1개, 학생 행 잠금, 모두 쿼리로 삭제 |
+| 23 | 익명 철회 기록 시점 (2026-12-25 확정) | **파기 직전, 같은 트랜잭션에서** 마지막 철회 기록의 방식·문안 버전·철회 시각을 옮긴다(`purged_at` = 파기 시각). 철회할 때 남기지 않는 이유: 유예 중 되살리면 그 기록을 지우거나 취소 표시해야 하고, 파기 전까지는 `student_consents`에 증거가 그대로 있어 비는 시간이 없다. 되살린 학생은 대상이 아니므로 익명 기록도 없다. 퇴원 뒤 보관 기간이 끝나 파기되는 학생은 남기지 않는다. 파기 순서(FK): coupons → student_point_ledger → student_closing_summaries → student_session_marks → attendance_notices → student_visits → class_enrollments → student_link_codes·guardian_links → (익명 기록) student_consents → students. 학생 1명 = 트랜잭션 1개, 학생 행 잠금, 모두 쿼리로 삭제 |
 | 24 | 원장 화면 "파기 대기" (2026-12-25 확정) | 파기 예정일이 지난 학생은 배치가 꺼져 있어 행이 남아도 **이미 파기된 것으로 본다**: 학생 목록에서 빠지고 원장용 학생 API는 404(E001, 학부모 쪽 `GuardianAuthService`와 같은 기준 `Student.isRetainedOn`). 학생 화면 위에 "보관 기간이 끝난 학생 N명 · 파기 대기"만 안내(`GET /students/purge-pending`, 이름 없음). 마감 결과·쿠폰·연간 보기 같은 이력 화면의 이름은 배치가 돌 때 함께 사라진다 |
+| 25 | 보호자 출석 연락 (2026-12-27 확정) | 보호자 → 학원 방향, 종류(결석·지각·조퇴)와 날짜만. **사유 칸 없음**: 자유 입력 사유에 건강 정보(민감정보, 제23조)가 들어올 수 있고, 종류·날짜만이면 동의서의 출석 관리 목적 안이라 **동의서 v4 없이** 진행. 파일럿에서 사유가 필요하면 v4와 함께 추가. 결석 확인만 사유 결석으로 반영, 지각·조퇴 확인은 판정 그대로. 연락 기록은 학생 파기 대상 |
 
 ---
 
