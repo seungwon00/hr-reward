@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ErrorView } from '@/api/errorMessage';
 import { getFormerStores } from '@/api/payroll';
-import { getMyStores, type MyStore } from '@/api/store';
+import { getMyStores, type MyStore, type StoreType } from '@/api/store';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
 /**
@@ -12,7 +12,7 @@ import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 export type PayrollAccess =
   | { kind: 'loading' }
   | { kind: 'owner' | 'member'; storeName: string; store: MyStore }
-  | { kind: 'former'; storeName: string }
+  | { kind: 'former'; storeName: string; storeType: StoreType }
   | { kind: 'none' };
 
 export function usePayrollAccess(storeId: number) {
@@ -28,7 +28,7 @@ export function usePayrollAccess(storeId: number) {
         return { kind: store.role === 'OWNER' ? 'owner' : 'member', storeName: store.name, store } as const;
       }
       const former = (await getFormerStores()).find((s) => s.storeId === storeId);
-      return former ? { kind: 'former', storeName: former.name } as const : { kind: 'none' } as const;
+      return former ? { kind: 'former', storeName: former.name, storeType: former.type } as const : { kind: 'none' } as const;
     })()
       .then((result) => !ignore && setAccess(result))
       .catch((e: unknown) => !ignore && setError(handleError(e)));

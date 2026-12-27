@@ -113,7 +113,7 @@ describe('급여 메뉴와 퇴사한 매장', () => {
   });
 
   it('퇴사한 매장은 "명세서 보기"만', () => {
-    const html = markup(<FormerStores stores={[{ storeId: 5, name: '옛 매장', statementCount: 2 }]} />);
+    const html = markup(<FormerStores stores={[{ storeId: 5, name: '옛 매장', type: 'STORE', statementCount: 2 }]} />);
     expect(hrefs(html)).toEqual(['/stores/5/payroll']);
     expect(textOf(html)).toContain('확정 명세서 2건');
     expect(textOf(html)).toContain('명세서 보기');

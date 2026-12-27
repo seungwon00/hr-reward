@@ -242,6 +242,7 @@ class PayStatementControllerTest extends AttendanceApiTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].storeId").value(storeId))
+                .andExpect(jsonPath("$[0].type").value("STORE"))
                 .andExpect(jsonPath("$[0].statementCount").value(1));
 
         // 다른 직원 명세서는 없는 것으로, 그 밖의 매장 API는 지금처럼 403
