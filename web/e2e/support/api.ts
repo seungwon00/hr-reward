@@ -116,3 +116,23 @@ export async function createDailyClass(request: APIRequestContext, storeId: numb
   }), `수업 시간표 ${name}`);
   return classId;
 }
+
+/** 포인트 규칙: 출석 threshold번마다 points점 (달마다 새로). 이름은 화면과 같이 내용 문구 */
+export async function createPointRule(request: APIRequestContext, storeId: number, owner: User,
+                                      { threshold, points }: { threshold: number; points: number }) {
+  await ok(await request.post(`/api/v1/stores/${storeId}/student-reward-rules`, {
+    headers: auth(owner.token),
+    data: { name: `출석 ${threshold}번마다 +${points}점`, metric: 'ATTENDANCE_DAYS', threshold, period: 'MONTH', points },
+  }), '포인트 규칙');
+}
+
+/** 교환 상품: 웹 폼과 같이 쿠폰 종류를 만든 뒤 그 종류로 상품을 만든다 */
+export async function createExchangeItem(request: APIRequestContext, storeId: number, owner: User,
+                                         { name, price, validDays = 30 }: { name: string; price: number; validDays?: number }) {
+  const { templateId } = await ok<{ templateId: number }>(await request.post(`/api/v1/stores/${storeId}/coupon-templates`, {
+    headers: auth(owner.token), data: { name, description: '', validDays },
+  }), `교환 상품 쿠폰 ${name}`);
+  await ok(await request.post(`/api/v1/stores/${storeId}/point-exchange-items`, {
+    headers: auth(owner.token), data: { templateId, price },
+  }), `교환 상품 ${name}`);
+}

@@ -43,6 +43,7 @@ const attendance: ChildAttendance = {
 const points: ChildPoints = {
   studentId: 7, name: '김민준', balance: 120,
   progress: [{ ruleId: 1, name: '출석 10번', iconKey: null, threshold: 10, period: 'MONTH', points: 100, count: 7, remaining: 3 }],
+  nextItem: { itemName: '간식 1개', iconKey: 'SNACK', price: 130, pointsLeft: 10, attendancesLeft: 1 },
   ledger: [{ amount: 20, type: 'EARN_RULE', memo: '출석 1번', reversed: false, createdAt: '2027-03-02T14:55:00' }],
 };
 const coupons: ChildCoupon[] = [{
@@ -177,10 +178,12 @@ describe('자녀 홈', () => {
 
     const pointsBox = await waitFor(() => document.querySelector<HTMLElement>('[data-testid="child-points"]'));
     expect(textOf(pointsBox)).toContain('120점');
-    expect(textOf(document.querySelector('[data-testid="child-progress"]')!)).toContain('출석 10번 · 3번 더 출석하면 100점');
+    // 다음 목표는 교환 상품 기준, 규칙은 이름 대신 내용
+    expect(textOf(document.querySelector('[data-testid="child-next-goal"]')!)).toBe('간식 1개까지 10점 남았어요 (출석 약 1번)');
+    expect(textOf(document.querySelector('[data-testid="child-progress"]')!)).toBe('출석 10번마다 +100점 · 3번 더');
     const ledger = textOf(document.querySelector('[data-testid="child-ledger"]')!);
     expect(ledger).toContain('+20');
-    expect(ledger).toContain('출석 보상 · 출석 1번');
+    expect(ledger).toContain('출석 포인트 · 출석 1번');
     const coupon = textOf(document.querySelector('[data-testid="child-coupon"]')!);
     for (const part of ['간식 쿠폰', 'K7QX2M9P', '사용 가능', '3월 31일까지']) expect(coupon).toContain(part);
     expect(document.body.textContent).not.toContain('생년월일');

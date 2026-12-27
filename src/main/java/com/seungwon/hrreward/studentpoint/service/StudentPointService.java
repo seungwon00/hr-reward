@@ -19,6 +19,7 @@ import com.seungwon.hrreward.studentpoint.domain.StudentRewardRule;
 import com.seungwon.hrreward.studentpoint.dto.request.PointAdjustRequest;
 import com.seungwon.hrreward.studentpoint.dto.response.KioskPoints;
 import com.seungwon.hrreward.studentpoint.dto.response.LedgerEntryResponse;
+import com.seungwon.hrreward.studentpoint.dto.response.NextItem;
 import com.seungwon.hrreward.studentpoint.dto.response.RuleProgress;
 import com.seungwon.hrreward.studentpoint.dto.response.StudentBalanceResponse;
 import com.seungwon.hrreward.studentpoint.dto.response.StudentPointsResponse;
@@ -176,11 +177,13 @@ public class StudentPointService {
             return null;
         }
         Student student = studentService.getStudentEntity(storeId, studentId);
-        KioskPoints.NextReward next = progress(storeId, student).stream()
+        List<RuleProgress> progress = progress(storeId, student);
+        KioskPoints.NextReward next = progress.stream()
                 .min(Comparator.comparingInt(RuleProgress::remaining))
-                .map(p -> new KioskPoints.NextReward(p.name(), p.iconKey(), p.remaining()))
+                .map(p -> new KioskPoints.NextReward(p.name(), p.iconKey(), p.remaining(), p.points()))
                 .orElse(null);
-        return new KioskPoints(Math.max(0, student.getPointBalance() - balanceBefore), student.getPointBalance(), next);
+        return new KioskPoints(Math.max(0, student.getPointBalance() - balanceBefore), student.getPointBalance(), next,
+                nextItem(storeId, student.getPointBalance(), progress));
     }
 
     /** 보호자 피드: 자녀의 포인트 내역 (after 뒤, 최근 것부터, (시각, id)가 (before, beforeId)보다 앞). 보호자 확인은 부르는 쪽이 한다 */
@@ -202,8 +205,20 @@ public class StudentPointService {
         Map<Long, String> cancelReasons = couponService.getExchangeCancelReasons(storeId, student.getId());
         List<LedgerEntryResponse> ledger = ledgerRepository.findRecent(student.getId(), PageRequest.of(0, LEDGER_PAGE))
                 .stream().map(e -> LedgerEntryResponse.of(e, reversed, cancelReasons)).toList();
+        List<RuleProgress> progress = progress(storeId, student);
         return new StudentPointsResponse(student.getId(), student.getName(), student.getPointBalance(),
-                progress(storeId, student), ledger, couponService.getStudentCoupons(storeId, student.getId()));
+                progress, nextItem(storeId, student.getPointBalance(), progress), ledger,
+                couponService.getStudentCoupons(storeId, student.getId()));
+    }
+
+    // 다음 목표 안내 (교환 상품 기준). 지금 바꿀 수 있는 상품만 본다. 상품이 없으면 null
+    private NextItem nextItem(Long storeId, int balance, List<RuleProgress> progress) {
+        List<NextItem.Candidate> items = itemRepository.findByStore(storeId).stream()
+                .filter(PointExchangeItem::isAvailable)
+                .map(i -> new NextItem.Candidate(i.getId(), i.getTemplate().getName(),
+                        CouponIcon.keyOf(i.getTemplate().getIcon()), i.getPrice()))
+                .toList();
+        return NextItem.pick(balance, items, progress).orElse(null);
     }
 
     // 등원 때 세는 규칙들의 이번 기간 진행 (개근은 월 마감에서만 판정해 빠진다)

@@ -65,7 +65,8 @@ describe('학원 지급 내역의 학생 교환 쿠폰 (jsdom)', () => {
     expect(textOf(row)).toContain('과자 1봉');
     expect(button('지급 취소', row)).toBeNull();
     expect(button('사용 처리', row)).not.toBeNull();
-    expect(row.querySelector('a')!.getAttribute('href')).toBe('/stores/1/points');
+    // 포인트·쿠폰의 첫 탭은 쿠폰 사용 처리라, 교환 취소 안내는 학생 포인트 탭을 바로 연다
+    expect(row.querySelector('a')!.getAttribute('href')).toBe('/stores/1/points?tab=students');
   });
 
   it('필터에 강사와 수강·퇴원 학생이 있고, 학생을 고르면 studentId로 찾는다', async () => {

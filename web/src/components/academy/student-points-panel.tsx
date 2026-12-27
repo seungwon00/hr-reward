@@ -18,13 +18,15 @@ import { StatusNotice } from '@/components/ui/status-notice';
 import { gradeLabel } from '@/lib/academy';
 import { COUPON_STATUS_LABEL, formatCouponCode } from '@/lib/coupon';
 import { dayLabel } from '@/lib/schedule';
-import { LEDGER_TYPE_LABEL, signedPoints } from '@/lib/studentPoints';
+import { josa } from '@/lib/orgTerms';
+import { LEDGER_TYPE_LABEL, nearestProgress, nextGoalText, progressText, signedPoints } from '@/lib/studentPoints';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
+import { useConfirm } from '@/lib/useConfirm';
 import { usePrompt } from '@/lib/usePrompt';
 
 const when = (value: string) => `${dayLabel(value.slice(0, 10))} ${value.slice(11, 16)}`;
 
-/** 학생별 포인트: 잔액 목록 → 학생을 고르면 진행·내역·직접 지급/차감·교환·교환 쿠폰 */
+/** 학생별 포인트: 잔액 목록 → 학생을 고르면 잔액·다음 목표·바꿀 수 있는 상품 버튼·진행·직접 지급/차감·교환 쿠폰·내역 */
 export function StudentPointsPanel({ storeId }: { storeId: number }) {
   const handleError = useApiErrorHandler();
   const [students, setStudents] = useState<StudentBalance[] | null>(null);
@@ -44,7 +46,7 @@ export function StudentPointsPanel({ storeId }: { storeId: number }) {
 
   return (
     <>
-      <Section title="학생 포인트" description="학생을 고르면 포인트 내역과 교환·직접 지급을 할 수 있어요.">
+      <Section title="학생 포인트" description="학생을 고르면 잔액과 지금 바꿀 수 있는 상품이 바로 보여요.">
         <FormError message={error?.message} details={error?.details} />
         {students === null && !error && <LoadingBlock />}
         {students?.length === 0 && (
@@ -81,11 +83,11 @@ function StudentPointsDetail({ storeId, studentId, onChanged, onClose }: {
 }) {
   const handleError = useApiErrorHandler();
   const [prompt, promptDialog] = usePrompt();
+  const [confirm, confirmDialog] = useConfirm();
   const [points, setPoints] = useState<StudentPoints | null>(null);
   const [items, setItems] = useState<ExchangeItem[]>([]);
   const [amount, setAmount] = useState('');
   const [memo, setMemo] = useState('');
-  const [itemId, setItemId] = useState<number | ''>('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorView | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -97,7 +99,7 @@ function StudentPointsDetail({ storeId, studentId, onChanged, onClose }: {
       .then(([p, list]) => {
         if (ignore) return;
         setPoints(p);
-        setItems(list.filter((i) => i.available));
+        setItems(list.filter((i) => i.available).sort((a, b) => a.price - b.price));
       })
       .catch((e: unknown) => !ignore && setError(handleError(e)));
     return () => {
@@ -132,13 +134,18 @@ function StudentPointsDetail({ storeId, studentId, onChanged, onClose }: {
     });
   };
 
-  const exchange = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (itemId === '') return;
+  // 상품 버튼 → 확인 → 기존 교환 API 그대로
+  const exchange = async (item: ExchangeItem, studentName: string, balance: number) => {
+    const ok = await confirm({
+      title: `${studentName} 학생의 포인트로 ${josa(item.name, '을')} 바꿀까요?`,
+      description: `${item.price.toLocaleString()}점을 쓰고 쿠폰이 생겨요. 남는 포인트 ${(balance - item.price).toLocaleString()}점`,
+      confirmLabel: '바꾸기',
+    });
+    if (!ok) return;
     let code = '';
     void run(async () => {
-      code = (await exchangePoints(storeId, studentId, itemId)).code;
-    }).then((ok) => ok && setNotice(`교환했어요. 쿠폰 번호 ${formatCouponCode(code)}`));
+      code = (await exchangePoints(storeId, studentId, item.itemId)).code;
+    }).then((done) => done && setNotice(`교환했어요. 쿠폰 번호 ${formatCouponCode(code)}`));
   };
 
   const cancelCoupon = async (couponId: number, name: string) => {
@@ -154,43 +161,50 @@ function StudentPointsDetail({ storeId, studentId, onChanged, onClose }: {
     return <Section title="포인트"><FormError message={error?.message} details={error?.details} />
       {!error && <LoadingBlock />}</Section>;
   }
+  const nearest = nearestProgress(points.progress);
+  const goal = nextGoalText(points.nextItem, nearest);
   return (
     <Section title={`${points.name} · ${points.balance.toLocaleString()}점`}
       action={<button type="button" className={buttonStyles.secondary} onClick={onClose}>닫기</button>}>
       {promptDialog}
+      {confirmDialog}
       <div className="flex flex-col gap-5">
         {/* 성공은 섹션 맨 위, 오류는 그 아래 (설계 ui-refresh 3.8) */}
         {notice && <StatusNotice key={notice}>{notice}</StatusNotice>}
         <FormError message={error?.message} details={error?.details} />
+        {goal && <p className="text-base font-medium" data-testid="next-goal">{goal}</p>}
+        <section className="flex flex-col gap-2" aria-labelledby="points-exchange-title">
+          <h3 id="points-exchange-title" className="text-sm font-semibold">바꿀 수 있는 상품</h3>
+          {items.length === 0 && <p className="text-sm text-muted-foreground">켜진 교환 상품이 없어요.</p>}
+          {points.balance < 0 && <p className="text-xs text-destructive">포인트가 0보다 적어 교환할 수 없어요.</p>}
+          <ul className="flex flex-wrap gap-2" data-testid="exchange-buttons">
+            {items.map((i) => {
+              const short = i.price - points.balance;
+              return (
+                <li key={i.itemId}>
+                  <button type="button" disabled={busy || short > 0}
+                    className={`${short > 0 ? buttonStyles.secondary : buttonStyles.primarySmall} inline-flex items-center gap-2`}
+                    onClick={() => void exchange(i, points.name, points.balance)}>
+                    <CouponIcon iconKey={i.iconKey} size="sm" />
+                    <span>{i.name} · {i.price.toLocaleString()}점 {short > 0 ? `(${short.toLocaleString()}점 더 필요)` : '바꾸기'}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
         {points.progress.length > 0 && (
-          <ul className="flex flex-wrap gap-2 text-sm" data-testid="point-progress">
+          <ul className="flex flex-wrap gap-2 text-sm" data-testid="point-progress" aria-label="출석 포인트 진행">
             {points.progress.map((p) => (
               <li key={p.ruleId} className="flex items-center gap-1.5 rounded-2xl bg-violet-500/10 px-3 py-1.5">
                 <CouponIcon iconKey={p.iconKey} kind="rule" size="sm" />
-                <span><span className="font-medium">{p.name}</span>까지</span> <span className="font-semibold">{p.remaining}번</span>
+                <span>{progressText(p)}</span>
                 <span className="text-muted-foreground"> (지금 {p.count}번)</span>
               </li>
             ))}
           </ul>
         )}
         <div className="grid gap-4 lg:grid-cols-2">
-          <form className="flex flex-wrap content-start items-end gap-2 rounded-2xl border border-border p-3" onSubmit={exchange}>
-            <Field id="points-exchange-item" label="교환">
-              <select id="points-exchange-item" value={itemId} required
-                onChange={(e) => setItemId(e.target.value === '' ? '' : Number(e.target.value))} className={`${INPUT} text-foreground`}>
-                <option value="">상품 고르기</option>
-                {items.map((i) => (
-                  <option key={i.itemId} value={i.itemId} disabled={i.price > points.balance}>
-                    {i.name} ({i.price.toLocaleString()}점)
-                  </option>
-                ))}
-              </select>
-            </Field>
-            {/* 고른 상품의 아이콘 (select 목록 안에는 그림을 넣을 수 없다) */}
-            {itemId !== '' && <CouponIcon iconKey={items.find((i) => i.itemId === itemId)?.iconKey} className="mb-0.5" />}
-            <button type="submit" disabled={busy || itemId === ''} className={buttonStyles.primarySmall}>교환</button>
-            {points.balance < 0 && <p className="w-full text-xs text-destructive">포인트가 0보다 적어 교환할 수 없어요.</p>}
-          </form>
           <form className="flex flex-wrap content-start items-end gap-2 rounded-2xl border border-border p-3" onSubmit={adjust}>
             <Field id="points-adjust-amount" label="직접 지급(+)·차감(−)">
               <input id="points-adjust-amount" type="number" min={-100000} max={100000} value={amount}

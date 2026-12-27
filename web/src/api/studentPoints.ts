@@ -2,7 +2,7 @@ import { apiRequest } from '@/api/client';
 import type { Grade } from '@/api/academy';
 import type { Coupon } from '@/api/coupon';
 
-// 학생 포인트 (원장·실장, 학원만): 보상 규칙, 교환 상품, 학생별 포인트·수동 지급/차감·교환, 학생 월 마감
+// 학생 포인트 (원장·실장, 학원만): 포인트 규칙(API 이름은 reward-rules), 교환 상품, 학생별 포인트·수동 지급/차감·교환, 학생 월 마감
 
 export type RewardMetric = 'ATTENDANCE_DAYS' | 'PERFECT_MONTH';
 export type RulePeriod = 'MONTH' | 'ALL';
@@ -61,12 +61,27 @@ export interface RuleProgress {
   remaining: number;
 }
 
+/**
+ * 다음 목표 교환 상품 (서버가 계산). 바꿀 수 있는 상품이 있으면 그중 가장 비싼 것(pointsLeft 0),
+ * 없으면 아직 못 바꾸는 상품 중 가장 싼 것. 켜진 상품이 없으면 응답에서 null
+ */
+export interface NextItem {
+  itemName: string;
+  iconKey: string | null;
+  price: number;
+  /** 0이면 지금 바꿀 수 있음 */
+  pointsLeft: number;
+  /** 켜진 출석 횟수 규칙으로 환산한 대략 출석 횟수. 바꿀 수 있거나 환산 못 하면 null */
+  attendancesLeft: number | null;
+}
+
 export interface StudentPoints {
   studentId: number;
   name: string;
   /** 음수일 수 있다 (적립 취소). 음수면 교환만 막힌다 */
   balance: number;
   progress: RuleProgress[];
+  nextItem: NextItem | null;
   ledger: LedgerEntry[];
   coupons: Coupon[];
 }

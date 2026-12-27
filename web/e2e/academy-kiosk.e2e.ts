@@ -1,13 +1,18 @@
 import { expect, test } from '@playwright/test';
-import { createDailyClass, createStore, kioskPairingCode, unique, verifiedUser } from './support/api';
+import {
+  createDailyClass, createExchangeItem, createPointRule, createStore, kioskPairingCode, unique, verifiedUser,
+} from './support/api';
 import { pageAs, seoulToday } from './support/pages';
 
 // 학원: 원장이 학생을 등록(서면 동의)하면 PIN이 한 번 보이고, 입구 태블릿에서 그 PIN으로 등원하면 오늘 출석 보드에 남는다.
-// 태블릿은 사람 계정이 아니라 연결 코드로 받은 hr_kiosk 쿠키로 쓴다 (따로 된 브라우저 컨텍스트)
+// 태블릿은 사람 계정이 아니라 연결 코드로 받은 hr_kiosk 쿠키로 쓴다 (따로 된 브라우저 컨텍스트).
+// 결과 화면의 다음 목표는 교환 상품 기준 ("간식 1개까지 20점 남았어요 (출석 약 2번)")
 test('원장이 등록한 학생이 태블릿에서 PIN으로 등원하면 오늘 출석 보드에 보인다', async ({ browser, request }) => {
   const owner = await verifiedUser(request, 'director');
   const storeId = await createStore(request, owner, 'ACADEMY', `E2E 학원 ${unique()}`);
   await createDailyClass(request, storeId, owner, '수학', seoulToday());
+  await createPointRule(request, storeId, owner, { threshold: 1, points: 10 });
+  await createExchangeItem(request, storeId, owner, { name: '간식 1개', price: 30 });
   const studentName = `학생${unique().slice(-4)}`;
 
   // 원장: 학생 등록 → PIN 한 번 표시
@@ -36,6 +41,11 @@ test('원장이 등록한 학생이 태블릿에서 PIN으로 등원하면 오�
   await kiosk.getByRole('button', { name: '맞아요' }).click();
   await expect(kiosk.getByRole('img', { name: '등원 완료' })).toBeVisible();
   await expect(kiosk.getByTestId('kiosk-result')).toContainText(studentName);
+  // 다음 목표는 교환 상품 기준: 간식 1개(30점)까지 남은 점수와 출석 환산(1번에 10점).
+  // 등원 시각이 그날 수업이 끝난 뒤면 적립이 없을 수 있어(CI 시각에 따라) 보이는 잔액으로 기대 문구를 계산한다
+  const balance = Number((await kiosk.getByText(/^내 포인트 \d+점$/).innerText()).replace(/\D/g, ''));
+  const left = 30 - balance;
+  await expect(kiosk.getByTestId('kiosk-next-goal')).toHaveText(`간식 1개까지 ${left}점 남았어요 (출석 약 ${left / 10}번)`);
 
   // 원장: 오늘 출석 보드에 등원 1
   await ownerPage.goto(`/stores/${storeId}/today`);

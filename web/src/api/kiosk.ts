@@ -1,4 +1,5 @@
 import { apiRequest } from '@/api/client';
+import type { NextItem } from '@/api/studentPoints';
 
 // 학원 출석 태블릿. 태블릿 API(/api/v1/kiosk)는 사용자 토큰 없이 HttpOnly 쿠키(hr_kiosk)로만 인증한다:
 // auth:false로 Authorization 헤더를 붙이지 않고, 쿠키는 credentials:'include'로 실린다
@@ -23,8 +24,10 @@ export interface KioskPoints {
   /** 이번 등원·하원으로 받은 포인트 (없으면 0) */
   earned: number;
   balance: number;
-  /** 다음 보상까지 가장 가까운 규칙 (규칙이 없으면 null) */
-  nextReward: { ruleName: string; iconKey: string | null; remaining: number } | null;
+  /** 다음 적립까지 가장 가까운 포인트 규칙 (규칙이 없으면 null). points: 그때 받는 포인트 */
+  nextReward: { ruleName: string; iconKey: string | null; remaining: number; points: number } | null;
+  /** 다음 목표 교환 상품 (켜진 상품이 없으면 null → nextReward로 안내) */
+  nextItem: NextItem | null;
 }
 
 /** 결과 화면 */

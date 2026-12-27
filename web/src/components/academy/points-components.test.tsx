@@ -51,18 +51,30 @@ describe('포인트 내역', () => {
 });
 
 describe('교환 상품 안내', () => {
-  it('쿠폰 종류는 쿠폰 화면 링크로, 교환 쿠폰 사용 처리는 포인트·쿠폰의 쿠폰 사용 처리 탭으로 안내', () => {
-    const html = markup(<ExchangeItemsPanel storeId={1} couponsHref="/stores/1/coupons" />);
-    expect(textOf(html)).toContain('쿠폰 사용 처리에서 코드로 사용 처리해요');
-    expect(hrefs(html)).toEqual(['/stores/1/coupons', '/stores/1/points?tab=coupons']);
+  it('"쿠폰 종류" 단계는 보이지 않고, 교환 쿠폰 사용 처리는 포인트·쿠폰의 쿠폰 사용 처리 탭으로 안내', () => {
+    const html = markup(<ExchangeItemsPanel storeId={1} />);
+    expect(textOf(html)).toContain('쿠폰 사용 처리로 코드를 입력해 써요');
+    expect(textOf(html)).not.toContain('쿠폰 종류');
+    expect(hrefs(html)).toEqual(['/stores/1/points?tab=coupons']);
+  });
+
+  it('한 폼: 이름·필요 포인트·사용 기한 입력칸에 라벨', () => {
+    const html = markup(<ExchangeItemsPanel storeId={1} />);
+    expect(labelFor(html, 'exchange-name')).toBe('상품 이름');
+    expect(labelFor(html, 'exchange-price')).toBe('필요 포인트');
+    expect(labelFor(html, 'exchange-valid-days')).toBe('사용 기한 (일)');
   });
 });
 
-describe('보상 규칙 화면', () => {
-  it('입력칸마다 라벨이 붙어 있다', () => {
+describe('포인트 규칙 화면', () => {
+  it('제목은 "포인트 규칙", 입력칸마다 라벨, 이름은 선택', () => {
     const html = markup(<RewardRulesPanel storeId={1} />);
-    expect(labelFor(html, 'rule-name')).toBe('이름 (태블릿에 보여요)');
+    expect(textOf(html)).toContain('포인트 규칙');
+    expect(textOf(html)).not.toContain('보상 규칙');
+    expect(labelFor(html, 'rule-name')).toBe('이름 (선택, 비우면 내용 그대로)');
     expect(labelFor(html, 'rule-threshold')).toBe('몇 번마다');
-    expect(labelFor(html, 'rule-points')).toBe('포인트');
+    expect(labelFor(html, 'rule-points')).toBe('주는 포인트');
+    expect(html).not.toMatch(/id="rule-name"[^>]*required/);
+    expect(html).toContain('placeholder="출석 10번마다 +100점"');
   });
 });

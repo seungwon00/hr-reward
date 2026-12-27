@@ -6,10 +6,10 @@ import { Section } from '@/components/ui/section';
 import { LoadingBlock } from '@/components/ui/skeleton';
 import { COUPON_STATUS_LABEL } from '@/lib/coupon';
 import { monthDay, monthDayTime } from '@/lib/guardian';
-import { LEDGER_TYPE_LABEL, signedPoints } from '@/lib/studentPoints';
+import { LEDGER_TYPE_LABEL, nearestProgress, nextGoalText, progressText, signedPoints } from '@/lib/studentPoints';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
-// 자녀 포인트(잔액·다음 보상까지·최근 내역)와 쿠폰 (보호자, 자녀가 받은 것만)
+// 자녀 포인트(잔액·다음 목표 교환 상품·출석 포인트 진행·최근 내역)와 쿠폰 (보호자, 자녀가 받은 것만)
 export function ChildRewards({ studentId }: { studentId: number }) {
   const handleError = useApiErrorHandler();
   const [points, setPoints] = useState<ChildPoints | null>(null);
@@ -34,17 +34,18 @@ export function ChildRewards({ studentId }: { studentId: number }) {
     return <Section title="포인트"><FormError message={error?.message} details={error?.details} />{!error && <LoadingBlock />}</Section>;
   }
 
+  const goal = nextGoalText(points.nextItem, nearestProgress(points.progress));
   return (
     <>
       <Section title="포인트">
         <div className="flex flex-col gap-4" data-testid="child-points">
           <p className="text-3xl font-semibold tabular-nums">{points.balance.toLocaleString()}<span className="ml-1 text-base font-normal">점</span></p>
+          {goal && <p className="font-medium" data-testid="child-next-goal">{goal}</p>}
           {points.progress.length > 0 && (
-            <ul className="flex flex-col gap-1.5 text-sm" aria-label="다음 보상까지">
+            <ul className="flex flex-col gap-1.5 text-sm" aria-label="출석 포인트 진행">
               {points.progress.map((p) => (
                 <li key={p.ruleId} data-testid="child-progress" className="rounded-2xl bg-foreground/5 px-3 py-2">
-                  <span className="font-medium">{p.name}</span>
-                  <span className="text-muted-foreground"> · {p.remaining === 0 ? '달성!' : `${p.remaining}번 더 출석하면`} {p.points}점</span>
+                  {progressText(p)}
                 </li>
               ))}
             </ul>
