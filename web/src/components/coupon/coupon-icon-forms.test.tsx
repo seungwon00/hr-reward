@@ -190,7 +190,7 @@ describe('보상 규칙 만들기·수정: 아이콘', () => {
 
 describe('아이콘이 보이는 곳 (ui-refresh 6.4)', () => {
   it('교환 상품: 쿠폰 종류 아이콘', async () => {
-    await render(<ExchangeItemsPanel storeId={1} couponsHref="/c" />);
+    await render(<ExchangeItemsPanel storeId={1} />);
     await waitFor(() => document.body.textContent?.includes('과자 1봉'));
     expect(iconKeys()).toEqual(['SNACK']);
   });
@@ -198,7 +198,7 @@ describe('아이콘이 보이는 곳 (ui-refresh 6.4)', () => {
   it('학생 포인트 상세: 규칙 진행(규칙 아이콘)·교환한 쿠폰(쿠폰 종류 아이콘)', async () => {
     api.getStudentBalances.mockResolvedValue([{ studentId: 31, name: '김민준', grade: 'E3', balance: 120 }]);
     api.getStudentPoints.mockResolvedValue({
-      studentId: 31, name: '김민준', balance: 120, ledger: [],
+      studentId: 31, name: '김민준', balance: 120, ledger: [], nextItem: null,
       progress: [{ ruleId: 9, name: '간식', iconKey: null, threshold: 10, period: 'MONTH', points: 100, count: 3, remaining: 7 }],
       coupons: [coupon({ studentId: 31, studentName: '김민준', memberId: null, memberName: null, iconKey: 'CANDY', source: 'EXCHANGE' })],
     } satisfies StudentPoints);
@@ -222,12 +222,22 @@ describe('아이콘이 보이는 곳 (ui-refresh 6.4)', () => {
     expect(html).toContain('>커피');
   });
 
-  it('태블릿: "간식까지 N번" 옆에 규칙 아이콘 (없으면 별)', () => {
+  it('태블릿: 교환 상품이 없으면 "+10점까지 N번" 옆에 규칙 아이콘 (없으면 별)', () => {
     const result = (iconKey: string | null) => markup(<KioskResult result={{
       studentName: '김민준', action: 'CHECK_IN', at: '2027-03-02T15:00:00',
-      points: { earned: 0, balance: 120, nextReward: { ruleName: '간식', iconKey, remaining: 3 } },
+      points: { earned: 0, balance: 120, nextReward: { ruleName: '간식', iconKey, remaining: 3, points: 10 }, nextItem: null },
     }} />);
-    expect(result('SNACK')).toMatch(/data-coupon-icon="SNACK"[^>]*>.*?간식<\/span>까지/s);
+    expect(result('SNACK')).toMatch(/data-coupon-icon="SNACK"[^>]*>.*?\+10점까지 3번 남았어요/s);
     expect(result(null)).toContain('data-coupon-icon="default-rule"');
+  });
+
+  it('태블릿: 다음 목표 교환 상품이 있으면 그 상품 아이콘', () => {
+    const html = markup(<KioskResult result={{
+      studentName: '김민준', action: 'CHECK_IN', at: '2027-03-02T15:00:00',
+      points: { earned: 0, balance: 120, nextReward: { ruleName: '간식', iconKey: 'SNACK', remaining: 3, points: 10 },
+        nextItem: { itemName: '사탕', iconKey: 'CANDY', price: 130, pointsLeft: 10, attendancesLeft: 1 } },
+    }} />);
+    expect(html).toMatch(/data-coupon-icon="CANDY"[^>]*>.*?사탕까지 10점 남았어요/s);
+    expect(html).not.toContain('data-coupon-icon="SNACK"');
   });
 });

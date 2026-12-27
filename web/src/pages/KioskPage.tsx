@@ -10,6 +10,7 @@ import { CheckOutWave } from '@/components/illustrations/check-out-wave';
 import {
   actionLabel, canSubmitPin, clockOf, kioskErrorView, pressDigit, RESULT_SECONDS, resultGreeting, type KioskView,
 } from '@/lib/studentAttendance';
+import { nextGoalText } from '@/lib/studentPoints';
 
 /**
  * 학원 입구 태블릿 화면 (/kiosk). 로그인 없이 원장이 발급한 연결 코드로 한 번 연결하면, 그 뒤로는 HttpOnly 쿠키로 동작한다.
@@ -205,6 +206,8 @@ export function KioskResult({ result }: { result: VisitResult }) {
   const points = result.points;
   const earned = points !== null && points.earned > 0;
   const checkIn = result.action === 'CHECK_IN';
+  // 다음 목표: 교환 상품 기준 ("간식 1개까지 10점 남았어요 (출석 약 1번)"), 상품이 없으면 규칙 기준
+  const nextGoal = points ? nextGoalText(points.nextItem, points.nextReward) : null;
   // 등원은 큰 체크, 하원은 손 흔들기 (설계 4.2). 아이가 결과를 바로 알아보게 하는 의미 있는 그림이라 role="img" + 이름.
   // 위쪽 1/3 이내 크기, 등장은 300ms 이하이고 동작 줄이기 설정이면 움직이지 않는다
   const Art = checkIn ? CheckInSuccess : CheckOutWave;
@@ -226,12 +229,13 @@ export function KioskResult({ result }: { result: VisitResult }) {
             </p>
           )}
           <p className="text-2xl font-semibold tabular-nums">내 포인트 {points.balance.toLocaleString()}점</p>
-          {points.nextReward && (
-            <p className="flex flex-wrap items-center justify-center gap-x-2 text-2xl text-muted-foreground">
-              {/* 보상 규칙의 아이콘 (없으면 별). 이름 글자가 뜻을 전해서 그림은 장식 */}
-              <CouponIcon iconKey={points.nextReward.iconKey} kind="rule" size="lg" />
-              <span><span className="font-semibold text-foreground">{points.nextReward.ruleName}</span>까지{' '}
-              <span className="font-bold text-violet-600">{points.nextReward.remaining}번</span> 남았어요</span>
+          {nextGoal && (
+            <p className="flex flex-wrap items-center justify-center gap-x-2 text-2xl text-muted-foreground" data-testid="kiosk-next-goal">
+              {/* 교환 상품 아이콘 (상품이 없으면 포인트 규칙 아이콘). 글자가 뜻을 전해서 그림은 장식 */}
+              {points.nextItem
+                ? <CouponIcon iconKey={points.nextItem.iconKey} size="lg" />
+                : <CouponIcon iconKey={points.nextReward?.iconKey} kind="rule" size="lg" />}
+              <span className={points.nextItem?.pointsLeft === 0 ? 'font-bold text-violet-600' : ''}>{nextGoal}</span>
             </p>
           )}
         </div>

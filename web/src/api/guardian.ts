@@ -2,7 +2,7 @@ import { apiRequest } from '@/api/client';
 import type { StudentStatus } from '@/api/academy';
 import type { CouponStatus } from '@/api/coupon';
 import type { SessionStatus } from '@/api/studentAttendance';
-import type { LedgerType, RuleProgress } from '@/api/studentPoints';
+import type { LedgerType, NextItem, RuleProgress } from '@/api/studentPoints';
 
 // 보호자(학부모) 기능 (설계 academy.md 6.1·6.4, 서버 #84). 생년월일은 어떤 보호자 응답에도 없다
 
@@ -88,6 +88,7 @@ export interface ChildPoints {
   name: string;
   balance: number;
   progress: RuleProgress[];
+  nextItem: NextItem | null;
   ledger: { amount: number; type: LedgerType; memo: string | null; reversed: boolean; createdAt: string }[];
 }
 

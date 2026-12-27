@@ -57,6 +57,8 @@ export function josa(word: string, particle: Josa): string {
  * 학원 화면 용어 (설계 docs/design/academy.md 용어 정의). 화면 문구는 여기서만 정한다. 주소·API 이름(classes, groups)은 그대로
  * - 수업: 요일·시간·담당 강사가 있는 시간표·출석 단위 (예전 화면 이름 "반")
  * - 소속 반: 출석과 상관없는 분류용 묶음 (초등부, 7세 해님반 등)
+ * - 포인트 규칙: 출석으로 포인트를 주는 규칙 (받는 건 포인트. 매장의 "보상 규칙"과 다른 것)
+ * - 교환 상품: 포인트로 바꾸는 쿠폰 (내부는 쿠폰 종류 + 필요 포인트. 원장에게 "쿠폰 종류" 단계는 보이지 않는다)
  */
 export const ACADEMY_WORDS = {
   lesson: '수업',
@@ -66,4 +68,8 @@ export const ACADEMY_WORDS = {
   lessonHelp: '출석과 시간표는 이 수업 기준이에요',
   group: '소속 반',
   groupHelp: '출석과는 상관없는 묶음이에요 (예: 초등부, 7세 해님반)',
+  pointRule: '포인트 규칙',
+  exchangeItem: '교환 상품',
+  /** 포인트·쿠폰 화면 맨 위 흐름 안내 3단계 */
+  flowSteps: ['출석하면 포인트', '포인트로 상품 교환', '학원에서 쿠폰 사용'],
 } as const;

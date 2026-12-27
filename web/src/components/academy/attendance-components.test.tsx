@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { KioskPairingCode } from '@/api/kiosk';
+import type { NextItem } from '@/api/studentPoints';
 import type { TodayBoard } from '@/api/studentAttendance';
 import { PairingCodeNotice } from '@/components/academy/kiosk-devices-panel';
 import { TodayBoardView } from '@/components/academy/today-board';
@@ -43,23 +44,56 @@ describe('태블릿 화면', () => {
     expect(text).not.toContain('포인트');
   });
 
-  it('결과: 받은 포인트·총 포인트·다음 보상까지 크게, 축하 효과', () => {
+  const snackRule = { ruleName: '간식', iconKey: null, remaining: 3, points: 10 };
+  const nextItem = (over: Partial<NextItem> = {}): NextItem => ({
+    itemName: '간식 1개', iconKey: 'SNACK', price: 140, pointsLeft: 20, attendancesLeft: 2, ...over,
+  });
+
+  it('결과: 받은 포인트·총 포인트·다음 목표 교환 상품까지 크게, 축하 효과', () => {
     const html = markup(<KioskResult result={{
       studentName: '김민준', action: 'CHECK_IN', at: '2027-03-02T15:00:00',
-      points: { earned: 10, balance: 120, nextReward: { ruleName: '간식', iconKey: null, remaining: 3 } },
+      points: { earned: 10, balance: 120, nextReward: snackRule, nextItem: nextItem() },
     }} />);
     const text = textOf(html);
     expect(text).toContain('+10점!');
     expect(text).toContain('내 포인트 120점');
-    expect(text).toContain('간식까지 3번 남았어요');
+    expect(text).toContain('간식 1개까지 20점 남았어요 (출석 약 2번)');
+    // 규칙 이름("간식")을 보상처럼 보여 주지 않는다
+    expect(text).not.toContain('간식까지');
     expect(html).toContain('🎉');
     expect(html).toContain('motion-reduce:hidden');
+  });
+
+  it('결과: 이미 바꿀 수 있는 상품이 있으면 "…로 바꿀 수 있어요!"', () => {
+    const text = textOf(markup(<KioskResult result={{
+      studentName: '김민준', action: 'CHECK_IN', at: '2027-03-02T15:00:00',
+      points: { earned: 10, balance: 150, nextReward: snackRule, nextItem: nextItem({ pointsLeft: 0, attendancesLeft: null }) },
+    }} />));
+    expect(text).toContain('간식 1개로 바꿀 수 있어요!');
+  });
+
+  it('결과: 출석 횟수로 환산 못 하면 점수만', () => {
+    const text = textOf(markup(<KioskResult result={{
+      studentName: '김민준', action: 'CHECK_IN', at: '2027-03-02T15:00:00',
+      points: { earned: 0, balance: 120, nextReward: null, nextItem: nextItem({ attendancesLeft: null }) },
+    }} />));
+    expect(text).toContain('간식 1개까지 20점 남았어요');
+    expect(text).not.toContain('출석 약');
+  });
+
+  it('결과: 교환 상품이 하나도 없으면 규칙 기준 (규칙 이름 대신 받는 포인트)', () => {
+    const text = textOf(markup(<KioskResult result={{
+      studentName: '김민준', action: 'CHECK_IN', at: '2027-03-02T15:00:00',
+      points: { earned: 0, balance: 120, nextReward: snackRule, nextItem: null },
+    }} />));
+    expect(text).toContain('+10점까지 3번 남았어요');
+    expect(text).not.toContain('간식');
   });
 
   it('결과: 이번에 받은 포인트가 없으면 총 포인트와 남은 횟수만 (축하 효과 없음)', () => {
     const html = markup(<KioskResult result={{
       studentName: '김민준', action: 'CHECK_IN', at: '2027-03-02T15:00:00',
-      points: { earned: 0, balance: 120, nextReward: null },
+      points: { earned: 0, balance: 120, nextReward: null, nextItem: null },
     }} />);
     expect(textOf(html)).not.toContain('점!');
     expect(textOf(html)).toContain('내 포인트 120점');
@@ -77,7 +111,7 @@ describe('태블릿 화면', () => {
   it('결과 애니메이션: 모두 300ms 이하, motion-safe에서만, 축하 효과는 한 번만', () => {
     const html = markup(<KioskResult result={{
       studentName: '김민준', action: 'CHECK_IN', at: '2027-03-02T15:00:00',
-      points: { earned: 10, balance: 120, nextReward: { ruleName: '간식', iconKey: 'SNACK', remaining: 3 } },
+      points: { earned: 10, balance: 120, nextReward: { ...snackRule, iconKey: 'SNACK' }, nextItem: null },
     }} />);
     const durations = [...html.matchAll(/duration-(\d+)/g)].map((m) => Number(m[1]));
     expect(durations.length).toBeGreaterThan(0);
@@ -85,8 +119,8 @@ describe('태블릿 화면', () => {
     expect(html).not.toMatch(/(?<!motion-safe:)\banimate-(in|bounce)\b/);
     expect(html).toContain('animation-duration:300ms');
     expect(html).toContain('animation-iteration-count:1');
-    // 보상 규칙 아이콘은 장식 (규칙 이름 글자가 뜻을 전함)
-    expect(textOf(html)).toContain('간식까지 3번 남았어요');
+    // 아이콘은 장식 (글자가 뜻을 전함)
+    expect(textOf(html)).toContain('+10점까지 3번 남았어요');
   });
 
   it('연결 화면: 연결 코드 입력칸에 라벨이 붙어 있다', () => {

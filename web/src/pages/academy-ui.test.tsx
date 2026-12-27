@@ -112,27 +112,88 @@ describe('포인트·쿠폰: 탭(?tab=)과 숫자 요약', () => {
     expect(api.searchCoupons).toHaveBeenCalledWith(1, { status: 'AVAILABLE', recipient: 'STUDENT', size: 1 });
   });
 
-  it('탭 5개, 기본은 학생 포인트. 고르면 ?tab=에 남고, 모르는 값이면 학생 포인트', async () => {
+  it('탭 5개: 매일 쓰는 것 먼저(쿠폰 사용 처리 → 학생 포인트), 설정은 뒤에. 기본은 쿠폰 사용 처리, 모르는 값이면 첫 탭', async () => {
     await points();
-    await waitFor(() => tab('학생 포인트'));
+    await waitFor(() => tab('쿠폰 사용 처리'));
     expect([...document.querySelectorAll('[role="tab"]')].map(textOf))
-      .toEqual(['학생 포인트', '쿠폰 사용 처리', '교환 상품', '보상 규칙', '월 마감']);
-    expect(tab('학생 포인트').getAttribute('aria-selected')).toBe('true');
+      .toEqual(['쿠폰 사용 처리', '학생 포인트', '포인트 규칙', '교환 상품', '월 마감']);
+    expect(tab('쿠폰 사용 처리').getAttribute('aria-selected')).toBe('true');
+    expect(document.body.textContent).not.toContain('보상 규칙');
 
-    await click(tab('보상 규칙'));
+    await click(tab('포인트 규칙'));
     expect(search()).toBe('?tab=rules');
-    expect(tab('보상 규칙').getAttribute('aria-selected')).toBe('true');
-    await waitFor(() => document.body.textContent?.includes('아직 보상 규칙이 없어요'));
+    expect(tab('포인트 규칙').getAttribute('aria-selected')).toBe('true');
+    await waitFor(() => document.querySelector('[data-testid="empty-state"]')?.textContent?.includes('포인트 규칙을 먼저 만들어요'));
 
     // 방향키로도 옮긴다
-    await act(async () => { tab('보상 규칙').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); });
-    expect(search()).toBe('?tab=closing');
-    await click(tab('학생 포인트'));
+    await act(async () => { tab('포인트 규칙').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); });
+    expect(search()).toBe('?tab=items');
+    await click(tab('쿠폰 사용 처리'));
     expect(search()).toBe('');
 
     await points('/stores/1/points?tab=nope');
-    await waitFor(() => tab('학생 포인트'));
-    expect(tab('학생 포인트').getAttribute('aria-selected')).toBe('true');
+    await waitFor(() => tab('쿠폰 사용 처리'));
+    expect(tab('쿠폰 사용 처리').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it.each([
+    ['students', '학생 포인트'], ['coupons', '쿠폰 사용 처리'], ['rules', '포인트 규칙'], ['items', '교환 상품'], ['closing', '월 마감'],
+  ])('예전 ?tab=%s 주소는 그대로 %s 탭을 연다', async (key, label) => {
+    await points(`/stores/1/points?tab=${key}`);
+    await waitFor(() => tab(label));
+    expect(tab(label).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('숫자 칸을 누르면 그 탭으로: 학생 → 학생 포인트, 사용 대기 쿠폰 → 쿠폰 사용 처리, 켜진 교환 상품 → 교환 상품', async () => {
+    await points();
+    await waitFor(() => document.querySelectorAll('[data-testid="stat"]').length === 3);
+    const stat = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('button[data-testid="stat"]')]
+      .find((b) => textOf(b).startsWith(label))!;
+    expect(stat('학생').getAttribute('aria-label')).toBe('학생 2명, 학생 포인트 탭 열기');
+
+    await click(stat('학생'));
+    expect(search()).toBe('?tab=students');
+    await click(await waitFor(() => stat('켜진 교환 상품')));
+    expect(search()).toBe('?tab=items');
+    await click(await waitFor(() => stat('사용 대기 쿠폰')));
+    expect(search()).toBe('');
+    expect(tab('쿠폰 사용 처리').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('흐름 안내: 규칙이 없으면 크게 펼치고 빈 단계에 만들기 버튼 → 그 탭으로', async () => {
+    await points();
+    const flow = await waitFor(() => document.querySelector<HTMLElement>('[data-testid="points-flow"]'));
+    expect(flow.dataset.open).toBe('true');
+    expect([...flow.querySelectorAll('[data-testid="flow-step"]')].map(textOf)).toEqual([
+      '11단계: 출석하면 포인트포인트 규칙을 먼저 만들어요포인트 규칙 만들기',
+      '22단계: 포인트로 상품 교환',
+      '33단계: 학원에서 쿠폰 사용',
+    ]);
+    await click(button('포인트 규칙 만들기', flow)!);
+    expect(search()).toBe('?tab=rules');
+  });
+
+  it('흐름 안내: 상품이 없으면 "교환 상품을 만들어요" + 버튼 (실장도)', async () => {
+    api.getMyStores.mockResolvedValue([academy('MANAGER')]);
+    api.getRewardRules.mockResolvedValue([{ ruleId: 1, name: '출석 3번마다 +10점', iconKey: null, metric: 'ATTENDANCE_DAYS', threshold: 3, period: 'MONTH', points: 10, active: true }]);
+    api.getExchangeItems.mockResolvedValue([]);
+    await points();
+    const flow = await waitFor(() => document.querySelector<HTMLElement>('[data-testid="points-flow"]'));
+    expect(flow.dataset.open).toBe('true');
+    expect(textOf(flow)).toContain('교환 상품을 만들어요');
+    expect(textOf(flow)).not.toContain('포인트 규칙을 먼저 만들어요');
+    await click(button('교환 상품 만들기', flow)!);
+    expect(search()).toBe('?tab=items');
+  });
+
+  it('흐름 안내: 규칙·상품을 다 만들었으면 한 줄로 접힌다', async () => {
+    api.getRewardRules.mockResolvedValue([{ ruleId: 1, name: '출석 3번마다 +10점', iconKey: null, metric: 'ATTENDANCE_DAYS', threshold: 3, period: 'MONTH', points: 10, active: true }]);
+    await points();
+    const flow = await waitFor(() => document.querySelector<HTMLElement>('[data-testid="points-flow"]'));
+    expect(flow.tagName).toBe('DETAILS');
+    expect(flow.dataset.open).toBe('false');
+    expect(textOf(flow.querySelector('summary')!)).toBe('포인트 흐름: ① 출석하면 포인트 → ② 포인트로 상품 교환 → ③ 학원에서 쿠폰 사용');
+    expect(flow.querySelector('button')).toBeNull();
   });
 
   it('쿠폰 사용 처리 탭: 학생 교환 쿠폰만(recipient=STUDENT), 받은 사람 필터는 학생만, 코드로 사용 처리', async () => {

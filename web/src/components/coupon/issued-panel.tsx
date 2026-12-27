@@ -233,7 +233,8 @@ export function IssuedPanel({ storeId, myUserId, refreshKey, recipient: only, ti
                           교환 취소는 학생 포인트 탭에서
                         </Link>
                       ) : (
-                        <Link to={`/stores/${storeId}/points`} className="self-center text-xs text-violet-600 hover:underline">
+                        // 포인트·쿠폰 첫 탭은 쿠폰 사용 처리라 학생 포인트 탭을 바로 연다
+                        <Link to={`/stores/${storeId}/points?tab=students`} className="self-center text-xs text-violet-600 hover:underline">
                           교환 취소는 포인트 화면에서
                         </Link>
                       )
