@@ -5,6 +5,7 @@ import {
 } from '@/api/academy';
 import type { ErrorView } from '@/api/errorMessage';
 import { StudentExtraFields } from '@/components/academy/student-extra-fields';
+import { AttendanceNoticesPanel } from '@/components/academy/attendance-notices-panel';
 import { StudentGuardiansPanel } from '@/components/academy/student-guardians-panel';
 import { INPUT } from '@/components/coupon/coupon-shared';
 import { FormError } from '@/components/ui/auth-shared';
@@ -218,6 +219,7 @@ export function StudentDetailPanel({ storeId, studentId, groups, today, academyN
         )}
         <StudentGuardiansPanel storeId={storeId} studentId={studentId} studentName={s.name} academyName={academyName}
           active={active} />
+        <AttendanceNoticesPanel storeId={storeId} source={{ studentId }} canDecide onDecided={onChanged} />
         <section className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">보호자 동의 기록</h3>

@@ -61,6 +61,7 @@ public abstract class StoreApiTestSupport {
         jdbcTemplate.update("DELETE FROM student_point_ledger");
         jdbcTemplate.update("DELETE FROM point_exchange_items");
         jdbcTemplate.update("DELETE FROM student_reward_rules");
+        jdbcTemplate.update("DELETE FROM attendance_notices");
         jdbcTemplate.update("DELETE FROM student_session_marks");
         jdbcTemplate.update("DELETE FROM student_visits");
         jdbcTemplate.update("DELETE FROM kiosk_devices");

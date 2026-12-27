@@ -26,14 +26,14 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.reset;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// 학생 파기 배치 (결정 21·23): 파기 예정일이 지난 학생의 9개 표 행과 학생 행을 지우고, 철회였다면 익명 기록만 남긴다.
+// 학생 파기 배치 (결정 21·23): 파기 예정일이 지난 학생의 10개 표 행과 학생 행을 지우고, 철회였다면 익명 기록만 남긴다.
 // 테스트 설정에서 cron은 꺼져 있으므로 StudentPurgeJob.run()을 직접 부른다.
 @ExtendWith(OutputCaptureExtension.class)
 class StudentPurgeTest extends GuardianApiTestSupport {
 
     /** students를 FK로 가리키는 표 전부 (파기 순서대로) */
     private static final List<String> STUDENT_TABLES = List.of("coupons", "student_point_ledger",
-            "student_closing_summaries", "student_session_marks", "student_visits", "class_enrollments",
+            "student_closing_summaries", "student_session_marks", "attendance_notices", "student_visits", "class_enrollments",
             "student_link_codes", "guardian_links", "student_consents");
 
     @Autowired
@@ -69,7 +69,7 @@ class StudentPurgeTest extends GuardianApiTestSupport {
         Long elsewhere = other.students().get("박다른");
         Map<String, Integer> stayingRows = rows(staying);
         Map<String, Integer> elsewhereRows = rows(elsewhere);
-        assertThat(rows(withdrawn).values()).allMatch(n -> n > 0); // 9개 표 모두 행이 있는 상태에서 시작
+        assertThat(rows(withdrawn).values()).allMatch(n -> n > 0); // 10개 표 모두 행이 있는 상태에서 시작
         now("2027-04-01T10:00:00");
         paperWithdraw(academy, withdrawn); // 서면 철회 → 파기 예정일 = 당일
 
@@ -257,7 +257,7 @@ class StudentPurgeTest extends GuardianApiTestSupport {
                 .doesNotContain("김비밀").doesNotContain("이실패");
     }
 
-    // 한 학원에 3월 한 달 기록이 모두 있는 학생들: 동의·수강·방문·회차 표시·포인트·쿠폰·연결 코드·보호자 연결,
+    // 한 학원에 3월 한 달 기록이 모두 있는 학생들: 동의·수강·방문·회차 표시·보호자 출석 연락·포인트·쿠폰·연결 코드·보호자 연결,
     // 4월 1일에 3월 마감(마감 결과 줄). 시계는 2027-04-01 10:00
     private Academy academyWithMarchClosed(String... names) throws Exception {
         now(TODAY + "T10:00:00"); // 수업 시간표가 오늘부터 시작하도록 (두 번째 학원을 만들 때도)
@@ -275,7 +275,10 @@ class StudentPurgeTest extends GuardianApiTestSupport {
                     "{\"amount\":100,\"memo\":\"칭찬\"}").andExpect(status().isOk());
             postAs(owner, base(storeId) + "/students/" + studentId + "/exchanges", "{\"itemId\":" + itemId + "}")
                     .andExpect(status().isCreated());
-            linkedGuardian(storeId, owner, studentId);
+            Long guardian = linkedGuardian(storeId, owner, studentId);
+            postAs(guardian, childUrl(studentId) + "/attendance-notices", """
+                    {"type":"ABSENT","date":"%s"}
+                    """.formatted(TODAY)).andExpect(status().isCreated());
             issueLinkCode(storeId, owner, studentId);
             now("2027-03-31T18:00:00");
             postAs(owner, base(storeId) + "/student-visits", """

@@ -159,6 +159,11 @@ public enum ErrorCode {
     STUDENT_GROUP_CLOSED(HttpStatus.CONFLICT, "E023", "닫은 소속 반입니다."),
     STUDENT_BIRTH_DATE_INVALID(HttpStatus.BAD_REQUEST, "E024", "생년월일은 오늘보다 이전이어야 합니다."),
     STUDENT_BIRTH_DATE_CONSENT_REQUIRED(HttpStatus.BAD_REQUEST, "E025", "새 동의서를 받은 뒤 입력할 수 있어요."),
+    // 보호자 출석 연락
+    ATTENDANCE_NOTICE_NOT_FOUND(HttpStatus.NOT_FOUND, "E026", "출석 연락을 찾을 수 없습니다."),
+    ATTENDANCE_NOTICE_DATE_INVALID(HttpStatus.BAD_REQUEST, "E027", "오늘부터 30일 안의 날짜만 보낼 수 있어요."),
+    ATTENDANCE_NOTICE_DUPLICATE(HttpStatus.CONFLICT, "E028", "같은 날 같은 연락을 이미 보냈어요."),
+    ATTENDANCE_NOTICE_ALREADY_CLOSED(HttpStatus.CONFLICT, "E029", "이미 처리되었거나 취소된 연락입니다."),
 
     // Points (학생 포인트)
     INSUFFICIENT_POINTS(HttpStatus.CONFLICT, "B001", "포인트가 부족합니다."),

@@ -2,6 +2,7 @@ import type { Consent, StudentDetail } from '@/api/academy';
 import type { FeedItem, GuardianChild } from '@/api/guardian';
 import type { MyStore } from '@/api/store';
 import { newestConsentsFirst } from '@/lib/academy';
+import { noticeFeedText } from '@/lib/attendanceNotice';
 import { LEDGER_TYPE_LABEL, signedPoints } from '@/lib/studentPoints';
 import { clockOf } from '@/lib/studentAttendance';
 
@@ -89,5 +90,7 @@ export function feedText(item: FeedItem): string {
     }
     case 'CONSENT_WITHDRAWN':
       return `${item.studentName} 보호자 동의 철회 (${item.consentMethod === 'APP' ? '보호자 앱' : '학원에 서면으로'})`;
+    case 'ATTENDANCE_NOTICE':
+      return item.notice ? noticeFeedText(item.studentName, item.notice) : `${item.studentName} 출석 연락 처리`;
   }
 }

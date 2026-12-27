@@ -86,12 +86,13 @@ export async function joinAndApprove(request: APIRequestContext, storeId: number
   return memberId;
 }
 
-/** 학생 등록(서면 동의 함께). 반환: studentId, PIN 원문 */
-export async function registerStudent(request: APIRequestContext, storeId: number, owner: User, name: string) {
+/** 학생 등록(서면 동의 함께). classIds: 수강할 수업. 반환: studentId, PIN 원문 */
+export async function registerStudent(request: APIRequestContext, storeId: number, owner: User, name: string,
+                                      classIds: number[] = []) {
   const body = await ok<{ student: { studentId: number }; pin: string }>(await request.post(
     `/api/v1/stores/${storeId}/students`, {
       headers: auth(owner.token),
-      data: { name, grade: 'E3', classIds: [], consent: { received: true, guardianName: '김보호' } },
+      data: { name, grade: 'E3', classIds, consent: { received: true, guardianName: '김보호' } },
     }), `학생 등록 ${name}`);
   return { studentId: body.student.studentId, pin: body.pin };
 }
@@ -145,4 +146,12 @@ export async function studentPoints(request: APIRequestContext, storeId: number,
   return ok<{ balance: number; progress: { threshold: number; count: number }[] }>(
     await request.get(`/api/v1/stores/${storeId}/students/${studentId}/points`, { headers: auth(owner.token) }),
     `학생 포인트 ${studentName}`);
+}
+
+/** 원장이 연결 코드를 발급하고 보호자가 그 코드로 자녀를 연결한다 (연결 화면 자체는 guardian-link.e2e.ts에서 UI로) */
+export async function linkGuardian(request: APIRequestContext, storeId: number, owner: User, guardian: User,
+                                   studentId: number) {
+  const { code } = await ok<{ code: string }>(await request.post(
+    `/api/v1/stores/${storeId}/students/${studentId}/link-codes`, { headers: auth(owner.token) }), '연결 코드 발급');
+  await ok(await request.post('/api/v1/guardian/links', { headers: auth(guardian.token), data: { code } }), '자녀 연결');
 }

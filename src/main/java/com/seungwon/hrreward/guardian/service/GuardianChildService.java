@@ -13,6 +13,9 @@ import com.seungwon.hrreward.student.domain.StudentStatus;
 import com.seungwon.hrreward.student.service.AcademySettingsService;
 import com.seungwon.hrreward.student.service.StudentService;
 import com.seungwon.hrreward.studentattendance.domain.StudentVisit;
+import com.seungwon.hrreward.studentattendance.domain.AttendanceNoticeType;
+import com.seungwon.hrreward.studentattendance.dto.response.AttendanceNoticeResponse;
+import com.seungwon.hrreward.studentattendance.service.AttendanceNoticeService;
 import com.seungwon.hrreward.studentattendance.service.StudentAttendanceQueryService;
 import com.seungwon.hrreward.studentpoint.service.StudentPointService;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +44,7 @@ public class GuardianChildService {
     private final StudentPointService pointService;
     private final CouponService couponService;
     private final AcademySettingsService settingsService;
+    private final AttendanceNoticeService noticeService;
     private final Clock clock;
 
     /** 연결된 자녀 (연결한 순). 동의를 철회한 자녀는 상태·파기 예정일만, 보관 기간이 지난 자녀는 빠진다 */
@@ -125,5 +129,28 @@ public class GuardianChildService {
         return new GuardianChildResponse.Today(last == null ? null : last.getEffectiveCheckInAt(),
                 last == null ? null : last.getEffectiveCheckOutAt(),
                 attendanceQueryService.isInAcademyNow(student.getId()));
+    }
+
+    // ---------------- 출석 연락 (보호자 → 학원) ----------------
+
+    /** 자녀의 출석 연락 (최근 60일 날짜부터). 동의 철회·보관 기간이 지난 자녀는 404 */
+    public List<AttendanceNoticeResponse> getNotices(Long userId, Long studentId) {
+        guardianAuth.requireViewable(userId, studentId);
+        return noticeService.getOfChild(studentId);
+    }
+
+    /** 결석해요·늦어요·일찍 가요 보내기. 수강 중인 자녀만 (퇴원한 자녀는 409) */
+    @Transactional
+    public AttendanceNoticeResponse sendNotice(Long userId, Long studentId, AttendanceNoticeType type,
+                                               LocalDate date) {
+        GuardianLink link = guardianAuth.requireViewable(userId, studentId);
+        return noticeService.send(link.getStudent().getStore().getId(), studentId, userId, type, date);
+    }
+
+    /** 처리 전 연락 취소. 그 자녀에 연결된 보호자 누구나 */
+    @Transactional
+    public AttendanceNoticeResponse cancelNotice(Long userId, Long studentId, Long noticeId) {
+        GuardianLink link = guardianAuth.requireViewable(userId, studentId);
+        return noticeService.cancel(link.getStudent().getStore().getId(), studentId, noticeId);
     }
 }

@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import { getChildren, unlinkChild, type GuardianChild } from '@/api/guardian';
 import type { ErrorView } from '@/api/errorMessage';
 import { ChildAttendanceCalendar } from '@/components/guardian/child-attendance';
+import { ChildNotices } from '@/components/guardian/child-notices';
 import { ChildRewards } from '@/components/guardian/child-rewards';
 import { GuardianShell } from '@/components/guardian/guardian-shell';
 import { FormError } from '@/components/ui/auth-shared';
@@ -72,6 +73,7 @@ export default function GuardianChildPage() {
           <Section title="오늘">
             <p data-testid="child-today">{child.status === 'LEFT' ? '퇴원한 학생이에요. 지난 기록만 볼 수 있어요.' : todayLabel(child.today)}</p>
           </Section>
+          <ChildNotices studentId={studentId} today={today} canSend={child.status === 'ACTIVE'} />
           <ChildAttendanceCalendar studentId={studentId} today={today} />
           <ChildRewards studentId={studentId} />
           <Section title="보호자">

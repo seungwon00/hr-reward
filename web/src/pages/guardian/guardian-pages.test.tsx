@@ -56,7 +56,7 @@ const consentForm: ChildConsentForm = {
 };
 const feedItem = (i: number, unread = false): FeedItem => ({
   type: 'POINTS', studentId: 7, studentName: '김민준', occurredAt: `2027-03-02T1${i % 10}:00:00`, amount: 1,
-  ledgerType: 'EARN_MANUAL', memo: `칭찬 ${i}`, consentMethod: null, unread,
+  ledgerType: 'EARN_MANUAL', memo: `칭찬 ${i}`, consentMethod: null, notice: null, unread,
 });
 
 function Where() {
