@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Route, Routes, useLocation } from 'react-router';
 import { ApiError } from '@/api/client';
 import type { Me } from '@/api/user';
+import { RequireStudentAccount } from '@/components/ui/require-student-account';
 import { RequireVerifiedEmail } from '@/components/ui/require-verified-email';
 import { currentUserStore } from '@/lib/currentUser';
 import { cleanup, render, waitFor } from '@/test/dom';
@@ -10,11 +11,17 @@ import { cleanup, render, waitFor } from '@/test/dom';
 const api = vi.hoisted(() => ({ getMe: vi.fn() }));
 vi.mock('@/api/user', () => ({ getMe: api.getMe }));
 
-const ME: Me = { userId: 1, name: '김사장', email: 'owner@test.com', emailVerified: true };
+const ME: Me = { userId: 1, name: '김사장', accountType: 'STANDARD', email: 'owner@test.com', loginId: null, emailVerified: true };
+const STUDENT: Me = { userId: 2, name: '김민준', accountType: 'CHILD', email: null, loginId: 'minjun01', emailVerified: false };
 
 function VerifyPage() {
   const location = useLocation();
   return <p data-testid="verify">{location.pathname + location.search}</p>;
+}
+
+function Where() {
+  const location = useLocation();
+  return <p data-testid="where">{location.pathname}</p>;
 }
 
 function app() {
@@ -22,6 +29,8 @@ function app() {
     <Routes>
       <Route path="/verify-email" element={<VerifyPage />} />
       <Route path="/stores/*" element={<RequireVerifiedEmail><p data-testid="page">화면</p></RequireVerifiedEmail>} />
+      <Route path="/student" element={<RequireStudentAccount><p data-testid="student-page">학생 화면</p></RequireStudentAccount>} />
+      <Route path="*" element={<Where />} />
     </Routes>
   );
 }
@@ -77,5 +86,31 @@ describe('이메일 인증 라우트 가드 (jsdom)', () => {
 
     const verify = await waitFor(() => byTestId('verify'));
     expect(verify.textContent).toBe('/verify-email?next=%2Fstores%2F1%2Fwork');
+  });
+});
+
+describe('학생 계정 라우트 가드 (jsdom)', () => {
+  it('학생 계정이 서비스 화면 주소로 오면 이메일 인증 화면이 아니라 학생 화면으로 보낸다', async () => {
+    api.getMe.mockResolvedValue(STUDENT);
+    await render(app(), { path: '/stores/join?code=ABCD1234' });
+
+    await waitFor(() => byTestId('student-page'));
+    expect(byTestId('verify')).toBeNull();
+    expect(byTestId('page')).toBeNull();
+  });
+
+  it('학생 화면은 학생 계정만 본다', async () => {
+    api.getMe.mockResolvedValue(STUDENT);
+    await render(app(), { path: '/student' });
+
+    await waitFor(() => byTestId('student-page'));
+  });
+
+  it('일반 계정이 학생 화면 주소로 오면 내 일터로 보낸다', async () => {
+    api.getMe.mockResolvedValue(ME);
+    await render(app(), { path: '/student' });
+
+    await waitFor(() => byTestId('page'));
+    expect(byTestId('student-page')).toBeNull();
   });
 });

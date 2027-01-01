@@ -91,7 +91,8 @@ export async function bootstrapSession(): Promise<BootstrapResult> {
   }
 }
 
-function endLocalSession() {
+/** 이 브라우저의 로그인 상태를 지운다 (서버 세션이 이미 끝났을 때: 로그아웃·학생 본인 비밀번호 변경·계정 삭제) */
+export function endLocalSession() {
   tokenStore.clear();
   currentUserStore.clear();
   broadcastAuth('logout');

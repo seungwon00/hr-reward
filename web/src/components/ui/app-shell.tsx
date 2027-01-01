@@ -122,7 +122,7 @@ function UserMenu({ onLogout, onLogoutAll, loggingOut }: {
           className="z-50 min-w-56 rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-xl">
           <div className="px-3 py-2">
             <p className="font-medium">{me.name}</p>
-            <p className="truncate text-sm text-muted-foreground">{me.email}</p>
+            <p className="truncate text-sm text-muted-foreground">{me.email ?? me.loginId}</p>
           </div>
           <DropdownMenu.Separator className="my-1 h-px bg-border" />
           <DropdownMenu.Item disabled={loggingOut} onSelect={onLogout}
