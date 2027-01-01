@@ -93,11 +93,24 @@ class V26MigrationTest {
     }
 
     @Test
-    void loginIdIsUniqueIgnoringCaseAndManyAccountsMayHaveNoEmail() {
+    void loginIdIsUniqueAndManyAccountsMayHaveNoEmail() {
         insertChild("kid01", "GUARDIAN", "ACTIVE");
         insertChild("kid02", "GUARDIAN", "ACTIVE");
 
-        assertThatThrownBy(() -> insertChild("KID01", "SELF", "ACTIVE")).isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> insertChild("kid01", "SELF", "ACTIVE")).isInstanceOf(DataAccessException.class);
+    }
+
+    @Test
+    void loginIdIsFourToTwentyLowercaseLettersOrDigits() {
+        insertChild("kid01", "GUARDIAN", "ACTIVE");
+        insertChild("a".repeat(20), "GUARDIAN", "ACTIVE");
+
+        assertThatThrownBy(() -> insertChild("Kid02", "GUARDIAN", "ACTIVE")).isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> insertChild("ki@d1", "GUARDIAN", "ACTIVE")).isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> insertChild("abc", "GUARDIAN", "ACTIVE")).isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> insertChild("b".repeat(21), "GUARDIAN", "ACTIVE"))
+                .isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> insertChild("kid_02", "GUARDIAN", "ACTIVE")).isInstanceOf(DataAccessException.class);
     }
 
     @Test

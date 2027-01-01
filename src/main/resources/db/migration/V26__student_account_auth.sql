@@ -13,6 +13,8 @@ ALTER TABLE users
     MODIFY COLUMN phone  VARCHAR(20)  NULL COMMENT 'STANDARD only. Not unique until SMS verification is introduced',
     MODIFY COLUMN status VARCHAR(20)  NOT NULL COMMENT 'ACTIVE, SUSPENDED, WITHDRAWN',
     ADD CONSTRAINT uk_users_login_id UNIQUE (login_id),
+    -- Case-sensitive match ('c'): stored lowercase only, so it can never collide with an email (no @)
+    ADD CONSTRAINT ck_users_login_id_format CHECK (login_id IS NULL OR REGEXP_LIKE(login_id, '^[a-z0-9]{4,20}$', 'c')),
     ADD CONSTRAINT ck_users_account_type CHECK (account_type IN ('STANDARD', 'CHILD')),
     ADD CONSTRAINT ck_users_child_origin CHECK ((account_type = 'CHILD') = (child_origin IS NOT NULL)
         AND (child_origin IS NULL OR child_origin IN ('GUARDIAN', 'SELF'))),
