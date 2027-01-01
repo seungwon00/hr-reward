@@ -1,6 +1,7 @@
 import { lazy, type ReactNode, Suspense } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { isLoggedIn } from '@/api/auth';
+import { RequireStudentAccount } from '@/components/ui/require-student-account';
 import { RequireVerifiedEmail } from '@/components/ui/require-verified-email';
 import { ChunkErrorBoundary, RouteFallback } from '@/components/ui/route-fallback';
 import { lazyPage } from '@/lib/lazyPage';
@@ -23,6 +24,8 @@ const GuardianMePage = lazyPage(() => import('@/pages/guardian/GuardianMePage'))
 const KioskPage = lazyPage(() => import('@/pages/KioskPage'));
 const LandingPage = lazyPage(() => import('@/pages/LandingPage'));
 const LoginPage = lazyPage(() => import('@/pages/LoginPage'));
+const StudentHomePage = lazyPage(() => import('@/pages/student/StudentHomePage'));
+const StudentSignUpPage = lazyPage(() => import('@/pages/StudentSignUpPage'));
 const MyClassesPage = lazyPage(() => import('@/pages/MyClassesPage'));
 const PayrollPage = lazyPage(() => import('@/pages/PayrollPage'));
 const PayStatementPage = lazyPage(() => import('@/pages/PayStatementPage'));
@@ -72,6 +75,8 @@ export function AppRoutes() {
           <Route path="/academy" element={<AcademyLandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignUpPage />} />
+          {/* 만 14세 이상 학생이 학원에서 받은 코드로 학생 계정을 만든다 (로그인 전) */}
+          <Route path="/student-signup" element={<StudentSignUpPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/terms" element={<TermsPage />} />
@@ -80,6 +85,8 @@ export function AppRoutes() {
           <Route path="/kiosk" element={<KioskPage />} />
           {/* 이메일 인증 화면은 로그인만 확인한다 */}
           <Route path="/verify-email" element={<RequireAuth><VerifyEmailPage /></RequireAuth>} />
+          {/* 학생 계정 화면: 학생 계정만 (이메일 인증 대상 아님) */}
+          <Route path="/student" element={<RequireAuth><RequireStudentAccount><StudentHomePage /></RequireStudentAccount></RequireAuth>} />
           {/* 서비스 화면: 로그인하고 이메일 인증까지 마쳐야 들어간다 (가입 → 인증 → 이용) */}
           <Route element={<RequireAuth><RequireVerifiedEmail><Outlet /></RequireVerifiedEmail></RequireAuth>}>
             <Route path="/stores" element={<StoreSelectPage />} />

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getChildCoupons, getChildPoints, type ChildCoupon, type ChildPoints } from '@/api/guardian';
+import type { ChildCoupon, ChildPoints } from '@/api/guardian';
 import type { ErrorView } from '@/api/errorMessage';
 import { FormError } from '@/components/ui/auth-shared';
 import { Section } from '@/components/ui/section';
@@ -9,8 +9,12 @@ import { monthDay, monthDayTime } from '@/lib/guardian';
 import { LEDGER_TYPE_LABEL, nearestProgress, nextGoalText, progressText, signedPoints } from '@/lib/studentPoints';
 import { useApiErrorHandler } from '@/lib/useApiErrorHandler';
 
-// 자녀 포인트(잔액·다음 목표 교환 상품·출석 포인트 진행·최근 내역)와 쿠폰 (보호자, 자녀가 받은 것만)
-export function ChildRewards({ studentId }: { studentId: number }) {
+// 학생 포인트(잔액·다음 목표 교환 상품·출석 포인트 진행·최근 내역)와 쿠폰 (보호자·학생 본인, 그 학생이 받은 것만).
+// loadPoints·loadCoupons: 보호자는 자녀 API, 학생은 /me/student API (본문이 같다). 바뀌면 다시 불러오므로 고정된 함수를 넘긴다
+export function ChildRewards({ loadPoints, loadCoupons }: {
+  loadPoints: () => Promise<ChildPoints>;
+  loadCoupons: () => Promise<ChildCoupon[]>;
+}) {
   const handleError = useApiErrorHandler();
   const [points, setPoints] = useState<ChildPoints | null>(null);
   const [coupons, setCoupons] = useState<ChildCoupon[] | null>(null);
@@ -18,7 +22,7 @@ export function ChildRewards({ studentId }: { studentId: number }) {
 
   useEffect(() => {
     let ignore = false;
-    Promise.all([getChildPoints(studentId), getChildCoupons(studentId)])
+    Promise.all([loadPoints(), loadCoupons()])
       .then(([p, c]) => {
         if (ignore) return;
         setPoints(p);
@@ -28,7 +32,7 @@ export function ChildRewards({ studentId }: { studentId: number }) {
     return () => {
       ignore = true;
     };
-  }, [handleError, studentId]);
+  }, [handleError, loadCoupons, loadPoints]);
 
   if (!points || !coupons) {
     return <Section title="포인트"><FormError message={error?.message} details={error?.details} />{!error && <LoadingBlock />}</Section>;

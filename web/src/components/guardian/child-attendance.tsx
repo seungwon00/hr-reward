@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { getChildAttendance, type ChildAttendance, type ChildSession } from '@/api/guardian';
+import type { ChildAttendance, ChildSession } from '@/api/guardian';
 import type { ErrorView } from '@/api/errorMessage';
 import { AttendanceChip } from '@/components/academy/attendance-chip';
 import { CalendarHeader } from '@/components/calendar/calendar-header';
@@ -25,10 +25,11 @@ const dayTone = (sessions: ChildSession[]): Tone | null => {
 };
 
 /**
- * 자녀의 이번 달 출석 달력 (보호자): 수업 회차별 판정과 등원·하원 시각. 날짜를 고르면 그날 수업·휴원이 아래에 나온다.
- * 원장 메모·무효 처리한 방문은 서버 응답에 없다
+ * 학생의 이번 달 출석 달력 (보호자·학생 본인): 수업 회차별 판정과 등원·하원 시각. 날짜를 고르면 그날 수업·휴원이 아래에 나온다.
+ * 원장 메모·무효 처리한 방문은 서버 응답에 없다.
+ * load: 달(yyyy-MM)의 출석을 불러오는 함수 (보호자는 자녀 API, 학생은 /me/student API — 본문이 같다). 바뀌면 다시 불러오므로 고정된 함수를 넘긴다
  */
-export function ChildAttendanceCalendar({ studentId, today }: { studentId: number; today: string }) {
+export function ChildAttendanceCalendar({ today, load }: { today: string; load: (month: string) => Promise<ChildAttendance> }) {
   const handleError = useApiErrorHandler();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selected, setSelected] = useState(today);
@@ -37,7 +38,7 @@ export function ChildAttendanceCalendar({ studentId, today }: { studentId: numbe
 
   useEffect(() => {
     let ignore = false;
-    getChildAttendance(studentId, month)
+    load(month)
       .then((result) => {
         if (ignore) return;
         setData(result);
@@ -47,7 +48,7 @@ export function ChildAttendanceCalendar({ studentId, today }: { studentId: numbe
     return () => {
       ignore = true;
     };
-  }, [handleError, month, studentId]);
+  }, [handleError, load, month]);
 
   const byDate = useMemo(() => {
     const map = new Map<string, ChildSession[]>();

@@ -12,6 +12,7 @@ interface SignInPageProps {
   onSignIn?: (event: React.FormEvent<HTMLFormElement>) => void;
   onResetPassword?: () => void;
   onCreateAccount?: () => void;
+  onStudentSignUp?: () => void;
 }
 
 export const SignInPage: React.FC<SignInPageProps> = ({
@@ -24,6 +25,7 @@ export const SignInPage: React.FC<SignInPageProps> = ({
   onSignIn,
   onResetPassword,
   onCreateAccount,
+  onStudentSignUp,
 }) => (
   <div className="min-h-[100dvh] lg:h-[100dvh] flex flex-col lg:flex-row font-geist w-full">
     {/* 왼쪽: 로그인 폼 */}
@@ -39,10 +41,12 @@ export const SignInPage: React.FC<SignInPageProps> = ({
           )}
 
           <form className="space-y-5" onSubmit={onSignIn}>
+            {/* 학생 계정은 이메일 대신 아이디로 로그인한다 (@가 없으면 아이디). type="email"이면 브라우저가 아이디를 막는다 */}
             <Field
               className="animate-element animate-delay-300"
-              id="email" name="email" type="email" label="이메일"
-              placeholder="이메일 주소를 입력하세요" autoComplete="email" required
+              id="email" name="email" type="text" label="이메일 또는 아이디"
+              placeholder="이메일 주소 또는 학생 계정 아이디" autoComplete="username"
+              autoCapitalize="none" spellCheck={false} required
             />
 
             <PasswordField
@@ -71,6 +75,9 @@ export const SignInPage: React.FC<SignInPageProps> = ({
 
           <p className="animate-element animate-delay-700 text-center text-sm text-muted-foreground">
             아직 계정이 없으신가요? <a href="#" onClick={(e) => { e.preventDefault(); onCreateAccount?.(); }} className="text-violet-500 hover:underline transition-colors">회원가입</a>
+          </p>
+          <p className="animate-element animate-delay-700 text-center text-sm text-muted-foreground">
+            학원에서 코드를 받았나요? <a href="/student-signup" onClick={(e) => { e.preventDefault(); onStudentSignUp?.(); }} className="text-violet-500 hover:underline transition-colors">학생 계정 만들기 (만 14세 이상)</a>
           </p>
         </div>
       </div>

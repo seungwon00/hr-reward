@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ChevronRight } from 'lucide-react';
-import { getChildren, unlinkChild, type GuardianChild } from '@/api/guardian';
+import { getChildAttendance, getChildCoupons, getChildPoints, getChildren, unlinkChild, type GuardianChild } from '@/api/guardian';
 import type { ErrorView } from '@/api/errorMessage';
 import { ChildAttendanceCalendar } from '@/components/guardian/child-attendance';
 import { ChildNotices } from '@/components/guardian/child-notices';
@@ -36,6 +36,10 @@ export default function GuardianChildPage() {
       ignore = true;
     };
   }, [handleError]);
+
+  const loadAttendance = useCallback((month: string) => getChildAttendance(studentId, month), [studentId]);
+  const loadPoints = useCallback(() => getChildPoints(studentId), [studentId]);
+  const loadCoupons = useCallback(() => getChildCoupons(studentId), [studentId]);
 
   const child = children?.find((c) => c.studentId === studentId);
   const today = seoulToday();
@@ -74,8 +78,8 @@ export default function GuardianChildPage() {
             <p data-testid="child-today">{child.status === 'LEFT' ? '퇴원한 학생이에요. 지난 기록만 볼 수 있어요.' : todayLabel(child.today)}</p>
           </Section>
           <ChildNotices studentId={studentId} today={today} canSend={child.status === 'ACTIVE'} />
-          <ChildAttendanceCalendar studentId={studentId} today={today} />
-          <ChildRewards studentId={studentId} />
+          <ChildAttendanceCalendar today={today} load={loadAttendance} />
+          <ChildRewards loadPoints={loadPoints} loadCoupons={loadCoupons} />
           <Section title="보호자">
             <div className="flex flex-col gap-2">
               <Link to={`/guardian/children/${studentId}/consent`}

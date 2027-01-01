@@ -6,8 +6,8 @@ vi.mock('@/api/user', () => ({ getMe: () => getMe() }));
 
 const { currentUserStore } = await import('@/lib/currentUser');
 
-const KIM: Me = { userId: 1, name: '김사장', email: 'owner@test.com', emailVerified: true };
-const LEE: Me = { userId: 2, name: '이매니저', email: 'manager@test.com', emailVerified: true };
+const KIM: Me = { userId: 1, name: '김사장', accountType: 'STANDARD', email: 'owner@test.com', loginId: null, emailVerified: true };
+const LEE: Me = { userId: 2, name: '이매니저', accountType: 'STANDARD', email: 'manager@test.com', loginId: null, emailVerified: true };
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

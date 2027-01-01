@@ -27,6 +27,23 @@ describe('요청 횟수 초과(429) 문구', () => {
   });
 });
 
+describe('학생 계정·로그인 에러 문구', () => {
+  it('학생 계정 에러(L001~L008·E001)와 로그인 에러(A001·A013)를 화면 말투로', () => {
+    const message = (status: number, code: string) => toErrorView(new ApiError(status, code, '서버 문구')).message;
+
+    expect(message(401, 'A001')).toBe('아이디(이메일) 또는 비밀번호가 맞지 않아요.');
+    expect(message(403, 'A013')).toBe('학생 계정은 학생 화면만 쓸 수 있어요.');
+    expect(message(400, 'L001')).toContain('코드를 다시 확인해 주세요');
+    expect(message(409, 'L003')).toContain('이미 쓰고 있는 아이디');
+    expect(message(409, 'L005')).toContain('만 14세');
+    expect(message(400, 'L008')).toBe('지금 비밀번호가 맞지 않아요.');
+    expect(message(404, 'E001')).toContain('볼 수 있는 학생 정보가 없어요');
+    for (const code of ['L002', 'L004', 'L006', 'L007']) {
+      expect(message(400, code)).not.toBe('서버 문구');
+    }
+  });
+});
+
 describe('classifyApiError', () => {
   it('401이면 로그인 화면으로 보낸다', () => {
     expect(classifyApiError(new ApiError(401, 'A002', '유효하지 않은 토큰입니다.'))).toEqual({ kind: 'login' });
