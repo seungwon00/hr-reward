@@ -1,4 +1,10 @@
 # 테스트 전용 설정. classpath:/config/application.yaml 은 main의 application.yaml 위에 덮어써진다.
+spring:
+  test:
+    database:
+      # @DataJpaTest도 공유 Testcontainers MySQL을 쓴다 (TestcontainersConfiguration이 ConnectionDetails로 연결).
+      # @ServiceConnection이 없으면 기본값(임베디드 DB로 교체)이 적용되어 기동에 실패한다
+      replace: none
 jwt:
   # 테스트 전용 더미 키 ("hr-reward-test-only-jwt-secret-not-for-production"의 Base64). 실제 환경은 JWT_SECRET 환경변수 사용
   secret: aHItcmV3YXJkLXRlc3Qtb25seS1qd3Qtc2VjcmV0LW5vdC1mb3ItcHJvZHVjdGlvbg==

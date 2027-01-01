@@ -3,7 +3,6 @@ package com.seungwon.hrreward.db;
 import com.seungwon.hrreward.TestcontainersConfiguration;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessException;
@@ -27,8 +26,8 @@ class V13MigrationTest {
 
     private static final String DATABASE = "v13_migration";
 
-    @Autowired
-    private MySQLContainer mysql;
+    // 컨테이너는 빈이 아니라 공유 static 인스턴스다 (TestcontainersConfiguration 주석)
+    private final MySQLContainer mysql = TestcontainersConfiguration.MYSQL;
 
     @Test
     void existingClosingRowsGetZeroSwapCountsAndRulesKeepWorking() {
