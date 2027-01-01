@@ -16,7 +16,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 // 시큐리티 필터 단계의 401/403도 GlobalExceptionHandler를 거쳐 같은 ErrorResponse 형식으로 응답한다.
-// 로그인했지만 이메일 인증 전(ROLE_USER만 있음)이라 막힌 403은 EMAIL_NOT_VERIFIED(A008)로 알려 준다.
+// 로그인했지만 이메일 인증 전(ROLE_USER만 있음)이라 막힌 403은 EMAIL_NOT_VERIFIED(A008)로,
+// 학생 계정(ROLE_CHILD)이라 막힌 403은 CHILD_ACCOUNT_RESTRICTED(A013)로 알려 준다.
 @Component
 public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint, AccessDeniedHandler {
 
@@ -36,18 +37,22 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint, Ac
 
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response, AccessDeniedException e) {
-        ErrorCode errorCode = isUnverifiedUser(SecurityContextHolder.getContext().getAuthentication())
-                ? ErrorCode.EMAIL_NOT_VERIFIED
-                : ErrorCode.FORBIDDEN;
-        resolver.resolveException(request, response, null, new BusinessException(errorCode));
+        resolver.resolveException(request, response, null,
+                new BusinessException(deniedCode(SecurityContextHolder.getContext().getAuthentication())));
     }
 
-    private static boolean isUnverifiedUser(Authentication authentication) {
+    private static ErrorCode deniedCode(Authentication authentication) {
         if (authentication == null) {
-            return false;
+            return ErrorCode.FORBIDDEN;
         }
         var roles = AuthorityUtils.authorityListToSet(authentication.getAuthorities());
-        return roles.contains("ROLE_" + JwtAuthenticationFilter.ROLE)
-                && !roles.contains("ROLE_" + JwtAuthenticationFilter.VERIFIED_ROLE);
+        if (roles.contains("ROLE_" + JwtAuthenticationFilter.CHILD_ROLE)) {
+            return ErrorCode.CHILD_ACCOUNT_RESTRICTED;
+        }
+        if (roles.contains("ROLE_" + JwtAuthenticationFilter.ROLE)
+                && !roles.contains("ROLE_" + JwtAuthenticationFilter.VERIFIED_ROLE)) {
+            return ErrorCode.EMAIL_NOT_VERIFIED;
+        }
+        return ErrorCode.FORBIDDEN;
     }
 }

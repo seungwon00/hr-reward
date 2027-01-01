@@ -52,6 +52,8 @@ public class StoreMemberService {
      */
     @Transactional
     public StoreJoinResponse join(Long userId, String code, String clientIp) {
+        // 학생 계정은 매장에 소속될 수 없다 (필터도 막는다). 코드를 확인하기 전에 거부해 실패 횟수도 세지 않는다
+        userService.requireStandard(userId);
         FailureAttempt attempt = rateLimiter.beginFailureAttempt(
                 new Limit(RateLimitPolicy.STORE_JOIN_FAILURE_USER, String.valueOf(userId)),
                 new Limit(RateLimitPolicy.STORE_JOIN_FAILURE_IP, clientIp));

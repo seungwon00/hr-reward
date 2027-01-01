@@ -39,6 +39,37 @@ class UserTest {
     }
 
     @Test
+    void createdUserIsAStandardAccount() {
+        assertThat(user.getAccountType()).isEqualTo(AccountType.STANDARD);
+        assertThat(user.isChild()).isFalse();
+        assertThat(user.getChildOrigin()).isNull();
+        assertThat(user.getLoginId()).isNull();
+    }
+
+    @Test
+    void childAccountHasLowercaseLoginIdAndNoEmailOrPhone() {
+        User child = User.createChild("Kid01", "hash", "김민준", ChildOrigin.GUARDIAN);
+
+        assertThat(child.isChild()).isTrue();
+        assertThat(child.getAccountType()).isEqualTo(AccountType.CHILD);
+        assertThat(child.getChildOrigin()).isEqualTo(ChildOrigin.GUARDIAN);
+        assertThat(child.getLoginId()).isEqualTo("kid01");
+        assertThat(child.getEmail()).isNull();
+        assertThat(child.getPhone()).isNull();
+        assertThat(child.getStatus()).isEqualTo(UserStatus.ACTIVE);
+    }
+
+    @Test
+    void childAccountCannotBeEmailVerified() {
+        User child = User.createChild("kid01", "hash", "김민준", ChildOrigin.SELF);
+
+        assertThatThrownBy(() -> child.verifyEmail(LocalDateTime.of(2026, 12, 20, 10, 0)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.CHILD_ACCOUNT_RESTRICTED);
+        assertThat(child.isEmailVerified()).isFalse();
+    }
+
+    @Test
     void sessionGenerationStartsAtZeroAndAdvancesPastCachedValue() {
         assertThat(user.getSessionGeneration()).isZero();
 

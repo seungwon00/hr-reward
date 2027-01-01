@@ -16,6 +16,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 @Getter
 @Entity
@@ -27,8 +28,22 @@ public class User extends BaseTimeEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "email", nullable = false, unique = true, length = 255)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "account_type", nullable = false, length = 20)
+    private AccountType accountType;
+
+    // 학생 계정(CHILD)만. 누가 만들었는지에 따라 관리 주체가 다르다
+    @Enumerated(EnumType.STRING)
+    @Column(name = "child_origin", length = 20)
+    private ChildOrigin childOrigin;
+
+    // 일반 계정(STANDARD)만
+    @Column(name = "email", unique = true, length = 255)
     private String email;
+
+    // 학생 계정(CHILD)만. 소문자로 저장한다
+    @Column(name = "login_id", unique = true, length = 20)
+    private String loginId;
 
     // 소셜 로그인 전용 계정은 null
     @Column(name = "password", length = 255)
@@ -37,7 +52,8 @@ public class User extends BaseTimeEntity {
     @Column(name = "name", nullable = false, length = 50)
     private String name;
 
-    @Column(name = "phone", nullable = false, length = 20)
+    // 일반 계정(STANDARD)만
+    @Column(name = "phone", length = 20)
     private String phone;
 
     @Enumerated(EnumType.STRING)
@@ -52,8 +68,12 @@ public class User extends BaseTimeEntity {
     @Column(name = "session_generation", nullable = false)
     private long sessionGeneration;
 
-    private User(String email, String password, String name, String phone) {
+    private User(AccountType accountType, ChildOrigin childOrigin, String email, String loginId, String password,
+                 String name, String phone) {
+        this.accountType = accountType;
+        this.childOrigin = childOrigin;
         this.email = email;
+        this.loginId = loginId;
         this.password = password;
         this.name = name;
         this.phone = phone;
@@ -61,14 +81,27 @@ public class User extends BaseTimeEntity {
     }
 
     public static User create(String email, String encodedPassword, String name, String phone) {
-        return new User(email, encodedPassword, name, phone);
+        return new User(AccountType.STANDARD, null, email, null, encodedPassword, name, phone);
+    }
+
+    /** 학생 계정. 이메일·전화 없이 로그인 ID로 로그인한다 (설계 academy.md 3.7) */
+    public static User createChild(String loginId, String encodedPassword, String name, ChildOrigin origin) {
+        return new User(AccountType.CHILD, origin, null, loginId.toLowerCase(Locale.ROOT), encodedPassword, name, null);
+    }
+
+    public boolean isChild() {
+        return accountType == AccountType.CHILD;
     }
 
     public void changePassword(String encodedPassword) {
         this.password = encodedPassword;
     }
 
+    // 학생 계정은 이메일이 없어 인증될 수 없다 (인증되면 ROLE_VERIFIED로 모든 API가 열린다)
     public void verifyEmail(LocalDateTime now) {
+        if (isChild()) {
+            throw new BusinessException(ErrorCode.CHILD_ACCOUNT_RESTRICTED);
+        }
         if (isEmailVerified()) {
             throw new BusinessException(ErrorCode.EMAIL_ALREADY_VERIFIED);
         }

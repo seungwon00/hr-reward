@@ -3,6 +3,8 @@ package com.seungwon.hrreward.store;
 import com.jayway.jsonpath.JsonPath;
 import com.seungwon.hrreward.TestcontainersConfiguration;
 import com.seungwon.hrreward.global.auth.JwtTokenProvider;
+import com.seungwon.hrreward.user.domain.AccountType;
+import com.seungwon.hrreward.user.domain.ChildOrigin;
 import com.seungwon.hrreward.user.domain.User;
 import com.seungwon.hrreward.user.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -113,6 +115,12 @@ public abstract class StoreApiTestSupport {
         return userRepository.save(newUser()).getId();
     }
 
+    // 학생 계정 (로그인 ID, 이메일 없음)
+    protected Long createChildUser(ChildOrigin origin) {
+        int n = SEQ.incrementAndGet();
+        return userRepository.save(User.createChild("kid" + n, "hash", "학생" + n, origin)).getId();
+    }
+
     private static User newUser() {
         int n = SEQ.incrementAndGet();
         return User.create("user" + n + "@test.com", "hash", "직원" + n, "01012345678");
@@ -150,13 +158,15 @@ public abstract class StoreApiTestSupport {
         }), userId);
     }
 
-    // 로그인·재발급처럼 DB의 이메일 인증 여부를 토큰에 담는다 (인증 전이면 대부분의 API가 403 A008).
+    // 로그인·재발급처럼 DB의 이메일 인증 여부·계정 종류를 토큰에 담는다 (인증 전이면 대부분의 API가 403 A008).
     // JPA가 아닌 JdbcTemplate으로 읽어 쿼리 수를 세는 테스트(Hibernate Statistics)에 잡히지 않게 한다
-    private ResultActions perform(MockHttpServletRequestBuilder builder, Long userId) throws Exception {
-        boolean emailVerified = Boolean.TRUE.equals(jdbcTemplate.queryForObject(
-                "SELECT email_verified_at IS NOT NULL FROM users WHERE id = ?", Boolean.class, userId));
+    protected ResultActions perform(MockHttpServletRequestBuilder builder, Long userId) throws Exception {
+        var row = jdbcTemplate.queryForMap(
+                "SELECT email_verified_at IS NOT NULL AS ev, account_type AS at FROM users WHERE id = ?", userId);
+        boolean emailVerified = ((Number) row.get("ev")).intValue() == 1;
+        AccountType accountType = AccountType.valueOf((String) row.get("at"));
         return mockMvc.perform(builder.header(HttpHeaders.AUTHORIZATION,
-                "Bearer " + jwtTokenProvider.createAccessToken(userId, 0L, emailVerified)));
+                "Bearer " + jwtTokenProvider.createAccessToken(userId, 0L, emailVerified, accountType)));
     }
 
     protected Long createStore(Long ownerId) throws Exception {
