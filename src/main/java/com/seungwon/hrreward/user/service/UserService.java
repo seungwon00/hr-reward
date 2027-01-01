@@ -2,10 +2,12 @@ package com.seungwon.hrreward.user.service;
 
 import com.seungwon.hrreward.global.exception.BusinessException;
 import com.seungwon.hrreward.global.exception.ErrorCode;
+import com.seungwon.hrreward.user.domain.ChildOrigin;
 import com.seungwon.hrreward.user.domain.User;
 import com.seungwon.hrreward.user.domain.UserStatus;
 import com.seungwon.hrreward.user.dto.response.UserMeResponse;
 import com.seungwon.hrreward.user.repository.UserRepository;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -13,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Locale;
 import java.util.Optional;
 
 @Service
@@ -24,6 +27,8 @@ public class UserService {
     // 없는 이메일로 로그인해도 BCrypt 비교를 한 번 수행해 응답 시간으로 가입 여부가 드러나지 않게 함
     private final String dummyPasswordHash;
     private final Clock clock;
+
+    private static final String LOGIN_ID_UNIQUE = "uk_users_login_id";
 
     public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, Clock clock) {
         this.userRepository = userRepository;
@@ -45,6 +50,66 @@ public class UserService {
             // existsByEmail 확인 후 동시에 같은 이메일로 가입한 경우 (uk_users_email 위반)
             throw new BusinessException(ErrorCode.EMAIL_DUPLICATED);
         }
+    }
+
+    /**
+     * 학생 계정을 만든다 (학생 기록과의 연결·동의 기록은 부르는 쪽이). 로그인 ID는 정규화된 값.
+     * 같은 로그인 ID가 있으면 L003 (동시에 같은 ID로 만든 경우는 uk_users_login_id가 막는다)
+     */
+    @Transactional
+    public User createStudentAccount(String loginId, String rawPassword, String name, ChildOrigin origin) {
+        if (userRepository.existsByLoginId(loginId)) {
+            throw new BusinessException(ErrorCode.LOGIN_ID_DUPLICATED);
+        }
+        try {
+            return userRepository.saveAndFlush(
+                    User.createChild(loginId, passwordEncoder.encode(rawPassword), name, origin));
+        } catch (DataIntegrityViolationException e) {
+            // 확인 뒤 같은 로그인 ID로 동시에 만든 경우만 L003. 다른 제약 위반은 원인을 숨기지 않고 그대로
+            if (LOGIN_ID_UNIQUE.equals(constraintName(e))) {
+                throw new BusinessException(ErrorCode.LOGIN_ID_DUPLICATED);
+            }
+            throw e;
+        }
+    }
+
+    // Hibernate가 뽑은 제약 이름. MySQL은 "테이블.제약" 꼴로 올 수 있어 마지막 부분만, 대소문자 무시
+    private static String constraintName(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof ConstraintViolationException cve && cve.getConstraintName() != null) {
+                String name = cve.getConstraintName();
+                return name.substring(name.lastIndexOf('.') + 1).replace("`", "").toLowerCase(Locale.ROOT);
+            }
+        }
+        return null;
+    }
+
+    /** 학생 계정 비밀번호를 바꾼다 (보호자·원장 재설정). 세션 종료는 부르는 쪽이 한다 */
+    @Transactional
+    public void resetStudentPassword(Long userId, String rawPassword) {
+        getStudentAccount(userId).changePassword(passwordEncoder.encode(rawPassword));
+    }
+
+    @Transactional
+    public void suspendStudentAccount(Long userId) {
+        getStudentAccount(userId).suspend();
+    }
+
+    @Transactional
+    public void resumeStudentAccount(Long userId) {
+        getStudentAccount(userId).resume();
+    }
+
+    /** 학생 계정 삭제(익명화). 세션 종료는 부르는 쪽이 한다 */
+    @Transactional
+    public void anonymizeStudentAccount(Long userId) {
+        getStudentAccount(userId).anonymizeStudentAccount();
+    }
+
+    private User getStudentAccount(Long userId) {
+        return userRepository.findById(userId)
+                .filter(User::isChild)
+                .orElseThrow(() -> new BusinessException(ErrorCode.STUDENT_ACCOUNT_NOT_FOUND));
     }
 
     // 탈퇴한 회원은 토큰이 남아 있어도 없는 회원으로 본다

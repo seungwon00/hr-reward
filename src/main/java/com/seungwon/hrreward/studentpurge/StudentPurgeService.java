@@ -7,6 +7,7 @@ import com.seungwon.hrreward.student.service.StudentService;
 import com.seungwon.hrreward.studentattendance.service.AttendanceNoticeService;
 import com.seungwon.hrreward.studentattendance.service.SessionMarkService;
 import com.seungwon.hrreward.studentattendance.service.StudentClosingService;
+import com.seungwon.hrreward.studentaccount.service.StudentAccountService;
 import com.seungwon.hrreward.studentattendance.service.StudentVisitService;
 import com.seungwon.hrreward.studentpoint.service.StudentPointService;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +37,7 @@ public class StudentPurgeService {
     private final AttendanceNoticeService noticeService;
     private final StudentVisitService visitService;
     private final GuardianLinkService guardianLinkService;
+    private final StudentAccountService studentAccountService;
     private final Clock clock;
 
     /**
@@ -50,6 +52,9 @@ public class StudentPurgeService {
         Long storeId = locked.get().getStore().getId();
         boolean consentWithdrawn = locked.get().isConsentWithdrawn();
 
+        // 0. 학생 계정: 연결 해제 + 익명화, student_account_link_codes, child_account_guardians.
+        //    잠근 학생 엔티티가 영속 상태일 때 (아래 쿼리 삭제들이 영속성 컨텍스트를 비우기 전에)
+        studentAccountService.deleteAllOfStudent(locked.get());
         couponService.deleteAllOfStudent(studentId);            // 1. coupons (원장 행을 FK로 가리킨다)
         studentPointService.deleteLedgerOfStudent(studentId);   // 2. student_point_ledger
         closingService.deleteSummariesOfStudent(studentId);     // 3. student_closing_summaries

@@ -35,7 +35,13 @@ public enum RateLimitPolicy {
     KIOSK_PAIR_FAILURE_IP(10, Duration.ofHours(1)),
     // 보호자 연결 코드: 맞지 않는 코드(G001)만 사용자별·IP별로 센다 (설계 7.3)
     GUARDIAN_LINK_FAILURE_USER(10, Duration.ofHours(1)),
-    GUARDIAN_LINK_FAILURE_IP(30, Duration.ofHours(1));
+    GUARDIAN_LINK_FAILURE_IP(30, Duration.ofHours(1)),
+    // 학생 본인 가입(공개 경로): 맞지 않는 학생 연결 코드(L001)만 IP별로 센다
+    STUDENT_ACCOUNT_SIGNUP_FAILURE_IP(10, Duration.ofHours(1)),
+    // 로그인 ID 중복(L003)으로 남의 ID를 알아내는 것을 막는 제한. 코드 실패와 따로 센다.
+    // 가입은 맞는 코드를 가진 사람만 닿으므로 코드+IP별, 보호자 생성은 보호자별
+    STUDENT_ACCOUNT_SIGNUP_LOGIN_ID_TAKEN_CODE_IP(20, Duration.ofHours(1)),
+    STUDENT_ACCOUNT_CREATE_LOGIN_ID_TAKEN_USER(20, Duration.ofHours(1));
 
     private final int limit;
     private final Duration window;

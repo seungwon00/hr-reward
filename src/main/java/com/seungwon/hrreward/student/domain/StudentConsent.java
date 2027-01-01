@@ -57,6 +57,20 @@ public class StudentConsent {
     @JoinColumn(name = "guardian_user_id", updatable = false)
     private User guardianUser;
 
+    // APP_SELF: 동의한 학생 계정
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "self_user_id", updatable = false)
+    private User selfUser;
+
+    // APP_SELF: 학생 연결 코드를 발급하며 만 14세 이상을 확인한 원장·실장
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "age_confirmed_by", updatable = false)
+    private User ageConfirmedBy;
+
+    // APP_SELF: 학생 본인이 만 14세 이상이라고 확인한 시각
+    @Column(name = "self_age_confirmed_at", updatable = false)
+    private LocalDateTime selfAgeConfirmedAt;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "recorded_by", updatable = false)
     private User recordedBy;
@@ -91,6 +105,29 @@ public class StudentConsent {
         this.consentVersion = ConsentForm.CURRENT_VERSION;
         this.guardianUser = guardianUser;
         this.occurredAt = occurredAt;
+    }
+
+    /**
+     * 만 14세 이상 학생이 학생 연결 코드로 자기 학생 계정을 만들며 동의 (GRANT만).
+     * 원장의 14세 확인(코드 발급)과 본인의 14세 확인을 함께 남긴다. 학원 동의서가 아니라 계정 동의다
+     */
+    public static StudentConsent appSelf(Student student, User selfUser, String accountConsentVersion,
+                                         User ageConfirmedBy, LocalDateTime now) {
+        StudentConsent consent = new StudentConsent();
+        consent.student = student;
+        consent.kind = ConsentKind.GRANT;
+        consent.method = ConsentMethod.APP_SELF;
+        consent.consentVersion = accountConsentVersion;
+        consent.selfUser = selfUser;
+        consent.ageConfirmedBy = ageConfirmedBy;
+        consent.selfAgeConfirmedAt = now;
+        consent.occurredAt = now;
+        return consent;
+    }
+
+    /** 학원 동의서에 대한 기록인가 (서면·학부모 앱). 학생 계정 동의(APP_SELF)는 아니다 */
+    public boolean isAcademyConsent() {
+        return method != ConsentMethod.APP_SELF;
     }
 
     // 연결된 학부모가 앱에서 동의서를 읽고 동의 (서면 동의의 보강, 설계 8.2)

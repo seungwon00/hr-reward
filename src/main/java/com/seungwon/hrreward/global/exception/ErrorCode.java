@@ -172,6 +172,15 @@ public enum ErrorCode {
     EXCHANGE_ITEM_UNAVAILABLE(HttpStatus.CONFLICT, "B003", "지금 교환할 수 없는 상품입니다."),
     EXCHANGE_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "B004", "교환 상품을 찾을 수 없습니다."),
 
+    // Student account (학생 계정). 코드 실패는 없음·만료·사용·폐기·학생 비활성을 구분하지 않는다(L001)
+    STUDENT_ACCOUNT_CODE_INVALID(HttpStatus.BAD_REQUEST, "L001", "학생 연결 코드가 맞지 않거나 만료되었습니다."),
+    STUDENT_ACCOUNT_EXISTS(HttpStatus.CONFLICT, "L002", "이미 학생 계정이 있습니다."),
+    LOGIN_ID_DUPLICATED(HttpStatus.CONFLICT, "L003", "이미 사용 중인 로그인 ID입니다."),
+    STUDENT_ACCOUNT_NOT_MANAGEABLE(HttpStatus.FORBIDDEN, "L004", "이 학생 계정을 관리할 권한이 없습니다."),
+    STUDENT_ACCOUNT_AGE_MISMATCH(HttpStatus.CONFLICT, "L005", "학생 나이에 맞지 않는 방법입니다. 만 14세 미만은 보호자가, 만 14세 이상은 학생 본인이 학원 코드로 만듭니다."),
+    STUDENT_ACCOUNT_NOT_FOUND(HttpStatus.NOT_FOUND, "L006", "학생 계정을 찾을 수 없습니다."),
+    STUDENT_ACCOUNT_CONSENT_OUTDATED(HttpStatus.CONFLICT, "L007", "학생 계정 안내가 변경되었습니다. 새 안내를 확인하고 다시 동의해 주세요."),
+
     // Guardian (보호자). 연결 코드 실패는 없음·만료·사용됨을 구분하지 않는다(G001), 남의 자녀는 404(G003)로 숨긴다
     LINK_CODE_INVALID(HttpStatus.BAD_REQUEST, "G001", "연결 코드가 맞지 않거나 만료되었습니다."),
     ALREADY_LINKED(HttpStatus.CONFLICT, "G002", "이미 연결된 자녀입니다."),

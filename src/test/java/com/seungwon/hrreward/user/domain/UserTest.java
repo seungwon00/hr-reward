@@ -70,6 +70,40 @@ class UserTest {
     }
 
     @Test
+    void studentAccountIsSuspendedAndResumed() {
+        User child = User.createChild("kid01", "hash", "김민준", ChildOrigin.GUARDIAN);
+
+        child.suspend();
+        child.suspend();
+        assertThat(child.getStatus()).isEqualTo(UserStatus.SUSPENDED);
+
+        child.resume();
+        child.resume();
+        assertThat(child.getStatus()).isEqualTo(UserStatus.ACTIVE);
+    }
+
+    @Test
+    void anonymizedStudentAccountFreesItsLoginIdAndForgetsTheName() {
+        User child = User.createChild("kid01", "hash", "김민준", ChildOrigin.SELF);
+
+        child.anonymizeStudentAccount();
+
+        assertThat(child.getLoginId()).isNull();
+        assertThat(child.getName()).isEqualTo(User.ANONYMIZED_STUDENT_NAME);
+        assertThat(child.getPassword()).isNull();
+        assertThat(child.getStatus()).isEqualTo(UserStatus.WITHDRAWN);
+        assertThat(child.getChildOrigin()).isEqualTo(ChildOrigin.SELF);
+    }
+
+    @Test
+    void studentAccountOperationsRefuseAStandardAccount() {
+        assertThatThrownBy(user::suspend).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(user::resume).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(user::anonymizeStudentAccount).isInstanceOf(IllegalStateException.class);
+        assertThat(user.getStatus()).isEqualTo(UserStatus.ACTIVE);
+    }
+
+    @Test
     void sessionGenerationStartsAtZeroAndAdvancesPastCachedValue() {
         assertThat(user.getSessionGeneration()).isZero();
 

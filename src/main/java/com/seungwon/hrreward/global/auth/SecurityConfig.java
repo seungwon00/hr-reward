@@ -34,7 +34,9 @@ import java.util.List;
 public class SecurityConfig {
 
     /** 로그인 없이 쓰는 GET */
-    public static final String[] PUBLIC_GET_PATHS = {"/actuator/health", "/api/v1/terms"};
+    public static final String[] PUBLIC_GET_PATHS = {"/actuator/health", "/api/v1/terms",
+            // 학생 본인 가입 화면의 안내·동의 문안
+            "/api/v1/student-accounts/consent-form"};
 
     /** 로그인 없이 쓰는 POST */
     public static final String[] PUBLIC_POST_PATHS = {
@@ -46,7 +48,9 @@ public class SecurityConfig {
             "/api/v1/auth/password-reset/request",
             "/api/v1/auth/password-reset/confirm",
             // 학원 태블릿 연결: 원장이 발급한 1회용 코드가 증명 (틀린 코드는 IP별 제한)
-            KioskCookies.PATH + "/pair"};
+            KioskCookies.PATH + "/pair",
+            // 만 14세 이상 학생의 본인 가입: 원장이 발급한 1회용 학생 연결 코드가 증명 (틀린 코드는 IP별 제한)
+            "/api/v1/student-accounts"};
 
     /** API 문서(springdoc) 경로. 문서가 켜져 있을 때만 로그인 없이 연다 */
     static final String[] API_DOCS_PATHS = {"/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**"};

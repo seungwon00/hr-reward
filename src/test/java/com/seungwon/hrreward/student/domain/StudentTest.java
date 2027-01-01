@@ -4,6 +4,8 @@ import com.seungwon.hrreward.global.exception.BusinessException;
 import com.seungwon.hrreward.global.exception.ErrorCode;
 import com.seungwon.hrreward.store.domain.Store;
 import com.seungwon.hrreward.store.domain.StoreType;
+import com.seungwon.hrreward.user.domain.ChildOrigin;
+import com.seungwon.hrreward.user.domain.User;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
@@ -31,6 +33,43 @@ class StudentTest {
         assertThat(student.getPinHmac()).isEqualTo(pin.hmac());
         assertThat(student.getPinIssuedAt()).isEqualTo(NOW);
         assertThat(student.getPurgeAfter()).isNull();
+    }
+
+    @Test
+    void studentHasAtMostOneAccount() {
+        Student student = student();
+        User first = User.createChild("kid0001", "hash", "김민수", ChildOrigin.GUARDIAN);
+
+        student.linkAccount(first);
+
+        assertThat(student.hasAccount()).isTrue();
+        assertThatThrownBy(() -> student.linkAccount(User.createChild("kid0002", "hash", "김민수", ChildOrigin.SELF)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.STUDENT_ACCOUNT_EXISTS);
+        assertThat(student.getUser()).isSameAs(first);
+
+        student.unlinkAccount();
+        assertThat(student.hasAccount()).isFalse();
+    }
+
+    @Test
+    void selfAccountConsentIsNotAnAcademyConsent() {
+        Student student = student();
+        User self = User.createChild("kid0001", "hash", "김민수", ChildOrigin.SELF);
+        User manager = User.create("owner@test.com", "hash", "원장", "01012345678");
+
+        StudentConsent consent = StudentConsent.appSelf(student, self, "SA-S-1", manager, NOW);
+
+        assertThat(consent.getKind()).isEqualTo(ConsentKind.GRANT);
+        assertThat(consent.getMethod()).isEqualTo(ConsentMethod.APP_SELF);
+        assertThat(consent.getConsentVersion()).isEqualTo("SA-S-1");
+        assertThat(consent.getSelfUser()).isSameAs(self);
+        assertThat(consent.getAgeConfirmedBy()).isSameAs(manager);
+        assertThat(consent.getSelfAgeConfirmedAt()).isEqualTo(NOW);
+        assertThat(consent.getGuardianUser()).isNull();
+        assertThat(consent.isAcademyConsent()).isFalse();
+        assertThat(StudentConsent.paperGrant(student, "김보호", manager, null, NOW).isAcademyConsent()).isTrue();
+        assertThat(StudentConsent.appGrant(student, manager, NOW).isAcademyConsent()).isTrue();
     }
 
     @Test
