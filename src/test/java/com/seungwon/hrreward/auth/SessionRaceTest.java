@@ -109,7 +109,7 @@ class SessionRaceTest {
                 assertThat(resume.await(10, TimeUnit.SECONDS)).isTrue();
             }
             return invocation.callRealMethod();
-        }).when(jwtTokenProvider).createAccessToken(anyLong(), anyLong(), anyBoolean());
+        }).when(jwtTokenProvider).createAccessToken(anyLong(), anyLong(), anyBoolean(), any());
 
         MvcResult reissued;
         try (ExecutorService executor = Executors.newSingleThreadExecutor()) {

@@ -3,6 +3,7 @@ package com.seungwon.hrreward.auth.controller;
 import com.seungwon.hrreward.TestcontainersConfiguration;
 import com.seungwon.hrreward.auth.AuthRequests;
 import com.seungwon.hrreward.global.auth.SecureTokens;
+import com.seungwon.hrreward.user.domain.ChildOrigin;
 import com.seungwon.hrreward.user.domain.User;
 import com.seungwon.hrreward.user.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -28,7 +29,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// 로그인 무작위 대입 제한: 실패만 IP별(50/15분)·이메일+IP별(10/15분)·이메일별(100/1시간)로 센다
+// 로그인 무작위 대입 제한: 실패만 IP별(50/15분)·식별자+IP별(10/15분)·식별자별(100/1시간)로 센다.
+// 식별자는 이메일 또는 학생 계정 로그인 ID이고, trim·소문자로 맞춘 값으로 찾고 센다
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -148,6 +150,79 @@ class LoginRateLimitTest {
         // 막힌 요청은 IP·이메일 카운터를 늘리지 않는다 → 다른 IP의 진짜 주인은 이메일 한도까지 여유가 그대로
         assertThat(redisTemplate.opsForValue().get("rl:login_failure_email:" + SecureTokens.sha256(EMAIL)))
                 .isEqualTo("10");
+    }
+
+    // ---------- 식별자 정규화 (email·login_id 공통) ----------
+
+    @Test
+    void emailLoginIgnoresCaseAsBefore() throws Exception {
+        login("User@Test.COM", PASSWORD, IP).andExpect(status().isOk());
+    }
+
+    @Test
+    void surroundingSpacesAreTrimmed() throws Exception {
+        login(" user@test.com ", PASSWORD, IP).andExpect(status().isOk());
+    }
+
+    @Test
+    void emailFailuresInAnyCaseShareOneLimit() throws Exception {
+        failTimes("User@Test.com", IP, 5);
+        failTimes(" USER@TEST.COM", IP, 5);
+
+        login(EMAIL, PASSWORD, IP)
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("C008"));
+        assertThat(redisTemplate.opsForValue().get("rl:login_failure_email:" + SecureTokens.sha256(EMAIL)))
+                .isEqualTo("10");
+    }
+
+    @Test
+    void successInAnotherCaseResetsTheSameEmailAndIpCounter() throws Exception {
+        failTimes("USER@test.com", IP, 9);
+        login("User@Test.com", PASSWORD, IP).andExpect(status().isOk());
+
+        failTimes(EMAIL, IP, 9);
+        login(EMAIL, PASSWORD, IP).andExpect(status().isOk());
+    }
+
+    @Test
+    void studentAccountLogsInWithLoginIdInAnyCase() throws Exception {
+        saveStudentAccount("minjun01");
+
+        login("minjun01", PASSWORD, IP).andExpect(status().isOk());
+        login(" MinJun01 ", PASSWORD, IP).andExpect(status().isOk());
+        login("minjun01", WRONG, IP)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("A001"));
+    }
+
+    @Test
+    void loginIdFailuresInAnyCaseShareOneLimitPerIp() throws Exception {
+        saveStudentAccount("minjun01");
+        failTimes("Minjun01", IP, 4);
+        failTimes(" minjun01 ", IP, 3);
+        failTimes("MINJUN01", IP, 3);
+
+        login("minjun01", PASSWORD, IP)
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("C008"));
+        // 같은 학생이라도 다른 IP(진짜 주인)는 영향 없음
+        login("minjun01", PASSWORD, "198.51.100.9").andExpect(status().isOk());
+    }
+
+    @Test
+    void unknownLoginIdIsRejectedLikeAWrongPassword() throws Exception {
+        saveStudentAccount("minjun01");
+
+        MvcResult existing = login("minjun01", WRONG, IP).andReturn();
+        MvcResult unknown = login("nobody01", WRONG, IP).andReturn();
+
+        assertThat(unknown.getResponse().getStatus()).isEqualTo(existing.getResponse().getStatus()).isEqualTo(401);
+        assertThat(unknown.getResponse().getContentAsString()).isEqualTo(existing.getResponse().getContentAsString());
+    }
+
+    private void saveStudentAccount(String loginId) {
+        userRepository.save(User.createChild(loginId, passwordEncoder.encode(PASSWORD), "김민준", ChildOrigin.GUARDIAN));
     }
 
     private void failTimes(String email, String ip, int times) throws Exception {

@@ -15,10 +15,13 @@ import com.seungwon.hrreward.global.ratelimit.RateLimitPolicy;
 import com.seungwon.hrreward.global.ratelimit.RateLimiter;
 import com.seungwon.hrreward.global.ratelimit.RateLimiter.Limit;
 import com.seungwon.hrreward.terms.service.TermsService;
+import com.seungwon.hrreward.user.domain.User;
 import com.seungwon.hrreward.user.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Locale;
 
 @Service
 @Transactional(readOnly = true)
@@ -45,19 +48,22 @@ public class AuthService {
     }
 
     /**
-     * 비밀번호 무작위 대입 제한: 실패(A001)만 IP별·이메일+IP별·이메일별로 센다.
-     * 계정이 없는 이메일도 똑같이 세고 똑같이 429를 주므로 제한 응답으로 가입 여부가 드러나지 않는다.
-     * 막힌 요청은 비밀번호를 확인하지 않고 바로 429 (맞는 비밀번호여도). 성공하면 이메일+IP 카운터는 초기화한다
+     * 비밀번호 무작위 대입 제한: 실패(A001)만 IP별·식별자+IP별·식별자별로 센다.
+     * 식별자는 이메일 또는 학생 계정의 로그인 ID(@ 없음). trim·소문자로 맞춘 값으로 찾고 센다
+     * (DB 조회는 원래 대소문자를 구분하지 않으므로 바뀌는 건 제한 칸이 하나로 합쳐지는 것뿐).
+     * 계정이 없는 식별자도 똑같이 세고 똑같이 429를 주므로 제한 응답으로 가입 여부가 드러나지 않는다.
+     * 막힌 요청은 비밀번호를 확인하지 않고 바로 429 (맞는 비밀번호여도). 성공하면 식별자+IP 카운터는 초기화한다
      */
     public IssuedTokens login(LoginRequest request, String clientIp) {
+        String identifier = request.email().trim().toLowerCase(Locale.ROOT);
         Limit byIp = new Limit(RateLimitPolicy.LOGIN_FAILURE_IP, clientIp);
-        Limit byEmailAndIp = new Limit(RateLimitPolicy.LOGIN_FAILURE_EMAIL_IP, request.email() + "|" + clientIp);
-        Limit byEmail = new Limit(RateLimitPolicy.LOGIN_FAILURE_EMAIL, request.email());
+        Limit byEmailAndIp = new Limit(RateLimitPolicy.LOGIN_FAILURE_EMAIL_IP, identifier + "|" + clientIp);
+        Limit byEmail = new Limit(RateLimitPolicy.LOGIN_FAILURE_EMAIL, identifier);
         FailureAttempt attempt = rateLimiter.beginFailureAttempt(byIp, byEmailAndIp, byEmail);
 
         Long userId;
         try {
-            userId = userService.authenticate(request.email(), request.password());
+            userId = userService.authenticate(identifier, request.password());
         } catch (BusinessException e) {
             if (e.getErrorCode() != ErrorCode.INVALID_CREDENTIALS) {
                 attempt.notCounted();
@@ -94,9 +100,11 @@ public class AuthService {
         if (!rotation.rotated()) {
             throw new BusinessException(ErrorCode.INVALID_TOKEN);
         }
-        // 이메일 인증을 마친 뒤 재발급하면 인증됨(ev=true)이 담긴 토큰을 받는다
+        // 이메일 인증 여부·계정 종류는 DB에서 읽는다: 이메일 인증을 마친 뒤 재발급하면 ev=true가 담기고,
+        // 학생 계정 도입 전에 받은 리프레시 토큰(클레임 없는 불투명 값)도 그 사용자의 계정 종류대로 at이 담긴다
+        User user = userService.getActive(rotation.userId());
         String accessToken = jwtTokenProvider.createAccessToken(rotation.userId(), rotation.generation(),
-                userService.isEmailVerified(rotation.userId()));
+                user.isEmailVerified(), user.getAccountType());
         return new IssuedTokens(accessToken, newRefreshToken, rotation.persistent(), jwtTokenProvider.getAccessTokenValidity());
     }
 
@@ -120,7 +128,9 @@ public class AuthService {
     // 로그인 직후 발급. 이 사이에 세대가 올라가면 여기서 담은 세대가 낡은 값이 되어 두 토큰 모두 곧바로 거부된다
     private IssuedTokens issueTokens(Long userId, boolean persistent) {
         long generation = sessionService.current(userId);
-        String accessToken = jwtTokenProvider.createAccessToken(userId, generation, userService.isEmailVerified(userId));
+        User user = userService.getActive(userId);
+        String accessToken = jwtTokenProvider.createAccessToken(userId, generation, user.isEmailVerified(),
+                user.getAccountType());
         String refreshToken = SecureTokens.generate();
         refreshTokenRepository.save(SecureTokens.sha256(refreshToken), userId, generation, persistent,
                 jwtProperties.refreshTokenValidity(persistent));

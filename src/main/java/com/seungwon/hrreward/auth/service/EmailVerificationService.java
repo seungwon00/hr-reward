@@ -38,6 +38,10 @@ public class EmailVerificationService {
     // 재발송: 새 코드로 덮어써 이전 코드는 무효가 된다
     public void resend(Long userId, String clientIp) {
         User user = userService.getActive(userId);
+        // 학생 계정은 이메일이 없다. 필터(ROLE_CHILD)가 막지만 메일이 null 주소로 나가지 않게 한 번 더
+        if (user.isChild()) {
+            throw new BusinessException(ErrorCode.CHILD_ACCOUNT_RESTRICTED);
+        }
         if (user.isEmailVerified()) {
             throw new BusinessException(ErrorCode.EMAIL_ALREADY_VERIFIED);
         }
@@ -51,6 +55,7 @@ public class EmailVerificationService {
     public void verify(Long userId, String code, String clientIp) {
         rateLimiter.check(RateLimitPolicy.EMAIL_CODE_VERIFY_IP, clientIp);
         rateLimiter.check(RateLimitPolicy.EMAIL_CODE_VERIFY_USER, String.valueOf(userId));
+        userService.requireStandard(userId);
         if (userService.isEmailVerified(userId)) {
             throw new BusinessException(ErrorCode.EMAIL_ALREADY_VERIFIED);
         }

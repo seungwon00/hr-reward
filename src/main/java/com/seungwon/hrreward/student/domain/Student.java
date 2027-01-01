@@ -42,6 +42,11 @@ public class Student extends BaseTimeEntity {
     @JoinColumn(name = "store_id", nullable = false, updatable = false)
     private Store store;
 
+    // 학생 계정(users.account_type = CHILD). 학생당 1개, 없을 수 있다. 연결·해제는 학생 계정 관리 API(후속 PR)에서
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
+    private User user;
+
     @Column(name = "name", nullable = false, length = 50)
     private String name;
 

@@ -85,6 +85,18 @@ public class UserService {
         return user.advanceSessionGeneration(atLeast);
     }
 
+    /**
+     * 학생 계정(CHILD)이면 거부한다. 필터(ROLE_CHILD)가 이미 막지만, 학생 계정이 가지면 안 되는 관계(매장 소속·보호자 연결)를
+     * 만드는 서비스 진입점에서 한 번 더 확인한다. 없는 사용자는 여기서 판단하지 않는다 (호출한 쪽 규칙대로)
+     */
+    public void requireStandard(Long userId) {
+        userRepository.findById(userId)
+                .filter(User::isChild)
+                .ifPresent(user -> {
+                    throw new BusinessException(ErrorCode.CHILD_ACCOUNT_RESTRICTED);
+                });
+    }
+
     // 다른 도메인에서 연관관계를 걸 때 사용. 인증된 userId(FK로 존재 보장)에만 사용한다
     public User getReference(Long userId) {
         return userRepository.getReferenceById(userId);
@@ -103,6 +115,10 @@ public class UserService {
         return userRepository.findById(userId)
                 .filter(user -> user.getStatus() == UserStatus.ACTIVE)
                 .map(user -> {
+                    // 재설정 링크는 이메일로만 가므로 학생 계정은 닿을 수 없다. 닿더라도 인증됨으로 기록하지 않게 막는다
+                    if (user.isChild()) {
+                        throw new BusinessException(ErrorCode.CHILD_ACCOUNT_RESTRICTED);
+                    }
                     user.changePassword(passwordEncoder.encode(rawPassword));
                     if (!user.isEmailVerified()) {
                         user.verifyEmail(LocalDateTime.now(clock));
@@ -111,9 +127,15 @@ public class UserService {
                 });
     }
 
-    // 이메일 없음, 비밀번호 불일치, 소셜 전용 계정, 탈퇴 회원 모두 같은 에러로 응답한다
-    public Long authenticate(String email, String rawPassword) {
-        User user = userRepository.findByEmail(email).orElse(null);
+    /**
+     * 식별자에 @가 있으면 이메일, 없으면 학생 계정의 로그인 ID로 찾는다 (로그인 ID에는 @를 쓸 수 없다).
+     * 식별자는 호출한 쪽(AuthService)이 정규화(trim·소문자)해서 준다.
+     * 없는 계정, 비밀번호 불일치, 소셜 전용 계정, 탈퇴·정지 회원 모두 같은 에러로 응답한다
+     */
+    public Long authenticate(String identifier, String rawPassword) {
+        User user = (identifier.contains("@")
+                ? userRepository.findByEmail(identifier)
+                : userRepository.findByLoginId(identifier)).orElse(null);
         String passwordHash = (user != null && user.getPassword() != null) ? user.getPassword() : dummyPasswordHash;
         boolean matches = passwordEncoder.matches(rawPassword, passwordHash);
 
