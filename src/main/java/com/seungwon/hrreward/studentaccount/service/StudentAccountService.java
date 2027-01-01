@@ -151,9 +151,13 @@ public class StudentAccountService {
         return guardianAuth.requireViewable(guardianId, studentId).getStudent();
     }
 
-    // 보호자가 관리할 수 있는 계정: 조회 가능한 자녀의, 보호자가 만든 계정
+    /**
+     * 보호자가 관리할 수 있는 계정: 조회 가능한 자녀의, 보호자가 만든 계정. 학생 행을 먼저 잠근다:
+     * 잠그지 않고 계정을 읽으면 원장 해제(익명화)와 겹칠 때 변경 감지의 전체 컬럼 UPDATE가 낡은 값(ACTIVE·로그인 ID·이름)을
+     * 되써서 지운 계정이 되살아난다. 잠그면 해제와 줄을 서고, 해제가 먼저면 계정이 없어 L006
+     */
     private User guardianManagedAccount(Long guardianId, Long studentId) {
-        Student student = guardianAuth.requireViewable(guardianId, studentId).getStudent();
+        Student student = lockThenRequireViewable(guardianId, studentId);
         return requireOrigin(requireAccount(student), ChildOrigin.GUARDIAN);
     }
 

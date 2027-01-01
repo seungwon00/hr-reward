@@ -7,6 +7,7 @@ import com.seungwon.hrreward.user.domain.User;
 import com.seungwon.hrreward.user.domain.UserStatus;
 import com.seungwon.hrreward.user.dto.response.UserMeResponse;
 import com.seungwon.hrreward.user.repository.UserRepository;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -14,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Locale;
 import java.util.Optional;
 
 @Service
@@ -25,6 +27,8 @@ public class UserService {
     // 없는 이메일로 로그인해도 BCrypt 비교를 한 번 수행해 응답 시간으로 가입 여부가 드러나지 않게 함
     private final String dummyPasswordHash;
     private final Clock clock;
+
+    private static final String LOGIN_ID_UNIQUE = "uk_users_login_id";
 
     public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, Clock clock) {
         this.userRepository = userRepository;
@@ -61,8 +65,23 @@ public class UserService {
             return userRepository.saveAndFlush(
                     User.createChild(loginId, passwordEncoder.encode(rawPassword), name, origin));
         } catch (DataIntegrityViolationException e) {
-            throw new BusinessException(ErrorCode.LOGIN_ID_DUPLICATED);
+            // 확인 뒤 같은 로그인 ID로 동시에 만든 경우만 L003. 다른 제약 위반은 원인을 숨기지 않고 그대로
+            if (LOGIN_ID_UNIQUE.equals(constraintName(e))) {
+                throw new BusinessException(ErrorCode.LOGIN_ID_DUPLICATED);
+            }
+            throw e;
         }
+    }
+
+    // Hibernate가 뽑은 제약 이름. MySQL은 "테이블.제약" 꼴로 올 수 있어 마지막 부분만, 대소문자 무시
+    private static String constraintName(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof ConstraintViolationException cve && cve.getConstraintName() != null) {
+                String name = cve.getConstraintName();
+                return name.substring(name.lastIndexOf('.') + 1).replace("`", "").toLowerCase(Locale.ROOT);
+            }
+        }
+        return null;
     }
 
     /** 학생 계정 비밀번호를 바꾼다 (보호자·원장 재설정). 세션 종료는 부르는 쪽이 한다 */

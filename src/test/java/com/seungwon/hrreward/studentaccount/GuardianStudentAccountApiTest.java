@@ -9,8 +9,6 @@ import org.springframework.http.HttpHeaders;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
@@ -260,16 +258,60 @@ class GuardianStudentAccountApiTest extends StudentAccountApiTestSupport {
     }
 
     @Test
+    void guardianManagingWhileTheAcademyUnlinksNeverBringsTheAccountBack() throws Exception {
+        // 보호자 재설정·정지와 원장 해제가 겹쳐도 해제(익명화)가 되써지지 않는다. 순서는 매번 다를 수 있어 여러 번 돌린다
+        String[] actions = {"/password", "/suspend"};
+        for (int round = 0; round < 6; round++) {
+            String loginId = "race" + round + "kid";
+            guardianCreate(guardian, studentId, loginId).andExpect(status().isCreated());
+            Long account = accountUserId(studentId);
+            String action = actions[round % 2];
+
+            List<Callable<Integer>> calls = List.of(
+                    () -> postAs(guardian, accountUrl(studentId) + action,
+                            "{\"password\":\"newPassword456!\"}").andReturn().getResponse().getStatus(),
+                    () -> deleteAs(owner, studentsUrl(storeId) + "/" + studentId + "/account")
+                            .andReturn().getResponse().getStatus());
+            List<Integer> statuses = runAtOnce(calls);
+
+            assertThat(statuses.get(1)).as("원장 해제").isEqualTo(204);
+            assertThat(statuses.get(0)).as("보호자 " + action).isIn(204, 404);
+            assertThat(jdbcTemplate.queryForMap("SELECT login_id, name, password, status FROM users WHERE id = ?",
+                    account))
+                    .containsEntry("login_id", null)
+                    .containsEntry("name", "탈퇴한 학생")
+                    .containsEntry("password", null)
+                    .containsEntry("status", "WITHDRAWN");
+            assertThat(accountUserId(studentId)).isNull();
+            loginWith(loginId, PASSWORD).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("A001"));
+            loginWith(loginId, "newPassword456!").andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Test
+    void sameLoginIdForTwoChildrenAtOnceGivesOneConflict() throws Exception {
+        Long sibling = registerStudentId(storeId, owner, "김서연");
+        Long siblingGuardian = linkedGuardian(storeId, owner, sibling);
+
+        List<Callable<String>> calls = List.of(
+                () -> guardianCreate(guardian, studentId, "twin0001").andReturn().getResponse().getContentAsString(),
+                () -> guardianCreate(siblingGuardian, sibling, "twin0001").andReturn().getResponse().getContentAsString());
+        List<String> bodies = runAtOnce(calls);
+
+        assertThat(bodies).filteredOn(b -> b.contains("\"loginId\":\"twin0001\"")).hasSize(1);
+        assertThat(bodies).filteredOn(b -> b.contains("\"L003\"")).hasSize(1);
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM users WHERE login_id = 'twin0001'",
+                Integer.class)).isEqualTo(1);
+    }
+
+    @Test
     void twoGuardiansCreatingAtOnceMakeOnlyOneAccount() throws Exception {
         Long other = linkedGuardian(storeId, owner, studentId);
 
         List<Callable<Integer>> calls = List.of(
                 () -> guardianCreate(guardian, studentId, "first001").andReturn().getResponse().getStatus(),
                 () -> guardianCreate(other, studentId, "second01").andReturn().getResponse().getStatus());
-        List<Integer> statuses;
-        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
-            statuses = executor.invokeAll(calls).stream().map(StudentAccountApiTestSupport::result).toList();
-        }
+        List<Integer> statuses = runAtOnce(calls);
 
         assertThat(statuses).containsExactlyInAnyOrder(201, 409);
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM users WHERE account_type = 'CHILD'",

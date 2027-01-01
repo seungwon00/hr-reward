@@ -10,8 +10,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
@@ -207,10 +205,7 @@ class StudentAccountSignupApiTest extends StudentAccountApiTestSupport {
         List<Callable<Integer>> calls = List.of(
                 () -> signUp(code, "first001").andReturn().getResponse().getStatus(),
                 () -> signUp(code, "second01").andReturn().getResponse().getStatus());
-        List<Integer> statuses;
-        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
-            statuses = executor.invokeAll(calls).stream().map(StudentAccountApiTestSupport::result).toList();
-        }
+        List<Integer> statuses = runAtOnce(calls);
 
         assertThat(statuses).containsExactlyInAnyOrder(201, 400);
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM users WHERE account_type = 'CHILD'",

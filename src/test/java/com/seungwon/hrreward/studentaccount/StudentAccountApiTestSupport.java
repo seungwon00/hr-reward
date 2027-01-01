@@ -9,8 +9,15 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -81,10 +88,25 @@ public abstract class StudentAccountApiTestSupport extends GuardianApiTestSuppor
         return JsonPath.read(body, "$.accessToken");
     }
 
-    /** 동시 요청 테스트: 끝난 Future의 결과 (실패는 테스트 실패로) */
+    private static final long CONCURRENT_TIMEOUT_SECONDS = 30;
+
+    /** 동시 요청 테스트: 호출들을 한꺼번에 돌려 결과를 순서대로. 30초 안에 안 끝나면 멈추지 않고 실패 */
+    protected static <T> List<T> runAtOnce(List<Callable<T>> calls) throws InterruptedException {
+        ExecutorService executor = Executors.newFixedThreadPool(calls.size());
+        try {
+            return executor.invokeAll(calls, CONCURRENT_TIMEOUT_SECONDS, TimeUnit.SECONDS).stream()
+                    .map(StudentAccountApiTestSupport::result).toList();
+        } finally {
+            executor.shutdownNow(); // close()는 안 끝난 작업을 무한정 기다리므로 쓰지 않는다
+        }
+    }
+
+    /** 동시 요청 테스트: Future의 결과 (실패·시간 초과는 테스트 실패로) */
     protected static <T> T result(Future<T> future) {
         try {
-            return future.get();
+            return future.get(CONCURRENT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (CancellationException | TimeoutException e) {
+            throw new AssertionError("동시 요청 " + CONCURRENT_TIMEOUT_SECONDS + "초 초과", e);
         } catch (InterruptedException | ExecutionException e) {
             throw new IllegalStateException(e);
         }
