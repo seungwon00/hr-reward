@@ -98,6 +98,22 @@ class StudentTest {
                 .extracting("errorCode").isEqualTo(ErrorCode.STUDENT_NOT_ACTIVE);
     }
 
+    // 학부모·학생 본인 조회 기준: 수강 중, 또는 퇴원 뒤 파기 예정일 당일까지. 동의 철회는 바로 볼 수 없다
+    @Test
+    void viewableWhileActiveOrLeftWithinRetentionButNotAfterWithdrawal() {
+        Student active = student();
+        assertThat(active.isViewableOn(TODAY)).isTrue();
+
+        Student left = student();
+        left.leave(NOW, 365);
+        assertThat(left.isViewableOn(left.getPurgeAfter())).isTrue();
+        assertThat(left.isViewableOn(left.getPurgeAfter().plusDays(1))).isFalse();
+
+        Student withdrawn = student();
+        withdrawn.withdrawConsent(NOW, 3);
+        assertThat(withdrawn.isViewableOn(TODAY)).isFalse();
+    }
+
     @Test
     void withdrawingConsentStopsUseImmediatelyAndPurgesToday() {
         Student student = student();

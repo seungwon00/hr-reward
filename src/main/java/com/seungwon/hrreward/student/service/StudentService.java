@@ -304,6 +304,23 @@ public class StudentService {
         return studentRepository.findByIdForUpdate(studentId);
     }
 
+    /** 이 학생 계정(로그인한 CHILD 사용자)이 연결된 학생. 연결이 없으면 empty */
+    public Optional<Student> findByAccountUser(Long userId) {
+        return studentRepository.findByUserId(userId);
+    }
+
+    /**
+     * 학생 본인의 계정 관리: 계정이 연결된 학생 행을 잠근다 (계정을 읽기 전에 부른다). 연결이 없으면 empty.
+     * user_id(보조 인덱스)로 잠그면 원장 해제(기본 키로 잠근 뒤 user_id를 비운다)와 인덱스 잠금 순서가 엇갈려 교착된다.
+     * 그래서 id만 잠금 없이 읽고 기본 키로 잠근 뒤, 그 사이 연결이 풀리지 않았는지 다시 본다
+     */
+    @Transactional
+    public Optional<Student> lockByAccountUser(Long userId) {
+        return studentRepository.findIdByUserId(userId)
+                .flatMap(studentRepository::findByIdForUpdate)
+                .filter(student -> student.hasAccount() && student.getUser().getId().equals(userId));
+    }
+
     /** 여러 학생 행을 id 순으로 잠근다 (학생 월 마감) */
     @Transactional
     public List<Student> lockStudentEntities(Long storeId, Collection<Long> studentIds) {

@@ -40,6 +40,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 /**
@@ -273,6 +274,45 @@ public class StudentAccountService {
             throw new BusinessException(ErrorCode.STUDENT_ACCOUNT_CODE_INVALID);
         }
         return new LockedCode(student, code);
+    }
+
+    // ---------------- 학생 본인 ----------------
+
+    /**
+     * 학생 본인이 만든 계정(SELF)의 비밀번호 변경. 보호자가 만든 계정은 보호자가 관리한다(L004).
+     * 성공하면 지금 기기를 포함해 모든 기기에서 로그아웃 (기존 비밀번호 재설정과 같다)
+     */
+    @Transactional
+    public void changePasswordBySelf(Long userId, String currentPassword, String newPassword) {
+        withSelfConfirmed(userId, currentPassword, (student, account) -> {
+            userService.resetStudentPassword(account.getId(), newPassword);
+            sessionService.endAllSessions(account.getId());
+        });
+    }
+
+    /** 학생 본인이 만든 계정(SELF) 삭제 = 연결 해제 + 익명화 + 모든 기기 로그아웃 (원장 해제와 같다) */
+    @Transactional
+    public void deleteBySelf(Long userId, String password) {
+        withSelfConfirmed(userId, password, (student, account) -> removeAccount(student));
+    }
+
+    /**
+     * 학생 행을 먼저 잠그고(원장 해제·파기와 줄을 선다, 보호자 관리와 같은 이유) SELF 계정인지, 현재 비밀번호가 맞는지 본다.
+     * 현재 비밀번호가 틀린 것(L008)만 사용자별로 센다. 계정 연결이 이미 풀렸으면 L006
+     */
+    private void withSelfConfirmed(Long userId, String password, BiConsumer<Student, User> action) {
+        FailureAttempt mismatch = rateLimiter.beginFailureAttempt(
+                new Limit(RateLimitPolicy.STUDENT_SELF_PASSWORD_FAILURE_USER, String.valueOf(userId)));
+        countOnly(mismatch, ErrorCode.STUDENT_PASSWORD_MISMATCH, () -> {
+            Student student = studentService.lockByAccountUser(userId)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.STUDENT_ACCOUNT_NOT_FOUND));
+            User account = requireOrigin(requireAccount(student), ChildOrigin.SELF);
+            if (!userService.matchesStudentPassword(account.getId(), password)) {
+                throw new BusinessException(ErrorCode.STUDENT_PASSWORD_MISMATCH);
+            }
+            action.accept(student, account);
+            return null;
+        });
     }
 
     // ---------------- 퇴원·철회·파기 ----------------

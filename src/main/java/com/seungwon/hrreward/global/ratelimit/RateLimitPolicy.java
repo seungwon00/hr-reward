@@ -41,7 +41,9 @@ public enum RateLimitPolicy {
     // 로그인 ID 중복(L003)으로 남의 ID를 알아내는 것을 막는 제한. 코드 실패와 따로 센다.
     // 가입은 맞는 코드를 가진 사람만 닿으므로 코드+IP별, 보호자 생성은 보호자별
     STUDENT_ACCOUNT_SIGNUP_LOGIN_ID_TAKEN_CODE_IP(20, Duration.ofHours(1)),
-    STUDENT_ACCOUNT_CREATE_LOGIN_ID_TAKEN_USER(20, Duration.ofHours(1));
+    STUDENT_ACCOUNT_CREATE_LOGIN_ID_TAKEN_USER(20, Duration.ofHours(1)),
+    // 학생 본인 비밀번호 변경·계정 삭제: 현재 비밀번호가 틀린 것(L008)만 사용자별로 센다 (빼앗긴 세션으로 비밀번호 대입 방지)
+    STUDENT_SELF_PASSWORD_FAILURE_USER(10, Duration.ofHours(1));
 
     private final int limit;
     private final Duration window;

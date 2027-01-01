@@ -68,8 +68,10 @@ class StudentAccountAccessTest extends StoreApiTestSupport {
 
     @Test
     void studentAccountPassesSecurityForStudentApis() throws Exception {
-        // 학생 조회 API는 ①-b에서 생긴다. 지금은 시큐리티를 통과해 없는 경로(404)가 된다
-        getAs(child, "/api/v1/me/student").andExpect(status().isNotFound());
+        // 시큐리티는 통과한다. 이 계정은 연결된 학생이 없어 404 (E001)
+        getAs(child, "/api/v1/me/student")
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("E001"));
     }
 
     @Test

@@ -106,6 +106,12 @@ public class UserService {
         getStudentAccount(userId).anonymizeStudentAccount();
     }
 
+    /** 학생 본인 확인 (비밀번호 변경·계정 삭제): 지금 비밀번호가 맞나 */
+    public boolean matchesStudentPassword(Long userId, String rawPassword) {
+        String hash = getStudentAccount(userId).getPassword();
+        return hash != null && passwordEncoder.matches(rawPassword, hash);
+    }
+
     private User getStudentAccount(Long userId) {
         return userRepository.findById(userId)
                 .filter(User::isChild)
