@@ -180,6 +180,8 @@ public enum ErrorCode {
     STUDENT_ACCOUNT_AGE_MISMATCH(HttpStatus.CONFLICT, "L005", "학생 나이에 맞지 않는 방법입니다. 만 14세 미만은 보호자가, 만 14세 이상은 학생 본인이 학원 코드로 만듭니다."),
     STUDENT_ACCOUNT_NOT_FOUND(HttpStatus.NOT_FOUND, "L006", "학생 계정을 찾을 수 없습니다."),
     STUDENT_ACCOUNT_CONSENT_OUTDATED(HttpStatus.CONFLICT, "L007", "학생 계정 안내가 변경되었습니다. 새 안내를 확인하고 다시 동의해 주세요."),
+    // 401이 아니다: 로그인은 되어 있고 본인 확인만 틀렸다 (401이면 웹이 토큰 재발급·로그아웃으로 처리한다)
+    STUDENT_PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "L008", "현재 비밀번호가 올바르지 않습니다."),
 
     // Guardian (보호자). 연결 코드 실패는 없음·만료·사용됨을 구분하지 않는다(G001), 남의 자녀는 404(G003)로 숨긴다
     LINK_CODE_INVALID(HttpStatus.BAD_REQUEST, "G001", "연결 코드가 맞지 않거나 만료되었습니다."),

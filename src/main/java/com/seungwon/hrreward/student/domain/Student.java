@@ -206,6 +206,14 @@ public class Student extends BaseTimeEntity {
         return purgeAfter == null || !today.isAfter(purgeAfter);
     }
 
+    /**
+     * 학부모·학생 본인이 볼 수 있나: 수강 중이거나 퇴원 뒤 보관 기간 안 (파기 예정일 당일까지).
+     * 동의를 철회했거나 보관 기간이 지났으면 볼 수 없다
+     */
+    public boolean isViewableOn(LocalDate today) {
+        return (status == StudentStatus.ACTIVE || status == StudentStatus.LEFT) && isRetainedOn(today);
+    }
+
     public boolean isConsentWithdrawn() {
         return status == StudentStatus.CONSENT_WITHDRAWN;
     }

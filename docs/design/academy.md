@@ -574,7 +574,17 @@ PR 5 구현 메모 (V20):
 
 학생 본인(로그인 없이): GET `/api/v1/student-accounts/consent-form`(본인용 문안), POST `/api/v1/student-accounts` `{code, loginId, password, selfAgeConfirmed, consentVersion}` → SELF 계정 + APP_SELF 동의
 
-학생 계정(`/api/v1/me/student/...`, 후속 PR): GET 요약·`/attendance?month`·`/points`·`/coupons`, 본인 비밀번호 변경·삭제(SELF). 조회는 쓰기 없음
+학생 본인 (`/api/v1/me/student`, CHILD만). 조회 본문은 보호자의 자녀 정보와 같고 볼 수 있는 기준도 같다(수강 중, 퇴원 뒤 보관 기간 안). 철회·보관 기간 지남·계정 연결 해제는 404 E001. 생년월일·보호자·다른 학생 정보 없음
+
+| API | 동작 |
+|---|---|
+| GET `` | 이름·학원·상태·포인트·오늘 등하원(수강 중만)·`origin`(GUARDIAN/SELF)·`manageable`(SELF면 true) |
+| GET `/attendance?month` · `/points` · `/coupons` | 보호자 `/guardian/children/{id}/…`와 같은 본문 (`month` 비우면 이번 달) |
+| POST `/password` `{currentPassword, newPassword}` | SELF만(GUARDIAN은 L004). 현재 비밀번호가 틀리면 L008. 성공하면 204 + 모든 기기 로그아웃 + 리프레시 쿠키 만료(로그아웃 API와 같은 Set-Cookie) |
+| DELETE `/account` `{password}` | SELF만. 연결 해제 + 익명화(원장 해제와 같음) + 모든 기기 로그아웃 + 리프레시 쿠키 만료. 본인 동의 기록(APP_SELF)은 남는다 |
+
+- 틀린 현재 비밀번호(L008)만 사용자별로 센다: 변경·삭제 합쳐 시간당 10회 (`STUDENT_SELF_PASSWORD_FAILURE_USER`), 넘으면 429
+- 변경·삭제는 학생 행을 기본 키로 먼저 잠근다 (원장 해제와 같은 순서). user_id 인덱스로 잠그면 원장 해제와 잠금 순서가 엇갈려 교착된다
 
 ### 6.6 화면
 | 사용자 | 화면 |
@@ -740,6 +750,7 @@ PR 5 구현 메모 (V20):
 | L005 | STUDENT_ACCOUNT_AGE_MISMATCH | 409 | 학생 나이에 맞지 않는 방법입니다. |
 | L006 | STUDENT_ACCOUNT_NOT_FOUND | 404 | 학생 계정을 찾을 수 없습니다. |
 | L007 | STUDENT_ACCOUNT_CONSENT_OUTDATED | 409 | 학생 계정 안내가 변경되었습니다. |
+| L008 | STUDENT_PASSWORD_MISMATCH | 400 | 현재 비밀번호가 올바르지 않습니다. (401이 아님: 웹이 토큰 재발급·로그아웃으로 처리하지 않게) |
 | (위치) | 기존 C001 INVALID_INPUT | 400 | 반경 범위 밖·좌표 누락 |
 
 ---

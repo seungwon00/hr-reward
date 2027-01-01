@@ -48,7 +48,7 @@ public class GuardianAuthService {
      */
     public GuardianLink requireViewable(Long userId, Long studentId) {
         GuardianLink link = requireLinked(userId, studentId);
-        if (!isViewable(link.getStudent().getStatus()) || !isRetained(link.getStudent(), LocalDate.now(clock))) {
+        if (!link.getStudent().isViewableOn(LocalDate.now(clock))) {
             throw new BusinessException(ErrorCode.CHILD_NOT_FOUND);
         }
         return link;

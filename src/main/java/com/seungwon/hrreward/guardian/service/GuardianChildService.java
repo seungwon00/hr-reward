@@ -58,21 +58,38 @@ public class GuardianChildService {
 
     /** @param month 비우면 이번 달 */
     public ChildAttendanceResponse getAttendance(Long userId, Long studentId, YearMonth month) {
-        Student student = guardianAuth.requireViewable(userId, studentId).getStudent();
-        YearMonth target = month == null ? YearMonth.now(clock) : month;
-        return ChildAttendanceResponse.from(
-                attendanceQueryService.getMonthForGuardian(student.getStore().getId(), studentId, target));
+        return attendanceOf(guardianAuth.requireViewable(userId, studentId).getStudent(), month);
     }
 
     public ChildPointsResponse getPoints(Long userId, Long studentId) {
-        Student student = guardianAuth.requireViewable(userId, studentId).getStudent();
-        return ChildPointsResponse.from(pointService.getPoints(student.getStore().getId(), studentId));
+        return pointsOf(guardianAuth.requireViewable(userId, studentId).getStudent());
     }
 
     public List<ChildCouponResponse> getCoupons(Long userId, Long studentId) {
-        Student student = guardianAuth.requireViewable(userId, studentId).getStudent();
-        return couponService.getStudentCoupons(student.getStore().getId(), studentId).stream()
+        return couponsOf(guardianAuth.requireViewable(userId, studentId).getStudent());
+    }
+
+    // ---- 보호자·학생 본인이 같은 본문을 본다 (학생 본인은 StudentSelfService). 볼 수 있는지는 부르는 쪽이 확인한다 ----
+
+    /** @param month 비우면 이번 달 */
+    public ChildAttendanceResponse attendanceOf(Student student, YearMonth month) {
+        YearMonth target = month == null ? YearMonth.now(clock) : month;
+        return ChildAttendanceResponse.from(
+                attendanceQueryService.getMonthForGuardian(student.getStore().getId(), student.getId(), target));
+    }
+
+    public ChildPointsResponse pointsOf(Student student) {
+        return ChildPointsResponse.from(pointService.getPoints(student.getStore().getId(), student.getId()));
+    }
+
+    public List<ChildCouponResponse> couponsOf(Student student) {
+        return couponService.getStudentCoupons(student.getStore().getId(), student.getId()).stream()
                 .map(ChildCouponResponse::from).toList();
+    }
+
+    /** 수강 중인 학생의 오늘 등원·하원. 수강 중이 아니면 null */
+    public GuardianChildResponse.Today todayOf(Student student) {
+        return student.getStatus() == StudentStatus.ACTIVE ? today(student) : null;
     }
 
     public ChildConsentFormResponse getConsentForm(Long userId, Long studentId) {
@@ -120,7 +137,7 @@ public class GuardianChildService {
         }
         return new GuardianChildResponse(student.getId(), student.getName(), student.getStore().getId(),
                 student.getStore().getName(), student.getStatus(), null, student.getPointBalance(),
-                student.getStatus() == StudentStatus.ACTIVE ? today(student) : null, unread);
+                todayOf(student), unread);
     }
 
     private GuardianChildResponse.Today today(Student student) {

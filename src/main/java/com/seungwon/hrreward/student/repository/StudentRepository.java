@@ -29,6 +29,13 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     @Query("select s from Student s where s.id = :id")
     Optional<Student> findByIdForUpdate(@Param("id") Long id);
 
+    // 학생 계정 본인 (students.user_id UNIQUE)
+    Optional<Student> findByUserId(Long userId);
+
+    // 학생 본인의 계정 관리: 잠그기 전에 id만 읽는다 (엔티티를 읽으면 뒤의 잠금 조회가 최신 값으로 덮어쓰지 않는다)
+    @Query("select s.id from Student s where s.user.id = :userId")
+    Optional<Long> findIdByUserId(@Param("userId") Long userId);
+
     // 학생 파기 배치 대상: 파기 예정일이 지난 학생 (당일까지는 남는다)
     @Query("""
             select new com.seungwon.hrreward.student.repository.PurgeTarget(s.id, s.store.id)

@@ -3,16 +3,14 @@ package com.seungwon.hrreward.auth;
 import com.jayway.jsonpath.JsonPath;
 import com.seungwon.hrreward.TestcontainersConfiguration;
 import com.seungwon.hrreward.attendance.MutableClock;
+import com.seungwon.hrreward.attendance.MutableClockTestConfig;
 import com.seungwon.hrreward.global.mail.RecordingEmailSender;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -29,22 +27,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // 가입·이메일 인증·약관 통합 테스트 공통: 실제 API로 가입·로그인하고, 시계를 고정할 수 있다
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, AccountApiTestSupport.ClockTestConfig.class})
+@Import({TestcontainersConfiguration.class, MutableClockTestConfig.class})
 public abstract class AccountApiTestSupport {
 
     protected static final String PASSWORD = "password123!";
     protected static final String TERMS_VERSION = "2026-12-01";
     protected static final String AGREED_TERMS = """
             [{"type":"SERVICE","version":"2026-12-01"},{"type":"PRIVACY","version":"2026-12-01"}]""";
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class ClockTestConfig {
-        @Bean
-        @Primary
-        MutableClock mutableClock() {
-            return new MutableClock();
-        }
-    }
 
     @Autowired
     protected MockMvc mockMvc;
