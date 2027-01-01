@@ -1,15 +1,17 @@
+# 로컬 개발 전용. 포트는 127.0.0.1에만 연다: 0.0.0.0이면 같은 네트워크(또는 포트포워딩된 인터넷)에서 바로 접속된다.
+# 비밀번호는 기본값 없이 .env에서만 받는다. 비어 있으면 compose가 실패한다 (생성: openssl rand -hex 24)
 services:
   mysql:
     image: mysql:8.4
     container_name: hr-reward-mysql
     restart: unless-stopped
     ports:
-      - "${DB_PORT:-3306}:3306"
+      - "127.0.0.1:${DB_PORT:-3306}:3306"
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD 필요 (.env, openssl rand -hex 24)}
       MYSQL_DATABASE: ${DB_NAME:-hr_reward}
       MYSQL_USER: ${DB_USERNAME:-hr_reward}
-      MYSQL_PASSWORD: ${DB_PASSWORD:-hr_reward}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD 필요 (.env, openssl rand -hex 24)}
       TZ: Asia/Seoul
     command:
       - --character-set-server=utf8mb4
@@ -17,7 +19,8 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      # 인증 없이 ping하면 10초마다 접근 거부가 쌓인다. 앱 계정으로 확인
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysqladmin ping -h localhost -u\"$$MYSQL_USER\" --silent"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -27,7 +30,11 @@ services:
     container_name: hr-reward-redis
     restart: unless-stopped
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    environment:
+      # redis-cli가 이 값으로 인증한다 (healthcheck 포함)
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?REDIS_PASSWORD 필요 (.env, openssl rand -hex 24)}
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDISCLI_AUTH\""]
     volumes:
       - redis-data:/data
     healthcheck:
@@ -43,8 +50,8 @@ services:
     restart: unless-stopped
     ports:
       # 호스트 쪽 SMTP 포트. 앱이 메일을 보낼 포트(MAIL_PORT)와 이름을 나눠, 운영 값을 넣어도 Mailpit이 바뀌지 않게 한다
-      - "${MAILPIT_SMTP_PORT:-1025}:1025"
-      - "${MAILPIT_UI_PORT:-8025}:8025"
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
 
 volumes:
   mysql-data:

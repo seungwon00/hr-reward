@@ -106,6 +106,17 @@ openssl rand -base64 32   # → VERIFICATION_CODE_SECRET (이메일 인증 코�
 openssl rand -base64 32   # → STUDENT_PIN_SECRET (학원 학생 PIN HMAC 키)
 ```
 
+로컬 MySQL·Redis 비밀번호도 기본값이 없다. 비어 있으면 `docker compose`가 실패한다. 마찬가지로 각각 생성한다.
+
+```bash
+openssl rand -hex 24   # → DB_PASSWORD (앱 계정)
+openssl rand -hex 24   # → DB_ROOT_PASSWORD
+openssl rand -hex 24   # → REDIS_PASSWORD
+```
+
+MySQL 비밀번호는 볼륨을 처음 만들 때만 적용된다. 이미 만든 볼륨의 비밀번호를 바꾸려면 볼륨을 지우고 다시 만들거나 `ALTER USER`로 바꾼다.
+compose는 포트를 `127.0.0.1`에만 연다 (같은 네트워크의 다른 기기에서 접속할 수 없다).
+
 ### 2. MySQL·Redis·Mailpit
 
 ```bash
