@@ -11,6 +11,8 @@ import com.seungwon.hrreward.coupon.domain.CouponTemplate;
 import com.seungwon.hrreward.global.common.BaseTimeEntity;
 import com.seungwon.hrreward.guardian.domain.GuardianLink;
 import com.seungwon.hrreward.guardian.domain.StudentLinkCode;
+import com.seungwon.hrreward.studentaccount.domain.ChildAccountGuardian;
+import com.seungwon.hrreward.studentaccount.domain.StudentAccountLinkCode;
 import com.seungwon.hrreward.payroll.domain.HourlyWage;
 import com.seungwon.hrreward.payroll.domain.MemberPayProfile;
 import com.seungwon.hrreward.payroll.domain.MinimumWage;
@@ -84,7 +86,8 @@ class EntitySchemaTest {
             AcademyClass.class, ClassSchedule.class, ClassEnrollment.class, AcademyHoliday.class,
             KioskDevice.class, StudentVisit.class, StudentSessionMark.class,
             StudentRewardRule.class, PointLedgerEntry.class, PointExchangeItem.class, StudentAttendanceClosing.class,
-            StudentClosingSummary.class, GuardianLink.class, StudentLinkCode.class})
+            StudentClosingSummary.class, GuardianLink.class, StudentLinkCode.class, ChildAccountGuardian.class,
+            StudentAccountLinkCode.class})
     void entityColumnsMatchSchema(Class<?> entity) {
         assertThat(entityColumns(entity))
                 .containsExactlyInAnyOrderElementsOf(tableColumns(entity.getAnnotation(Table.class).name()));

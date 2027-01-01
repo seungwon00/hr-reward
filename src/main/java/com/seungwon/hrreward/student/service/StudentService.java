@@ -238,7 +238,7 @@ public class StudentService {
 
     /** 이 보호자의 앱 동의가 아직 유효한가: 가장 최근 동의·철회 기록이 이 보호자의 앱 동의일 때 그 기록 */
     public Optional<StudentConsent> latestAppGrant(Long studentId, Long guardianUserId) {
-        List<StudentConsent> consents = consentRepository.findByStudentIdOrderByOccurredAtAscIdAsc(studentId);
+        List<StudentConsent> consents = academyConsents(studentId);
         Optional<StudentConsent> mine = consents.reversed().stream()
                 .filter(c -> c.getKind() == ConsentKind.GRANT && c.getMethod() == ConsentMethod.APP
                         && c.getGuardianUser().getId().equals(guardianUserId))
@@ -262,6 +262,17 @@ public class StudentService {
         return consentRepository.countWithdrawalsAfter(studentId, viewerId, after);
     }
 
+    /**
+     * 만 14세 이상 학생의 학생 계정 동의(APP_SELF)를 남긴다. 학원 동의 상태는 바뀌지 않는다.
+     * 학생 확인·잠금은 부르는 쪽(학생 계정 도메인)이 한다
+     */
+    @Transactional
+    public void recordSelfAccountConsent(Student student, Long selfUserId, String accountConsentVersion,
+                                         Long ageConfirmedById) {
+        consentRepository.save(StudentConsent.appSelf(student, userService.getReference(selfUserId),
+                accountConsentVersion, userService.getReference(ageConfirmedById), LocalDateTime.now(clock)));
+    }
+
     /** 태블릿 PIN 조회: 그 학원의 수강 중(ACTIVE) 학생만. PIN은 HMAC으로만 비교한다 */
     public Optional<Student> findActiveByPin(Long storeId, String pin) {
         return studentRepository.findByStoreIdAndPinHmacAndStatus(storeId, pinHasher.hash(storeId, pin),
@@ -282,6 +293,15 @@ public class StudentService {
     @Transactional
     public Student lockStudentEntity(Long storeId, Long studentId) {
         return lockStudent(storeId, studentId);
+    }
+
+    /**
+     * 학원을 모르는 채로 학생 행을 잠근다 (보호자의 학생 계정 생성·삭제). 권한 확인보다 먼저 불러야 한다:
+     * 학생 엔티티가 이미 영속 컨텍스트에 있으면 잠금 조회가 DB의 최신 값으로 덮어쓰지 않는다. 없으면 empty
+     */
+    @Transactional
+    public Optional<Student> lockStudentById(Long studentId) {
+        return studentRepository.findByIdForUpdate(studentId);
     }
 
     /** 여러 학생 행을 id 순으로 잠근다 (학생 월 마감) */
@@ -317,8 +337,7 @@ public class StudentService {
     @Transactional
     public void purgeConsentsAndStudent(Long studentId, Long storeId, boolean consentWithdrawn, LocalDateTime now) {
         if (consentWithdrawn) {
-            StudentConsent withdrawal = consentRepository.findByStudentIdOrderByOccurredAtAscIdAsc(studentId)
-                    .reversed().stream()
+            StudentConsent withdrawal = academyConsents(studentId).reversed().stream()
                     .filter(c -> c.getKind() == ConsentKind.WITHDRAW)
                     .findFirst()
                     .orElseThrow(() -> new IllegalStateException("철회한 학생에 철회 기록이 없다"));
@@ -384,13 +403,20 @@ public class StudentService {
     }
 
     private StudentDetailResponse toDetail(Student student, String newPin) {
-        List<StudentConsent> consents = consentRepository.findByStudentIdOrderByOccurredAtAscIdAsc(student.getId());
+        List<StudentConsent> consents = academyConsents(student.getId());
         return new StudentDetailResponse(toResponse(student), consents.stream().map(ConsentResponse::from).toList(),
                 coversBirthDate(consents), newPin);
     }
 
     private boolean birthDateConsented(Student student) {
-        return coversBirthDate(consentRepository.findByStudentIdOrderByOccurredAtAscIdAsc(student.getId()));
+        return coversBirthDate(academyConsents(student.getId()));
+    }
+
+    // 학원 동의서 기록만 (시간순). 학생 계정 동의(APP_SELF)는 학원 동의 상태·이력·생년월일 동의 판단에 섞지 않는다
+    private List<StudentConsent> academyConsents(Long studentId) {
+        return consentRepository.findByStudentIdOrderByOccurredAtAscIdAsc(studentId).stream()
+                .filter(StudentConsent::isAcademyConsent)
+                .toList();
     }
 
     private static boolean isAfter(StudentConsent a, StudentConsent b) {

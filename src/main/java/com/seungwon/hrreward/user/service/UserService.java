@@ -2,6 +2,7 @@ package com.seungwon.hrreward.user.service;
 
 import com.seungwon.hrreward.global.exception.BusinessException;
 import com.seungwon.hrreward.global.exception.ErrorCode;
+import com.seungwon.hrreward.user.domain.ChildOrigin;
 import com.seungwon.hrreward.user.domain.User;
 import com.seungwon.hrreward.user.domain.UserStatus;
 import com.seungwon.hrreward.user.dto.response.UserMeResponse;
@@ -45,6 +46,51 @@ public class UserService {
             // existsByEmail 확인 후 동시에 같은 이메일로 가입한 경우 (uk_users_email 위반)
             throw new BusinessException(ErrorCode.EMAIL_DUPLICATED);
         }
+    }
+
+    /**
+     * 학생 계정을 만든다 (학생 기록과의 연결·동의 기록은 부르는 쪽이). 로그인 ID는 정규화된 값.
+     * 같은 로그인 ID가 있으면 L003 (동시에 같은 ID로 만든 경우는 uk_users_login_id가 막는다)
+     */
+    @Transactional
+    public User createStudentAccount(String loginId, String rawPassword, String name, ChildOrigin origin) {
+        if (userRepository.existsByLoginId(loginId)) {
+            throw new BusinessException(ErrorCode.LOGIN_ID_DUPLICATED);
+        }
+        try {
+            return userRepository.saveAndFlush(
+                    User.createChild(loginId, passwordEncoder.encode(rawPassword), name, origin));
+        } catch (DataIntegrityViolationException e) {
+            throw new BusinessException(ErrorCode.LOGIN_ID_DUPLICATED);
+        }
+    }
+
+    /** 학생 계정 비밀번호를 바꾼다 (보호자·원장 재설정). 세션 종료는 부르는 쪽이 한다 */
+    @Transactional
+    public void resetStudentPassword(Long userId, String rawPassword) {
+        getStudentAccount(userId).changePassword(passwordEncoder.encode(rawPassword));
+    }
+
+    @Transactional
+    public void suspendStudentAccount(Long userId) {
+        getStudentAccount(userId).suspend();
+    }
+
+    @Transactional
+    public void resumeStudentAccount(Long userId) {
+        getStudentAccount(userId).resume();
+    }
+
+    /** 학생 계정 삭제(익명화). 세션 종료는 부르는 쪽이 한다 */
+    @Transactional
+    public void anonymizeStudentAccount(Long userId) {
+        getStudentAccount(userId).anonymizeStudentAccount();
+    }
+
+    private User getStudentAccount(Long userId) {
+        return userRepository.findById(userId)
+                .filter(User::isChild)
+                .orElseThrow(() -> new BusinessException(ErrorCode.STUDENT_ACCOUNT_NOT_FOUND));
     }
 
     // 탈퇴한 회원은 토큰이 남아 있어도 없는 회원으로 본다

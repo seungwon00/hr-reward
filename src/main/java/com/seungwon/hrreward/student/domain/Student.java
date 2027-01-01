@@ -42,7 +42,7 @@ public class Student extends BaseTimeEntity {
     @JoinColumn(name = "store_id", nullable = false, updatable = false)
     private Store store;
 
-    // 학생 계정(users.account_type = CHILD). 학생당 1개, 없을 수 있다. 연결·해제는 학생 계정 관리 API(후속 PR)에서
+    // 학생 계정(users.account_type = CHILD). 학생당 1개, 없을 수 있다. 연결·해제는 학생 계정 관리(studentaccount)에서
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id")
     private User user;
@@ -213,6 +213,22 @@ public class Student extends BaseTimeEntity {
     /** 포인트 원장에 행을 더할 때 잔액 캐시도 함께 (학생 행을 잠근 상태에서) */
     public void addPoints(int amount) {
         this.pointBalance += amount;
+    }
+
+    /** 학생 계정을 연결한다. 이미 있으면 L002 (학생 행을 잠근 상태에서 부른다) */
+    public void linkAccount(User account) {
+        if (user != null) {
+            throw new BusinessException(ErrorCode.STUDENT_ACCOUNT_EXISTS);
+        }
+        this.user = account;
+    }
+
+    public void unlinkAccount() {
+        this.user = null;
+    }
+
+    public boolean hasAccount() {
+        return user != null;
     }
 
     public boolean isActive() {

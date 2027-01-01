@@ -24,6 +24,8 @@ import java.util.Locale;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class User extends BaseTimeEntity {
 
+    public static final String ANONYMIZED_STUDENT_NAME = "탈퇴한 학생";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -120,6 +122,40 @@ public class User extends BaseTimeEntity {
     public long advanceSessionGeneration(long atLeast) {
         this.sessionGeneration = Math.max(sessionGeneration, atLeast) + 1;
         return sessionGeneration;
+    }
+
+    /** 학생 계정 정지 (보호자). 로그인·API가 막힌다. 이미 정지면 그대로 */
+    public void suspend() {
+        requireChild();
+        if (status == UserStatus.ACTIVE) {
+            this.status = UserStatus.SUSPENDED;
+        }
+    }
+
+    /** 학생 계정 정지 해제. 정지가 아니면 그대로 */
+    public void resume() {
+        requireChild();
+        if (status == UserStatus.SUSPENDED) {
+            this.status = UserStatus.ACTIVE;
+        }
+    }
+
+    /**
+     * 학생 계정 삭제(익명화): 로그인 ID를 비워 다시 쓸 수 있게 하고, 이름·비밀번호를 지우고 탈퇴 상태로.
+     * 행은 남는다 (동의 기록·코드 사용자 등이 FK로 가리킨다). 세션 종료는 부르는 쪽이 한다
+     */
+    public void anonymizeStudentAccount() {
+        requireChild();
+        this.loginId = null;
+        this.name = ANONYMIZED_STUDENT_NAME;
+        this.password = null;
+        this.status = UserStatus.WITHDRAWN;
+    }
+
+    private void requireChild() {
+        if (!isChild()) {
+            throw new IllegalStateException("학생 계정이 아니다: " + id);
+        }
     }
 
     public void withdraw() {

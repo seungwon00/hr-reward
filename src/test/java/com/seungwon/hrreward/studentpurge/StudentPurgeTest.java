@@ -1,5 +1,6 @@
 package com.seungwon.hrreward.studentpurge;
 
+import com.jayway.jsonpath.JsonPath;
 import com.seungwon.hrreward.guardian.GuardianApiTestSupport;
 import com.seungwon.hrreward.guardian.repository.GuardianLinkRepository;
 import com.seungwon.hrreward.student.repository.ClassEnrollmentRepository;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -24,6 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.reset;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // 학생 파기 배치 (결정 21·23): 파기 예정일이 지난 학생의 10개 표 행과 학생 행을 지우고, 철회였다면 익명 기록만 남긴다.
@@ -292,6 +295,66 @@ class StudentPurgeTest extends GuardianApiTestSupport {
         now("2027-04-01T10:00:00");
         postAs(owner, base(storeId) + "/student-closings/2027-03").andExpect(status().isCreated());
         return new Academy(owner, storeId, students);
+    }
+
+    @Test
+    void studentAccountsAreAnonymizedAndTheirRecordsRemoved() throws Exception {
+        Long owner = createUser();
+        Long storeId = createAcademy(owner);
+        Long younger = registerStudentId(storeId, owner, "김어린");
+        Long older = registerStudentId(storeId, owner, "이청소");
+        Long staying = registerStudentId(storeId, owner, "박남음");
+        jdbcTemplate.update("UPDATE students SET birth_date = '2012-01-01' WHERE id = ?", older);
+        Long guardian = linkedGuardian(storeId, owner, younger);
+        postAs(guardian, childUrl(younger) + "/account",
+                "{\"loginId\":\"younger01\",\"password\":\"password123!\",\"consentVersion\":\"SA-G-1\"}")
+                .andExpect(status().isCreated());
+        String code = JsonPath.read(postAs(owner, studentsUrl(storeId) + "/" + older + "/account-codes",
+                "{\"ageConfirmed\":true}").andReturn().getResponse().getContentAsString(), "$.code");
+        mockMvc.perform(post("/api/v1/student-accounts")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(("{\"code\":\"%s\",\"loginId\":\"older001\",\"password\":\"password123!\","
+                        + "\"selfAgeConfirmed\":true,\"consentVersion\":\"SA-S-1\"}").formatted(code)))
+                .andExpect(status().isCreated());
+        postAs(owner, studentsUrl(storeId) + "/" + staying + "/account-codes", "{\"ageConfirmed\":true}")
+                .andExpect(status().isCreated());
+        Long youngerAccount = accountOf(younger);
+        Long olderAccount = accountOf(older);
+        now("2027-04-01T10:00:00");
+        for (Long studentId : List.of(younger, older)) {
+            postAs(owner, studentsUrl(storeId) + "/" + studentId + "/consents/withdraw",
+                    "{\"guardianName\":\"김보호\",\"evidenceNote\":\"철회서\"}").andExpect(status().isOk());
+        }
+
+        now("2027-04-02T03:30:00");
+        job.run();
+
+        assertThat(studentExists(younger)).isFalse();
+        assertThat(studentExists(older)).isFalse();
+        for (Long account : List.of(youngerAccount, olderAccount)) {
+            assertThat(jdbcTemplate.queryForMap("SELECT login_id, name, password, status FROM users WHERE id = ?",
+                    account))
+                    .containsEntry("login_id", null)
+                    .containsEntry("name", "탈퇴한 학생")
+                    .containsEntry("password", null)
+                    .containsEntry("status", "WITHDRAWN");
+        }
+        for (String table : List.of("student_account_link_codes", "child_account_guardians", "student_consents")) {
+            assertThat(jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM " + table + " WHERE student_id IN (?, ?)", Integer.class, younger, older))
+                    .as(table).isZero();
+        }
+        // 파기 대상이 아닌 학생의 코드, 보호자·원장 계정은 그대로
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM student_account_link_codes WHERE student_id = ?",
+                Integer.class, staying)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("SELECT status FROM users WHERE id = ?", String.class, guardian))
+                .isEqualTo("ACTIVE");
+        assertThat(jdbcTemplate.queryForObject("SELECT status FROM users WHERE id = ?", String.class, owner))
+                .isEqualTo("ACTIVE");
+    }
+
+    private Long accountOf(Long studentId) {
+        return jdbcTemplate.queryForObject("SELECT user_id FROM students WHERE id = ?", Long.class, studentId);
     }
 
     private void paperWithdraw(Academy academy, Long studentId) throws Exception {

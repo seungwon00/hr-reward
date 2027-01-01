@@ -3,7 +3,7 @@
 - 브랜치: `feat/academy` (main 최신에서)
 - 상태: **설계 확정** (11장 결정 17개 모두 추천안 채택 + 검토 반영: 활성 학생 50명 초과 시 6자리 PIN 안내, 위치기반서비스사업 신고 가정·GPS 기능 플래그, 14장 배포 체크리스트). PR 1(`feat/org-type`) 구현
 - 목표: 같은 서비스로 소규모 학원(보습학원·공부방)도 쓴다. 강사는 기존 직원 기능(근무표·출퇴근·대타·급여)을 그대로 쓰고, 학생 출석·출석 보상·학부모 조회를 새로 만든다. 핵심은 **아이가 자기 출석과 보상을 직접 보고 동기 부여를 받는 것**. 알바 매장용 GPS 출근 확인도 "누가 실제로 그 자리에 왔나"라는 같은 문제로 묶어 설계한다
-- 범위 밖: 푸시·문자 알림, 수강료 결제, 성적 관리, 숙제 기능(보상 규칙 확장 자리만), 학생 계정 구현(설계만, 후속 PR)
+- 범위 밖: 푸시·문자 알림, 수강료 결제, 성적 관리, 숙제 기능(보상 규칙 확장 자리만). 학생 계정은 3.7·4.4·6.5절(V26·V27, 2027-01)
 - 표기: **(확인 필요)** = 법 해석·조문 번호를 변호사·개인정보보호위원회·방송통신위원회 자료로 다시 확인해야 하는 곳
 
 > 이 문서의 법 조항은 설계 근거를 남기기 위한 것이고 법률 자문이 아니다.
@@ -147,7 +147,7 @@
 | created_at, updated_at | | |
 - `UNIQUE(store_id, pin_hmac)` — **같은 학원 PIN 중복 금지**. MySQL UNIQUE는 NULL 여러 개 허용 → 비활성 학생은 PIN을 비워 번호를 풀어 준다
 - 연락처·주소·사진은 받지 않는다(정한 것 2 "최소 정보"). 생년월일은 **선택 항목**으로 받는다(15장, V21)
-- 나중 학생 계정 자리: `user_id BIGINT NULL UNIQUE FK users` — **후속 PR의 마이그레이션에서 추가**(11장 결정 16)
+- 학생 계정: `user_id BIGINT NULL UNIQUE FK users` — V26에서 추가(11장 결정 16, 3.7절)
 
 **student_consents** (동의 기록, 삽입만)
 | 컬럼 | 타입 | 설명 |
@@ -330,11 +330,19 @@ PR 5 구현 메모 (V20):
 | pending_key | 생성 컬럼 UNIQUE | 같은 학생·날짜·종류의 처리 전 연락 1개 |
 - **사유 칸 없음**(결정 25). 학생 파기 대상(8.5 순서의 회차 표시 다음)
 
-### 3.7 후속(학생 계정) — 이번에 만들지 않음
-- `students.user_id NULL UNIQUE` (학생 계정 연결)
-- `users.account_type`: `STANDARD`/`CHILD`. CHILD는 이메일 없이 학부모가 만든 로그인 ID(`login_id`)로 로그인
-- `child_account_guardians`(child_user_id, guardian_user_id) — 만 14세 미만 자녀 계정을 만든 법정대리인
-- 학생 계정 동의는 `student_consents.method`에 `APP_SELF`(14세 이상 본인) 추가
+### 3.7 학생 계정 — V26 `student_account_auth.sql`, V27 `student_account_management.sql`
+학생 계정은 나이와 상관없이 `users.account_type = CHILD`(화면·문구는 "학생 계정"). 만든 주체로 관리 권한을 나눈다
+| 만든 주체 `child_origin` | 대상 | 만드는 방법 | 관리 |
+|---|---|---|---|
+| `GUARDIAN` | 만 14세 미만(생년월일 없음 포함) | 연결된 보호자가 보호자 앱에서 | 그 자녀에 활성 연결된 보호자 누구나 재설정·정지·삭제, 원장·실장은 해제 |
+| `SELF` | 만 14세 이상 | 원장·실장이 "만 14세 이상 확인" 후 발급한 학생 연결 코드로 학생 본인이 | 본인(비밀번호 변경·삭제, 후속 PR), 원장·실장 임시 비밀번호 재설정·해제. 보호자는 조회만 |
+
+- **V26 users**: `account_type`(기본 STANDARD), `child_origin`, `login_id`(UNIQUE, `^[a-z0-9]{4,20}$` CHECK, 소문자 저장). email·phone은 STANDARD만. CHILD는 email·phone·`email_verified_at`을 가질 수 없다(CHECK — 인증되면 ROLE_VERIFIED가 되므로). 삭제(WITHDRAWN)한 CHILD는 login_id를 비워 같은 ID를 다시 쓸 수 있다
+- **V26 students.user_id** `NULL UNIQUE FK users`: 학생당 계정 1개. 만들 때는 학생 행을 잠그고 확인한다(두 보호자가 동시에 만들면 하나만 201, 나머지 L002)
+- **V27 child_account_guardians**(child_user_id, guardian_user_id, student_id, consent_version, agreed_at): GUARDIAN 계정을 만든 보호자의 법정대리인 동의 기록. 삽입만, 계정을 지워도 증빙으로 남고 학생 파기 때 삭제. 관리 권한은 이 행이 아니라 지금의 보호자 연결로 본다
+- **V27 student_account_link_codes**: 보호자 연결 코드와 같은 형식·규칙(31자 중 10자, SHA-256, 7일, 1회용, 학생당 미사용 1개) + 발급한 원장의 14세 확인 시각 `age_confirmed_at`. 퇴원·철회 시 미사용 코드 폐기. 생년월일이 있는데 만 14세 미만이면 발급 거부(L005)
+- **V27 student_consents `APP_SELF`**: SELF 계정 가입 때 1회(GRANT만). `self_user_id`, 원장 14세 확인 `age_confirmed_by`, 본인 14세 확인 `self_age_confirmed_at`. 학원 동의서가 아니라 계정 동의라 **학원 동의 이력·상태·생년월일 동의 판단에서 뺀다**(`StudentConsent.isAcademyConsent`). 학생 파기 때 함께 삭제
+- 학생 계정 동의 문안은 학원 동의서와 별개: 보호자용 `SA-G-1`, 본인용 `SA-S-1`(수집 항목·목적·보관 기간·철회 방법, `StudentAccountConsentText`). 버전이 다르면 L007
 
 ---
 
@@ -343,7 +351,8 @@ PR 5 구현 메모 (V20):
 ### 4.1 주체(principal) 정리
 | 주체 | 인증 | principal | authority | 닿는 경로 |
 |---|---|---|---|---|
-| 사용자(사장·직원·학부모·나중 학생) | 기존 JWT | `Long userId`(그대로) | `ROLE_USER` | `/api/v1/kiosk/**` 제외 전부 |
+| 사용자(사장·직원·학부모) | 기존 JWT | `Long userId`(그대로) | `ROLE_USER`(+이메일 인증 시 `ROLE_VERIFIED`) | `/api/v1/kiosk/**`·`/api/v1/me/student/**` 제외 전부 |
+| 학생 계정(CHILD) | 기존 JWT (`at=CHILD`) | `Long userId` | `ROLE_CHILD`만 | `/api/v1/me/student/**`, `GET /users/me`, `POST /auth/logout-all` (4.4) |
 | 태블릿 단말 | 단말 자격 쿠키 | `KioskPrincipal(deviceId, storeId)` | `ROLE_KIOSK` | `/api/v1/kiosk/**`만 |
 
 - `SecurityConfig`: `/api/v1/kiosk/pair` permitAll(속도 제한), `/api/v1/kiosk/**` → `hasRole("KIOSK")`, `anyRequest()` → `hasRole("USER")`. `JwtAuthenticationFilter`는 `ROLE_USER`를 넣도록 한 줄 변경
@@ -366,10 +375,13 @@ PR 5 구현 메모 (V20):
 - 학부모는 쓰기 권한 없음: 조회, 앱 동의·철회, 연결 해제만
 - 한 사람이 강사이면서 학부모일 수 있다(같은 users 계정). 두 권한은 독립
 
-### 4.4 학생 계정 권한 (설계만)
-- `@studentAuth.isSelf(#studentId)` = `students.user_id == 현재 userId` 그리고 학생 ACTIVE
-- 볼 수 있는 것: 내 출석, 포인트, 다음 보상까지 남은 횟수, 내 쿠폰. **등원·하원 API 없음**(태블릿 PIN으로만, 집에서 찍기 방지)
-- CHILD 계정은 학생 데이터 외 기능(매장 가입·초대 코드 입력) 차단
+### 4.4 학생 계정 권한
+- 로그인은 같은 `/auth/login {email, password}`: 값에 `@`가 없으면 login_id로 찾는다. 식별자는 trim·소문자. 실패 제한은 기존 정책(식별자+IP 등)
+- 액세스 토큰 클레임 `at`(계정 종류). `at`이 없는 기존 토큰은 STANDARD, 재발급은 DB에서 읽는다
+- `ROLE_CHILD`만 받는다 → `/me/student/**`(CHILD 전용, STANDARD는 403), 내 정보, 모든 기기 로그아웃만. 그 밖(이메일 인증·매장·초대 코드·보호자 API)은 403 `A013`. 매장 가입·보호자 연결은 서비스에서도 거부
+- 볼 수 있는 것(후속 PR): 내 출석, 포인트, 다음 보상까지 남은 횟수, 내 쿠폰. 조회 기준은 보호자와 같다(ACTIVE·LEFT이고 보관 기간 안). **등원·하원 API 없음**(태블릿 PIN으로만, 집에서 찍기 방지)
+- 재설정·정지·삭제·해제는 세션 세대를 올려 학생 기기를 모두 로그아웃시킨다. 삭제·해제·파기 = 연결 해제 + 익명화(login_id NULL, 이름 "탈퇴한 학생", 비밀번호 NULL, WITHDRAWN)
+- 로그인 ID 중복(L003)으로 남의 ID를 알아내지 못하게: 본인 가입은 코드+IP별, 보호자 생성은 보호자별로 L003만 시간당 20회(넘으면 429). 본인 가입의 코드 실패(L001)는 IP별 10회로 따로 센다. 확인 순서는 코드 → 학생 상태(둘 다 L001) → 이미 계정(L002) → 로그인 ID 중복(L003)이라 유효한 코드 없이는 ID 존재 여부가 드러나지 않는다
 
 ### 4.5 기존 역할과의 관계 (학원)
 | 기능 | OWNER(원장) | MANAGER(실장) | EMPLOYEE(강사) |
@@ -384,6 +396,7 @@ PR 5 구현 메모 (V20):
 | 포인트 교환·수동 지급 | O | O | X |
 | 태블릿 추가·폐기·잠금 해제 | O | O | X |
 | 학부모 연결 코드 발급·연결 해제 | O | O | X |
+| 학생 연결 코드 발급(14세 확인)·학생 계정 해제·임시 비밀번호(SELF) | O | O | X |
 | 학원 종류·GPS 위치 설정 | O | X | X |
 
 ---
@@ -541,8 +554,27 @@ PR 5 구현 메모 (V20):
 
 학원 쪽(`/api/v1/stores/{storeId}`): GET `/attendance-notices?date`(강사는 담당 수업 학생만), GET `/students/{studentId}/attendance-notices`, POST `/attendance-notices/{id}/confirm`·`/reject`(원장·실장)
 
-### 6.5 후속 학생 (`/api/v1/me/student/...`, 설계만)
-GET `/attendance?month`, `/points`, `/coupons`. 쓰기 없음.
+### 6.5 학생 계정 (V27)
+보호자(`/api/v1/guardian/children/{studentId}`, 연결된 자녀만, 실패 404 G003)
+| API | 설명 |
+|---|---|
+| GET `/account` | 학생 계정 `{loginId, origin, status, createdAt, manageable}`. 없으면 204. SELF면 `manageable=false` |
+| GET `/account/consent-form` | 보호자용 문안(버전 + 본문) |
+| POST `/account` `{loginId, password, consentVersion}` | GUARDIAN 계정 생성 + 연결 + 법정대리인 동의 기록. 만 14세 이상 L005, 이미 계정 L002, ID 중복 L003 |
+| POST `/account/password` · `/account/suspend` · `/account/resume` · DELETE `/account` | GUARDIAN 계정만(SELF는 403 L004) |
+
+원장·실장(`/api/v1/stores/{storeId}/students/{studentId}`, MANAGER 이상·학원만)
+| API | 설명 |
+|---|---|
+| GET `/account` | 학생 계정 + 미사용 학생 연결 코드(만료 시각만) |
+| POST `/account-codes` `{ageConfirmed: true}` | 학생 연결 코드 발급(no-store). 체크 필수 |
+| DELETE `/account-codes/active` | 미사용 코드 폐기 |
+| POST `/account/password-reset` | SELF 계정 임시 비밀번호 12자(no-store). GUARDIAN은 L004 |
+| DELETE `/account` | 연결 해제 + 익명화(두 종류 모두) |
+
+학생 본인(로그인 없이): GET `/api/v1/student-accounts/consent-form`(본인용 문안), POST `/api/v1/student-accounts` `{code, loginId, password, selfAgeConfirmed, consentVersion}` → SELF 계정 + APP_SELF 동의
+
+학생 계정(`/api/v1/me/student/...`, 후속 PR): GET 요약·`/attendance?month`·`/points`·`/coupons`, 본인 비밀번호 변경·삭제(SELF). 조회는 쓰기 없음
 
 ### 6.6 화면
 | 사용자 | 화면 |
@@ -553,7 +585,7 @@ GET `/attendance?month`, `/points`, `/coupons`. 쓰기 없음.
 | 학부모 | 자녀 연결(코드 입력), 동의 확인, 자녀 홈(오늘 등원·하원, 이번 달 출석 달력, 포인트·다음 보상, 쿠폰), 알림 목록. 매장 선택 화면에 "내 자녀" 영역 |
 | 알바(직원) | 출근 버튼 첫 사용 시 위치 이용 동의 모달(거절 가능), 출근 결과 배지. 사장 출퇴근 목록에 "위치 확인 안 됨" 배지, 매장 설정에 위치·반경 |
 | 랜딩 | 공통 히어로 → 업종 탭 [알바 매장 \| 학원] (`?for=academy`로 공유 가능) → 탭별 고민·기능·사용법·FAQ, 요금·CTA 공통. 내용은 `lib/landing.ts`에 탭별 객체 |
-| 나중 학생 | 내 출석 달력, 포인트·남은 횟수, 내 쿠폰 |
+| 학생 계정 | 내 출석 달력, 포인트·남은 횟수, 내 쿠폰 (웹 후속 PR) |
 
 ---
 
@@ -621,6 +653,7 @@ GET `/attendance?month`, `/points`, `/coupons`. 쓰기 없음.
 
 ### 8.5 퇴원 후
 - `LEFT` + `purge_after = 퇴원일 + retention_days_after_leave`(기본 365일, 결정 14). 그동안 원장·학부모 조회만, 이후 같은 배치로 파기 **(확인 필요: 보유 기간을 동의서에 명시)**
+- 파기 배치 0단계(학생 계정, V27): 학생 계정 연결 해제 + 익명화, `student_account_link_codes`·`child_account_guardians` 삭제. APP_SELF 동의 행은 8단계(`student_consents`)에서 함께 삭제
 
 ### 8.6 위치정보 (알바 GPS)
 - 전제: 직원 브라우저 좌표는 **개인위치정보**다(위치정보의 보호 및 이용 등에 관한 법률 제2조). 제2조의 위치기반서비스사업 정의상 **판정을 단말에서 하든 서버에서 하든** 위치정보를 이용한 서비스로 볼 수 있다. 그래서 "단말 안 판정이면 의무가 줄어든다"는 기대에 기대지 않고, **위치기반서비스사업 신고(제9조)를 하는 것으로 가정**한다
@@ -648,7 +681,7 @@ GET `/attendance?month`, `/points`, `/coupons`. 쓰기 없음.
 ---
 
 ## 9. 새 ErrorCode
-기존 접두어 A, C, I, K, M, P, R, S, T, U, W, Y. 새로 **D(단말), E(학생·반), G(보호자), B(포인트), N(동의)**.
+기존 접두어 A, C, I, K, M, P, R, S, T, U, W, Y. 새로 **D(단말), E(학생·반), G(보호자), B(포인트), N(동의)**. 학생 계정(V26·V27)에서 **L(학생 계정)** 추가.
 
 | 코드 | 이름 | 상태 | 메시지 |
 |---|---|---|---|
@@ -699,6 +732,14 @@ GET `/attendance?month`, `/points`, `/coupons`. 쓰기 없음.
 | E029 | ATTENDANCE_NOTICE_ALREADY_CLOSED | 409 | 이미 처리되었거나 취소된 연락입니다. |
 | N001 | CONSENT_ALREADY_GRANTED | 409 | 이미 동의가 기록되어 있습니다. |
 | N002 | CONSENT_NOT_GRANTED | 409 | 철회할 동의가 없습니다. |
+| A013 | CHILD_ACCOUNT_RESTRICTED | 403 | 학생 계정으로는 이용할 수 없습니다. (V26) |
+| L001 | STUDENT_ACCOUNT_CODE_INVALID | 400 | 학생 연결 코드가 맞지 않거나 만료되었습니다. (없음·만료·사용·폐기·학생 비활성 구분 없음) |
+| L002 | STUDENT_ACCOUNT_EXISTS | 409 | 이미 학생 계정이 있습니다. |
+| L003 | LOGIN_ID_DUPLICATED | 409 | 이미 사용 중인 로그인 ID입니다. |
+| L004 | STUDENT_ACCOUNT_NOT_MANAGEABLE | 403 | 이 학생 계정을 관리할 권한이 없습니다. |
+| L005 | STUDENT_ACCOUNT_AGE_MISMATCH | 409 | 학생 나이에 맞지 않는 방법입니다. |
+| L006 | STUDENT_ACCOUNT_NOT_FOUND | 404 | 학생 계정을 찾을 수 없습니다. |
+| L007 | STUDENT_ACCOUNT_CONSENT_OUTDATED | 409 | 학생 계정 안내가 변경되었습니다. |
 | (위치) | 기존 C001 INVALID_INPUT | 400 | 반경 범위 밖·좌표 누락 |
 
 ---
